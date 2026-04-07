@@ -193,6 +193,16 @@ if (catValues) {
 
 ## 3. Format Pane & Settings
 
+### 3.0 metadata.objects Caching Rule
+
+PBI sends the **complete set of all non-default groups** in `dv.metadata.objects` on every `update()` call. If a group is absent, ALL its properties are at default. There is no partial-group scenario at the group level.
+
+**Never merge** cached metadata with incoming — always full-replace:
+```typescript
+this.lastObjects = { ...(dv.metadata?.objects ?? {}) };
+```
+Merging (`{...old, ...new}`) preserves stale keys when properties or entire groups are reset to default. "Reset to default" removes keys/groups from metadata — a merge keeps the old values forever.
+
 ### 3.1 formattingSettings API 6.x (Newer)
 
 ```typescript
@@ -363,7 +373,25 @@ renderContent(): void {
 
 Why: toolbar has event listeners. Nuking the entire container loses focus and flickers.
 
-### 4.5 Empty State Handling
+### 4.5 No-Data Landing Page & Format Pane Hiding
+
+When no data roles are filled, `options.dataViews[0]` is undefined. `populateFormattingSettingsModel` never runs, so `formattingSettings` stays at constructor defaults. If `getFormattingModel()` reports these defaults, PBI overwrites any previously persisted values.
+
+**Pattern**: Show a landing page and hide ALL format pane cards when no data is bound:
+```typescript
+// In update():
+this.hasData = !!(dv?.table?.rows?.length);
+if (!this.hasData) {
+    this.renderer.renderLandingPage();
+    return;
+}
+
+// In getFormattingModel():
+(s.myCard as any).visible = this.hasData;
+```
+This eliminates settings persistence issues when no data is bound — settings only exist when the visual has data, which is when `populateFormattingSettingsModel` works correctly.
+
+### 4.6 Empty State Handling
 
 Always handle zero-results in each view renderer:
 ```typescript
@@ -1127,5 +1155,50 @@ const animate = (from: number, to: number, duration: number, apply: (v: number) 
 
 ---
 
-*Last updated: 2026-04-06*
+## P16. Double requestAnimationFrame for Transition on New Elements
+**Category**: Rendering / Animation
+
+**Context**: Creating a DOM element and immediately toggling a CSS class to trigger a transition (e.g., slide-in panel, fade-in card).
+
+**Core Principle**: A single `requestAnimationFrame` runs before the browser has *painted* the element in its initial state. The browser batches "add element" + "add class" into the same paint, so it never sees the starting position and skips the transition entirely.
+
+**Implementation**:
+```typescript
+container.appendChild(element);
+requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+        element.classList.add("animate-in");
+    });
+});
+```
+
+**When it doesn't apply**: If the element is persistent (created once, kept in DOM, toggled via class), single rAF is sufficient — the browser already knows the element's painted initial state. Prefer persistent elements when the panel is reused frequently.
+
+**Anti-Patterns**:
+- Single rAF on dynamically created elements (snaps to final position)
+- `setTimeout(0)` (unreliable timing, not frame-aligned)
+
+---
+
+## P17. DOM Removal Timeout Must Match CSS Transition Duration
+**Category**: Animation
+
+**Context**: Removing an element from the DOM after triggering a CSS exit transition (e.g., slide-out, fade-out).
+
+**Core Principle**: If `setTimeout(() => el.remove(), N)` uses a value shorter than the CSS `transition` duration, the element is yanked from the DOM mid-animation, causing a snap/disappear instead of a smooth exit.
+
+**Implementation**:
+```typescript
+// CSS: transition: transform 0.75s ...
+element.classList.remove("visible");
+setTimeout(() => element.remove(), 800); // ≥ transition duration + small buffer
+```
+
+**Rule**: Always grep for the `setTimeout` when changing CSS transition durations, and vice versa. They must stay in sync.
+
+**Alternative**: Don't remove the element — keep it in the DOM and toggle a CSS class. The exit transition plays naturally, no timeout needed. Avoids the sync problem entirely.
+
+---
+
+*Last updated: 2026-04-07*
 *Sources: MultiGaugeVisual, InteractiveMap, ProjectInfo*
