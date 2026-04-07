@@ -674,7 +674,7 @@ container.style.setProperty("--title-fs", (settings.titleFontSize * scale) + "px
 | Flex layout (`flex: 1 1 0`) | Space-filling elements that grow/scroll | Tables, content areas below fixed headers |
 
 **Mandatory: Dual Scale Mode** — every visual implements both:
-- **Auto**: `max(width, height) / 1200`, clamped 1.0–2.5
+- **Auto**: `max(width, height) / 1200`, clamped 0.7–2.5 (min 0.7 allows shrinking on small containers)
 - **Fixed**: user-set value, clamped 0.5–4.0 (format pane toggle)
 
 **Rules**:
@@ -682,6 +682,47 @@ container.style.setProperty("--title-fs", (settings.titleFontSize * scale) + "px
 - Clamp with min/max to prevent extreme values
 - Set font size CSS variables as `setting * scale` so format pane overrides work additively
 - Use flex column layout (toolbar `flex-shrink: 0`, content `flex: 1 1 0; min-height: 0`)
+
+**Mandatory: Compact Toolbar Mode** — every visual with a toolbar must implement responsive degradation:
+
+When scale drops below a threshold (e.g., `scale < 0.85`), toggle a CSS class (e.g., `.compact-toolbar`) on the root container. This class drives the following changes via CSS only (no JS layout logic):
+
+| Element | Normal | Compact |
+|---|---|---|
+| View toggle buttons | Icon + text label | Icon only |
+| Search mode buttons | Text label | Icon only (with `title` tooltip) |
+| Expand/Collapse All | Icon + text | Icon only |
+| Filter labels | Icon + text (e.g., "Status:") | Icon only |
+| Container padding | 16px | 8px |
+| Toolbar gaps/margins | Standard | Reduced |
+| Info/help buttons | Visible | Hidden |
+
+**Implementation pattern**:
+```typescript
+// In applySettings(), after computing scale:
+this.container.classList.toggle("compact-toolbar", scale < 0.85);
+```
+```less
+// In visual.less, scoped under root:
+&.compact-toolbar {
+    padding: 8px;
+    .dashboard-sticky-header { margin: -8px -8px 0; padding: 8px 8px 6px; }
+    .view-btn span { display: none; }
+    .mode-btn span { display: none; }
+    .mode-btn .mode-icon { display: block; }
+    .filter-label span { display: none; }
+    .expand-all-btn { svg + * { display: none; } }
+    // ... reduce gaps, margins, padding proportionally
+}
+```
+
+**Key principles**:
+- All buttons must have both an icon AND text — text is the default, icon is the compact fallback
+- Always add `title` attribute on buttons so tooltips explain the icon at small sizes
+- Use CSS to toggle between text/icon — no JS DOM manipulation needed
+- Collapsible filter bar: add a toggle button that shows/hides the filter row entirely
+- The threshold (`0.85`) should be tuned per visual, not hardcoded globally
+- Never hide functional controls — only demote labels to icons
 
 ---
 
