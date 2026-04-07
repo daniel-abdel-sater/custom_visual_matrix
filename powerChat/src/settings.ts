@@ -7,6 +7,11 @@ export class ColorSettings extends formattingSettings.SimpleCard {
     name = "colorSettings";
     displayName = "Colors";
 
+    darkMode = new formattingSettings.ToggleSwitch({
+        name: "darkMode",
+        displayName: "Dark Mode",
+        value: false,
+    });
     panelBackground = new formattingSettings.ColorPicker({
         name: "panelBackground",
         displayName: "Panel background",
@@ -74,6 +79,7 @@ export class ColorSettings extends formattingSettings.SimpleCard {
     });
 
     slices = [
+        this.darkMode,
         this.panelBackground, this.panelBorder, this.pageBackground,
         this.titleText, this.bodyText, this.mutedText,
         this.iconColor, this.badgeBackground, this.badgeText,

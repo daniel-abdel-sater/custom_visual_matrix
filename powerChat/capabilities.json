@@ -24,6 +24,10 @@
         "colorSettings": {
             "displayName": "Colors",
             "properties": {
+                "darkMode": {
+                    "displayName": "Dark Mode",
+                    "type": { "bool": true }
+                },
                 "panelBackground": {
                     "displayName": "Panel background",
                     "type": { "fill": { "solid": { "color": true } } }

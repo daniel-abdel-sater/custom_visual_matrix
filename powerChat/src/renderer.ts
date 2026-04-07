@@ -109,12 +109,13 @@ export class Renderer {
         this.container.appendChild(this.root);
     }
 
-    public render(messages: Message[], colors: Colors, flowUrls: FlowUrls, scale: number = 1): void {
+    public render(messages: Message[], colors: Colors, flowUrls: FlowUrls, scale: number = 1, isDark: boolean = false): void {
         this.messages = messages;
         this.colors = colors;
         this.flowUrls = flowUrls;
         this.applyColors();
         this.root.style.setProperty("--s", String(scale));
+        this.root.classList.toggle("pc-dark", isDark);
         this.renderAll();
     }
 

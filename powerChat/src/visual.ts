@@ -43,7 +43,8 @@ export class Visual implements IVisual {
                     .populateFormattingSettingsModel(VisualFormattingSettingsModel, dv);
             }
 
-            const isDark = !!(this.host.colorPalette as any).isDark;
+            const darkToggle = this.formattingSettings.colorSettings.darkMode.value;
+            const isDark = darkToggle ?? !!(this.host.colorPalette as any).isDark;
             this.colors = this.extractColors(isDark);
             this.flowUrls = {
                 sendMessageUrl: this.formattingSettings.flowTriggers.sendMessageUrl.value ?? "",
@@ -55,7 +56,7 @@ export class Visual implements IVisual {
             }
 
             const scale = this.computeScale();
-            this.renderer.render(this.messages, this.colors, this.flowUrls, scale);
+            this.renderer.render(this.messages, this.colors, this.flowUrls, scale, isDark);
         } finally {
             this.host.eventService.renderingFinished(options);
         }

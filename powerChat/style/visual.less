@@ -407,3 +407,46 @@
 @keyframes pcSpin {
     to { transform: rotate(360deg); }
 }
+
+/* ── Dark Mode ───────────────────────────────── */
+.pc-root.pc-dark {
+    --pc-panel-bg: #1c1f27;
+    --pc-panel-border: #2a2d3a;
+    --pc-page-bg: #111318;
+    --pc-title-text: #f1f5f9;
+    --pc-body-text: #8b92a5;
+    --pc-muted-text: #4a5060;
+    --pc-icon-color: #8b92a5;
+    --pc-badge-bg: #3b82f6;
+    --pc-badge-text: #ffffff;
+    --pc-accent: #2563eb;
+    --pc-input-bg: #0f1117;
+    --pc-input-border: #343748;
+    --pc-input-text: #d1d5db;
+
+    background: #0f1117;
+
+    .pc-msg-item:hover {
+        background: rgba(26, 32, 44, 0.6);
+    }
+
+    .pc-icon-btn {
+        background: rgba(26, 32, 44, 0.6);
+        &:hover { background: rgba(45, 55, 72, 0.7); }
+        &.pc-active { background: rgba(45, 55, 72, 0.7); }
+    }
+
+    .pc-close-btn:hover,
+    .pc-back-btn:hover {
+        background: rgba(45, 55, 72, 0.7);
+    }
+
+    .pc-panel {
+        box-shadow: 0 calc(var(--s) * 8px) calc(var(--s) * 24px) rgba(0,0,0,0.4);
+    }
+
+    .pc-spinner {
+        border-color: #343748;
+        border-top-color: #3b82f6;
+    }
+}
