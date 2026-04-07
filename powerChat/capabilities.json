@@ -1,50 +1,36 @@
 {
     "dataRoles": [
-        {
-            "name": "messageSubject",
-            "kind": "GroupingOrMeasure",
-            "displayName": "Message Subject"
-        },
-        {
-            "name": "messageBody",
-            "kind": "GroupingOrMeasure",
-            "displayName": "Message"
-        },
-        {
-            "name": "senderName",
-            "kind": "GroupingOrMeasure",
-            "displayName": "Sender Name"
-        },
-        {
-            "name": "senderEmail",
-            "kind": "GroupingOrMeasure",
-            "displayName": "Sender Email"
-        },
-        {
-            "name": "createdAt",
-            "kind": "GroupingOrMeasure",
-            "displayName": "Date"
-        },
-        {
-            "name": "isRead",
-            "kind": "GroupingOrMeasure",
-            "displayName": "Is Read"
-        }
+        { "name": "messageId", "kind": "GroupingOrMeasure", "displayName": "Message ID", "description": "Unique identifier for each message. Used to track read status and threading." },
+        { "name": "messageSubject", "kind": "GroupingOrMeasure", "displayName": "Message Subject", "description": "Subject line displayed in the notification list and message detail view." },
+        { "name": "messageBody", "kind": "GroupingOrMeasure", "displayName": "Message", "description": "Full message body. A preview of the first 80 characters shows in the notification list." },
+        { "name": "senderName", "kind": "GroupingOrMeasure", "displayName": "Sender Name", "description": "Display name of the person who sent the message." },
+        { "name": "senderEmail", "kind": "GroupingOrMeasure", "displayName": "Sender Email", "description": "Email address of the sender. Shown in message detail." },
+        { "name": "recipientEmail", "kind": "GroupingOrMeasure", "displayName": "Recipient Email", "description": "Email of the recipient. One row per recipient per message. Used with RLS to filter messages per user." },
+        { "name": "createdAt", "kind": "GroupingOrMeasure", "displayName": "Date", "description": "Timestamp when the message was sent. Displayed as relative time in the list." },
+        { "name": "isRead", "kind": "GroupingOrMeasure", "displayName": "Is Read", "description": "Boolean flag (TRUE/FALSE). Controls the unread dot indicator and badge count." },
+        { "name": "personName", "kind": "GroupingOrMeasure", "displayName": "Person Name", "description": "Display name from the people directory. Powers autocomplete in the compose panel." },
+        { "name": "personEmail", "kind": "GroupingOrMeasure", "displayName": "Person Email", "description": "Email from the people directory. Used for recipient selection and autocomplete." },
+        { "name": "groupName", "kind": "GroupingOrMeasure", "displayName": "Group Name", "description": "Group the person belongs to. Enables sending messages to entire groups." }
     ],
     "dataViewMappings": [
         {
             "table": {
                 "rows": {
                     "select": [
+                        { "for": { "in": "messageId" } },
                         { "for": { "in": "messageSubject" } },
                         { "for": { "in": "messageBody" } },
                         { "for": { "in": "senderName" } },
                         { "for": { "in": "senderEmail" } },
+                        { "for": { "in": "recipientEmail" } },
                         { "for": { "in": "createdAt" } },
-                        { "for": { "in": "isRead" } }
+                        { "for": { "in": "isRead" } },
+                        { "for": { "in": "personName" } },
+                        { "for": { "in": "personEmail" } },
+                        { "for": { "in": "groupName" } }
                     ],
                     "dataReductionAlgorithm": {
-                        "top": { "count": 1000 }
+                        "top": { "count": 30000 }
                     }
                 }
             }

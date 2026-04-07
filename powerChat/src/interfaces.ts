@@ -1,13 +1,20 @@
 "use strict";
 
 export interface Message {
-    id: number;
+    id: string;
     subject: string;
     message: string;
     sender_name: string;
     sender_email: string;
+    recipient_email: string;
     is_read: boolean;
     created_at: Date;
+}
+
+export interface Person {
+    name: string;
+    email: string;
+    groups: string[];
 }
 
 export interface Colors {

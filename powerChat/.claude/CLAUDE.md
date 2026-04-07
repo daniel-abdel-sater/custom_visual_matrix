@@ -62,3 +62,10 @@ Table DataView mapping. One data role `messages` (GroupingOrMeasure). Columns lo
 **What finally worked**: `this.lastObjects = { ...(dv.metadata?.objects ?? {}) }` — full replacement of the entire cache on every update. No merge at any level.
 **Why the first attempts were wrong**: Assumed PBI might send partial metadata (only the changed group). In reality PBI always sends the full picture — absent groups mean fully-default.
 [retry-lesson] [date: 2026-04-07]
+
+### Context: Multiple dataViewMappings with table type causes rendering error
+**Problem**: Tried two `dataViewMappings` entries (both table type) to read Messages and People as separate DataViews. PBI threw "Something went wrong" rendering error.
+**Root cause**: PBI custom visuals do not support multiple `dataViewMappings` with table type. Only one table mapping is allowed.
+**Solution**: Single `dataViewMappings` with all roles. Use an unrelated table copy (Power Query Reference) for People so PBI cross-joins without filter leakage. Visual partitions rows by checking which columns have values (messageId → message, personEmail → person).
+**Impact**: Autocomplete gets all people, messages display correctly.
+[retry-lesson] [date: 2026-04-08]

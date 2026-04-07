@@ -11,7 +11,7 @@ import IVisualHost = powerbi.extensibility.visual.IVisualHost;
 import DataView = powerbi.DataView;
 
 import { VisualFormattingSettingsModel } from "./settings";
-import { Colors, Message, FlowUrls, IconLayout } from "./interfaces";
+import { Colors, Message, Person, FlowUrls, IconLayout } from "./interfaces";
 import { Renderer } from "./renderer";
 
 export class Visual implements IVisual {
@@ -21,6 +21,7 @@ export class Visual implements IVisual {
     private formattingSettingsService: FormattingSettingsService;
     private renderer: Renderer;
     private messages: Message[] = [];
+    private people: Person[] = [];
     private lastObjects: powerbi.DataViewObjects = {};
     private hasData: boolean = false;
 
@@ -36,23 +37,19 @@ export class Visual implements IVisual {
         this.host.eventService.renderingStarted(options);
         try {
             const dv = options.dataViews?.[0];
-            this.hasData = !!(dv?.table?.rows?.length);
+            this.hasData = !!(dv?.table?.columns?.length);
 
             if (dv) {
-                // PBI sends the complete set of all non-default groups on every
-                // update(). If a group is absent, everything in it is at default.
-                // Full replacement — no merge needed.
                 this.lastObjects = { ...(dv.metadata?.objects ?? {}) };
-
                 const mergedDv = {
                     ...dv,
                     metadata: { ...dv.metadata, objects: this.lastObjects },
                 } as DataView;
-
                 this.formattingSettings = this.formattingSettingsService
                     .populateFormattingSettingsModel(VisualFormattingSettingsModel, mergedDv);
 
                 this.messages = this.extractMessages(dv);
+                this.people = this.extractPeople(dv);
             }
 
             if (!this.hasData) {
@@ -69,51 +66,86 @@ export class Visual implements IVisual {
             const scale = this.computeScale();
             const iconLayout = this.extractIconLayout();
 
-            this.renderer.render(this.messages, colors, flowUrls, scale, isDark, iconLayout);
+            this.renderer.render(this.messages, this.people, colors, flowUrls, scale, isDark, iconLayout);
         } finally {
             this.host.eventService.renderingFinished(options);
         }
     }
 
-    // ── Data extraction (CLAUDE.md §2.1 colIdx pattern) ─────────────────
+    // ── Messages extraction (from dataViews[0]) ───────────────────────
     private extractMessages(dv: DataView): Message[] {
         if (!dv?.table?.rows) return [];
         const cols = dv.table.columns;
         const rows = dv.table.rows;
+        const colIdx = (role: string): number => cols.findIndex((c: any) => c.roles?.[role]);
 
-        const colIdx = (role: string): number =>
-            cols.findIndex((c: any) => c.roles?.[role]);
+        const iMsgId     = colIdx("messageId");
+        const iSubject   = colIdx("messageSubject");
+        const iBody      = colIdx("messageBody");
+        const iSender    = colIdx("senderName");
+        const iSenderEml = colIdx("senderEmail");
+        const iRecipient = colIdx("recipientEmail");
+        const iDate      = colIdx("createdAt");
+        const iRead      = colIdx("isRead");
 
-        const iSubject = colIdx("messageSubject");
-        const iBody    = colIdx("messageBody");
-        const iSender  = colIdx("senderName");
-        const iEmail   = colIdx("senderEmail");
-        const iDate    = colIdx("createdAt");
-        const iRead    = colIdx("isRead");
+        const messages: Message[] = [];
+        for (let i = 0; i < rows.length; i++) {
+            const row = rows[i] as any[];
+            // Skip rows without a messageId (person-only rows in cross-join)
+            const msgId = iMsgId >= 0 ? row[iMsgId] : null;
+            if (msgId == null || String(msgId).trim() === "") continue;
 
-        return rows.map((row: any[], rowIndex: number) => {
             const rawDate = iDate >= 0 ? row[iDate] : null;
-            return {
-                id: rowIndex,
-                subject:      iSubject >= 0 ? String(row[iSubject] ?? "") : "",
-                message:      iBody >= 0    ? String(row[iBody] ?? "")    : "",
-                sender_name:  iSender >= 0  ? String(row[iSender] ?? "")  : "",
-                sender_email: iEmail >= 0   ? String(row[iEmail] ?? "")   : "",
-                is_read:      iRead >= 0    ? Boolean(row[iRead])         : false,
-                created_at:   rawDate instanceof Date ? rawDate : new Date(String(rawDate ?? Date.now())),
-            };
-        });
+            messages.push({
+                id:              String(msgId),
+                subject:         iSubject >= 0   ? String(row[iSubject] ?? "")       : "",
+                message:         iBody >= 0      ? String(row[iBody] ?? "")          : "",
+                sender_name:     iSender >= 0    ? String(row[iSender] ?? "")        : "",
+                sender_email:    iSenderEml >= 0 ? String(row[iSenderEml] ?? "")     : "",
+                recipient_email: iRecipient >= 0 ? String(row[iRecipient] ?? "")     : "",
+                is_read:         iRead >= 0      ? Boolean(row[iRead])               : false,
+                created_at:      rawDate instanceof Date ? rawDate : new Date(String(rawDate ?? Date.now())),
+            });
+        }
+        return messages;
     }
 
-    // ── Scale factor (PBI-Scaling-Feature skill) ────────────────────────
+    // ── People extraction — reads personEmail/personName/groupName columns ──
+    private extractPeople(dv: DataView): Person[] {
+        if (!dv?.table?.rows) return [];
+        const cols = dv.table.columns;
+        const rows = dv.table.rows;
+        const colIdx = (role: string): number => cols.findIndex((c: any) => c.roles?.[role]);
+
+        const iPName  = colIdx("personName");
+        const iPEmail = colIdx("personEmail");
+        const iGroup  = colIdx("groupName");
+
+        const peopleMap = new Map<string, Person>();
+
+        for (let i = 0; i < rows.length; i++) {
+            const row = rows[i] as any[];
+            const email = iPEmail >= 0 ? String(row[iPEmail] ?? "").toLowerCase().trim() : "";
+            const name  = iPName >= 0  ? String(row[iPName] ?? "")  : "";
+            const group = iGroup >= 0  ? String(row[iGroup] ?? "").trim() : "";
+            if (!email) continue;
+
+            const existing = peopleMap.get(email);
+            if (existing) {
+                if (group && !existing.groups.includes(group)) existing.groups.push(group);
+            } else {
+                peopleMap.set(email, { name, email, groups: group ? [group] : [] });
+            }
+        }
+
+        return Array.from(peopleMap.values());
+    }
+
+    // ── Scale factor ────────────────────────────────────────────────────
     private computeScale(): number {
         const sc = this.formattingSettings.scaling;
         const mode = this.getScaleMode();
-
-        if (mode === "fixed") {
-            return Number(sc.fixedScale.value) || 1;
-        }
-
+        if (mode === "fixed") return Number(sc.fixedScale.value) || 1;
         const dim = Math.max(this.target.clientWidth, this.target.clientHeight);
         const ref = Math.max(1, Number(sc.referenceSize.value) || 1200);
         const minS = Number(sc.minScale.value) || 1;
@@ -150,7 +182,6 @@ export class Visual implements IVisual {
         const base = isDark ? this.getDefaultColors(true) : this.getDefaultColors(false);
         const clr = (picker: any, fallback: string): string =>
             (picker?.value as { value?: string })?.value || fallback;
-
         return {
             containerBg: clr(s.containerBackground, base.containerBg),
             panelBg:     clr(s.panelBackground, base.panelBg),
@@ -191,19 +222,16 @@ export class Visual implements IVisual {
     // ── Format pane ─────────────────────────────────────────────────────
     public getFormattingModel(): powerbi.visuals.FormattingModel {
         const s = this.formattingSettings;
-
         (s.colorSettings as any).visible = this.hasData;
         (s.flowTriggers as any).visible = this.hasData;
         (s.scaling as any).visible = this.hasData;
         (s.iconLayout as any).visible = this.hasData;
-
         if (this.hasData) {
             const isAuto = this.getScaleMode() === "auto";
             s.scaling.slices = isAuto
                 ? [s.scaling.scaleMode, s.scaling.referenceSize, s.scaling.minScale, s.scaling.maxScale]
                 : [s.scaling.scaleMode, s.scaling.fixedScale];
         }
-
         return this.formattingSettingsService.buildFormattingModel(this.formattingSettings);
     }
 
