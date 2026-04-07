@@ -10,77 +10,82 @@ export class ColorSettings extends formattingSettings.SimpleCard {
     darkMode = new formattingSettings.ToggleSwitch({
         name: "darkMode",
         displayName: "Dark Mode",
-        value: false,
+        value: true,
+    });
+    containerBackground = new formattingSettings.ColorPicker({
+        name: "containerBackground",
+        displayName: "Container background",
+        value: { value: "" },
     });
     panelBackground = new formattingSettings.ColorPicker({
         name: "panelBackground",
         displayName: "Panel background",
-        value: { value: "#ffffff" },
+        value: { value: "" },
     });
     panelBorder = new formattingSettings.ColorPicker({
         name: "panelBorder",
         displayName: "Panel border",
-        value: { value: "#e5e7eb" },
+        value: { value: "" },
     });
     pageBackground = new formattingSettings.ColorPicker({
         name: "pageBackground",
         displayName: "Page / widget background",
-        value: { value: "#f3f4f6" },
+        value: { value: "" },
     });
     titleText = new formattingSettings.ColorPicker({
         name: "titleText",
         displayName: "Title text",
-        value: { value: "#111827" },
+        value: { value: "" },
     });
     bodyText = new formattingSettings.ColorPicker({
         name: "bodyText",
         displayName: "Body text",
-        value: { value: "#6b7280" },
+        value: { value: "" },
     });
     mutedText = new formattingSettings.ColorPicker({
         name: "mutedText",
         displayName: "Muted / timestamp text",
-        value: { value: "#9ca3af" },
+        value: { value: "" },
     });
     iconColor = new formattingSettings.ColorPicker({
         name: "iconColor",
         displayName: "Icon color",
-        value: { value: "#4b5563" },
+        value: { value: "" },
     });
     badgeBackground = new formattingSettings.ColorPicker({
         name: "badgeBackground",
         displayName: "Badge background",
-        value: { value: "#3b82f6" },
+        value: { value: "" },
     });
     badgeText = new formattingSettings.ColorPicker({
         name: "badgeText",
         displayName: "Badge text",
-        value: { value: "#ffffff" },
+        value: { value: "" },
     });
     accentColor = new formattingSettings.ColorPicker({
         name: "accentColor",
         displayName: "Accent (active icon, Send button)",
-        value: { value: "#2563eb" },
+        value: { value: "" },
     });
     inputBackground = new formattingSettings.ColorPicker({
         name: "inputBackground",
         displayName: "Input background",
-        value: { value: "#ffffff" },
+        value: { value: "" },
     });
     inputBorder = new formattingSettings.ColorPicker({
         name: "inputBorder",
         displayName: "Input border",
-        value: { value: "#e5e7eb" },
+        value: { value: "" },
     });
     inputText = new formattingSettings.ColorPicker({
         name: "inputText",
         displayName: "Input text",
-        value: { value: "#374151" },
+        value: { value: "" },
     });
 
     slices = [
         this.darkMode,
-        this.panelBackground, this.panelBorder, this.pageBackground,
+        this.containerBackground, this.panelBackground, this.panelBorder, this.pageBackground,
         this.titleText, this.bodyText, this.mutedText,
         this.iconColor, this.badgeBackground, this.badgeText,
         this.accentColor, this.inputBackground, this.inputBorder, this.inputText,
@@ -123,19 +128,17 @@ export class ScalingCard extends formattingSettings.SimpleCard {
     referenceSize = new formattingSettings.NumUpDown({
         name: "referenceSize",
         displayName: "Reference Size (px)",
-        description: "Container size (px) where scale = 1.0. Lower = scales up sooner.",
+        description: "Container dimension (px) where scale = 1.0.",
         value: 1200,
     });
     minScale = new formattingSettings.NumUpDown({
         name: "minScale",
         displayName: "Min Scale",
-        description: "Minimum scale factor (floor).",
         value: 1,
     });
     maxScale = new formattingSettings.NumUpDown({
         name: "maxScale",
         displayName: "Max Scale",
-        description: "Maximum scale factor (ceiling).",
         value: 2.5,
     });
     fixedScale = new formattingSettings.NumUpDown({
@@ -147,9 +150,67 @@ export class ScalingCard extends formattingSettings.SimpleCard {
     slices = [this.scaleMode, this.referenceSize, this.minScale, this.maxScale, this.fixedScale];
 }
 
+export class IconLayoutCard extends formattingSettings.SimpleCard {
+    name = "iconLayout";
+    displayName = "Icon Layout";
+
+    iconDirection = new formattingSettings.ItemDropdown({
+        name: "iconDirection",
+        displayName: "Icon Direction",
+        value: { value: "horizontal", displayName: "Horizontal" },
+        items: [
+            { value: "horizontal", displayName: "Horizontal" },
+            { value: "vertical", displayName: "Vertical" },
+        ],
+    });
+    iconPosition = new formattingSettings.ItemDropdown({
+        name: "iconPosition",
+        displayName: "Icon Position",
+        value: { value: "top-left", displayName: "Top Left" },
+        items: [
+            { value: "top-left", displayName: "Top Left" },
+            { value: "top-center", displayName: "Top Center" },
+            { value: "top-right", displayName: "Top Right" },
+            { value: "bottom-left", displayName: "Bottom Left" },
+            { value: "bottom-center", displayName: "Bottom Center" },
+            { value: "bottom-right", displayName: "Bottom Right" },
+        ],
+    });
+    iconGap = new formattingSettings.NumUpDown({
+        name: "iconGap",
+        displayName: "Gap Between Icons (px)",
+        value: 6,
+    });
+
+    iconPadTop = new formattingSettings.NumUpDown({
+        name: "iconPadTop",
+        displayName: "Space Top (px)",
+        value: 6,
+    });
+    iconPadBottom = new formattingSettings.NumUpDown({
+        name: "iconPadBottom",
+        displayName: "Space Bottom (px)",
+        value: 6,
+    });
+    iconPadLeft = new formattingSettings.NumUpDown({
+        name: "iconPadLeft",
+        displayName: "Space Left (px)",
+        value: 6,
+    });
+    iconPadRight = new formattingSettings.NumUpDown({
+        name: "iconPadRight",
+        displayName: "Space Right (px)",
+        value: 6,
+    });
+
+    slices = [this.iconDirection, this.iconPosition, this.iconGap,
+        this.iconPadTop, this.iconPadBottom, this.iconPadLeft, this.iconPadRight];
+}
+
 export class VisualFormattingSettingsModel extends formattingSettings.Model {
     colorSettings = new ColorSettings();
     flowTriggers = new FlowTriggerSettings();
     scaling = new ScalingCard();
-    cards = [this.colorSettings, this.flowTriggers, this.scaling];
+    iconLayout = new IconLayoutCard();
+    cards = [this.colorSettings, this.flowTriggers, this.scaling, this.iconLayout];
 }

@@ -1,9 +1,34 @@
 {
     "dataRoles": [
         {
-            "name": "messages",
+            "name": "messageSubject",
             "kind": "GroupingOrMeasure",
-            "displayName": "Messages"
+            "displayName": "Message Subject"
+        },
+        {
+            "name": "messageBody",
+            "kind": "GroupingOrMeasure",
+            "displayName": "Message"
+        },
+        {
+            "name": "senderName",
+            "kind": "GroupingOrMeasure",
+            "displayName": "Sender Name"
+        },
+        {
+            "name": "senderEmail",
+            "kind": "GroupingOrMeasure",
+            "displayName": "Sender Email"
+        },
+        {
+            "name": "createdAt",
+            "kind": "GroupingOrMeasure",
+            "displayName": "Date"
+        },
+        {
+            "name": "isRead",
+            "kind": "GroupingOrMeasure",
+            "displayName": "Is Read"
         }
     ],
     "dataViewMappings": [
@@ -11,7 +36,12 @@
             "table": {
                 "rows": {
                     "select": [
-                        { "for": { "in": "messages" } }
+                        { "for": { "in": "messageSubject" } },
+                        { "for": { "in": "messageBody" } },
+                        { "for": { "in": "senderName" } },
+                        { "for": { "in": "senderEmail" } },
+                        { "for": { "in": "createdAt" } },
+                        { "for": { "in": "isRead" } }
                     ],
                     "dataReductionAlgorithm": {
                         "top": { "count": 1000 }
@@ -27,6 +57,10 @@
                 "darkMode": {
                     "displayName": "Dark Mode",
                     "type": { "bool": true }
+                },
+                "containerBackground": {
+                    "displayName": "Container background",
+                    "type": { "fill": { "solid": { "color": true } } }
                 },
                 "panelBackground": {
                     "displayName": "Panel background",
@@ -118,6 +152,39 @@
                 },
                 "fixedScale": {
                     "displayName": "Fixed Scale Value",
+                    "type": { "numeric": true }
+                }
+            }
+        },
+        "iconLayout": {
+            "displayName": "Icon Layout",
+            "properties": {
+                "iconDirection": {
+                    "displayName": "Icon Direction",
+                    "type": { "text": true }
+                },
+                "iconPosition": {
+                    "displayName": "Icon Position",
+                    "type": { "text": true }
+                },
+                "iconGap": {
+                    "displayName": "Gap Between Icons (px)",
+                    "type": { "numeric": true }
+                },
+                "iconPadTop": {
+                    "displayName": "Space Top (px)",
+                    "type": { "numeric": true }
+                },
+                "iconPadBottom": {
+                    "displayName": "Space Bottom (px)",
+                    "type": { "numeric": true }
+                },
+                "iconPadLeft": {
+                    "displayName": "Space Left (px)",
+                    "type": { "numeric": true }
+                },
+                "iconPadRight": {
+                    "displayName": "Space Right (px)",
                     "type": { "numeric": true }
                 }
             }

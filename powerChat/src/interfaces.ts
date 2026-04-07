@@ -11,6 +11,7 @@ export interface Message {
 }
 
 export interface Colors {
+    containerBg: string;
     panelBg: string;
     panelBorder: string;
     pageBg: string;
@@ -29,4 +30,16 @@ export interface Colors {
 export interface FlowUrls {
     sendMessageUrl: string;
     markReadUrl: string;
+}
+
+export type IconPosition = "top-left" | "top-right" | "top-center" | "bottom-left" | "bottom-right" | "bottom-center";
+
+export interface IconLayout {
+    direction: "horizontal" | "vertical";
+    position: IconPosition;
+    gap: number;
+    padTop: number;
+    padBottom: number;
+    padLeft: number;
+    padRight: number;
 }

@@ -1,6 +1,6 @@
 "use strict";
 
-import { Colors, Message, FlowUrls } from "./interfaces";
+import { Colors, Message, FlowUrls, IconLayout } from "./interfaces";
 
 const NS = "http://www.w3.org/2000/svg";
 
@@ -19,6 +19,8 @@ function relativeTime(date: Date): string {
 
 function svg(children: (parent: SVGElement) => void): SVGElement {
     const el = document.createElementNS(NS, "svg");
+    el.setAttribute("width", "100%");
+    el.setAttribute("height", "100%");
     el.setAttribute("viewBox", "0 0 24 24");
     el.setAttribute("fill", "none");
     el.setAttribute("stroke", "currentColor");
@@ -94,34 +96,134 @@ export class Renderer {
     private localReadIds: Set<number> = new Set();
     private callingFlowId: number | null = null;
     private messages: Message[] = [];
+    private lastDataHash: string = "";
     private colors: Colors;
     private flowUrls: FlowUrls = { sendMessageUrl: "", markReadUrl: "" };
     private selectedMessage: Message | null = null;
     private composeSuccess: boolean = false;
     private composeSending: boolean = false;
+    private iconLayout: IconLayout = { direction: "horizontal", position: "top-left", gap: 6, padTop: 6, padBottom: 6, padLeft: 6, padRight: 6 };
     private bellBtn: HTMLElement | null = null;
     private envelopeBtn: HTMLElement | null = null;
+    private blurHandler: () => void;
 
     constructor(container: HTMLElement) {
         this.container = container;
         this.root = document.createElement("div");
         this.root.className = "pc-root";
         this.container.appendChild(this.root);
+
+        this.blurHandler = () => {
+            if (this.panelState !== "closed") {
+                this.panelState = "closed";
+                this.selectedMessage = null;
+                this.renderAll();
+            }
+        };
+        window.addEventListener("blur", this.blurHandler);
     }
 
-    public render(messages: Message[], colors: Colors, flowUrls: FlowUrls, scale: number = 1, isDark: boolean = false): void {
-        this.messages = messages;
+    public destroy(): void {
+        window.removeEventListener("blur", this.blurHandler);
+    }
+
+    public renderLandingPage(): void {
+        this.root.textContent = "";
+        this.root.classList.remove("pc-dark");
+        for (const v of this.colorVars) this.root.style.removeProperty(v);
+
+        const landing = document.createElement("div");
+        landing.className = "pc-landing";
+
+        const icon = document.createElement("div");
+        icon.className = "pc-landing-icon";
+        icon.appendChild(bellIcon());
+        landing.appendChild(icon);
+
+        const title = document.createElement("div");
+        title.className = "pc-landing-title";
+        title.textContent = "PowerChat";
+        landing.appendChild(title);
+
+        const hint = document.createElement("div");
+        hint.className = "pc-landing-hint";
+        hint.textContent = "Add message fields to the data well to get started";
+        landing.appendChild(hint);
+
+        this.root.appendChild(landing);
+    }
+
+    public render(messages: Message[], colors: Colors, flowUrls: FlowUrls, scale: number = 1, isDark: boolean = false, iconLayout?: IconLayout): void {
         this.colors = colors;
         this.flowUrls = flowUrls;
-        this.applyColors();
+        if (iconLayout) this.iconLayout = iconLayout;
+
+        // Settings path — always apply CSS vars (zero DOM work)
         this.root.style.setProperty("--s", String(scale));
         this.root.classList.toggle("pc-dark", isDark);
-        this.renderAll();
+        this.applyColors();
+        this.applyIconLayout();
+
+        // Data path — only rebuild DOM when messages actually changed
+        const dataHash = this.computeDataHash(messages);
+        if (dataHash !== this.lastDataHash) {
+            this.lastDataHash = dataHash;
+            this.messages = messages;
+            this.renderAll();
+        }
     }
 
-    private applyColors(): void {
-        const c = this.colors;
+    private computeDataHash(messages: Message[]): string {
+        if (messages.length === 0) return "empty";
+        return messages.map(m =>
+            `${m.id}|${m.subject}|${m.is_read}|${m.sender_name}`
+        ).join("~");
+    }
+
+    private static readonly LAYOUT_CLASSES = ["pc-h", "pc-v", "pc-top", "pc-bottom", "pc-left", "pc-right", "pc-center"];
+
+    private applyIconLayout(): void {
+        const il = this.iconLayout;
+
+        // Remove old layout classes
+        for (const cls of Renderer.LAYOUT_CLASSES) this.root.classList.remove(cls);
+
+        // Direction class
+        this.root.classList.add(il.direction === "vertical" ? "pc-v" : "pc-h");
+
+        // Position classes (e.g. "top-left" → "pc-top" + "pc-left")
+        const pos = il.position;
+        if (pos.startsWith("top")) this.root.classList.add("pc-top");
+        else this.root.classList.add("pc-bottom");
+
+        if (pos.endsWith("left")) this.root.classList.add("pc-left");
+        else if (pos.endsWith("right")) this.root.classList.add("pc-right");
+        else this.root.classList.add("pc-center");
+
+        // Gap and padding via CSS vars (scaled by --s in LESS)
         const s = this.root.style;
+        s.setProperty("--pc-icon-gap", String(il.gap));
+        s.setProperty("--pc-icon-pad-top", String(il.padTop));
+        s.setProperty("--pc-icon-pad-bottom", String(il.padBottom));
+        s.setProperty("--pc-icon-pad-left", String(il.padLeft));
+        s.setProperty("--pc-icon-pad-right", String(il.padRight));
+    }
+
+    private readonly colorVars = [
+        "--pc-container-bg", "--pc-panel-bg", "--pc-panel-border", "--pc-page-bg",
+        "--pc-title-text", "--pc-body-text", "--pc-muted-text",
+        "--pc-icon-color", "--pc-badge-bg", "--pc-badge-text",
+        "--pc-accent", "--pc-input-bg", "--pc-input-border", "--pc-input-text",
+    ];
+
+    private applyColors(): void {
+        // Always set inline CSS vars — colors object already contains the correct
+        // values (dark defaults when dark, light when light, user overrides when customized).
+        // Inline style vars override .pc-dark class vars, which is correct behavior
+        // when the user customizes a color in dark mode.
+        const s = this.root.style;
+        const c = this.colors;
+        s.setProperty("--pc-container-bg", c.containerBg);
         s.setProperty("--pc-panel-bg", c.panelBg);
         s.setProperty("--pc-panel-border", c.panelBorder);
         s.setProperty("--pc-page-bg", c.pageBg);
@@ -207,11 +309,6 @@ export class Renderer {
 
     private renderPanel(): void {
         if (this.panelState === "closed") return;
-
-        const overlay = document.createElement("div");
-        overlay.className = "pc-overlay";
-        overlay.addEventListener("click", () => this.togglePanel("closed"));
-        this.root.appendChild(overlay);
 
         const panel = document.createElement("div");
         panel.className = "pc-panel pc-slide-in";

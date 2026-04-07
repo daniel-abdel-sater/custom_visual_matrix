@@ -7,7 +7,64 @@
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
+    background: var(--pc-container-bg, #f3f4f6);
     * { box-sizing: border-box; }
+}
+
+/* ── Icon Position Layout ────────────────────── */
+
+// Horizontal mode — icons and panel stack vertically
+.pc-root.pc-h            { flex-direction: column; }
+.pc-root.pc-h.pc-bottom  { flex-direction: column-reverse; }
+.pc-root.pc-h .pc-toolbar            { justify-content: flex-start; }
+.pc-root.pc-h.pc-right .pc-toolbar   { justify-content: flex-end; }
+.pc-root.pc-h.pc-center .pc-toolbar  { justify-content: center; }
+
+// Horizontal panel borders
+.pc-root.pc-h .pc-panel          { border-top: 1px solid var(--pc-panel-border); border-left: none; border-right: none; border-bottom: none; }
+.pc-root.pc-h.pc-bottom .pc-panel { border-top: none; border-bottom: 1px solid var(--pc-panel-border); }
+
+// Vertical mode — icons and panel stack horizontally
+.pc-root.pc-v            { flex-direction: row; }
+.pc-root.pc-v.pc-right   { flex-direction: row-reverse; }
+.pc-root.pc-v .pc-toolbar            { flex-direction: column; justify-content: flex-start; align-items: center; }
+.pc-root.pc-v.pc-bottom .pc-toolbar  { justify-content: flex-end; }
+.pc-root.pc-v.pc-center .pc-toolbar  { justify-content: center; }
+
+// Vertical panel borders
+.pc-root.pc-v .pc-panel          { border-left: 1px solid var(--pc-panel-border); border-top: none; border-right: none; border-bottom: none; }
+.pc-root.pc-v.pc-right .pc-panel { border-left: none; border-right: 1px solid var(--pc-panel-border); }
+
+/* ── Landing page ────────────────────────────── */
+.pc-landing {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: #9ca3af;
+}
+
+.pc-landing-icon {
+    width: 48px;
+    height: 48px;
+    opacity: 0.3;
+    svg { width: 48px; height: 48px; }
+}
+
+.pc-landing-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #6b7280;
+}
+
+.pc-landing-hint {
+    font-size: 12px;
+    color: #9ca3af;
+    text-align: center;
+    max-width: 200px;
+    line-height: 1.4;
 }
 
 /* ── Toolbar ─────────────────────────────────── */
@@ -16,8 +73,11 @@
     z-index: 95;
     flex-shrink: 0;
     display: flex;
-    gap: calc(var(--s) * 6px);
-    padding: calc(var(--s) * 6px);
+    gap: calc(var(--s) * calc(var(--pc-icon-gap, 6) * 1px));
+    padding-top: calc(var(--s) * calc(var(--pc-icon-pad-top, 6) * 1px));
+    padding-bottom: calc(var(--s) * calc(var(--pc-icon-pad-bottom, 6) * 1px));
+    padding-left: calc(var(--s) * calc(var(--pc-icon-pad-left, 6) * 1px));
+    padding-right: calc(var(--s) * calc(var(--pc-icon-pad-right, 6) * 1px));
     align-items: center;
 }
 
@@ -68,18 +128,12 @@
     pointer-events: none;
 }
 
-/* ── Overlay ─────────────────────────────────── */
-.pc-overlay {
-    display: none;
-}
-
 /* ── Panel ───────────────────────────────────── */
 .pc-panel {
     flex: 1 1 0;
     min-height: 0;
-    width: 100%;
+    min-width: 0;
     background: var(--pc-panel-bg);
-    border-top: 1px solid var(--pc-panel-border);
     z-index: 100;
     display: flex;
     flex-direction: column;
@@ -408,24 +462,8 @@
     to { transform: rotate(360deg); }
 }
 
-/* ── Dark Mode ───────────────────────────────── */
+/* ── Dark Mode (hover/shadow overrides — colors driven by inline CSS vars) ── */
 .pc-root.pc-dark {
-    --pc-panel-bg: #1c1f27;
-    --pc-panel-border: #2a2d3a;
-    --pc-page-bg: #111318;
-    --pc-title-text: #f1f5f9;
-    --pc-body-text: #8b92a5;
-    --pc-muted-text: #4a5060;
-    --pc-icon-color: #8b92a5;
-    --pc-badge-bg: #3b82f6;
-    --pc-badge-text: #ffffff;
-    --pc-accent: #2563eb;
-    --pc-input-bg: #0f1117;
-    --pc-input-border: #343748;
-    --pc-input-text: #d1d5db;
-
-    background: #0f1117;
-
     .pc-msg-item:hover {
         background: rgba(26, 32, 44, 0.6);
     }
@@ -443,10 +481,5 @@
 
     .pc-panel {
         box-shadow: 0 calc(var(--s) * 8px) calc(var(--s) * 24px) rgba(0,0,0,0.4);
-    }
-
-    .pc-spinner {
-        border-color: #343748;
-        border-top-color: #3b82f6;
     }
 }

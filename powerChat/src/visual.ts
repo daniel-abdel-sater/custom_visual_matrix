@@ -11,7 +11,7 @@ import IVisualHost = powerbi.extensibility.visual.IVisualHost;
 import DataView = powerbi.DataView;
 
 import { VisualFormattingSettingsModel } from "./settings";
-import { Colors, Message, FlowUrls } from "./interfaces";
+import { Colors, Message, FlowUrls, IconLayout } from "./interfaces";
 import { Renderer } from "./renderer";
 
 export class Visual implements IVisual {
@@ -21,15 +21,14 @@ export class Visual implements IVisual {
     private formattingSettingsService: FormattingSettingsService;
     private renderer: Renderer;
     private messages: Message[] = [];
-    private colors: Colors;
-    private flowUrls: FlowUrls = { sendMessageUrl: "", markReadUrl: "" };
+    private lastObjects: powerbi.DataViewObjects = {};
+    private hasData: boolean = false;
 
     constructor(options: VisualConstructorOptions) {
         this.target = options.element;
         this.host = options.host;
         this.formattingSettingsService = new FormattingSettingsService();
         this.formattingSettings = new VisualFormattingSettingsModel();
-        this.colors = this.getDefaultColors(false);
         this.renderer = new Renderer(this.target);
     }
 
@@ -37,59 +36,113 @@ export class Visual implements IVisual {
         this.host.eventService.renderingStarted(options);
         try {
             const dv = options.dataViews?.[0];
+            this.hasData = !!(dv?.table?.rows?.length);
 
             if (dv) {
+                // PBI sends the complete set of all non-default groups on every
+                // update(). If a group is absent, everything in it is at default.
+                // Full replacement — no merge needed.
+                this.lastObjects = { ...(dv.metadata?.objects ?? {}) };
+
+                const mergedDv = {
+                    ...dv,
+                    metadata: { ...dv.metadata, objects: this.lastObjects },
+                } as DataView;
+
                 this.formattingSettings = this.formattingSettingsService
-                    .populateFormattingSettingsModel(VisualFormattingSettingsModel, dv);
-            }
+                    .populateFormattingSettingsModel(VisualFormattingSettingsModel, mergedDv);
 
-            const darkToggle = this.formattingSettings.colorSettings.darkMode.value;
-            const isDark = darkToggle ?? !!(this.host.colorPalette as any).isDark;
-            this.colors = this.extractColors(isDark);
-            this.flowUrls = {
-                sendMessageUrl: this.formattingSettings.flowTriggers.sendMessageUrl.value ?? "",
-                markReadUrl: this.formattingSettings.flowTriggers.markReadUrl.value ?? "",
-            };
-
-            if (dv) {
                 this.messages = this.extractMessages(dv);
             }
 
+            if (!this.hasData) {
+                this.renderer.renderLandingPage();
+                return;
+            }
+
+            const isDark = this.formattingSettings.colorSettings.darkMode.value === true;
+            const colors = this.extractColors(isDark);
+            const flowUrls: FlowUrls = {
+                sendMessageUrl: this.formattingSettings.flowTriggers.sendMessageUrl.value ?? "",
+                markReadUrl: this.formattingSettings.flowTriggers.markReadUrl.value ?? "",
+            };
             const scale = this.computeScale();
-            this.renderer.render(this.messages, this.colors, this.flowUrls, scale, isDark);
+            const iconLayout = this.extractIconLayout();
+
+            this.renderer.render(this.messages, colors, flowUrls, scale, isDark, iconLayout);
         } finally {
             this.host.eventService.renderingFinished(options);
         }
     }
 
+    // ── Data extraction (CLAUDE.md §2.1 colIdx pattern) ─────────────────
     private extractMessages(dv: DataView): Message[] {
         if (!dv?.table?.rows) return [];
+        const cols = dv.table.columns;
+        const rows = dv.table.rows;
 
-        const table = dv.table;
-        const columns = table.columns;
-        const rows = table.rows;
+        const colIdx = (role: string): number =>
+            cols.findIndex((c: any) => c.roles?.[role]);
 
-        const colIndex: Record<string, number> = {};
-        columns.forEach((col, i) => {
-            const shortName = col.queryName?.split(".").pop()?.toLowerCase() ?? "";
-            colIndex[shortName] = i;
-        });
+        const iSubject = colIdx("messageSubject");
+        const iBody    = colIdx("messageBody");
+        const iSender  = colIdx("senderName");
+        const iEmail   = colIdx("senderEmail");
+        const iDate    = colIdx("createdAt");
+        const iRead    = colIdx("isRead");
 
-        const get = (row: any[], name: string) =>
-            colIndex[name] !== undefined ? row[colIndex[name]] : null;
-
-        return rows.map((row: any[]) => {
-            const rawDate = get(row, "created_at");
+        return rows.map((row: any[], rowIndex: number) => {
+            const rawDate = iDate >= 0 ? row[iDate] : null;
             return {
-                id: Number(get(row, "id") ?? 0),
-                subject: String(get(row, "subject") ?? ""),
-                message: String(get(row, "message") ?? ""),
-                sender_name: String(get(row, "sender_name") ?? ""),
-                sender_email: String(get(row, "sender_email") ?? ""),
-                is_read: Boolean(get(row, "is_read")),
-                created_at: rawDate instanceof Date ? rawDate : new Date(String(rawDate ?? Date.now())),
+                id: rowIndex,
+                subject:      iSubject >= 0 ? String(row[iSubject] ?? "") : "",
+                message:      iBody >= 0    ? String(row[iBody] ?? "")    : "",
+                sender_name:  iSender >= 0  ? String(row[iSender] ?? "")  : "",
+                sender_email: iEmail >= 0   ? String(row[iEmail] ?? "")   : "",
+                is_read:      iRead >= 0    ? Boolean(row[iRead])         : false,
+                created_at:   rawDate instanceof Date ? rawDate : new Date(String(rawDate ?? Date.now())),
             };
         });
+    }
+
+    // ── Scale factor (PBI-Scaling-Feature skill) ────────────────────────
+    private computeScale(): number {
+        const sc = this.formattingSettings.scaling;
+        const mode = this.getScaleMode();
+
+        if (mode === "fixed") {
+            return Number(sc.fixedScale.value) || 1;
+        }
+
+        const dim = Math.max(this.target.clientWidth, this.target.clientHeight);
+        const ref = Math.max(1, Number(sc.referenceSize.value) || 1200);
+        const minS = Number(sc.minScale.value) || 1;
+        const maxS = Number(sc.maxScale.value) || 2.5;
+        return Math.max(minS, Math.min(maxS, dim / ref));
+    }
+
+    private getScaleMode(): string {
+        const v = this.formattingSettings.scaling.scaleMode.value;
+        if (typeof v === "string") return v;
+        return (v as any)?.value ?? "auto";
+    }
+
+    private extractIconLayout(): IconLayout {
+        const il = this.formattingSettings.iconLayout;
+        const readDropdown = (v: any, fallback: string): string =>
+            (typeof v === "string" ? v : (v as any)?.value) ?? fallback;
+        const dir = readDropdown(il.iconDirection.value, "horizontal");
+        const pos = readDropdown(il.iconPosition.value, "top-left");
+        const validPositions = ["top-left", "top-right", "top-center", "bottom-left", "bottom-right", "bottom-center"];
+        return {
+            direction: dir === "vertical" ? "vertical" : "horizontal",
+            position: (validPositions.includes(pos) ? pos : "top-left") as any,
+            gap: Number(il.iconGap.value) || 6,
+            padTop: Number(il.iconPadTop.value) ?? 6,
+            padBottom: Number(il.iconPadBottom.value) ?? 6,
+            padLeft: Number(il.iconPadLeft.value) ?? 6,
+            padRight: Number(il.iconPadRight.value) ?? 6,
+        };
     }
 
     private extractColors(isDark: boolean): Colors {
@@ -99,25 +152,27 @@ export class Visual implements IVisual {
             (picker?.value as { value?: string })?.value || fallback;
 
         return {
-            panelBg: clr(s.panelBackground, base.panelBg),
+            containerBg: clr(s.containerBackground, base.containerBg),
+            panelBg:     clr(s.panelBackground, base.panelBg),
             panelBorder: clr(s.panelBorder, base.panelBorder),
-            pageBg: clr(s.pageBackground, base.pageBg),
-            titleText: clr(s.titleText, base.titleText),
-            bodyText: clr(s.bodyText, base.bodyText),
-            mutedText: clr(s.mutedText, base.mutedText),
-            iconColor: clr(s.iconColor, base.iconColor),
-            badgeBg: clr(s.badgeBackground, base.badgeBg),
-            badgeText: clr(s.badgeText, base.badgeText),
-            accent: clr(s.accentColor, base.accent),
-            inputBg: clr(s.inputBackground, base.inputBg),
+            pageBg:      clr(s.pageBackground, base.pageBg),
+            titleText:   clr(s.titleText, base.titleText),
+            bodyText:    clr(s.bodyText, base.bodyText),
+            mutedText:   clr(s.mutedText, base.mutedText),
+            iconColor:   clr(s.iconColor, base.iconColor),
+            badgeBg:     clr(s.badgeBackground, base.badgeBg),
+            badgeText:   clr(s.badgeText, base.badgeText),
+            accent:      clr(s.accentColor, base.accent),
+            inputBg:     clr(s.inputBackground, base.inputBg),
             inputBorder: clr(s.inputBorder, base.inputBorder),
-            inputText: clr(s.inputText, base.inputText),
+            inputText:   clr(s.inputText, base.inputText),
         };
     }
 
     private getDefaultColors(isDark: boolean): Colors {
         if (isDark) {
             return {
+                containerBg: "#0f1117",
                 panelBg: "#1c1f27", panelBorder: "#2a2d3a", pageBg: "#111318",
                 titleText: "#f1f5f9", bodyText: "#8b92a5", mutedText: "#4a5060",
                 iconColor: "#8b92a5", badgeBg: "#3b82f6", badgeText: "#ffffff",
@@ -125,6 +180,7 @@ export class Visual implements IVisual {
             };
         }
         return {
+            containerBg: "#f3f4f6",
             panelBg: "#ffffff", panelBorder: "#e5e7eb", pageBg: "#f3f4f6",
             titleText: "#111827", bodyText: "#6b7280", mutedText: "#9ca3af",
             iconColor: "#4b5563", badgeBg: "#3b82f6", badgeText: "#ffffff",
@@ -132,36 +188,26 @@ export class Visual implements IVisual {
         };
     }
 
-    private computeScale(): number {
-        const sc = this.formattingSettings.scaling;
-        const mode = this.getScaleMode();
-
-        if (mode === "fixed") {
-            return Number(sc.fixedScale?.value) || 1;
-        }
-
-        const dim = Math.max(this.target.clientWidth, this.target.clientHeight);
-        const ref = Number(sc.referenceSize?.value) || 1200;
-        const minS = Number(sc.minScale?.value) || 1;
-        const maxS = Number(sc.maxScale?.value) || 2.5;
-        const raw = ref > 0 ? dim / ref : 1;
-        return Math.max(minS, Math.min(maxS, raw));
-    }
-
-    private getScaleMode(): string {
-        const v = this.formattingSettings.scaling.scaleMode.value;
-        if (typeof v === "string") return v;
-        return (v as any)?.value ?? "auto";
-    }
-
+    // ── Format pane ─────────────────────────────────────────────────────
     public getFormattingModel(): powerbi.visuals.FormattingModel {
         const s = this.formattingSettings;
-        if (s) {
+
+        (s.colorSettings as any).visible = this.hasData;
+        (s.flowTriggers as any).visible = this.hasData;
+        (s.scaling as any).visible = this.hasData;
+        (s.iconLayout as any).visible = this.hasData;
+
+        if (this.hasData) {
             const isAuto = this.getScaleMode() === "auto";
             s.scaling.slices = isAuto
                 ? [s.scaling.scaleMode, s.scaling.referenceSize, s.scaling.minScale, s.scaling.maxScale]
                 : [s.scaling.scaleMode, s.scaling.fixedScale];
         }
+
         return this.formattingSettingsService.buildFormattingModel(this.formattingSettings);
+    }
+
+    public destroy(): void {
+        this.renderer.destroy();
     }
 }

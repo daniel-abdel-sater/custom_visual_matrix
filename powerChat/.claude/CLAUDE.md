@@ -47,3 +47,18 @@ Table DataView mapping. One data role `messages` (GroupingOrMeasure). Columns lo
 **Solution**: CSS variable `--s` set on root from computed scale factor. All px values in LESS use `calc(var(--s) * Npx)`. Dual mode: Auto (dim/ref clamped) and Fixed (user value). ScalingCard in format pane with conditional slice visibility (auto shows ref/min/max, fixed shows fixedScale only).
 **Impact**: Visual scales smoothly from 400px to 3000px containers
 [date: 2026-04-07]
+
+### Context: Format pane settings reset when no data columns are mapped
+**Problem**: All format pane settings reset to defaults when no columns are dragged into the visual's data wells. `options.dataViews[0]` is undefined → `populateFormattingSettingsModel` never runs → formattingSettings stays at constructor defaults → `getFormattingModel()` reports defaults → PBI overwrites persisted values.
+**Root cause**: PBI does not provide a DataView when no data roles are filled. The visual must handle this gracefully.
+**Solution**: (1) Show a landing page when no data is bound. (2) Hide ALL format pane cards via `(card as any).visible = hasData` in `getFormattingModel()`. (3) Cache metadata.objects with merge pattern so settings survive partial updates. This eliminates the no-data persistence problem entirely — settings only exist when data is bound.
+**Impact**: No confusing format pane when visual has no data. Settings persist correctly once columns are mapped.
+[retry-lesson] [date: 2026-04-07]
+
+### Context: metadata.objects caching — full replacement, not merge
+**Problem**: "Reset to default" in the format pane was not reflecting live. Stale cached values persisted.
+**What was tried first**: Shallow merge per group `{...oldGroup, ...newGroup}`. This preserved stale keys when individual properties were reset (key removed from group). Then tried full group replacement `lastObjects[key] = incoming[key]`. This fixed single-property resets but not full-group resets — when ALL properties in a group are default, PBI removes the entire group key from `metadata.objects`.
+**Root cause**: PBI sends the complete set of all non-default groups on every `update()`. There is no partial-group scenario at the group level. If a group is absent, everything in it is at default.
+**What finally worked**: `this.lastObjects = { ...(dv.metadata?.objects ?? {}) }` — full replacement of the entire cache on every update. No merge at any level.
+**Why the first attempts were wrong**: Assumed PBI might send partial metadata (only the changed group). In reality PBI always sends the full picture — absent groups mean fully-default.
+[retry-lesson] [date: 2026-04-07]
