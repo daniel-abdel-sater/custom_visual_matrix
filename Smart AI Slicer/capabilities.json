@@ -1,0 +1,106 @@
+{
+    "dataRoles": [
+        {
+            "displayName": "Search Fields",
+            "name": "searchFields",
+            "kind": "Grouping",
+            "description": "Add one or more columns to search and filter on"
+        }
+    ],
+    "objects": {
+        "aiSettings": {
+            "properties": {
+                "webhookUrl": {
+                    "type": { "text": true }
+                },
+                "fuzzyThreshold": {
+                    "type": { "numeric": true }
+                },
+                "maxRows": {
+                    "type": { "numeric": true }
+                },
+                "defaultMode": {
+                    "type": { "text": true }
+                }
+            }
+        },
+        "appearance": {
+            "properties": {
+                "darkMode": {
+                    "type": { "bool": true }
+                },
+                "inputTextColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "chipTextColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "chipBgColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "statusTextColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                }
+            }
+        },
+        "toolbar": {
+            "properties": {
+                "searchMode": {
+                    "type": { "text": true }
+                },
+                "searchModeDefault": {
+                    "type": { "text": true }
+                }
+            }
+        },
+        "scale": {
+            "properties": {
+                "scaleMode": {
+                    "type": { "text": true }
+                },
+                "refSize": {
+                    "type": { "numeric": true }
+                },
+                "minScale": {
+                    "type": { "numeric": true }
+                },
+                "maxScale": {
+                    "type": { "numeric": true }
+                },
+                "fixedScale": {
+                    "type": { "numeric": true }
+                }
+            }
+        }
+    },
+    "dataViewMappings": [
+        {
+            "conditions": [
+                {
+                    "searchFields": { "min": 0, "max": 10 }
+                }
+            ],
+            "categorical": {
+                "categories": {
+                    "select": [
+                        { "bind": { "to": "searchFields" } }
+                    ],
+                    "dataReductionAlgorithm": {
+                        "top": { "count": 10000 }
+                    }
+                }
+            }
+        }
+    ],
+    "privileges": [
+        {
+            "name": "WebAccess",
+            "essential": true,
+            "parameters": ["*"]
+        }
+    ],
+    "supportsHighlight": true,
+    "supportsLandingPage": true,
+    "supportsKeyboardFocus": true,
+    "supportsMultiVisualSelection": true
+}

@@ -1,0 +1,205 @@
+.smart-ai-slicer {
+    font-family: "Segoe UI", sans-serif;
+    height: 100%;
+    box-sizing: border-box;
+    padding: var(--pad, 10px);
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap, 6px);
+    overflow: hidden;
+    background: transparent;
+    color: #1e293b;
+
+    * { box-sizing: border-box; }
+
+    // ── Chips ────────────────────────────────────────────────────────
+    .chips-container {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--gap, 4px);
+        min-height: 0;
+        max-height: 60px;
+        overflow-y: auto;
+    }
+
+    .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--gap, 4px);
+        background: var(--chip-bg, #e2e8f0);
+        color: var(--chip-color, #334155);
+        border-radius: var(--chip-radius, 12px);
+        padding: var(--chip-pad-v, 2px) var(--chip-pad-h, 8px);
+        font-size: var(--chip-fs, 11px);
+        line-height: 1.4;
+        white-space: nowrap;
+    }
+
+    .chip-text {
+        max-width: 120px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .chip-x {
+        cursor: pointer;
+        font-weight: bold;
+        color: #94a3b8;
+        margin-left: 2px;
+        &:hover { color: #ef4444; }
+    }
+
+    // ── Input Row ────────────────────────────────────────────────────
+    .input-row {
+        display: flex;
+        gap: var(--gap, 4px);
+        flex-shrink: 0;
+    }
+
+    .search-input {
+        flex: 1;
+        padding: var(--input-pad-v, 6px) var(--input-pad-h, 10px);
+        font-size: var(--input-fs, 14px);
+        border: 1px solid #cbd5e1;
+        border-radius: var(--input-radius, 4px);
+        outline: none;
+        background: #ffffff;
+        color: var(--input-color, #1e293b);
+        &:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.15); }
+        &::placeholder { color: #94a3b8; }
+    }
+
+    .search-btn {
+        padding: var(--btn-pad-v, 6px) var(--btn-pad-h, 14px);
+        font-size: var(--btn-fs, 12px);
+        border: 1px solid #3b82f6;
+        border-radius: var(--input-radius, 4px);
+        background: #3b82f6;
+        color: #ffffff;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        &:hover { background: #2563eb; }
+        &:disabled { opacity: 0.5; cursor: not-allowed; }
+    }
+
+    // ── Mode Toggle ──────────────────────────────────────────────────
+    .mode-row {
+        display: flex;
+        flex-shrink: 0;
+        border-radius: var(--input-radius, 4px);
+        overflow: hidden;
+        border: 1px solid #cbd5e1;
+    }
+
+    .mode-btn {
+        flex: 1;
+        padding: var(--mode-pad, 4px) 0;
+        font-size: var(--btn-fs, 12px);
+        border: none;
+        background: #f8fafc;
+        color: #64748b;
+        cursor: pointer;
+        transition: background 0.15s, color 0.15s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        &:not(:last-child) { border-right: 1px solid #cbd5e1; }
+        &:hover { background: #e2e8f0; color: #334155; }
+        &.active { background: #3b82f6; color: #ffffff; }
+    }
+
+    .mode-icon { display: none; }
+    .mode-label { }
+
+    // ── Status Area ──────────────────────────────────────────────────
+    .status-area {
+        font-size: var(--status-fs, 11px);
+        min-height: 18px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: var(--gap, 4px);
+    }
+
+    .status-info { color: var(--status-color, #64748b); }
+    .status-error { color: var(--status-color, #ef4444); }
+
+    .spinner {
+        display: inline-block;
+        width: var(--spinner-size, 14px);
+        height: var(--spinner-size, 14px);
+        border: var(--spinner-border, 2px) solid #e2e8f0;
+        border-top-color: #3b82f6;
+        border-radius: 50%;
+        animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+
+    // ── Landing Page ─────────────────────────────────────────────────
+    .landing-page {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        gap: var(--gap, 8px);
+        color: #94a3b8;
+    }
+
+    .landing-icon { font-size: var(--landing-icon, 32px); }
+    .landing-title { font-size: var(--landing-title, 16px); font-weight: 600; color: #64748b; }
+    .landing-desc { font-size: var(--landing-desc, 12px); text-align: center; }
+
+    // ── Compact Toolbar Mode ─────────────────────────────────────────
+    &.compact-toolbar {
+        .mode-icon { display: inline; }
+        .mode-label { display: none; }
+        .search-btn { padding: var(--btn-pad-v, 4px) var(--input-pad-h, 8px); }
+    }
+
+    // ── Dark Mode ────────────────────────────────────────────────────
+    &.slicer-dark {
+        background: #0f1117;
+        color: #e2e8f0;
+
+        .chip {
+            background: #1e2433;
+            color: #cbd5e1;
+        }
+        .chip-x { color: #64748b; &:hover { color: #ef4444; } }
+
+        .search-input {
+            background: #1e2433;
+            border-color: #2a3347;
+            color: #e2e8f0;
+            &:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.2); }
+            &::placeholder { color: #64748b; }
+        }
+
+        .mode-row { border-color: #2a3347; }
+        .mode-btn {
+            background: #161b26;
+            color: #94a3b8;
+            &:not(:last-child) { border-right-color: #2a3347; }
+            &:hover { background: #1e2433; color: #e2e8f0; }
+            &.active { background: #3b82f6; color: #ffffff; }
+        }
+
+        .search-btn {
+            &:disabled { opacity: 0.4; }
+        }
+
+        .status-info { color: #94a3b8; }
+
+        .spinner { border-color: #2a3347; border-top-color: #3b82f6; }
+
+        .landing-page { color: #64748b; }
+        .landing-title { color: #94a3b8; }
+        .landing-desc { color: #64748b; }
+    }
+}

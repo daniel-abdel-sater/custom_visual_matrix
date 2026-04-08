@@ -1,0 +1,29 @@
+<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Magnifying glass -->
+  <circle cx="8.5" cy="8.5" r="5.5" stroke="#2a2aaa" stroke-width="2" fill="white"/>
+  <line x1="12.8" y1="12.8" x2="18.5" y2="18.5" stroke="#2a2aaa" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Neural network inside glass -->
+  <!-- Center node -->
+  <circle cx="8.5" cy="8.5" r="1.2" fill="#9b2d9b"/>
+  <!-- Outer nodes -->
+  <circle cx="8.5" cy="5.2" r="0.8" fill="#9b2d9b"/>
+  <circle cx="11.3" cy="6.8" r="0.8" fill="#9b2d9b"/>
+  <circle cx="11.3" cy="10.2" r="0.8" fill="#9b2d9b"/>
+  <circle cx="8.5" cy="11.8" r="0.8" fill="#9b2d9b"/>
+  <circle cx="5.7" cy="10.2" r="0.8" fill="#9b2d9b"/>
+  <circle cx="5.7" cy="6.8" r="0.8" fill="#9b2d9b"/>
+  <!-- Spokes from center to outer -->
+  <line x1="8.5" y1="7.3" x2="8.5" y2="5.8" stroke="#9b2d9b" stroke-width="0.6"/>
+  <line x1="9.5" y1="7.8" x2="10.7" y2="7.0" stroke="#9b2d9b" stroke-width="0.6"/>
+  <line x1="9.5" y1="9.2" x2="10.7" y2="10.0" stroke="#9b2d9b" stroke-width="0.6"/>
+  <line x1="8.5" y1="9.7" x2="8.5" y2="11.2" stroke="#9b2d9b" stroke-width="0.6"/>
+  <line x1="7.5" y1="9.2" x2="6.3" y2="10.0" stroke="#9b2d9b" stroke-width="0.6"/>
+  <line x1="7.5" y1="7.8" x2="6.3" y2="7.0" stroke="#9b2d9b" stroke-width="0.6"/>
+  <!-- Cross connections -->
+  <line x1="8.5" y1="5.8" x2="10.7" y2="7.0" stroke="#9b2d9b" stroke-width="0.4" opacity="0.6"/>
+  <line x1="10.7" y1="7.0" x2="10.7" y2="10.0" stroke="#9b2d9b" stroke-width="0.4" opacity="0.6"/>
+  <line x1="10.7" y1="10.0" x2="8.5" y2="11.2" stroke="#9b2d9b" stroke-width="0.4" opacity="0.6"/>
+  <line x1="8.5" y1="11.2" x2="6.3" y2="10.0" stroke="#9b2d9b" stroke-width="0.4" opacity="0.6"/>
+  <line x1="6.3" y1="10.0" x2="6.3" y2="7.0" stroke="#9b2d9b" stroke-width="0.4" opacity="0.6"/>
+  <line x1="6.3" y1="7.0" x2="8.5" y2="5.8" stroke="#9b2d9b" stroke-width="0.4" opacity="0.6"/>
+</svg>
