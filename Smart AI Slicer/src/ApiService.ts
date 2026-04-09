@@ -30,13 +30,29 @@ export class ApiService {
             throw new Error(`Webhook returned ${resp.status}: ${resp.statusText}`);
         }
 
-        const data = await resp.json();
+        // Read as text first to handle empty responses gracefully
+        const text = await resp.text();
+        if (!text || text.trim().length === 0) {
+            throw new Error("Webhook returned empty response. Check that 'Respond to Webhook' node is configured and reached.");
+        }
 
-        if (!data || !Array.isArray(data.values)) {
+        let data: any;
+        try {
+            data = JSON.parse(text);
+        } catch (e) {
+            throw new Error("Webhook returned invalid JSON: " + text.substring(0, 100));
+        }
+
+        // Accept both: { values: [...] } AND { values: "single" }
+        let values: any = data?.values;
+        if (typeof values === "string") {
+            values = [values];
+        }
+        if (!Array.isArray(values)) {
             throw new Error("Unexpected response: expected { values: string[] }");
         }
 
         this.controller = null;
-        return (data.values as unknown[]).map(v => String(v));
+        return (values as unknown[]).map(v => String(v));
     }
 }

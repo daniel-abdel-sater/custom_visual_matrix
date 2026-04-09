@@ -53,6 +53,7 @@ export class Visual implements IVisual {
     private statusEl: HTMLDivElement | null = null;
     private modeButtons: HTMLButtonElement[] = [];
     private searchBtn: HTMLButtonElement | null = null;
+    private clearBtn: HTMLButtonElement | null = null;
     private debounceTimer = 0;
     private domBuilt = false;
     private modeInitialized = false;
@@ -460,11 +461,24 @@ export class Visual implements IVisual {
         const inputRow = document.createElement("div");
         inputRow.className = "input-row";
 
+        // Wrapper to position clear button inside the input
+        const inputWrap = document.createElement("div");
+        inputWrap.className = "input-wrap";
+
         this.inputEl = document.createElement("input");
         this.inputEl.type = "text";
         this.inputEl.className = "search-input";
         this.inputEl.placeholder = "Type to search...";
-        inputRow.appendChild(this.inputEl);
+        inputWrap.appendChild(this.inputEl);
+
+        this.clearBtn = document.createElement("button");
+        this.clearBtn.className = "clear-btn";
+        this.clearBtn.title = "Clear filter";
+        this.clearBtn.textContent = "\u00D7";
+        this.clearBtn.style.display = "none";
+        inputWrap.appendChild(this.clearBtn);
+
+        inputRow.appendChild(inputWrap);
 
         this.searchBtn = document.createElement("button");
         this.searchBtn.className = "search-btn";
@@ -515,9 +529,11 @@ export class Visual implements IVisual {
         this.inputEl.addEventListener("input", () => {
             if (this.currentMode === "ai") {
                 this.aiQuery = this.inputEl!.value;
+                this.renderDynamic();
                 return;
             }
             this.pendingInput = this.inputEl!.value;
+            this.renderDynamic();
             this.debouncedFilter();
         });
 
@@ -547,8 +563,32 @@ export class Visual implements IVisual {
             }
         });
 
+        this.clearBtn.addEventListener("click", () => {
+            this.resetAll();
+        });
+
         this.domBuilt = true;
         this.syncModeUI();
+    }
+
+    private resetAll(): void {
+        this.apiService.abort();
+        if (this.debounceTimer) { clearTimeout(this.debounceTimer); this.debounceTimer = 0; }
+        this.chips = [];
+        this.pendingInput = "";
+        this.aiQuery = "";
+        if (this.inputEl) this.inputEl.value = "";
+        this.isLoading = false;
+        this.statusMessage = "";
+        this.statusIsError = false;
+        this.clearAllFilters();
+        this.renderChips();
+        this.renderDynamic();
+    }
+
+    private hasAnyInput(): boolean {
+        if (this.currentMode === "ai") return this.aiQuery.trim().length > 0;
+        return this.chips.length > 0 || this.pendingInput.trim().length > 0;
     }
 
     private renderLandingPage(): void {
@@ -559,6 +599,7 @@ export class Visual implements IVisual {
         this.statusEl = null;
         this.modeButtons = [];
         this.searchBtn = null;
+        this.clearBtn = null;
 
         const landing = document.createElement("div");
         landing.className = "landing-page";
@@ -620,6 +661,11 @@ export class Visual implements IVisual {
             this.searchBtn.style.display = this.currentMode === "ai" ? "" : "none";
             this.searchBtn.disabled = this.isLoading;
             this.searchBtn.textContent = this.isLoading ? "..." : "Search";
+        }
+
+        // Clear button visibility (any input or active filter shows it)
+        if (this.clearBtn) {
+            this.clearBtn.style.display = this.hasAnyInput() ? "" : "none";
         }
 
         // Input placeholder
