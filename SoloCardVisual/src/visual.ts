@@ -47,6 +47,7 @@ export class Visual implements IVisual {
     private _resizeObserver: ResizeObserver | null = null;
     private _hiddenMeasures: Set<string> = new Set();
     private _preParseTrendHash: string = "";
+    private _skipChartAnimation: boolean = false;
 
     constructor(options?: VisualConstructorOptions) {
         if (!options) return;
@@ -414,6 +415,7 @@ export class Visual implements IVisual {
             chip.innerHTML = `<span class="sc-h-dot sc-h-dot-red"></span> ${d.alertCount} Alert${d.alertCount > 1 ? "s" : ""}`;
             chip.addEventListener("click", () => {
                 this.activeDetailPanel = this.activeDetailPanel === "alert" ? "none" : "alert";
+                this._skipChartAnimation = true;
                 this.renderCard();
             });
         }
@@ -423,6 +425,7 @@ export class Visual implements IVisual {
             chip.innerHTML = `<span class="sc-h-dot sc-h-dot-yellow"></span> ${d.warningCount} Warning${d.warningCount > 1 ? "s" : ""}`;
             chip.addEventListener("click", () => {
                 this.activeDetailPanel = this.activeDetailPanel === "warning" ? "none" : "warning";
+                this._skipChartAnimation = true;
                 this.renderCard();
             });
         }
@@ -634,7 +637,7 @@ export class Visual implements IVisual {
     private saveChartSvg(): void {
         const wrap = this.root.querySelector(".sc-mini-chart");
         const svg = wrap?.querySelector("svg") as SVGSVGElement | null;
-        if (svg) {
+        if (svg && !(svg as any).dataset.erasing) {
             this._savedChartSvg = svg;
             // Use the pre-parse hash (captured BEFORE this.data was updated)
             // so the comparison in restoreOrRenderChart detects the change
@@ -673,7 +676,15 @@ export class Visual implements IVisual {
             " newHash=" + newHash.slice(0, 60) + "..." +
             " savedHash=" + this._savedTrendHash.slice(0, 60) + "...");
 
-        if (this._savedChartSvg && newHash === this._savedTrendHash) {
+        const skipAnim = this._skipChartAnimation;
+        this._skipChartAnimation = false;
+
+        if (skipAnim) {
+            // Panel toggle — render chart quietly, no animation
+            console.log("[SC] → Skip animation (panel toggle)");
+            this._savedChartSvg = null;
+            this.renderChart(chartWrap, true);
+        } else if (this._savedChartSvg && newHash === this._savedTrendHash) {
             // Branch 1: non-data update (settings only) — restore SVG instantly, no animation
             console.log("[SC] → Branch 1: restore SVG (no animation)");
             chartWrap.appendChild(this._savedChartSvg);
@@ -717,7 +728,7 @@ export class Visual implements IVisual {
         return "string";
     }
 
-    private renderChart(chartWrap: HTMLElement): void {
+    private renderChart(chartWrap: HTMLElement, skipAnimation: boolean = false): void {
         const d = this.data;
         if (d.trendSeries.length === 0) return;
 
@@ -729,9 +740,9 @@ export class Visual implements IVisual {
         const useBars = xType === "string" && d.trendSeries[0].points.length <= 20;
 
         if (useBars) {
-            this.renderBarChart(chartWrap, chartH);
+            this.renderBarChart(chartWrap, chartH, skipAnimation);
         } else {
-            this.renderLineChart(chartWrap, chartH);
+            this.renderLineChart(chartWrap, chartH, skipAnimation);
         }
     }
 
@@ -766,7 +777,7 @@ export class Visual implements IVisual {
         return ticks;
     }
 
-    private renderLineChart(chartWrap: HTMLElement, chartH: number): void {
+    private renderLineChart(chartWrap: HTMLElement, chartH: number, skipAnimation: boolean = false): void {
         const d = this.data;
         const t = this.theme;
         const fc = this.fmtSettings.lineChart;
@@ -1049,7 +1060,7 @@ export class Visual implements IVisual {
 
         // Draw animation clip-path
         const anim = this.fmtSettings.chartAnimation;
-        if (anim.enableAnimation.value) {
+        if (anim.enableAnimation.value && !skipAnimation) {
             this._chartGeneration++;
             const gen = this._chartGeneration;
             const clipId = "sc-draw-clip";
@@ -1078,7 +1089,7 @@ export class Visual implements IVisual {
                 const p = Math.min((now - start) / dur, 1);
                 clipRect.setAttribute("width", String(W * (1 - Math.pow(1 - p, 3))));
                 if (p < 1) requestAnimationFrame(tick);
-                else content.removeAttribute("clip-path");
+                else clipRect.setAttribute("width", String(W)); // keep clip-path for erase to reuse
             };
             requestAnimationFrame(tick);
         }
@@ -1086,7 +1097,7 @@ export class Visual implements IVisual {
         chartWrap.appendChild(svg);
     }
 
-    private renderBarChart(chartWrap: HTMLElement, chartH: number): void {
+    private renderBarChart(chartWrap: HTMLElement, chartH: number, skipAnimation: boolean = false): void {
         const d = this.data;
         const t = this.theme;
         const fc = this.fmtSettings.lineChart;
@@ -1124,10 +1135,22 @@ export class Visual implements IVisual {
         if (yMax === 0) yMax = 1;
         const yScale = (v: number) => padT + plotH - (v / yMax) * plotH;
 
+        // Clip-path + content group (for erase animation)
+        const barDefs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+        const barClip = document.createElementNS("http://www.w3.org/2000/svg", "clipPath");
+        barClip.setAttribute("id", "sc-draw-clip");
+        const barClipRect = svgEl("rect", { x: "0", y: "0", width: String(W), height: String(H) }) as SVGRectElement;
+        barClip.appendChild(barClipRect);
+        barDefs.appendChild(barClip);
+        svg.appendChild(barDefs);
+
+        const barContent = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        barContent.setAttribute("clip-path", "url(#sc-draw-clip)");
+
         // Grid
         const ticks = this.computeYTicks(0, yMax);
         for (const tick of ticks) {
-            svg.appendChild(svgEl("line", {
+            barContent.appendChild(svgEl("line", {
                 x1: String(padL), y1: String(yScale(tick)), x2: String(W - padR), y2: String(yScale(tick)),
                 stroke: t.border, "stroke-width": "0.5", "stroke-dasharray": "3,3",
             }));
@@ -1141,7 +1164,7 @@ export class Visual implements IVisual {
                     "text-anchor": "end", "font-size": "7", fill: t.text5, "font-family": "Segoe UI",
                 });
                 txt.textContent = formatNumber(tick);
-                svg.appendChild(txt);
+                barContent.appendChild(txt);
             }
         }
 
@@ -1174,7 +1197,7 @@ export class Visual implements IVisual {
                     rect.setAttribute("opacity", "1");
                     this.tooltipService.hide({ immediately: true, isTouchEvent: false });
                 });
-                svg.appendChild(rect);
+                barContent.appendChild(rect);
             });
         });
 
@@ -1192,15 +1215,16 @@ export class Visual implements IVisual {
                     "text-anchor": "middle", "font-size": "6.5", fill: t.text5, "font-family": "Segoe UI",
                 });
                 txt.textContent = label.length > 8 ? label.slice(0, 7) + ".." : label;
-                svg.appendChild(txt);
+                barContent.appendChild(txt);
             });
         }
 
+        svg.appendChild(barContent);
         chartWrap.appendChild(svg);
 
         // Bar grow animation
         const anim = this.fmtSettings.chartAnimation;
-        if (anim.enableAnimation.value) {
+        if (anim.enableAnimation.value && !skipAnimation) {
             this._chartGeneration++;
             const gen = this._chartGeneration;
             const dur = anim.barResizeSpeed.value || 400;
@@ -1225,24 +1249,61 @@ export class Visual implements IVisual {
     }
 
     private animateErase(svg: SVGSVGElement, durationMs: number, gen: number, onDone: () => void): void {
-        const vb = svg.viewBox.baseVal;
-        const W = vb.width || 200;
-        const H = vb.height || 96;
+        const isCurrent = () => this._chartGeneration === gen;
+        (svg as any).dataset.erasing = "1";
+
+        // Find the clip-path rect (created during draw animation or bar chart setup)
+        const clipRect = svg.querySelector("clipPath rect") as SVGRectElement | null;
+        if (!clipRect) {
+            // No clip-path — quick opacity fallback
+            svg.style.transition = "opacity 200ms ease";
+            svg.style.opacity = "0";
+            setTimeout(() => {
+                if (isCurrent() && svg.parentNode) { svg.parentNode.removeChild(svg); onDone(); }
+            }, 220);
+            return;
+        }
+
+        // Read CURRENT clip rect dimensions (handles mid-draw interrupt — starts from wherever draw got to)
+        const isBar = svg.querySelector("rect[rx]") != null;
+        const currentW = parseFloat(clipRect.getAttribute("width") || "0");
+        const currentH = parseFloat(clipRect.getAttribute("height") || "0");
+        const duration = Math.max(100, durationMs);
         const start = performance.now();
-        const tick = (now: number) => {
-            if (this._chartGeneration !== gen) return;
-            const p = Math.min((now - start) / Math.max(100, durationMs), 1);
-            svg.style.opacity = String(1 - p);
-            svg.style.transform = `scaleX(${1 - p * 0.3})`;
-            svg.style.transformOrigin = "right center";
-            if (p < 1) requestAnimationFrame(tick);
-            else {
+        const easeIn = (t: number) => t * t;
+
+        const step = (now: number) => {
+            if (!isCurrent()) { delete (svg as any).dataset.erasing; return; }
+            const t = Math.min(1, (now - start) / duration);
+            const remaining = 1 - easeIn(t);
+
+            if (isBar) {
+                // Bars: shrink height from top (bars disappear upward)
+                const h = Math.max(0, currentH * remaining);
+                clipRect.setAttribute("height", String(h));
+                clipRect.setAttribute("transform", `translate(0, ${currentH - h})`);
+            } else {
+                // Lines: shrink width from right (line erases right to left)
+                clipRect.setAttribute("width", String(Math.max(0, currentW * remaining)));
+            }
+
+            if (t < 1) {
+                requestAnimationFrame(step);
+            } else {
+                delete (svg as any).dataset.erasing;
                 if (svg.parentNode) svg.parentNode.removeChild(svg);
                 onDone();
             }
         };
-        requestAnimationFrame(tick);
-        setTimeout(() => { if (this._chartGeneration === gen && svg.parentNode) { svg.parentNode.removeChild(svg); onDone(); } }, durationMs + 200);
+        requestAnimationFrame(step);
+
+        // Safety timeout
+        setTimeout(() => {
+            if (!isCurrent()) return;
+            delete (svg as any).dataset.erasing;
+            if (svg.parentNode) svg.parentNode.removeChild(svg);
+            onDone();
+        }, duration + 200);
     }
 
     private renderLegend(container: HTMLElement): void {
@@ -1417,6 +1478,7 @@ export class Visual implements IVisual {
         back.innerHTML = `${ICONS.chevronLeft} Back`;
         back.addEventListener("click", () => {
             this.activeDetailPanel = "none";
+            this._skipChartAnimation = true;
             this.renderCard();
         });
 
