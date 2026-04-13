@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Solo Card Visual — Mockup v5 (Spec-Accurate)</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif; background: #080b11; padding: 32px; }
+.demo-label { font-size: 10px; color: #4a5568; margin: 28px 0 8px; text-align: center; letter-spacing: 0.06em; text-transform: uppercase; }
+
+/* ══════════ ROOT SHELL ══════════ */
+.sc-root {
+  width: 100%; max-width: 958px; height: 490px; margin: 0 auto 40px;
+  background: #0f1117;
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 10px;
+}
+.sc-card {
+  flex: 1; background: #161b26;
+  border-left: 3px solid #3b82f6;
+  overflow: hidden;
+  display: flex; flex-direction: column;
+}
+
+/* ── HEADER BAR ── */
+.sc-header {
+  display: flex; align-items: center; gap: 7px; flex-wrap: nowrap;
+  padding: 9px 14px 8px;
+  border-bottom: 1px solid #1e2535;
+  flex-shrink: 0;
+}
+.sc-h-id {
+  font-size: 10px; font-weight: 700; color: #6b7a99;
+  text-transform: uppercase; letter-spacing: 0.08em; flex-shrink: 0;
+}
+.sc-h-sep { width: 1px; height: 12px; background: #253050; flex-shrink: 0; }
+.sc-h-territory { font-size: 11.5px; font-weight: 400; color: #94a3b8; flex-shrink: 0; }
+.sc-h-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 600; padding: 1px 7px;
+  border-radius: 3px; border: 1px solid; cursor: pointer;
+  transition: background 0.12s;
+}
+.sc-h-chip-red { color: #f87171; border-color: rgba(239,68,68,0.20); background: transparent; }
+.sc-h-chip-red:hover { background: rgba(239,68,68,0.08); }
+.sc-h-chip-yellow { color: #fbbf24; border-color: rgba(234,179,8,0.18); background: transparent; }
+.sc-h-chip-yellow:hover { background: rgba(234,179,8,0.06); }
+.sc-h-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+.sc-h-dot-red { background: #f87171; }
+.sc-h-dot-yellow { background: #fbbf24; }
+
+.sc-h-right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.sc-h-forecast {
+  font-size: 10.5px; color: #6b7a99;
+  background: #1c2333; border: 1px solid #1e2535; border-radius: 4px;
+  padding: 3px 8px; display: inline-flex; align-items: center; gap: 4px;
+}
+.sc-h-forecast b { color: #eab308; font-weight: 700; }
+.sc-h-status {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10.5px; font-weight: 400; color: #6b7a99;
+}
+.sc-h-status::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #4ade80; }
+
+/* ── BODY ── */
+.sc-body {
+  flex: 1; position: relative; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+
+/* ── VERTICAL NAV DOTS (left edge) ── */
+.sc-nav-dots {
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  z-index: 8;
+}
+.sc-nav-pill { width: 6px; border-radius: 3px; transition: all 0.28s ease; cursor: pointer; }
+.sc-nav-pill.active { height: 20px; background: #60a5fa; }
+.sc-nav-pill.inactive { height: 6px; background: #1c2333; }
+.sc-nav-line { width: 1.5px; height: 10px; background: #1e2535; border-radius: 1px; }
+
+/* ── CONTENT WRAPPER ── */
+.sc-content {
+  padding: 14px 14px 16px 28px;
+  flex: 1; display: flex; flex-direction: column; gap: 21px;
+  overflow: hidden;
+}
+
+/* ── SECTION 1: Two-column top group ── */
+.sc-top-group { display: flex; gap: 14px; align-items: stretch; flex-shrink: 0; }
+
+/* Left column */
+.sc-top-left { flex: 2; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+
+.sc-fc-badge {
+  align-self: flex-end;
+  font-size: 10px; font-weight: 400; color: #6b7a99;
+  background: #1c2333; border: 1px solid #1e2535; border-radius: 4px;
+  padding: 3px 8px; display: inline-flex; gap: 4px;
+}
+.sc-fc-badge b { color: #eab308; font-weight: 700; }
+
+.sc-hero { display: flex; gap: 14px; align-items: center; }
+
+/* Gauge */
+.sc-gauge { width: 96px; height: 96px; flex-shrink: 0; position: relative; padding-top: 4px; }
+.sc-gauge svg { width: 96px; height: 96px; }
+.sc-gauge-val {
+  position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%);
+  font-size: 16.8px; font-weight: 700; color: #eab308; line-height: 1;
+}
+.sc-gauge-lbl {
+  position: absolute; top: 68%; left: 50%; transform: translate(-50%, -50%);
+  font-size: 7.9px; color: #6b7a99;
+}
+
+.sc-title-col { flex: 1 1 0; min-width: 0; }
+.sc-title-h2 {
+  font-size: 16.5px; font-weight: 700; color: #f1f5f9;
+  line-height: 1.25; letter-spacing: -0.01em; margin: 0 0 5px;
+}
+.sc-title-meta { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.sc-title-meta-item {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; font-weight: 400;
+}
+.sc-title-meta-item svg { width: 10px; height: 10px; flex-shrink: 0; }
+.sc-meta-region { color: #60a5fa; }
+.sc-meta-segment { color: #94a3b8; }
+
+.sc-desc { font-size: 11.5px; font-weight: 400; color: #94a3b8; line-height: 1.55; margin: 0; }
+
+/* Benchmark chips */
+.sc-chips { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-top: 5px; }
+.sc-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 7px; border-radius: 4px; border: 1px solid;
+}
+.sc-chip-up { background: rgba(74,222,128,0.09); border-color: rgba(74,222,128,0.20); }
+.sc-chip-down { background: rgba(239,68,68,0.09); border-color: rgba(239,68,68,0.20); }
+.sc-chip-label { font-size: 9.5px; color: #94a3b8; }
+.sc-chip-val { font-size: 10.5px; font-weight: 700; }
+.sc-chip-val-up { color: #4ade80; }
+.sc-chip-val-down { color: #ef4444; }
+
+/* Right column (chart) */
+.sc-top-right {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
+  border-left: 1px solid #1e2535; padding-left: 14px;
+}
+.sc-mini-chart-header {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin-bottom: 3px;
+}
+.sc-mini-chart-title {
+  font-size: 9px; font-weight: 600; color: #6b7a99;
+  text-transform: uppercase; letter-spacing: 0.06em;
+}
+.sc-mini-chart-value { font-size: 10.5px; font-weight: 700; color: #60a5fa; }
+.sc-mini-chart { flex: 1; min-height: 0; }
+.sc-mini-chart svg { width: 100%; height: 100%; }
+
+/* ── SECTION 2: Progress bar ── */
+.sc-progress { flex-shrink: 0; padding-bottom: 16px; }
+.sc-prog-header { display: flex; justify-content: space-between; margin-bottom: 5px; }
+.sc-prog-label { font-size: 11px; color: #94a3b8; }
+.sc-prog-pct { font-size: 11px; font-weight: 700; }
+.sc-prog-pct .val { color: #60a5fa; }
+.sc-prog-pct .of { color: #6b7a99; font-weight: 400; }
+.sc-prog-track { height: 6px; background: #1c2333; border-radius: 3px; position: relative; overflow: visible; }
+.sc-prog-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, rgba(59,130,246,0.53), #3b82f6); }
+.sc-prog-target { position: absolute; left: 80%; top: -3px; width: 2px; height: 12px; background: #f97316; border-radius: 1px; }
+.sc-prog-target-lbl {
+  position: absolute; left: 80%; top: 10px; transform: translateX(-50%);
+  font-size: 9px; font-weight: 600; color: #f97316;
+  background: rgba(249,115,22,0.10); border: 1px solid rgba(249,115,22,0.25);
+  border-radius: 3px; padding: 1px 5px; white-space: nowrap;
+}
+
+/* ── SECTION 3: Table ── */
+.sc-table {
+  flex: 1; min-height: 0; display: flex; flex-direction: column;
+  border-radius: 6px; overflow: hidden; border: 1px solid #1e2535;
+}
+.sc-trow {
+  display: flex; align-items: center; gap: 13px; flex: 1;
+  padding: 0 21px; cursor: pointer; transition: background 0.1s;
+}
+.sc-trow + .sc-trow { border-top: 1px solid #1e2535; }
+.sc-trow-even { background: #1c2333; }
+.sc-trow-odd { background: transparent; }
+.sc-trow:hover { filter: brightness(1.08); }
+.sc-tag {
+  font-size: 9px; font-weight: 700; color: #fff;
+  border-radius: 3px; padding: 2px 6px; flex-shrink: 0;
+  min-width: 34px; text-align: center;
+}
+.sc-tag-pipe { background: #3b82f6; }
+.sc-tag-clsd { background: #22c55e; }
+.sc-tag-risk { background: #f97316; }
+.sc-tinfo { flex: 1 1 0; min-width: 0; }
+.sc-tname { font-size: 11.5px; font-weight: 500; color: #c8d3e8; }
+.sc-tsub { font-size: 9.5px; font-weight: 400; color: #6b7a99; margin-top: 2px; }
+.sc-tval { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.sc-tval-pipe { color: #60a5fa; }
+.sc-tval-clsd { color: #4ade80; }
+.sc-tval-risk { color: #f97316; }
+
+/* ── GESTURE DOTS (footer) ── */
+.sc-gesture {
+  display: flex; justify-content: center; align-items: center; gap: 7px;
+  padding: 5px 0 4px; border-top: 1px solid #1e2535; flex-shrink: 0;
+}
+.sc-g-pill { height: 6px; border-radius: 3px; transition: width 900ms cubic-bezier(0.4,0,0.2,1); }
+.sc-g-pill.active { width: 18px; background: #60a5fa; }
+.sc-g-pill.inactive { width: 6px; background: #1c2333; }
+.sc-g-chev { font-size: 8px; color: #6b7a99; cursor: pointer; }
+
+/* ══════════ ALERT DETAIL PANEL ══════════ */
+.sc-alert-panel {
+  flex: 1; display: flex; flex-direction: column; gap: 8px;
+  padding: 14px 14px 16px 28px; overflow-y: auto;
+  animation: panelFadeIn 900ms ease forwards;
+}
+@keyframes panelFadeIn { from { opacity: 0 } to { opacity: 1 } }
+
+.sc-ap-header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.sc-ap-back {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; font-weight: 400; color: #94a3b8;
+  cursor: pointer; background: none; border: none; padding: 0;
+}
+.sc-ap-back svg { width: 12px; height: 12px; stroke-width: 2.5; }
+.sc-ap-title { font-size: 12px; font-weight: 700; }
+.sc-ap-title-red { color: #ef4444; }
+.sc-ap-title-yellow { color: #eab308; }
+.sc-ap-count {
+  font-size: 10px; font-weight: 700; border-radius: 3px;
+  padding: 0 5px; line-height: 16px;
+}
+.sc-ap-count-red { background: #ef4444; color: #fff; }
+.sc-ap-count-yellow { background: #eab308; color: #0f1117; }
+
+.sc-ap-item {
+  border-radius: 5px; padding: 10px 12px; border: 1px solid;
+  border-left: 3px solid;
+}
+.sc-ap-item-red {
+  background: rgba(239,68,68,0.09); border-color: rgba(239,68,68,0.20);
+  border-left-color: #ef4444;
+}
+.sc-ap-item-yellow {
+  background: rgba(234,179,8,0.07); border-color: rgba(234,179,8,0.18);
+  border-left-color: #eab308;
+}
+.sc-ap-item-title { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+.sc-ap-item-title-red { color: #ef4444; }
+.sc-ap-item-title-yellow { color: #eab308; }
+.sc-ap-item-detail { font-size: 11px; font-weight: 400; line-height: 1.55; }
+.sc-ap-item-detail-red { color: #fca5a5; }
+.sc-ap-item-detail-yellow { color: #fde68a; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- CARD 1: DEFAULT VIEW                                   -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="sc-root">
+<div class="sc-card">
+
+  <!-- Header -->
+  <div class="sc-header">
+    <span class="sc-h-id">REP-087</span>
+    <span class="sc-h-sep"></span>
+    <span class="sc-h-territory">Western Europe</span>
+    <span class="sc-h-chip sc-h-chip-red"><span class="sc-h-dot sc-h-dot-red"></span> 1 Alert</span>
+    <span class="sc-h-chip sc-h-chip-yellow"><span class="sc-h-dot sc-h-dot-yellow"></span> 2 Warnings</span>
+    <span class="sc-h-right">
+      <span class="sc-h-forecast">Forecast confidence: <b>Medium</b></span>
+      <span class="sc-h-sep"></span>
+      <span class="sc-h-status">On Track</span>
+    </span>
+  </div>
+
+  <!-- Body -->
+  <div class="sc-body">
+    <!-- Vertical nav dots -->
+    <div class="sc-nav-dots">
+      <div class="sc-nav-pill active"></div>
+      <div class="sc-nav-line"></div>
+      <div class="sc-nav-pill inactive"></div>
+    </div>
+
+    <!-- Content -->
+    <div class="sc-content">
+
+      <!-- Section 1: Two-column top -->
+      <div class="sc-top-group">
+        <!-- Left column -->
+        <div class="sc-top-left">
+          <div class="sc-hero">
+            <div class="sc-gauge">
+              <svg viewBox="0 0 96 96">
+                <!-- Track -->
+                <circle cx="48" cy="48" r="38.4" fill="none" stroke="#1c2333" stroke-width="7.5"
+                        stroke-dasharray="181 60" stroke-dashoffset="-30" stroke-linecap="round"/>
+                <!-- Fill (68%) -->
+                <circle cx="48" cy="48" r="38.4" fill="none" stroke="#eab308" stroke-width="7.5"
+                        stroke-dasharray="123 118" stroke-dashoffset="-30" stroke-linecap="round"/>
+                <!-- Threshold marker at 80% -->
+                <circle cx="48" cy="48" r="38.4" fill="none" stroke="#f97316" stroke-width="2.5"
+                        stroke-dasharray="3 238" stroke-dashoffset="-173" stroke-linecap="round"/>
+              </svg>
+              <div class="sc-gauge-val">68</div>
+              <div class="sc-gauge-lbl">Attainment</div>
+            </div>
+            <div class="sc-title-col">
+              <h2 class="sc-title-h2">FY25 Q3 Enterprise Quota &mdash; EMEA</h2>
+              <div class="sc-title-meta">
+                <span class="sc-title-meta-item sc-meta-region">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 1118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  London, UK
+                </span>
+                <span class="sc-title-meta-item sc-meta-segment">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v3"/></svg>
+                  Enterprise SaaS
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="sc-desc">Enterprise SaaS quota for EMEA. Pipeline coverage at 1.8&times; with 3 at-risk deals. Q3 close target: 30 Sep.</div>
+          <div class="sc-chips">
+            <div class="sc-chip sc-chip-up">
+              <span class="sc-chip-label">vs Last Qtr</span>
+              <span class="sc-chip-val sc-chip-val-up">&#9650; +&euro;127K</span>
+            </div>
+            <div class="sc-chip sc-chip-up">
+              <span class="sc-chip-label">vs Forecast</span>
+              <span class="sc-chip-val sc-chip-val-up">&#9650; +&euro;267K</span>
+            </div>
+            <div class="sc-chip sc-chip-down">
+              <span class="sc-chip-label">Close Slip</span>
+              <span class="sc-chip-val sc-chip-val-down">&#9660; 15d</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right column (mini line chart) -->
+        <div class="sc-top-right">
+          <div class="sc-mini-chart-header">
+            <span class="sc-mini-chart-title">Value Over Time</span>
+            <span class="sc-mini-chart-value">&euro;1.25M</span>
+          </div>
+          <div class="sc-mini-chart">
+            <svg viewBox="0 0 200 96" preserveAspectRatio="xMidYMid meet">
+              <!-- Grid -->
+              <line x1="4" y1="30" x2="194" y2="30" stroke="#1e2535" stroke-width="0.8"/>
+              <line x1="4" y1="62" x2="194" y2="62" stroke="#1e2535" stroke-width="0.8"/>
+              <!-- Gradient -->
+              <defs>
+                <linearGradient id="mcf" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.20"/>
+                  <stop offset="100%" stop-color="#60a5fa" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path d="M4,68 C20,67 30,66 50,64 C70,62 85,60 100,55 C115,50 130,42 145,32 C160,24 175,18 194,14 L194,78 L4,78Z" fill="url(#mcf)"/>
+              <!-- Line -->
+              <path d="M4,68 C20,67 30,66 50,64 C70,62 85,60 100,55 C115,50 130,42 145,32 C160,24 175,18 194,14"
+                    fill="none" stroke="#60a5fa" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- Endpoint -->
+              <circle cx="194" cy="14" r="6" fill="rgba(96,165,250,0.15)"/>
+              <circle cx="194" cy="14" r="3" fill="#60a5fa"/>
+              <circle cx="194" cy="14" r="1.5" fill="#fff"/>
+              <!-- X labels -->
+              <text x="4" y="92" font-size="7.5" fill="#6b7a99" font-family="Segoe UI">Apr</text>
+              <text x="50" y="92" font-size="7.5" fill="#6b7a99" font-family="Segoe UI">May</text>
+              <text x="96" y="92" font-size="7.5" fill="#6b7a99" font-family="Segoe UI">Jun</text>
+              <text x="140" y="92" font-size="7.5" fill="#6b7a99" font-family="Segoe UI">Jul</text>
+              <text x="170" y="92" font-size="7.5" fill="#6b7a99" font-family="Segoe UI">Aug</text>
+              <text x="190" y="92" font-size="7.5" fill="#6b7a99" font-family="Segoe UI" text-anchor="end">Sep</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 2: Progress bar -->
+      <div class="sc-progress">
+        <div class="sc-prog-header">
+          <span class="sc-prog-label">Quota Attainment</span>
+          <span class="sc-prog-pct"><span class="val">72%</span> <span class="of">of &euro;1.73M</span></span>
+        </div>
+        <div class="sc-prog-track">
+          <div class="sc-prog-fill" style="width:72%;"></div>
+          <div class="sc-prog-target"></div>
+          <div class="sc-prog-target-lbl">80% target</div>
+        </div>
+      </div>
+
+      <!-- Section 3: Table -->
+      <div class="sc-table">
+        <div class="sc-trow sc-trow-even">
+          <span class="sc-tag sc-tag-pipe">PIPE</span>
+          <div class="sc-tinfo"><div class="sc-tname">Open Pipeline</div><div class="sc-tsub">12 active deals &middot; Q3 FY25</div></div>
+          <span class="sc-tval sc-tval-pipe">&euro;890K</span>
+        </div>
+        <div class="sc-trow sc-trow-odd">
+          <span class="sc-tag sc-tag-clsd">CLSD</span>
+          <div class="sc-tinfo"><div class="sc-tname">Closed Won YTD</div><div class="sc-tsub">8 deals &middot; vs target &euro;1.73M</div></div>
+          <span class="sc-tval sc-tval-clsd">&euro;1.25M</span>
+        </div>
+        <div class="sc-trow sc-trow-even">
+          <span class="sc-tag sc-tag-risk">RISK</span>
+          <div class="sc-tinfo"><div class="sc-tname">At-Risk Deals</div><div class="sc-tsub">3 deals slipping &middot; avg 15d</div></div>
+          <span class="sc-tval sc-tval-risk">&euro;340K</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Gesture dots -->
+  <div class="sc-gesture">
+    <div class="sc-g-pill active"></div>
+    <span class="sc-g-chev">&#8250;</span>
+    <div class="sc-g-pill inactive"></div>
+  </div>
+
+</div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- CARD 2: ALERT DETAIL PANEL                             -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="demo-label">Alert Detail Panel &mdash; chip click overlay</div>
+<div class="sc-root" style="height: 380px;">
+<div class="sc-card">
+  <div class="sc-header">
+    <span class="sc-h-id">REP-087</span>
+    <span class="sc-h-sep"></span>
+    <span class="sc-h-territory">Western Europe</span>
+    <span class="sc-h-chip sc-h-chip-red" style="background:rgba(239,68,68,0.12);"><span class="sc-h-dot sc-h-dot-red"></span> 1 Alert</span>
+    <span class="sc-h-chip sc-h-chip-yellow"><span class="sc-h-dot sc-h-dot-yellow"></span> 2 Warnings</span>
+    <span class="sc-h-right">
+      <span class="sc-h-forecast">Forecast confidence: <b>Medium</b></span>
+      <span class="sc-h-sep"></span>
+      <span class="sc-h-status">On Track</span>
+    </span>
+  </div>
+  <div class="sc-alert-panel">
+    <div class="sc-ap-header">
+      <button class="sc-ap-back">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="15 18 9 12 15 6"/></svg>
+        Back
+      </button>
+      <span class="sc-ap-title sc-ap-title-red">Alerts</span>
+      <span class="sc-ap-count sc-ap-count-red">3</span>
+    </div>
+    <div class="sc-ap-item sc-ap-item-red">
+      <div class="sc-ap-item-title sc-ap-item-title-red">Budget Variance</div>
+      <div class="sc-ap-item-detail sc-ap-item-detail-red">Exceeded allocated budget by &euro;45K. Review pending with finance team for Q3 reforecast.</div>
+    </div>
+    <div class="sc-ap-item sc-ap-item-red">
+      <div class="sc-ap-item-title sc-ap-item-title-red">Schedule Slippage</div>
+      <div class="sc-ap-item-detail sc-ap-item-detail-red">Close date slipped 15 days from original target. 3 deals affected.</div>
+    </div>
+    <div class="sc-ap-item sc-ap-item-red">
+      <div class="sc-ap-item-title sc-ap-item-title-red">SLA Breach Risk</div>
+      <div class="sc-ap-item-detail sc-ap-item-detail-red">Response time SLA at 94.2% — threshold is 95%. Escalation triggered.</div>
+    </div>
+  </div>
+  <div class="sc-gesture">
+    <div class="sc-g-pill active"></div>
+    <span class="sc-g-chev">&#8250;</span>
+    <div class="sc-g-pill inactive"></div>
+  </div>
+</div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- CARD 3: WARNING DETAIL PANEL                           -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="demo-label">Warning Detail Panel &mdash; chip click overlay</div>
+<div class="sc-root" style="height: 320px;">
+<div class="sc-card">
+  <div class="sc-header">
+    <span class="sc-h-id">REP-087</span>
+    <span class="sc-h-sep"></span>
+    <span class="sc-h-territory">Western Europe</span>
+    <span class="sc-h-chip sc-h-chip-red"><span class="sc-h-dot sc-h-dot-red"></span> 1 Alert</span>
+    <span class="sc-h-chip sc-h-chip-yellow" style="background:rgba(234,179,8,0.08);"><span class="sc-h-dot sc-h-dot-yellow"></span> 2 Warnings</span>
+    <span class="sc-h-right">
+      <span class="sc-h-forecast">Forecast confidence: <b>Medium</b></span>
+      <span class="sc-h-sep"></span>
+      <span class="sc-h-status">On Track</span>
+    </span>
+  </div>
+  <div class="sc-alert-panel">
+    <div class="sc-ap-header">
+      <button class="sc-ap-back">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="15 18 9 12 15 6"/></svg>
+        Back
+      </button>
+      <span class="sc-ap-title sc-ap-title-yellow">Warnings</span>
+      <span class="sc-ap-count sc-ap-count-yellow">2</span>
+    </div>
+    <div class="sc-ap-item sc-ap-item-yellow">
+      <div class="sc-ap-item-title sc-ap-item-title-yellow">Resource Utilization</div>
+      <div class="sc-ap-item-detail sc-ap-item-detail-yellow">Team capacity at 95%. No buffer for unplanned work or escalations this sprint.</div>
+    </div>
+    <div class="sc-ap-item sc-ap-item-yellow">
+      <div class="sc-ap-item-title sc-ap-item-title-yellow">Vendor Contract Expiry</div>
+      <div class="sc-ap-item-detail sc-ap-item-detail-yellow">Primary vendor contract expires Jul 15. Renewal negotiations not yet started.</div>
+    </div>
+  </div>
+  <div class="sc-gesture">
+    <div class="sc-g-pill active"></div>
+    <span class="sc-g-chev">&#8250;</span>
+    <div class="sc-g-pill inactive"></div>
+  </div>
+</div>
+</div>
+
+</body>
+</html>

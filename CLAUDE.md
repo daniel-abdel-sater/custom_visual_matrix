@@ -538,12 +538,86 @@ private elementsInDom(): boolean {
 
 ### 6.6 Scroll Sync Between Paired Containers
 
-Set `overflow: hidden` on the dependent container and sync `scrollLeft` programmatically:
+**One-way sync** (header + body): Set `overflow: hidden` on the dependent container and sync `scrollLeft` programmatically:
 ```typescript
 body.addEventListener("scroll", () => {
     axisContainer.scrollLeft = body.scrollLeft;
 });
 ```
+
+**Multi-card bidirectional sync** (any card can be the source):
+
+When multiple scrollable containers should stay aligned (gauge cards, dashboard tiles, timeline lanes):
+
+```typescript
+let syncing = false;
+for (const card of allCards) {
+    card.addEventListener("scroll", () => {
+        if (syncing) return;       // prevent feedback loop
+        syncing = true;
+        const top = card.scrollTop;
+        for (const other of allCards) {
+            if (other !== card) other.scrollTop = top;
+        }
+        syncing = false;
+    });
+}
+```
+
+**Critical rules**:
+- `syncing` flag is mandatory — without it, setting `other.scrollTop` fires that card's `scroll` event → sets all cards → infinite loop
+- Cards with different content heights still work — shorter cards hit their scroll limit, no error
+- Enable/disable via format pane toggle + toolbar toggle (§39 durable state pattern)
+- On DOM rebuild, scroll listeners are recreated — save/restore `scrollLeft`/`scrollTop` from instance variable
+
+**Snap sync via custom DOM events**: When cards use `translateY` snap (§15.14), `scrollTop` sync doesn't apply. Instead dispatch custom events:
+```typescript
+// Card A snaps down → notify siblings
+container.querySelectorAll(".card").forEach(c => {
+    if (c !== card) c.dispatchEvent(new Event("snap-hide"));
+});
+// Each card listens:
+card.addEventListener("snap-hide", () => {
+    // run own snap animation independently
+});
+```
+Only dispatch when sync is enabled. Each card manages its own snap state (`gaugeHidden`, `isSnapping`) but reacts to sibling events.
+
+### 6.7 Auto-Scroll to Filtered/Highlighted Element
+
+When an external filter highlights or adds an element, auto-scroll the container to center it in view.
+
+**Dual diff pattern** (handles PBI filter→highlight mode switch at ~3 values):
+```typescript
+// Instance fields
+private _prevCategorySet = new Set<string>();
+private _prevHighlightedSet = new Set<string>();
+
+// In update(), after parsing data + highlights:
+const currentCats = new Set(data.map(d => d.category));
+const currentHL = new Set(highlightedCategories);
+
+// Category diff (filter mode: 1-2 slicer values, only matching rows sent)
+const addedCat = [...currentCats].filter(c => !this._prevCategorySet.has(c));
+
+// Highlight diff (highlight mode: 3+ values, all rows + overlay)
+const addedHL = [...currentHL].filter(c => !this._prevHighlightedSet.has(c));
+
+// Scroll target: highlight diff takes priority
+const scrollTarget = addedHL.length === 1 ? addedHL[0]
+    : addedCat.length === 1 ? addedCat[0] : null;
+
+if (scrollTarget) scrollToElement(scrollTarget);
+
+this._prevCategorySet = new Set(currentCats);
+this._prevHighlightedSet = new Set(currentHL);
+```
+
+**Why dual diff**: PBI switches from filter mode (fewer rows) to highlight mode (all rows + highlight overlay) at ~3 slicer values. Category diff stops working in highlight mode (all categories present). Highlight diff stops working in filter mode (no highlights array). Both are needed.
+
+**Scroll position preservation**: Save `scrollLeft` before DOM rebuild, restore before animation starts. Animation goes FROM restored position TO target — not from 0.
+
+**Format pane settings**: Toggle (on/off) + speed (pixels per frame, 1-20). Use `setInterval(16ms)` with small pixel steps for controllable, smooth animation.
 
 ---
 
@@ -638,10 +712,17 @@ this.host.persistProperties({
 ```
 
 - `selector: {}` not `null` — null causes TypeScript error in strict mode
+- **Toolbar state persistence**: When a toolbar control has a format pane default counterpart, persist the toolbar value under a separate `toolbar` object in capabilities (not the same object as the format pane). In `update()`, read `dv?.metadata?.objects?.["toolbar"]` AFTER `settingsFromModel()` and override. Format pane = initial default, toolbar = durable runtime override. Without this, any format pane change resets the toolbar to defaults.
 - Triggers `update()` with `VisualUpdateType.Data` — account for this to avoid double renders
 - **Auto-action guard**: any automatic behavior must only fire on genuine first load (`prevCount === 0`), not on `persistProperties` round-trips
 - `dv.metadata.objects` is NOT reliably updated after `persistProperties` — the round-trip can return stale values. For toolbar-only properties, preserve in-memory state in `update()`
-- When a setting has both format pane + toolbar controls: read from model in `update()` for default. Toolbar overrides by mutating `this.settings` directly WITHOUT `persistProperties`
+- **DEPRECATED (old §26)**: ~~Toolbar overrides by mutating `this.settings` directly WITHOUT `persistProperties`~~ → Use §39 pattern instead: persist under `toolbar` object + `storedDefault` tracking for author reset
+- **Two persistence mechanisms** — choose based on two questions: (1) Does it need `update()` to apply? (2) Should it survive report close? Both yes → `persistProperties`. Either no → module-level variable.
+  - `persistProperties` under a `toolbar` object: user config choices (N, connectionMode, distance, unit, showRadius). Saved in .pbix, survives refresh/close, triggers `update()`. Use separate `toolbar` object — persisting under the format pane object overwrites the user's default.
+  - Module-level `let _sessionState = {...}`: transient UI state (panel open, active tab, collapse state). Survives page navigation (PBI keeps JS module in memory), resets on refresh. Never use `sessionStorage`/`localStorage` (requires privileges). Multiple visuals of same type share the state — key by instance ID if needed. `destroy()` should NOT clear it.
+  - Never use either for data-dependent state (selected site ID, search text) — recompute from data on each page.
+  - **CRITICAL**: `_sessionState` CANNOT protect toolbar values from `update()` overwrites. `update()` reads from the formatting model, not from `_sessionState`. Only `persistProperties` under the `toolbar` object survives `update()`. `_sessionState` only protects at constructor time (page navigation). They protect against different threats — both are needed for full coverage.
+  - **Visual Control + Format Pane Default with Author Reset (CRITICAL — standard for every visual control)**: When a visual has a control (toggle, slider, button) with a corresponding format pane setting: persist TWO values under `toolbar` — `{property}` (user's override) and `{property}Default` (last known format pane value). On `update()`: if `storedDefault !== formatPaneValue` → author changed it → clear user override, adopt new value. If `storedDefault === formatPaneValue && userOverride exists` → user wins. First install: persist format pane value as reference. This gives: user override persists across pages/sessions, author reset via format pane clears it. Also applies to controls WITHOUT a format pane setting — just persist the selection under `toolbar`, user's choice survives everything.
 
 ---
 
@@ -1241,5 +1322,261 @@ setTimeout(() => element.remove(), 800); // ≥ transition duration + small buff
 
 ---
 
-*Last updated: 2026-04-07*
-*Sources: MultiGaugeVisual, InteractiveMap, ProjectInfo*
+## P18. CSS Animation Shorthand Must Include animation-name
+**Category**: Rendering / Animation
+
+**Context**: Defining CSS animations using `@keyframes` and separate class selectors.
+
+**Core Principle**: Splitting animation properties across grouped selectors (`animation-timing-function`, `animation-iteration-count`) while omitting `animation-name` produces zero errors and zero visual effect. The animation silently does nothing.
+
+**Trigger Signals**:
+- "I defined keyframes and added the class but nothing animates"
+- "No CSS errors, no JS errors, but the element doesn't move"
+
+**Implementation**: Always use the `animation` shorthand — it forces inclusion of `animation-name`:
+```css
+.my-anim { animation: my-keyframes 1.5s ease-in-out infinite; }
+```
+
+**Anti-Patterns**:
+- Grouping classes with shared timing/iteration but no `animation-name` per class
+- Relying on `animation-name` being "inherited" from the keyframes proximity (it isn't)
+
+---
+
+## P20. Z-Index Tie Broken by DOM Paint Order
+**Category**: Rendering / Layout
+
+**Context**: Two sibling elements with equal `z-index` values, where a hover state on one must NOT cover the other (e.g., sticky column + hoverable chart bars in the same scroll container).
+
+**Core Principle**: When two elements share the same `z-index` in the same stacking context, the later one in DOM order paints on top. A "hovered bar rises to z-index: 10" over a "sticky column at z-index: 10" will visually cover the column, because the chart container is rendered after the column container.
+
+**Trigger Signals**:
+- "On hover the element goes in front of another thing that should stay on top"
+- "They have the same z-index but paint order is wrong"
+- "I increased z-index to N to beat the hover, but now it covers the sticky header"
+
+**Implementation Strategy**:
+1. Grep ALL `z-index` values in the feature's stacking context
+2. Map the desired stacking: what must always be above what?
+3. Pick values that satisfy ALL pairwise constraints
+4. Leave room between tiers (e.g., 5 / 10 / 15 / 20) so future elements can slot in
+
+**Anti-Patterns**:
+- Bumping to an arbitrary large value (e.g., 999) without checking what else uses it
+- Assuming `position: relative` creates a stacking context — it doesn't unless combined with `z-index: <non-auto>`, or `opacity < 1`, `transform`, `filter`, etc.
+- Fixing one z-index bug and causing another at a different overlap point (sticky header vs sticky column intersections are classic)
+
+**Stacking context quick reference**:
+- Creates new context: `position` + `z-index: <number>`, `opacity < 1`, `transform`, `filter`, `will-change: transform`, `isolation: isolate`
+- Does NOT create context: `position: relative` alone, `overflow: hidden` alone
+
+---
+
+## P19. Inner Wrapper for Animations on Positioned Elements
+**Category**: Rendering / Layout
+
+**Context**: Applying CSS `transform`-based animations (bounce, spin, shake) to elements whose position is managed by a library via `transform: translate3d()`.
+
+**Core Principle**: CSS `transform` is a single computed value — an animation that sets `transform: rotate(360deg)` completely replaces `transform: translate3d(x,y,0)`, breaking positioning. The element snaps to `(0,0)` during animation.
+
+**Trigger Signals**:
+- "Animated elements jump to the top-left corner"
+- "Animation works but the element loses its position"
+- "Library uses transform for positioning and my animation fights it"
+
+**Implementation**: Add an inner wrapper element; apply animations to the wrapper, not the positioned element:
+```html
+<div style="transform: translate3d(...)">   <!-- library-controlled, untouched -->
+  <div class="anim-target">                 <!-- animation applied here -->
+    [content]
+  </div>
+</div>
+```
+
+**Applies to**: Leaflet markers, D3 positioned elements, drag-and-drop libraries, any system using CSS `transform` for layout.
+
+**Anti-Patterns**:
+- Applying transform animations directly to positioned containers
+- Using `will-change: transform` thinking it isolates the animation (it doesn't — same property, same conflict)
+
+### 15.28 Never Mutate formattingSettings — Use Effective Values
+[retry-lesson] [date: 2026-04-09]
+
+**Problem**: Toolbar toggle overrides were applied by mutating `s.general.showAsPercent.value` directly. This caused PBI's format pane UI to reflect the toolbar override — the author saw the wrong toggle state and couldn't independently control it.
+
+**Root cause**: `formattingSettings` is the same object PBI's format pane reads. Mutating it makes the format pane and toolbar indistinguishable — they become one control, not two.
+
+**Solution**: Never mutate `s.general.*`. Compute effective values separately:
+```typescript
+// In update(), after reading format pane + toolbar override:
+this._effectivePct = this._tbShowAsPercent !== undefined
+    ? this._tbShowAsPercent : s.general.showAsPercent.value === true;
+
+// In ALL rendering/logic — use this._effectivePct, never s.general.showAsPercent.value
+// In click handlers — update this._effectivePct, never s.general.showAsPercent.value
+```
+
+**Key principle**: Format pane values are read-only from the visual's perspective. The visual can override the EFFECT but must never change the SOURCE. Two separate instance variables:
+- `_fpShowAsPercent` — raw format pane value (read once per update, never modified)
+- `_effectivePct` — format pane + toolbar override (used everywhere in rendering)
+
+This separation makes toolbar and format pane truly independent controls.
+
+---
+
+## 11.1 Dual dataViewMappings Role Collision (CRITICAL)
+
+Two `dataViewMappings` that share ANY data role (even via different access patterns like `categories` vs `group.by`) cause PBI's query engine to crash with `additionalProjections` errors. The `max: 0` constraint approach does NOT prevent the collision — PBI sees the shared role in both mappings regardless. The error message gives no hint that the root cause is the capabilities structure.
+
+**Solution**: Always use a single `dataViewMapping`. Choose the right data shape for the feature:
+
+| Shape | Technique | When to use | Dedup needed? |
+|---|---|---|---|
+| **Nested containment** | `for.in` + `group.by` | One dimension contains the other (category → sub-rows). PBI produces a nested structure via `grouped()` | No — PBI handles grouping natively |
+| **Time-series per entity** | Cross-join (both fields in `categories.select`) | You need `(entity, date, value)` triplets — the Cartesian product IS the right data shape for plotting x/y points per entity | Yes — `parseData()` must aggregate non-chart fields (counts → sum, text → first non-blank, categories → first row value) |
+
+**Rule**: Never use dual dataViewMappings with shared roles. Always collapse to one mapping. The cross-join isn't always a workaround — for time-series it's the correct shape.
+
+---
+
+## P21. Startup Animation Suppression — setTimeout(0) Pattern
+**Category**: Rendering / Animation
+
+**Context**: Elements that should render in their final state on initial load (e.g., already-expanded panels) briefly animate when CSS transitions are active.
+
+**Core Principle**: `element.style.transition = "none"` → set final styles → `element.offsetHeight` (force reflow) → `element.style.transition = ""` does NOT work. The browser batches all style changes in the same synchronous context into one paint frame, seeing only the final state with transitions re-enabled.
+
+**Implementation**:
+```typescript
+element.style.transition = "none";
+// set all final-state styles
+element.style.maxHeight = "none";
+element.style.opacity = "1";
+setTimeout(() => { element.style.transition = ""; }, 0);
+```
+
+**Why**: `setTimeout(0)` defers transition re-enable to the next event loop tick, giving the browser one paint frame with `transition: none`. The `offsetHeight` force-reflow trick is insufficient because the browser's style resolution still batches within the same task.
+
+**Anti-Patterns**:
+- `offsetHeight` force reflow between `transition: none` and `transition: ""` (same paint frame)
+- `requestAnimationFrame` alone (may still batch in same compositing frame)
+
+---
+
+## P22. Never Bulk-Clear Saved State Between Render Cycles
+**Category**: State / Animation
+
+**Context**: Saving DOM state (e.g., SVG elements for animation) before destruction, then consuming it during rebuild. A `.clear()` at the end of the render cleans up unconsumed entries.
+
+**Core Principle**: The host system (PBI, or any framework) may fire rapid consecutive update calls (e.g., sort-by-column resolution, two-phase field binding, cross-filter cascade). A bulk `.clear()` at the end of render cycle N destroys state before render cycle N+1 can consume it.
+
+**Trigger Signals**:
+- "Animation works for most columns but not for Column X" (where X has sort-by-column enabled)
+- "The saved state is empty when the second render runs"
+- "It works if I add a setTimeout delay"
+
+**Implementation**:
+- Delete consumed entries individually: `savedState.delete(key)` in the consumer
+- Never `.clear()` the entire map at end of render
+- Unconsumed entries persist harmlessly — overwritten on next save cycle for the same key
+- For change-detection hashes: don't update to empty/null values (`if (hash !== "") lastHash = hash`), so intermediate empty updates don't poison the comparison
+
+**Anti-Patterns**:
+- `savedState.clear()` at end of render (destroys entries needed by rapid follow-up renders)
+- Updating a comparison hash to empty string on intermediate data (prevents real change detection)
+
+---
+
+## P23. Persist-Skip Guard Must Use Timestamp, Not Boolean
+**Category**: State / Event Handling
+
+**Context**: A component calls a host API that triggers a round-trip callback (e.g., `persistProperties()` → `update()`). A boolean flag is set before the call to skip the expected round-trip.
+
+**Core Principle**: External events (user interactions, cross-component communication) can race ahead of the round-trip. A boolean flag doesn't distinguish "our own round-trip" from "real external event" — it swallows whichever arrives first.
+
+**Trigger Signals**:
+- "The first interaction after [action] is ignored"
+- "It works on the second try but not the first"
+- "Adding a console log shows the update was SKIPPED"
+
+**Implementation**:
+```typescript
+private _persistTime: number = 0;
+private _persistPending: boolean = false;
+
+// Before persist:
+this._persistPending = true;
+this._persistTime = performance.now();
+
+// In update:
+if (this._persistPending) {
+    this._persistPending = false;
+    if (performance.now() - this._persistTime < 500) return; // genuine round-trip
+    // else: stale flag, external event arrived — process normally
+}
+```
+
+**Anti-Patterns**:
+- Blind boolean cleared on next callback (races with external events)
+- Counter-based (same race — external event increments counter unexpectedly)
+- No guard at all (double-render on every persist)
+
+---
+
+## P24. Unconditional Save + Conditional Restore for DOM-Rebuilding Frameworks
+**Category**: State / Rendering
+
+**Context**: A framework rebuilds the entire DOM on every update cycle. Expensive-to-create elements (charts, SVGs, canvases) are destroyed and must be restored. An animation should play only when underlying data changes.
+
+**Core Principle**: Gating the *save* on "did data change?" means non-data updates (selection, resize, style) destroy the element without saving it. The restore path finds nothing and re-renders from scratch — with potentially stale data — creating a flash.
+
+**Implementation**: Save unconditionally, restore conditionally:
+```typescript
+// SAVE: always, on every render cycle (guarded only by element health)
+if (element && !element.dataset.erasing) savedElements.set(key, element);
+
+// RESTORE: branch on what changed
+if (hasSaved && !dataChanged) {
+    container.appendChild(saved);           // re-append as-is
+} else if (hasSaved && dataChanged) {
+    container.appendChild(saved);
+    animateTransition(saved, renderNew);    // erase → redraw
+} else {
+    renderNew();                            // first time
+}
+```
+
+**Anti-Patterns**:
+- Gating save on data-change flag (non-data updates lose the element)
+- Always re-rendering when saved element exists (unnecessary work + flash)
+- Saving mid-animation elements (stale/partial state restored)
+
+---
+
+---
+
+## P25. FormattingSettingsService ColorPicker Requires instanceKind for FX
+**Category**: Format Pane / API
+
+**Context**: Using `FormattingSettingsService` (powerbi-visuals-utils-formattingmodel 6.x) with `ColorPicker` slices.
+
+**Core Principle**: The FX button does NOT appear automatically on `ColorPicker` in the new API. You must set `instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule` on every ColorPicker.
+
+**Critical**: Property is `instanceKind` (singular, single value), NOT `instanceKindType` (wrong name) or `[ConstantOrRule]` (wrong — not an array). Only `ColorPicker` needs it; `NumUpDown`/`ToggleSwitch`/`ItemDropdown` don't.
+
+---
+
+## P26. Format Pane Values Must Be Piped to CSS Variables
+**Category**: State / Rendering
+
+**Context**: Format pane values parsed but UI doesn't respond to changes.
+
+**Core Principle**: Two paths to the DOM:
+1. **CSS elements**: `applySettings()` sets per-property CSS vars. LESS uses `var(--format-override, var(--theme-default))`. Zero DOM rebuild.
+2. **JS/SVG elements**: Read from model in render methods. Include settings in data hash so gate triggers rebuild.
+
+**Anti-pattern**: Only setting theme CSS vars, not format pane overrides → color pickers do nothing.
+
+*Last updated: 2026-04-13*
+*Sources: MultiGaugeVisual, InteractiveMap, ProjectInfo, SoloCardVisual*

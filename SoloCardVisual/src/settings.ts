@@ -1,0 +1,316 @@
+"use strict";
+
+import powerbi from "powerbi-visuals-api";
+import { formattingSettings } from "powerbi-visuals-utils-formattingmodel";
+import FormattingSettingsCard = formattingSettings.SimpleCard;
+import FormattingSettingsModel = formattingSettings.Model;
+
+const FX = powerbi.VisualEnumerationInstanceKinds.ConstantOrRule as number;
+
+// ── Reusable card: fontSize + textColor (with FX) ──
+class TextColorCard extends FormattingSettingsCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 12 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "" }, instanceKind: FX });
+    name: string = "";
+    displayName: string = "";
+    slices: formattingSettings.Slice[] = [this.fontSize, this.textColor];
+}
+
+// ── Reusable card: fontSize + textColor + bgColor (all with FX) ──
+class TextBgCard extends FormattingSettingsCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 12 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "" }, instanceKind: FX });
+    name: string = "";
+    displayName: string = "";
+    slices: formattingSettings.Slice[] = [this.fontSize, this.textColor, this.bgColor];
+}
+
+// ── Individual cards ──
+
+class GeneralCard extends FormattingSettingsCard {
+    colorMode = new formattingSettings.ItemDropdown({
+        name: "colorMode", displayName: "Color Mode",
+        value: { value: "auto", displayName: "Auto" },
+        items: [
+            { value: "auto", displayName: "Auto" },
+            { value: "dark", displayName: "Dark" },
+            { value: "light", displayName: "Light" },
+        ]
+    });
+    name: string = "general";
+    displayName: string = "General";
+    slices: formattingSettings.Slice[] = [this.colorMode];
+}
+
+class MainTitleCard extends TextColorCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 16.5 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#f1f5f9" }, instanceKind: FX });
+    name = "mainTitle"; displayName = "Main Title";
+    slices = [this.fontSize, this.textColor];
+}
+
+class KpiHeroCard extends TextColorCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 16.8 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#f1f5f9" }, instanceKind: FX });
+    name = "kpiHero"; displayName = "KPI Value";
+    slices = [this.fontSize, this.textColor];
+}
+
+class Label1Card extends TextColorCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 11 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#60a5fa" }, instanceKind: FX });
+    name = "label1"; displayName = "Label 1";
+    slices = [this.fontSize, this.textColor];
+}
+
+class Label2Card extends TextColorCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 11 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#94a3b8" }, instanceKind: FX });
+    name = "label2"; displayName = "Label 2";
+    slices = [this.fontSize, this.textColor];
+}
+
+class DescriptionCard extends TextColorCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 11.5 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#94a3b8" }, instanceKind: FX });
+    name = "descriptionCard"; displayName = "Description";
+    slices = [this.fontSize, this.textColor];
+}
+
+class AlertCardSettings extends FormattingSettingsCard {
+    countFontSize = new formattingSettings.NumUpDown({ name: "countFontSize", displayName: "Count Font Size", value: 11 });
+    countColor = new formattingSettings.ColorPicker({ name: "countColor", displayName: "Count Color", value: { value: "#f87171" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "" }, instanceKind: FX });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#fca5a5" }, instanceKind: FX });
+    panelBgColor = new formattingSettings.ColorPicker({ name: "panelBgColor", displayName: "Panel BG Color", value: { value: "#161b26" }, instanceKind: FX });
+    panelHeaderColor = new formattingSettings.ColorPicker({ name: "panelHeaderColor", displayName: "Panel Header Color", value: { value: "#f1f5f9" }, instanceKind: FX });
+    rowLabelColor = new formattingSettings.ColorPicker({ name: "rowLabelColor", displayName: "Row Label Color", value: { value: "#c8d3e8" }, instanceKind: FX });
+    name = "alertCard"; displayName = "Alert";
+    slices = [this.countFontSize, this.countColor, this.bgColor, this.textColor, this.panelBgColor, this.panelHeaderColor, this.rowLabelColor];
+}
+
+class WarningCardSettings extends FormattingSettingsCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 11 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#fbbf24" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "" }, instanceKind: FX });
+    panelBgColor = new formattingSettings.ColorPicker({ name: "panelBgColor", displayName: "Panel BG Color", value: { value: "#161b26" }, instanceKind: FX });
+    panelHeaderColor = new formattingSettings.ColorPicker({ name: "panelHeaderColor", displayName: "Panel Header Color", value: { value: "#f1f5f9" }, instanceKind: FX });
+    rowLabelColor = new formattingSettings.ColorPicker({ name: "rowLabelColor", displayName: "Row Label Color", value: { value: "#c8d3e8" }, instanceKind: FX });
+    name = "warningCard"; displayName = "Warning";
+    slices = [this.fontSize, this.textColor, this.bgColor, this.panelBgColor, this.panelHeaderColor, this.rowLabelColor];
+}
+
+class TargetLabelCard extends TextColorCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 11 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#94a3b8" }, instanceKind: FX });
+    name = "targetLabel"; displayName = "Target Label";
+    slices = [this.fontSize, this.textColor];
+}
+
+class TargetValueCard extends TextColorCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 11 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#60a5fa" }, instanceKind: FX });
+    name = "targetValue"; displayName = "Target Value";
+    slices = [this.fontSize, this.textColor];
+}
+
+class TargetGoalCard extends TextColorCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 11 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#6b7a99" }, instanceKind: FX });
+    name = "targetGoal"; displayName = "Target Goal";
+    slices = [this.fontSize, this.textColor];
+}
+
+class TargetBarCard extends FormattingSettingsCard {
+    barColor = new formattingSettings.ColorPicker({ name: "barColor", displayName: "Bar Color", value: { value: "#3b82f6" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background Color", value: { value: "#1c2333" }, instanceKind: FX });
+    name = "targetBar"; displayName = "Target Bar";
+    slices = [this.barColor, this.bgColor];
+}
+
+class BarLabelCard extends FormattingSettingsCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 11 });
+    targetColor = new formattingSettings.ColorPicker({ name: "targetColor", displayName: "Target Marker", value: { value: "#f97316" }, instanceKind: FX });
+    name = "barLabel"; displayName = "Target Bar Label";
+    slices = [this.fontSize, this.targetColor];
+}
+
+class Indicator1Card extends FormattingSettingsCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Value Font Size", value: 10.5 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#4ade80" }, instanceKind: FX });
+    labelFontSize = new formattingSettings.NumUpDown({ name: "labelFontSize", displayName: "Label Font Size", value: 9.5 });
+    labelColor = new formattingSettings.ColorPicker({ name: "labelColor", displayName: "Label Text Color", value: { value: "#94a3b8" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "#1c2333" }, instanceKind: FX });
+    name = "indicator1"; displayName = "Indicator 1";
+    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor];
+}
+class Indicator2Card extends FormattingSettingsCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Value Font Size", value: 10.5 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#4ade80" }, instanceKind: FX });
+    labelFontSize = new formattingSettings.NumUpDown({ name: "labelFontSize", displayName: "Label Font Size", value: 9.5 });
+    labelColor = new formattingSettings.ColorPicker({ name: "labelColor", displayName: "Label Text Color", value: { value: "#94a3b8" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "#1c2333" }, instanceKind: FX });
+    name = "indicator2"; displayName = "Indicator 2";
+    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor];
+}
+class Indicator3Card extends FormattingSettingsCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Value Font Size", value: 10.5 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#4ade80" }, instanceKind: FX });
+    labelFontSize = new formattingSettings.NumUpDown({ name: "labelFontSize", displayName: "Label Font Size", value: 9.5 });
+    labelColor = new formattingSettings.ColorPicker({ name: "labelColor", displayName: "Label Text Color", value: { value: "#94a3b8" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "#1c2333" }, instanceKind: FX });
+    name = "indicator3"; displayName = "Indicator 3";
+    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor];
+}
+class Indicator4Card extends FormattingSettingsCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Value Font Size", value: 10.5 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#4ade80" }, instanceKind: FX });
+    labelFontSize = new formattingSettings.NumUpDown({ name: "labelFontSize", displayName: "Label Font Size", value: 9.5 });
+    labelColor = new formattingSettings.ColorPicker({ name: "labelColor", displayName: "Label Text Color", value: { value: "#94a3b8" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "#1c2333" }, instanceKind: FX });
+    name = "indicator4"; displayName = "Indicator 4";
+    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor];
+}
+
+class IdentifierCard extends TextColorCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 10 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#6b7a99" }, instanceKind: FX });
+    name = "identifierCard"; displayName = "Identifier";
+    slices = [this.fontSize, this.textColor];
+}
+
+class HeaderTitleCard extends TextColorCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 11.5 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#94a3b8" }, instanceKind: FX });
+    name = "headerTitle"; displayName = "Header Title";
+    slices = [this.fontSize, this.textColor];
+}
+
+class ForecastCard extends TextBgCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 10.5 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#eab308" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "#1c2333" }, instanceKind: FX });
+    name = "forecastCard"; displayName = "Forecast Confidence";
+    slices = [this.fontSize, this.textColor, this.bgColor];
+}
+
+class StatusCard extends FormattingSettingsCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 10.5 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#4ade80" }, instanceKind: FX });
+    indicatorColor = new formattingSettings.ColorPicker({ name: "indicatorColor", displayName: "Indicator Color", value: { value: "#4ade80" }, instanceKind: FX });
+    name = "statusCard"; displayName = "Status";
+    slices = [this.fontSize, this.textColor, this.indicatorColor];
+}
+
+class LineChartTitleCard extends TextColorCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 9 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#6b7a99" }, instanceKind: FX });
+    name = "lineChartTitle"; displayName = "Line Chart Title";
+    slices = [this.fontSize, this.textColor];
+}
+
+class LineChartCard extends FormattingSettingsCard {
+    lineColor = new formattingSettings.ColorPicker({ name: "lineColor", displayName: "Line Color", value: { value: "#60a5fa" }, instanceKind: FX });
+    showAxis = new formattingSettings.ToggleSwitch({ name: "showAxis", displayName: "Show Axis", value: true });
+    chartHeight = new formattingSettings.NumUpDown({ name: "chartHeight", displayName: "Chart Height", value: 96 });
+    enableDrill = new formattingSettings.ToggleSwitch({ name: "enableDrill", displayName: "Enable Drill", value: true });
+    name = "lineChart"; displayName = "Line Chart";
+    slices = [this.lineColor, this.showAxis, this.chartHeight, this.enableDrill];
+}
+
+class TableCategoryCard extends TextBgCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 11.5 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#c8d3e8" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "#1c2333" }, instanceKind: FX });
+    name = "tableCategory"; displayName = "Table Category";
+    slices = [this.fontSize, this.textColor, this.bgColor];
+}
+
+class TableValuesCard extends TextBgCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 13 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#f1f5f9" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "#1c2333" }, instanceKind: FX });
+    name = "tableValues"; displayName = "Table Values";
+    slices = [this.fontSize, this.textColor, this.bgColor];
+}
+
+class TableIconsCard extends TextBgCard {
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 9 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#ffffff" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "#3b82f6" }, instanceKind: FX });
+    name = "tableIcons"; displayName = "Table Icons";
+    slices = [this.fontSize, this.textColor, this.bgColor];
+}
+
+class ScalingCard extends FormattingSettingsCard {
+    scaleMode = new formattingSettings.ItemDropdown({
+        name: "scaleMode", displayName: "Scale Mode",
+        value: { value: "auto", displayName: "Auto" },
+        items: [
+            { value: "auto", displayName: "Auto" },
+            { value: "fixed", displayName: "Fixed" },
+        ]
+    });
+    fixedScale = new formattingSettings.NumUpDown({ name: "fixedScale", displayName: "Fixed Scale", value: 1.0 });
+    minScale = new formattingSettings.NumUpDown({ name: "minScale", displayName: "Min Scale", value: 0.7 });
+    maxScale = new formattingSettings.NumUpDown({ name: "maxScale", displayName: "Max Scale", value: 2.5 });
+    name = "scaling"; displayName = "Scaling";
+    slices = [this.scaleMode, this.fixedScale, this.minScale, this.maxScale];
+}
+
+// ══════════ MODEL ══════════
+
+export class SoloCardFormattingModel extends FormattingSettingsModel {
+    general = new GeneralCard();
+    mainTitle = new MainTitleCard();
+    kpiHero = new KpiHeroCard();
+    label1 = new Label1Card();
+    label2 = new Label2Card();
+    descriptionCard = new DescriptionCard();
+    alertCard = new AlertCardSettings();
+    warningCard = new WarningCardSettings();
+    targetLabel = new TargetLabelCard();
+    targetValue = new TargetValueCard();
+    targetGoal = new TargetGoalCard();
+    targetBar = new TargetBarCard();
+    barLabel = new BarLabelCard();
+    indicator1 = new Indicator1Card();
+    indicator2 = new Indicator2Card();
+    indicator3 = new Indicator3Card();
+    indicator4 = new Indicator4Card();
+    identifierCard = new IdentifierCard();
+    headerTitle = new HeaderTitleCard();
+    forecastCard = new ForecastCard();
+    statusCard = new StatusCard();
+    lineChartTitle = new LineChartTitleCard();
+    lineChart = new LineChartCard();
+    tableCategory = new TableCategoryCard();
+    tableValues = new TableValuesCard();
+    tableIcons = new TableIconsCard();
+    scaling = new ScalingCard();
+
+    cards = [
+        this.general, this.mainTitle, this.kpiHero,
+        this.label1, this.label2, this.descriptionCard,
+        this.alertCard, this.warningCard,
+        this.targetLabel, this.targetValue, this.targetGoal,
+        this.targetBar, this.barLabel,
+        this.indicator1, this.indicator2, this.indicator3, this.indicator4,
+        this.identifierCard, this.headerTitle,
+        this.forecastCard, this.statusCard,
+        this.lineChartTitle, this.lineChart,
+        this.tableCategory, this.tableValues, this.tableIcons,
+        this.scaling,
+    ];
+}
+
+// ══════════ Read helpers for visual.ts (extract plain values from model) ══════════
+
+export function clrVal(picker: formattingSettings.ColorPicker): string {
+    return (picker?.value as any)?.value ?? "";
+}
+
+export function dropVal(dd: formattingSettings.ItemDropdown): string {
+    return (dd?.value as any)?.value ?? "";
+}

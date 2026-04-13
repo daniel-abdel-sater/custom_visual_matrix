@@ -1,0 +1,341 @@
+{
+  "dataRoles": [
+    { "displayName": "Main Title",           "name": "mainTitle",          "kind": "Measure" },
+    { "displayName": "KPI Value",            "name": "kpiValue",           "kind": "Measure" },
+    { "displayName": "Label 1",              "name": "label1",             "kind": "Measure" },
+    { "displayName": "Label 2",              "name": "label2",             "kind": "Measure" },
+    { "displayName": "Description",          "name": "description",        "kind": "Measure" },
+    { "displayName": "Alerts",               "name": "alertText",          "kind": "Measure" },
+    { "displayName": "Warnings",             "name": "warningText",        "kind": "Measure" },
+    { "displayName": "Target Label",         "name": "targetLabel",        "kind": "Measure" },
+    { "displayName": "Target Value",         "name": "targetValue",        "kind": "Measure" },
+    { "displayName": "Target Goal",          "name": "targetGoal",         "kind": "Measure" },
+    { "displayName": "Bar Label",            "name": "barLabel",           "kind": "Measure" },
+    { "displayName": "Indicator Value",      "name": "indicatorValue",     "kind": "Measure" },
+    { "displayName": "Identifier",           "name": "identifier",         "kind": "Measure" },
+    { "displayName": "Header Title",         "name": "headerTitle",        "kind": "Measure" },
+    { "displayName": "Forecast Confidence",  "name": "forecastConfidence", "kind": "Measure" },
+    { "displayName": "Status",               "name": "status",             "kind": "Measure" },
+    { "displayName": "Line Chart Title",     "name": "lineChartTitle",     "kind": "Measure" },
+    { "displayName": "Line Chart Y-Axis",    "name": "lineChartYAxis",     "kind": "Measure" },
+    { "displayName": "Line Chart X-Axis",    "name": "lineChartXAxis",     "kind": "Grouping" },
+    { "displayName": "Table Category",       "name": "tableCategory",      "kind": "Grouping" },
+    { "displayName": "Table Values",         "name": "tableValues",        "kind": "Measure" },
+    { "displayName": "Table Icons",          "name": "tableIcons",         "kind": "GroupingOrMeasure" },
+    { "displayName": "Table Sub Text",       "name": "subText",            "kind": "GroupingOrMeasure" },
+    { "displayName": "Table Row BG Color",   "name": "tableRowBgColor",    "kind": "GroupingOrMeasure" },
+    { "displayName": "Table Row Text Color", "name": "tableRowTextColor",  "kind": "GroupingOrMeasure" },
+    { "displayName": "Tooltips",             "name": "tooltipData",        "kind": "Measure" }
+  ],
+  "dataViewMappings": [{
+    "conditions": [{
+      "mainTitle":          { "max": 1 },
+      "kpiValue":           { "max": 1 },
+      "label1":             { "max": 1 },
+      "label2":             { "max": 1 },
+      "description":        { "max": 1 },
+      "alertText":          { "max": 1 },
+      "warningText":        { "max": 1 },
+      "targetLabel":        { "max": 1 },
+      "targetValue":        { "max": 1 },
+      "targetGoal":         { "max": 1 },
+      "barLabel":           { "max": 1 },
+      "indicatorValue":     { "max": 4 },
+      "identifier":         { "max": 1 },
+      "headerTitle":        { "max": 1 },
+      "forecastConfidence":  { "max": 1 },
+      "status":             { "max": 1 },
+      "lineChartTitle":     { "max": 1 },
+      "lineChartYAxis":     { "max": 3 },
+      "lineChartXAxis":     { "max": 1 },
+      "tableCategory":      { "max": 1 },
+      "tableValues":        { "max": 3 },
+      "tableIcons":         { "max": 1 },
+      "subText":            { "max": 1 },
+      "tableRowBgColor":    { "max": 1 },
+      "tableRowTextColor":  { "max": 1 },
+      "tooltipData":        { "max": 4 }
+    }],
+    "categorical": {
+      "categories": {
+        "select": [
+          { "for": { "in": "lineChartXAxis" } },
+          { "for": { "in": "tableCategory" } },
+          { "for": { "in": "tableIcons" } },
+          { "for": { "in": "subText" } },
+          { "for": { "in": "tableRowBgColor" } },
+          { "for": { "in": "tableRowTextColor" } }
+        ],
+        "dataReductionAlgorithm": { "top": { "count": 10000 } }
+      },
+      "values": {
+        "select": [
+          { "for": { "in": "mainTitle" } },
+          { "for": { "in": "kpiValue" } },
+          { "for": { "in": "label1" } },
+          { "for": { "in": "label2" } },
+          { "for": { "in": "description" } },
+          { "for": { "in": "alertText" } },
+          { "for": { "in": "warningText" } },
+          { "for": { "in": "targetLabel" } },
+          { "for": { "in": "targetValue" } },
+          { "for": { "in": "targetGoal" } },
+          { "for": { "in": "barLabel" } },
+          { "bind": { "to": "indicatorValue" } },
+          { "for": { "in": "identifier" } },
+          { "for": { "in": "headerTitle" } },
+          { "for": { "in": "forecastConfidence" } },
+          { "for": { "in": "status" } },
+          { "for": { "in": "lineChartTitle" } },
+          { "bind": { "to": "lineChartYAxis" } },
+          { "bind": { "to": "tableValues" } },
+          { "bind": { "to": "tooltipData" } }
+        ]
+      }
+    }
+  }],
+  "objects": {
+    "general": {
+      "displayName": "General",
+      "properties": {
+        "colorMode": { "displayName": "Color Mode", "type": { "enumeration": [
+          { "value": "auto", "displayName": "Auto" },
+          { "value": "dark", "displayName": "Dark" },
+          { "value": "light", "displayName": "Light" }
+        ]}}
+      }
+    },
+    "mainTitle": {
+      "displayName": "Main Title",
+      "properties": {
+        "fontSize":  { "displayName": "Font Size",  "type": { "numeric": true } },
+        "textColor": { "displayName": "Text Color", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "kpiHero": {
+      "displayName": "KPI Value",
+      "properties": {
+        "fontSize":  { "displayName": "Font Size",  "type": { "numeric": true } },
+        "textColor": { "displayName": "Text Color", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "label1": {
+      "displayName": "Label 1",
+      "properties": {
+        "fontSize":  { "displayName": "Font Size",  "type": { "numeric": true } },
+        "textColor": { "displayName": "Text Color", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "label2": {
+      "displayName": "Label 2",
+      "properties": {
+        "fontSize":  { "displayName": "Font Size",  "type": { "numeric": true } },
+        "textColor": { "displayName": "Text Color", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "descriptionCard": {
+      "displayName": "Description",
+      "properties": {
+        "fontSize":  { "displayName": "Font Size",  "type": { "numeric": true } },
+        "textColor": { "displayName": "Text Color", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "alertCard": {
+      "displayName": "Alert",
+      "properties": {
+        "countFontSize":    { "displayName": "Count Font Size",    "type": { "numeric": true } },
+        "countColor":       { "displayName": "Count Color",        "type": { "fill": { "solid": { "color": true } } } },
+        "bgColor":          { "displayName": "Background",         "type": { "fill": { "solid": { "color": true } } } },
+        "textColor":        { "displayName": "Text Color",         "type": { "fill": { "solid": { "color": true } } } },
+        "panelBgColor":     { "displayName": "Panel BG Color",     "type": { "fill": { "solid": { "color": true } } } },
+        "panelHeaderColor": { "displayName": "Panel Header Color", "type": { "fill": { "solid": { "color": true } } } },
+        "rowLabelColor":    { "displayName": "Row Label Color",    "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "warningCard": {
+      "displayName": "Warning",
+      "properties": {
+        "fontSize":         { "displayName": "Font Size",          "type": { "numeric": true } },
+        "textColor":        { "displayName": "Text Color",         "type": { "fill": { "solid": { "color": true } } } },
+        "bgColor":          { "displayName": "Background",         "type": { "fill": { "solid": { "color": true } } } },
+        "panelBgColor":     { "displayName": "Panel BG Color",     "type": { "fill": { "solid": { "color": true } } } },
+        "panelHeaderColor": { "displayName": "Panel Header Color", "type": { "fill": { "solid": { "color": true } } } },
+        "rowLabelColor":    { "displayName": "Row Label Color",    "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "targetLabel": {
+      "displayName": "Target Label",
+      "properties": {
+        "fontSize":  { "displayName": "Font Size",  "type": { "numeric": true } },
+        "textColor": { "displayName": "Text Color", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "targetValue": {
+      "displayName": "Target Value",
+      "properties": {
+        "fontSize":  { "displayName": "Font Size",  "type": { "numeric": true } },
+        "textColor": { "displayName": "Text Color", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "targetGoal": {
+      "displayName": "Target Goal",
+      "properties": {
+        "fontSize":  { "displayName": "Font Size",  "type": { "numeric": true } },
+        "textColor": { "displayName": "Text Color", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "targetBar": {
+      "displayName": "Target Bar",
+      "properties": {
+        "barColor":    { "displayName": "Bar Color",        "type": { "fill": { "solid": { "color": true } } } },
+        "bgColor":     { "displayName": "Background Color", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "barLabel": {
+      "displayName": "Target Bar Label",
+      "properties": {
+        "fontSize":    { "displayName": "Font Size",     "type": { "numeric": true } },
+        "targetColor": { "displayName": "Target Marker", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "indicator1": {
+      "displayName": "Indicator 1",
+      "properties": {
+        "fontSize":      { "displayName": "Value Font Size",  "type": { "numeric": true } },
+        "textColor":     { "displayName": "Text Color",       "type": { "fill": { "solid": { "color": true } } } },
+        "labelFontSize": { "displayName": "Label Font Size",  "type": { "numeric": true } },
+        "labelColor":    { "displayName": "Label Text Color", "type": { "fill": { "solid": { "color": true } } } },
+        "bgColor":       { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "indicator2": {
+      "displayName": "Indicator 2",
+      "properties": {
+        "fontSize":      { "displayName": "Value Font Size",  "type": { "numeric": true } },
+        "textColor":     { "displayName": "Text Color",       "type": { "fill": { "solid": { "color": true } } } },
+        "labelFontSize": { "displayName": "Label Font Size",  "type": { "numeric": true } },
+        "labelColor":    { "displayName": "Label Text Color", "type": { "fill": { "solid": { "color": true } } } },
+        "bgColor":       { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "indicator3": {
+      "displayName": "Indicator 3",
+      "properties": {
+        "fontSize":      { "displayName": "Value Font Size",  "type": { "numeric": true } },
+        "textColor":     { "displayName": "Text Color",       "type": { "fill": { "solid": { "color": true } } } },
+        "labelFontSize": { "displayName": "Label Font Size",  "type": { "numeric": true } },
+        "labelColor":    { "displayName": "Label Text Color", "type": { "fill": { "solid": { "color": true } } } },
+        "bgColor":       { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "indicator4": {
+      "displayName": "Indicator 4",
+      "properties": {
+        "fontSize":      { "displayName": "Value Font Size",  "type": { "numeric": true } },
+        "textColor":     { "displayName": "Text Color",       "type": { "fill": { "solid": { "color": true } } } },
+        "labelFontSize": { "displayName": "Label Font Size",  "type": { "numeric": true } },
+        "labelColor":    { "displayName": "Label Text Color", "type": { "fill": { "solid": { "color": true } } } },
+        "bgColor":       { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "identifierCard": {
+      "displayName": "Identifier",
+      "properties": {
+        "fontSize":  { "displayName": "Font Size",  "type": { "numeric": true } },
+        "textColor": { "displayName": "Text Color", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "headerTitle": {
+      "displayName": "Header Title",
+      "properties": {
+        "fontSize":  { "displayName": "Font Size",  "type": { "numeric": true } },
+        "textColor": { "displayName": "Text Color", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "forecastCard": {
+      "displayName": "Forecast Confidence",
+      "properties": {
+        "fontSize":  { "displayName": "Font Size",  "type": { "numeric": true } },
+        "textColor": { "displayName": "Text Color", "type": { "fill": { "solid": { "color": true } } } },
+        "bgColor":   { "displayName": "Background", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "statusCard": {
+      "displayName": "Status",
+      "properties": {
+        "fontSize":       { "displayName": "Font Size",        "type": { "numeric": true } },
+        "textColor":      { "displayName": "Text Color",       "type": { "fill": { "solid": { "color": true } } } },
+        "indicatorColor": { "displayName": "Indicator Color",  "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "lineChartTitle": {
+      "displayName": "Line Chart Title",
+      "properties": {
+        "fontSize":  { "displayName": "Font Size",  "type": { "numeric": true } },
+        "textColor": { "displayName": "Text Color", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "lineChart": {
+      "displayName": "Line Chart",
+      "properties": {
+        "lineColor":   { "displayName": "Line Color",   "type": { "fill": { "solid": { "color": true } } } },
+        "showAxis":    { "displayName": "Show Axis",     "type": { "bool": true } },
+        "chartHeight": { "displayName": "Chart Height",  "type": { "numeric": true } },
+        "enableDrill": { "displayName": "Enable Drill",  "type": { "bool": true } }
+      }
+    },
+    "tableCategory": {
+      "displayName": "Table Category",
+      "properties": {
+        "fontSize":  { "displayName": "Font Size",  "type": { "numeric": true } },
+        "textColor": { "displayName": "Text Color", "type": { "fill": { "solid": { "color": true } } } },
+        "bgColor":   { "displayName": "Background", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "tableValues": {
+      "displayName": "Table Values",
+      "properties": {
+        "fontSize":  { "displayName": "Font Size",  "type": { "numeric": true } },
+        "textColor": { "displayName": "Text Color", "type": { "fill": { "solid": { "color": true } } } },
+        "bgColor":   { "displayName": "Background", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "tableIcons": {
+      "displayName": "Table Icons",
+      "properties": {
+        "fontSize":  { "displayName": "Font Size",  "type": { "numeric": true } },
+        "textColor": { "displayName": "Text Color", "type": { "fill": { "solid": { "color": true } } } },
+        "bgColor":   { "displayName": "Background", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "scaling": {
+      "displayName": "Scaling",
+      "properties": {
+        "scaleMode":  { "displayName": "Scale Mode", "type": { "enumeration": [
+          { "value": "auto", "displayName": "Auto" },
+          { "value": "fixed", "displayName": "Fixed" }
+        ]}},
+        "fixedScale": { "displayName": "Fixed Scale", "type": { "numeric": true } },
+        "minScale":   { "displayName": "Min Scale",   "type": { "numeric": true } },
+        "maxScale":   { "displayName": "Max Scale",   "type": { "numeric": true } }
+      }
+    }
+  },
+  "privileges": [],
+  "supportsHighlight": true,
+  "supportsMultiVisualSelection": true,
+  "supportsSynchronizingFilterState": true,
+  "supportsKeyboardFocus": true,
+  "supportsLandingPage": true,
+  "tooltips": {
+    "supportedTypes": { "default": true, "canvas": true },
+    "roles": ["tooltipData"],
+    "supportEnhancedTooltips": true
+  },
+  "drilldown": {
+    "roles": ["lineChartXAxis"]
+  },
+  "sorting": {
+    "default": {}
+  }
+}
