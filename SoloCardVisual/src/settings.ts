@@ -210,13 +210,60 @@ class LineChartTitleCard extends TextColorCard {
     slices = [this.fontSize, this.textColor];
 }
 
+const LINE_STYLES = [
+    { value: "solid", displayName: "Solid" },
+    { value: "dashed", displayName: "Dashed" },
+    { value: "dotted", displayName: "Dotted" },
+];
+
 class LineChartCard extends FormattingSettingsCard {
-    lineColor = new formattingSettings.ColorPicker({ name: "lineColor", displayName: "Line Color", value: { value: "#60a5fa" }, instanceKind: FX });
-    showAxis = new formattingSettings.ToggleSwitch({ name: "showAxis", displayName: "Show Axis", value: true });
+    // Per-series selector (items populated dynamically in getFormattingModel)
+    selectedSeries = new formattingSettings.ItemDropdown({
+        name: "selectedSeries", displayName: "Configure Series",
+        value: { value: "all", displayName: "All Series" },
+        items: [{ value: "all", displayName: "All Series" }]
+    });
+    // Per-series: color, style, opacity (×3)
+    lineColor1 = new formattingSettings.ColorPicker({ name: "lineColor1", displayName: "Line Color", value: { value: "#60a5fa" }, instanceKind: FX });
+    lineStyle1 = new formattingSettings.ItemDropdown({ name: "lineStyle1", displayName: "Line Style", value: { value: "solid", displayName: "Solid" }, items: LINE_STYLES });
+    areaOpacity1 = new formattingSettings.NumUpDown({ name: "areaOpacity1", displayName: "Area Opacity %", value: 20 });
+    lineColor2 = new formattingSettings.ColorPicker({ name: "lineColor2", displayName: "Line Color", value: { value: "#4ade80" }, instanceKind: FX });
+    lineStyle2 = new formattingSettings.ItemDropdown({ name: "lineStyle2", displayName: "Line Style", value: { value: "solid", displayName: "Solid" }, items: LINE_STYLES });
+    areaOpacity2 = new formattingSettings.NumUpDown({ name: "areaOpacity2", displayName: "Area Opacity %", value: 20 });
+    lineColor3 = new formattingSettings.ColorPicker({ name: "lineColor3", displayName: "Line Color", value: { value: "#a78bfa" }, instanceKind: FX });
+    lineStyle3 = new formattingSettings.ItemDropdown({ name: "lineStyle3", displayName: "Line Style", value: { value: "solid", displayName: "Solid" }, items: LINE_STYLES });
+    areaOpacity3 = new formattingSettings.NumUpDown({ name: "areaOpacity3", displayName: "Area Opacity %", value: 20 });
+    // Axis controls
+    showXAxis = new formattingSettings.ToggleSwitch({ name: "showXAxis", displayName: "Show X Axis", value: true });
+    showYAxis = new formattingSettings.ToggleSwitch({ name: "showYAxis", displayName: "Show Y Axis", value: false });
+    showXLabels = new formattingSettings.ToggleSwitch({ name: "showXLabels", displayName: "Show X Labels", value: true });
+    showYLabels = new formattingSettings.ToggleSwitch({ name: "showYLabels", displayName: "Show Y Labels", value: true });
+    // Data points
+    showDataPoints = new formattingSettings.ToggleSwitch({ name: "showDataPoints", displayName: "Show Data Points", value: false });
+    dataPointRadius = new formattingSettings.NumUpDown({ name: "dataPointRadius", displayName: "Point Radius", value: 3 });
+    // General
     chartHeight = new formattingSettings.NumUpDown({ name: "chartHeight", displayName: "Chart Height", value: 96 });
     enableDrill = new formattingSettings.ToggleSwitch({ name: "enableDrill", displayName: "Enable Drill", value: true });
+
     name = "lineChart"; displayName = "Line Chart";
-    slices = [this.lineColor, this.showAxis, this.chartHeight, this.enableDrill];
+    slices: formattingSettings.Slice[] = [
+        this.selectedSeries,
+        this.lineColor1, this.lineStyle1, this.areaOpacity1,
+        this.lineColor2, this.lineStyle2, this.areaOpacity2,
+        this.lineColor3, this.lineStyle3, this.areaOpacity3,
+        this.showXAxis, this.showYAxis, this.showXLabels, this.showYLabels,
+        this.showDataPoints, this.dataPointRadius,
+        this.chartHeight, this.enableDrill,
+    ];
+}
+
+class ChartAnimationCard extends FormattingSettingsCard {
+    enableAnimation = new formattingSettings.ToggleSwitch({ name: "enableAnimation", displayName: "Enable Animation", value: true });
+    lineDrawSpeed = new formattingSettings.NumUpDown({ name: "lineDrawSpeed", displayName: "Line Draw Speed (ms)", value: 600 });
+    lineEraseSpeed = new formattingSettings.NumUpDown({ name: "lineEraseSpeed", displayName: "Line Erase Speed (ms)", value: 300 });
+    barResizeSpeed = new formattingSettings.NumUpDown({ name: "barResizeSpeed", displayName: "Bar Resize Speed (ms)", value: 400 });
+    name = "chartAnimation"; displayName = "Chart Animation";
+    slices = [this.enableAnimation, this.lineDrawSpeed, this.lineEraseSpeed, this.barResizeSpeed];
 }
 
 class TableCategoryCard extends TextBgCard {
@@ -252,11 +299,12 @@ class ScalingCard extends FormattingSettingsCard {
             { value: "fixed", displayName: "Fixed" },
         ]
     });
+    referenceSize = new formattingSettings.NumUpDown({ name: "referenceSize", displayName: "Reference Size (px)", value: 958 });
     fixedScale = new formattingSettings.NumUpDown({ name: "fixedScale", displayName: "Fixed Scale", value: 1.0 });
     minScale = new formattingSettings.NumUpDown({ name: "minScale", displayName: "Min Scale", value: 0.7 });
     maxScale = new formattingSettings.NumUpDown({ name: "maxScale", displayName: "Max Scale", value: 2.5 });
     name = "scaling"; displayName = "Scaling";
-    slices = [this.scaleMode, this.fixedScale, this.minScale, this.maxScale];
+    slices = [this.scaleMode, this.referenceSize, this.fixedScale, this.minScale, this.maxScale];
 }
 
 // ══════════ MODEL ══════════
@@ -285,6 +333,7 @@ export class SoloCardFormattingModel extends FormattingSettingsModel {
     statusCard = new StatusCard();
     lineChartTitle = new LineChartTitleCard();
     lineChart = new LineChartCard();
+    chartAnimation = new ChartAnimationCard();
     tableCategory = new TableCategoryCard();
     tableValues = new TableValuesCard();
     tableIcons = new TableIconsCard();
@@ -299,7 +348,7 @@ export class SoloCardFormattingModel extends FormattingSettingsModel {
         this.indicator1, this.indicator2, this.indicator3, this.indicator4,
         this.identifierCard, this.headerTitle,
         this.forecastCard, this.statusCard,
-        this.lineChartTitle, this.lineChart,
+        this.lineChartTitle, this.lineChart, this.chartAnimation,
         this.tableCategory, this.tableValues, this.tableIcons,
         this.scaling,
     ];

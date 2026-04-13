@@ -278,10 +278,33 @@
     "lineChart": {
       "displayName": "Line Chart",
       "properties": {
-        "lineColor":   { "displayName": "Line Color",   "type": { "fill": { "solid": { "color": true } } } },
-        "showAxis":    { "displayName": "Show Axis",     "type": { "bool": true } },
-        "chartHeight": { "displayName": "Chart Height",  "type": { "numeric": true } },
-        "enableDrill": { "displayName": "Enable Drill",  "type": { "bool": true } }
+        "selectedSeries": { "displayName": "Configure Series", "type": { "text": true } },
+        "lineColor1":     { "displayName": "Line Color",    "type": { "fill": { "solid": { "color": true } } } },
+        "lineStyle1":     { "displayName": "Line Style",    "type": { "text": true } },
+        "areaOpacity1":   { "displayName": "Area Opacity %","type": { "numeric": true } },
+        "lineColor2":     { "displayName": "Line Color",    "type": { "fill": { "solid": { "color": true } } } },
+        "lineStyle2":     { "displayName": "Line Style",    "type": { "text": true } },
+        "areaOpacity2":   { "displayName": "Area Opacity %","type": { "numeric": true } },
+        "lineColor3":     { "displayName": "Line Color",    "type": { "fill": { "solid": { "color": true } } } },
+        "lineStyle3":     { "displayName": "Line Style",    "type": { "text": true } },
+        "areaOpacity3":   { "displayName": "Area Opacity %","type": { "numeric": true } },
+        "showXAxis":      { "displayName": "Show X Axis",   "type": { "bool": true } },
+        "showYAxis":      { "displayName": "Show Y Axis",   "type": { "bool": true } },
+        "showXLabels":    { "displayName": "Show X Labels",  "type": { "bool": true } },
+        "showYLabels":    { "displayName": "Show Y Labels",  "type": { "bool": true } },
+        "showDataPoints": { "displayName": "Show Data Points","type": { "bool": true } },
+        "dataPointRadius":{ "displayName": "Point Radius",  "type": { "numeric": true } },
+        "chartHeight":    { "displayName": "Chart Height",   "type": { "numeric": true } },
+        "enableDrill":    { "displayName": "Enable Drill",   "type": { "bool": true } }
+      }
+    },
+    "chartAnimation": {
+      "displayName": "Chart Animation",
+      "properties": {
+        "enableAnimation": { "displayName": "Enable Animation",  "type": { "bool": true } },
+        "lineDrawSpeed":   { "displayName": "Line Draw Speed",   "type": { "numeric": true } },
+        "lineEraseSpeed":  { "displayName": "Line Erase Speed",  "type": { "numeric": true } },
+        "barResizeSpeed":  { "displayName": "Bar Resize Speed",  "type": { "numeric": true } }
       }
     },
     "tableCategory": {
@@ -311,13 +334,14 @@
     "scaling": {
       "displayName": "Scaling",
       "properties": {
-        "scaleMode":  { "displayName": "Scale Mode", "type": { "enumeration": [
+        "scaleMode":     { "displayName": "Scale Mode",      "type": { "enumeration": [
           { "value": "auto", "displayName": "Auto" },
           { "value": "fixed", "displayName": "Fixed" }
         ]}},
-        "fixedScale": { "displayName": "Fixed Scale", "type": { "numeric": true } },
-        "minScale":   { "displayName": "Min Scale",   "type": { "numeric": true } },
-        "maxScale":   { "displayName": "Max Scale",   "type": { "numeric": true } }
+        "referenceSize": { "displayName": "Reference Size",  "type": { "numeric": true } },
+        "fixedScale":    { "displayName": "Fixed Scale",     "type": { "numeric": true } },
+        "minScale":      { "displayName": "Min Scale",       "type": { "numeric": true } },
+        "maxScale":      { "displayName": "Max Scale",       "type": { "numeric": true } }
       }
     }
   },

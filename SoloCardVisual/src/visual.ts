@@ -40,6 +40,14 @@ export class Visual implements IVisual {
     private _lastDataHash: string = "";
     private _currentDataView: DataView | null = null;
 
+    // Chart state
+    private _chartGeneration: number = 0;
+    private _savedChartSvg: SVGSVGElement | null = null;
+    private _savedTrendHash: string = "";
+    private _resizeObserver: ResizeObserver | null = null;
+    private _hiddenMeasures: Set<string> = new Set();
+    private _preParseTrendHash: string = "";
+
     constructor(options?: VisualConstructorOptions) {
         if (!options) return;
         this.host = options.host;
@@ -86,19 +94,26 @@ export class Visual implements IVisual {
                 : undefined;
             this.theme = resolveTheme(colorMode, hostBg);
 
-            // Compute scale
+            // Compute scale (input clamping prevents broken states)
             const w = options.viewport.width;
             const h = options.viewport.height;
             const scaleMode = dropVal(s.scaling.scaleMode) || "auto";
             if (scaleMode === "fixed") {
                 this.scale = clamp(s.scaling.fixedScale.value, 0.5, 4.0);
             } else {
+                const ref = Math.max(100, s.scaling.referenceSize.value || 958);
+                const aspect = 490 / 958; // height/width ratio of reference
+                const minS = Math.max(0.1, s.scaling.minScale.value);
+                const maxS = Math.max(minS, s.scaling.maxScale.value);
                 this.scale = clamp(
-                    Math.min(w / 958, h / 490),
-                    s.scaling.minScale.value,
-                    s.scaling.maxScale.value
+                    Math.min(w / ref, h / (ref * aspect)),
+                    minS,
+                    maxS
                 );
             }
+
+            // Snapshot trend hash BEFORE parsing new data (for erase→redraw detection)
+            this._preParseTrendHash = this.computeTrendHash();
 
             if (dv) {
                 try {
@@ -114,9 +129,24 @@ export class Visual implements IVisual {
 
             // Data hash gate: skip full rebuild on settings-only changes
             const hash = this.computeDataHash();
-            if (hash !== this._lastDataHash || !this.root.querySelector(".sc-card")) {
+            const trendHash = this.computeTrendHash();
+            const hashChanged = hash !== this._lastDataHash;
+            const needsRender = hashChanged || !this.root.querySelector(".sc-card");
+
+            console.log("[SC] update() type=" + options.type +
+                " trendSeries=" + this.data.trendSeries.length +
+                " trendPts=" + (this.data.trendSeries[0]?.points.length || 0) +
+                " hashChanged=" + hashChanged +
+                " needsRender=" + needsRender +
+                " trendHash=" + trendHash.slice(0, 60) + "..." +
+                " savedSvg=" + !!this._savedChartSvg);
+
+            if (needsRender) {
                 this._lastDataHash = hash;
+                console.log("[SC] → renderCard() triggered");
                 this.renderCard();
+            } else {
+                console.log("[SC] → SKIPPED renderCard (hash unchanged)");
             }
         } finally {
             this.host.eventService.renderingFinished(options);
@@ -124,12 +154,58 @@ export class Visual implements IVisual {
     }
 
     public getFormattingModel(): powerbi.visuals.FormattingModel {
-        // Conditional visibility: show fixedScale only in fixed mode, min/max only in auto
-        const isAuto = (dropVal(this.fmtSettings.scaling.scaleMode) || "auto") === "auto";
-        (this.fmtSettings.scaling.fixedScale as any).visible = !isAuto;
-        (this.fmtSettings.scaling.minScale as any).visible = isAuto;
-        (this.fmtSettings.scaling.maxScale as any).visible = isAuto;
-        return this.fmtService.buildFormattingModel(this.fmtSettings);
+        const s = this.fmtSettings;
+
+        // Scaling: conditional visibility
+        const isAuto = (dropVal(s.scaling.scaleMode) || "auto") === "auto";
+        (s.scaling.referenceSize as any).visible = isAuto;
+        (s.scaling.fixedScale as any).visible = !isAuto;
+        (s.scaling.minScale as any).visible = isAuto;
+        (s.scaling.maxScale as any).visible = isAuto;
+
+        // Line Chart: dynamic dropdown with real measure names
+        const dv = this._currentDataView;
+        const boundMeasures: { idx: number; name: string }[] = [];
+        if (dv?.categorical?.values) {
+            (dv.categorical.values as any[]).forEach((v: any) => {
+                if (v.source?.roles?.["lineChartYAxis"]) {
+                    boundMeasures.push({ idx: boundMeasures.length, name: v.source.displayName || `Series ${boundMeasures.length + 1}` });
+                }
+            });
+        }
+        // Populate dropdown items with real names
+        const ddItems: any[] = [{ value: "all", displayName: "All Series" }];
+        boundMeasures.forEach((m, i) => ddItems.push({ value: String(i), displayName: m.name }));
+        s.lineChart.selectedSeries.items = ddItems;
+
+        // Per-series visibility based on dropdown selection
+        const sel = dropVal(s.lineChart.selectedSeries) || "all";
+        const selIdx = parseInt(sel, 10);
+        const isAll = isNaN(selIdx);
+        const lc = s.lineChart;
+
+        // Series 1 slices
+        (lc.lineColor1 as any).visible = isAll || selIdx === 0;
+        (lc.lineStyle1 as any).visible = !isAll && selIdx === 0;
+        (lc.areaOpacity1 as any).visible = !isAll && selIdx === 0;
+        // Series 2 slices
+        (lc.lineColor2 as any).visible = (isAll || selIdx === 1) && boundMeasures.length >= 2;
+        (lc.lineStyle2 as any).visible = !isAll && selIdx === 1 && boundMeasures.length >= 2;
+        (lc.areaOpacity2 as any).visible = !isAll && selIdx === 1 && boundMeasures.length >= 2;
+        // Series 3 slices
+        (lc.lineColor3 as any).visible = (isAll || selIdx === 2) && boundMeasures.length >= 3;
+        (lc.lineStyle3 as any).visible = !isAll && selIdx === 2 && boundMeasures.length >= 3;
+        (lc.areaOpacity3 as any).visible = !isAll && selIdx === 2 && boundMeasures.length >= 3;
+        // Data points only visible when a specific series is selected
+        (lc.dataPointRadius as any).visible = lc.showDataPoints.value;
+
+        // Animation: conditional visibility
+        const animOn = s.chartAnimation.enableAnimation.value;
+        (s.chartAnimation.lineDrawSpeed as any).visible = animOn;
+        (s.chartAnimation.lineEraseSpeed as any).visible = animOn;
+        (s.chartAnimation.barResizeSpeed as any).visible = animOn;
+
+        return this.fmtService.buildFormattingModel(s);
     }
 
     // ─── Settings application (CSS variables — no DOM rebuild needed) ───
@@ -256,8 +332,10 @@ export class Visual implements IVisual {
             fv(`--sc-ind${i}-labelFs`, (ind as any).labelFontSize);
         });
 
-        // Line Chart
-        cv("--sc-chart-lineColor", f.lineChart.lineColor);
+        // Line Chart per-series colors (for legend CSS)
+        cv("--sc-chart-color1", f.lineChart.lineColor1);
+        cv("--sc-chart-color2", f.lineChart.lineColor2);
+        cv("--sc-chart-color3", f.lineChart.lineColor3);
         cv("--sc-chartTitle-color", f.lineChartTitle.textColor);
         fv("--sc-chartTitle-fs", f.lineChartTitle.fontSize);
 
@@ -281,28 +359,33 @@ export class Visual implements IVisual {
             Object.keys(c.source.roles || {}).join(",") + "=" + (c.source.displayName || "")
         ).join("|") || "";
         // Include key settings that affect JS-rendered elements (gauge, chart SVG)
-        const settingsHash = `${clrVal(f.kpiHero.textColor)}|${clrVal(f.lineChart.lineColor)}|` +
+        const lc = f.lineChart;
+        const settingsHash = `${clrVal(f.kpiHero.textColor)}|` +
+            `${clrVal(lc.lineColor1)}|${clrVal(lc.lineColor2)}|${clrVal(lc.lineColor3)}|` +
+            `${dropVal(lc.lineStyle1)}|${dropVal(lc.lineStyle2)}|${dropVal(lc.lineStyle3)}|` +
+            `${lc.areaOpacity1.value}|${lc.areaOpacity2.value}|${lc.areaOpacity3.value}|` +
+            `${lc.showXAxis.value}|${lc.showYAxis.value}|${lc.showXLabels.value}|${lc.showYLabels.value}|` +
+            `${lc.showDataPoints.value}|${lc.dataPointRadius.value}|${lc.chartHeight.value}|` +
             `${f.kpiHero.fontSize.value}|${clrVal(f.targetBar.barColor)}|${clrVal(f.barLabel.targetColor)}|` +
             `${clrVal(f.indicator1.textColor)}|${clrVal(f.indicator2.textColor)}|` +
             `${clrVal(f.indicator3.textColor)}|${clrVal(f.indicator4.textColor)}|` +
             `${clrVal(f.indicator1.bgColor)}|${clrVal(f.indicator2.bgColor)}|` +
-            `${f.indicator1.fontSize.value}|${f.lineChart.showAxis.value}|${f.lineChart.chartHeight.value}|` +
-            `${dropVal(f.general.colorMode)}`;
+            `${f.indicator1.fontSize.value}|${dropVal(f.general.colorMode)}`;
         return `${d.mainTitle}|${d.kpiValue}|${d.alertCount}|${d.warningCount}|` +
             `${d.indicators.map(i => i.value).join(",")}|` +
-            `${d.trendSeries.length}|${d.tableRows.length}|` +
+            `${this.computeTrendHash()}|${d.tableRows.length}|` +
             `${d.targetValue}|${d.targetGoal}|${d.status}|${colSig}|${settingsHash}`;
     }
 
     // ─── Main render ───
     private renderCard(): void {
+        this.saveChartSvg();
         this.root.innerHTML = "";
         const card = el("div", "sc-card", this.root);
         card.style.borderLeftColor = this.theme.blue;
 
         this.renderHeader(card);
         this.renderBody(card);
-        this.renderGestureDots(card);
     }
 
     // ─── HEADER BAR ───
@@ -362,6 +445,9 @@ export class Visual implements IVisual {
     // ─── BODY ───
     private renderBody(card: HTMLElement): void {
         const body = el("div", "sc-body", card);
+
+        // Gesture dots (left side, vertical)
+        this.renderGestureDots(body);
 
         // Detail panel overlay
         if (this.activeDetailPanel !== "none") {
@@ -456,10 +542,10 @@ export class Visual implements IVisual {
             });
         }
 
-        // Right column (mini line chart)
+        // Right column (chart)
         if (d.trendSeries.length > 0) {
             const right = el("div", "sc-top-right", group);
-            this.renderMiniChart(right);
+            this.restoreOrRenderChart(right);
         }
     }
 
@@ -532,109 +618,674 @@ export class Visual implements IVisual {
         lbl.style.fontSize = (size * 0.082) + "px";
     }
 
-    // ─── MINI LINE CHART ───
-    private renderMiniChart(container: HTMLElement): void {
-        const d = this.data;
-        const t = this.theme;
-        const fc = this.fmtSettings.lineChart;
-        const lineClr = clrVal(fc.lineColor) || t.blueLight;
-        const showAxis = fc.showAxis.value;
-        const chartH = fc.chartHeight.value || 96;
-        const series = d.trendSeries[0];
-        if (!series || series.points.length === 0) return;
+    // ─── CHART ENGINE ───
 
+    private readonly SERIES_COLORS = ["#60a5fa", "#4ade80", "#a78bfa"];
+
+    private computeTrendHash(): string {
+        const d = this.data;
+        // Captures: series count, series names, X values, Y values, X-axis type
+        // Any change to data, x-axis field swap, measure add/remove triggers erase→redraw
+        return d.trendSeries.map(s =>
+            `${s.name}:${s.points.map(p => `${p.x instanceof Date ? p.x.getTime() : p.x}=${p.y}`).join(",")}`
+        ).join("|");
+    }
+
+    private saveChartSvg(): void {
+        const wrap = this.root.querySelector(".sc-mini-chart");
+        const svg = wrap?.querySelector("svg") as SVGSVGElement | null;
+        if (svg) {
+            this._savedChartSvg = svg;
+            // Use the pre-parse hash (captured BEFORE this.data was updated)
+            // so the comparison in restoreOrRenderChart detects the change
+            this._savedTrendHash = this._preParseTrendHash;
+            console.log("[SC] saveChartSvg: saved SVG, hash(old)=" + this._savedTrendHash.slice(0, 60) + "...");
+        } else {
+            console.log("[SC] saveChartSvg: no SVG found to save");
+        }
+    }
+
+    private restoreOrRenderChart(container: HTMLElement): void {
+        const d = this.data;
+        // Header
         const header = el("div", "sc-mini-chart-header", container);
         const title = el("span", "sc-mini-chart-title", header);
         title.textContent = d.lineChartTitle || this.resolveLabel("lineChartTitle", "Value Over Time");
-        const valEl = el("span", "sc-mini-chart-value", header);
-        const lastVal = series.points[series.points.length - 1].y;
-        valEl.textContent = formatNumber(lastVal);
+        if (d.trendSeries.length > 0) {
+            const lastSeries = d.trendSeries[0];
+            const lastVal = lastSeries.points[lastSeries.points.length - 1]?.y;
+            if (lastVal != null) {
+                const valEl = el("span", "sc-mini-chart-value", header);
+                valEl.textContent = formatNumber(lastVal);
+            }
+        }
+
+        // Legend (if multi-series)
+        if (d.trendSeries.length > 1) {
+            this.renderLegend(container);
+        }
 
         const chartWrap = el("div", "sc-mini-chart", container);
+        const newHash = this.computeTrendHash();
+
+        console.log("[SC] restoreOrRenderChart: savedSvg=" + !!this._savedChartSvg +
+            " hashMatch=" + (newHash === this._savedTrendHash) +
+            " newHash=" + newHash.slice(0, 60) + "..." +
+            " savedHash=" + this._savedTrendHash.slice(0, 60) + "...");
+
+        if (this._savedChartSvg && newHash === this._savedTrendHash) {
+            // Branch 1: non-data update (settings only) — restore SVG instantly, no animation
+            console.log("[SC] → Branch 1: restore SVG (no animation)");
+            chartWrap.appendChild(this._savedChartSvg);
+            this._savedChartSvg = null;
+        } else if (this._savedChartSvg && newHash !== this._savedTrendHash) {
+            // Branch 2: data changed (x-axis swap, measure change, filter, refresh) — erase → redraw
+            console.log("[SC] → Branch 2: erase → redraw");
+            const oldSvg = this._savedChartSvg;
+            this._savedChartSvg = null;
+            const anim = this.fmtSettings.chartAnimation;
+            const xType = this.detectXAxisType();
+            const eraseSpeed = xType === "string"
+                ? (anim.barResizeSpeed.value || 400)
+                : (anim.lineEraseSpeed.value || 300);
+            if (anim.enableAnimation.value) {
+                this._chartGeneration++;
+                const gen = this._chartGeneration;
+                chartWrap.appendChild(oldSvg);
+                this.animateErase(oldSvg, eraseSpeed, gen, () => {
+                    if (this._chartGeneration !== gen) return;
+                    chartWrap.innerHTML = "";
+                    this.renderChart(chartWrap);
+                });
+            } else {
+                this.renderChart(chartWrap);
+            }
+        } else {
+            // Branch 3: first render — draw animation plays inside renderChart
+            this.renderChart(chartWrap);
+        }
+
+        this.attachResizeObserver(chartWrap);
+    }
+
+    private detectXAxisType(): "date" | "number" | "string" {
+        const s = this.data.trendSeries[0];
+        if (!s || s.points.length === 0) return "string";
+        const x = s.points[0].x;
+        if (x instanceof Date) return "date";
+        if (typeof x === "number" || (typeof x === "string" && !isNaN(Number(x)) && x.length <= 4)) return "number";
+        return "string";
+    }
+
+    private renderChart(chartWrap: HTMLElement): void {
+        const d = this.data;
+        if (d.trendSeries.length === 0) return;
+
+        const fc = this.fmtSettings.lineChart;
+        const chartH = fc.chartHeight.value || 96;
         if (chartH !== 96) chartWrap.style.height = (chartH * this.scale) + "px";
+
+        const xType = this.detectXAxisType();
+        const useBars = xType === "string" && d.trendSeries[0].points.length <= 20;
+
+        if (useBars) {
+            this.renderBarChart(chartWrap, chartH);
+        } else {
+            this.renderLineChart(chartWrap, chartH);
+        }
+    }
+
+    private getSeriesColor(idx: number): string {
+        const fc = this.fmtSettings.lineChart;
+        const picker = [fc.lineColor1, fc.lineColor2, fc.lineColor3][idx];
+        return (picker ? clrVal(picker) : "") || this.SERIES_COLORS[idx % 3];
+    }
+
+    private getSeriesStyle(idx: number): string {
+        const fc = this.fmtSettings.lineChart;
+        const dd = [fc.lineStyle1, fc.lineStyle2, fc.lineStyle3][idx];
+        return dd ? dropVal(dd) || "solid" : "solid";
+    }
+
+    private getAreaOpacity(idx: number): number {
+        const fc = this.fmtSettings.lineChart;
+        const num = [fc.areaOpacity1, fc.areaOpacity2, fc.areaOpacity3][idx];
+        return (num?.value ?? 20) / 100;
+    }
+
+    private computeYTicks(yMin: number, yMax: number, maxTicks: number = 4): number[] {
+        const range = yMax - yMin || 1;
+        const rawStep = range / maxTicks;
+        const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+        const norm = rawStep / mag;
+        const nice = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
+        const step = nice * mag;
+        const start = Math.floor(yMin / step) * step;
+        const ticks: number[] = [];
+        for (let v = start; v <= yMax + step * 0.5; v += step) ticks.push(v);
+        return ticks;
+    }
+
+    private renderLineChart(chartWrap: HTMLElement, chartH: number): void {
+        const d = this.data;
+        const t = this.theme;
+        const fc = this.fmtSettings.lineChart;
+        const visibleSeries = d.trendSeries.filter(s => !this._hiddenMeasures.has(s.name));
+        if (visibleSeries.length === 0) return;
+
+        const showXAxis = fc.showXAxis.value;
+        const showYAxis = fc.showYAxis.value;
+        const showXLabels = fc.showXLabels.value;
+        const showYLabels = fc.showYLabels.value;
+        const showDots = fc.showDataPoints.value;
+        const dotR = fc.dataPointRadius.value || 3;
+
         const W = 200, H = chartH;
-        const padL = 4, padR = 6, padT = 14, padB = 18;
-        const innerW = W - padL - padR;
-        const innerH = H - padT - padB;
+        const padL = showYLabels ? 24 : 2;
+        const padR = 4;
+        const padT = 6;
+        const padB = showXLabels ? 16 : 4;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        if (plotW <= 0 || plotH <= 0) return;
 
         const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
         svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
-        svg.style.width = "100%";
-        svg.style.height = "100%";
+        svg.style.width = "100%"; svg.style.height = "100%";
+
+        const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+        svg.appendChild(defs);
+
+        // Compute global Y domain across all visible series
+        let allY: number[] = [];
+        visibleSeries.forEach(s => s.points.forEach(p => allY.push(p.y)));
+        const yMin = Math.min(0, ...allY);
+        const yMax = Math.max(...allY);
+        const ticks = this.computeYTicks(yMin, yMax);
+        const yLo = ticks[0], yHi = ticks[ticks.length - 1];
+        const yRange = yHi - yLo || 1;
+        const yScale = (v: number) => padT + plotH - ((v - yLo) / yRange) * plotH;
 
         // Grid lines
-        const gridY25 = padT + innerH * 0.25;
-        const gridY75 = padT + innerH * 0.75;
-        for (const gy of [gridY25, gridY75]) {
-            const line = svgEl("line", {
+        for (const tick of ticks) {
+            const gy = yScale(tick);
+            svg.appendChild(svgEl("line", {
                 x1: String(padL), y1: String(gy), x2: String(W - padR), y2: String(gy),
-                stroke: t.border, "stroke-width": "0.8",
-            });
-            svg.appendChild(line);
+                stroke: t.border, "stroke-width": "0.5", "stroke-dasharray": "3,3",
+            }));
         }
 
-        // Build points
-        const pts = series.points;
-        const yMin = Math.min(...pts.map(p => p.y));
-        const yMax = Math.max(...pts.map(p => p.y));
-        const yRange = yMax - yMin || 1;
-        const coords: { x: number; y: number }[] = pts.map((p, i) => ({
-            x: padL + (i / (pts.length - 1)) * innerW,
-            y: padT + innerH - ((p.y - yMin) / yRange) * innerH,
-        }));
+        // Y-axis line
+        if (showYAxis) {
+            svg.appendChild(svgEl("line", {
+                x1: String(padL), y1: String(padT), x2: String(padL), y2: String(padT + plotH),
+                stroke: t.text5, "stroke-width": "0.8",
+            }));
+        }
 
-        // Gradient
-        const gradId = "sc-mc-grad";
-        const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
-        const grad = document.createElementNS("http://www.w3.org/2000/svg", "linearGradient");
-        grad.setAttribute("id", gradId);
-        grad.setAttribute("x1", "0"); grad.setAttribute("y1", "0");
-        grad.setAttribute("x2", "0"); grad.setAttribute("y2", "1");
-        const s1 = svgEl("stop", { offset: "0%", "stop-color": lineClr, "stop-opacity": "0.20" });
-        const s2 = svgEl("stop", { offset: "100%", "stop-color": lineClr, "stop-opacity": "0" });
-        grad.appendChild(s1); grad.appendChild(s2);
-        defs.appendChild(grad); svg.appendChild(defs);
+        // Y-axis labels
+        if (showYLabels) {
+            for (const tick of ticks) {
+                const txt = svgEl("text", {
+                    x: String(padL - 3), y: String(yScale(tick) + 3),
+                    "text-anchor": "end", "font-size": "7", fill: t.text5, "font-family": "Segoe UI",
+                });
+                txt.textContent = formatNumber(tick);
+                svg.appendChild(txt);
+            }
+        }
 
-        // Area fill
-        let areaD = coords.map((c, i) => `${i === 0 ? "M" : "L"}${c.x},${c.y}`).join(" ");
-        areaD += ` L${coords[coords.length - 1].x},${padT + innerH} L${coords[0].x},${padT + innerH}Z`;
-        const area = svgEl("path", { d: areaD, fill: `url(#${gradId})` });
-        svg.appendChild(area);
+        // X-axis line
+        if (showXAxis) {
+            svg.appendChild(svgEl("line", {
+                x1: String(padL), y1: String(padT + plotH), x2: String(W - padR), y2: String(padT + plotH),
+                stroke: t.text5, "stroke-width": "0.8",
+            }));
+        }
 
-        // Line
-        const lineD = coords.map((c, i) => `${i === 0 ? "M" : "L"}${c.x},${c.y}`).join(" ");
-        const line = svgEl("path", {
-            d: lineD, fill: "none", stroke: lineClr,
-            "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round",
+        // Render each visible series inside a content group (for hover dimming)
+        const refPts = visibleSeries[0].points;
+        const xScale = (i: number) => padL + (refPts.length > 1 ? (i / (refPts.length - 1)) * plotW : plotW / 2);
+
+        const chartContent = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        chartContent.setAttribute("class", "sc-chart-content");
+        chartContent.style.transition = "opacity 0.15s";
+
+        visibleSeries.forEach((series, si) => {
+            const origIdx = d.trendSeries.indexOf(series);
+            const color = this.getSeriesColor(origIdx);
+            const style = this.getSeriesStyle(origIdx);
+            const opacity = this.getAreaOpacity(origIdx);
+
+            const coords = series.points.map((p, i) => ({ x: xScale(i), y: yScale(p.y) }));
+            if (coords.length === 0) return;
+
+            // Gradient for area fill
+            if (opacity > 0) {
+                const gradId = `sc-grad-${origIdx}`;
+                const grad = document.createElementNS("http://www.w3.org/2000/svg", "linearGradient");
+                grad.setAttribute("id", gradId);
+                grad.setAttribute("x1", "0"); grad.setAttribute("y1", "0");
+                grad.setAttribute("x2", "0"); grad.setAttribute("y2", "1");
+                grad.appendChild(svgEl("stop", { offset: "0%", "stop-color": color, "stop-opacity": String(opacity) }));
+                grad.appendChild(svgEl("stop", { offset: "100%", "stop-color": color, "stop-opacity": "0" }));
+                defs.appendChild(grad);
+
+                let areaD = coords.map((c, i) => `${i === 0 ? "M" : "L"}${c.x},${c.y}`).join(" ");
+                areaD += ` L${coords[coords.length - 1].x},${padT + plotH} L${coords[0].x},${padT + plotH}Z`;
+                chartContent.appendChild(svgEl("path", { d: areaD, fill: `url(#${gradId})` }));
+            }
+
+            // Line
+            const lineD = coords.map((c, i) => `${i === 0 ? "M" : "L"}${c.x},${c.y}`).join(" ");
+            const dashArr = style === "dashed" ? "6,4" : style === "dotted" ? "2,2" : "";
+            const lineAttrs: Record<string, string> = {
+                d: lineD, fill: "none", stroke: color,
+                "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round",
+            };
+            if (dashArr) lineAttrs["stroke-dasharray"] = dashArr;
+            chartContent.appendChild(svgEl("path", lineAttrs));
+
+            // Data point dots
+            if (showDots) {
+                coords.forEach((c, i) => {
+                    const circle = svgEl("circle", {
+                        cx: String(c.x), cy: String(c.y), r: String(dotR),
+                        fill: color, stroke: t.card, "stroke-width": "1.5",
+                    });
+                    chartContent.appendChild(circle);
+                });
+            }
+
+            // Endpoint glow (last point, first series only or all)
+            if (si === 0) {
+                const last = coords[coords.length - 1];
+                chartContent.appendChild(svgEl("circle", { cx: String(last.x), cy: String(last.y), r: "5", fill: color, "fill-opacity": "0.15" }));
+                chartContent.appendChild(svgEl("circle", { cx: String(last.x), cy: String(last.y), r: "3", fill: color }));
+                chartContent.appendChild(svgEl("circle", { cx: String(last.x), cy: String(last.y), r: "1.5", fill: "#fff" }));
+            }
+
         });
-        svg.appendChild(line);
 
-        // Endpoint
-        const last = coords[coords.length - 1];
-        const glow = svgEl("circle", { cx: String(last.x), cy: String(last.y), r: "6", fill: `rgba(96,165,250,0.15)` });
-        const dot = svgEl("circle", { cx: String(last.x), cy: String(last.y), r: "3", fill: lineClr });
-        const inner = svgEl("circle", { cx: String(last.x), cy: String(last.y), r: "1.5", fill: "#fff" });
-        svg.appendChild(glow); svg.appendChild(dot); svg.appendChild(inner);
+        svg.appendChild(chartContent);
 
-        // X labels (controlled by showAxis)
-        if (!showAxis) { chartWrap.appendChild(svg); return; }
-        const labelCount = Math.min(pts.length, 6);
-        const step = Math.max(1, Math.floor(pts.length / labelCount));
-        for (let i = 0; i < pts.length; i += step) {
-            const p = pts[i];
-            const xStr = p.x instanceof Date
-                ? ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][p.x.getMonth()]
-                : String(p.x);
-            const txt = svgEl("text", {
-                x: String(coords[i].x), y: String(H - 4),
-                "font-size": "7.5", fill: t.text5, "font-family": "Segoe UI",
+        // ── Hover: crosshair line + highlight dots + tooltip (all series at once) ──
+        // Build per-index coords for all visible series
+        const allSeriesCoords: { x: number; y: number; color: string; name: string; value: number }[][] = [];
+        visibleSeries.forEach((series, si) => {
+            const origIdx = d.trendSeries.indexOf(series);
+            const color = this.getSeriesColor(origIdx);
+            allSeriesCoords.push(series.points.map((p, i) => ({
+                x: xScale(i), y: yScale(p.y), color, name: series.name, value: p.y,
+            })));
+        });
+
+        // Create crosshair line (hidden initially)
+        const crosshair = svgEl("line", {
+            x1: "0", y1: String(padT), x2: "0", y2: String(padT + plotH),
+            stroke: t.text5, "stroke-width": "0.8", "stroke-dasharray": "3,3",
+            "pointer-events": "none", opacity: "0",
+        });
+        svg.appendChild(crosshair);
+
+        // Create horizontal guide lines (one per series, hidden initially)
+        const hoverGuides: SVGLineElement[] = [];
+        allSeriesCoords.forEach(sc => {
+            const guide = svgEl("line", {
+                x1: String(padL), y1: "0", x2: "0", y2: "0",
+                stroke: sc[0]?.color || t.blueLight, "stroke-width": "0.8", "stroke-dasharray": "3,3",
+                "pointer-events": "none", opacity: "0",
+            }) as SVGLineElement;
+            svg.appendChild(guide);
+            hoverGuides.push(guide);
+        });
+
+        // Create highlight dots (one per series, hidden initially)
+        const hoverDots: SVGCircleElement[] = [];
+        allSeriesCoords.forEach(sc => {
+            const dot = svgEl("circle", {
+                cx: "0", cy: "0", r: "4",
+                fill: sc[0]?.color || t.blueLight, stroke: t.card, "stroke-width": "1.5",
+                "pointer-events": "none", opacity: "0",
+            }) as SVGCircleElement;
+            svg.appendChild(dot);
+            hoverDots.push(dot);
+        });
+
+        // Single overlay rect for mouse tracking
+        const overlay = svgEl("rect", {
+            x: String(padL), y: String(padT), width: String(plotW), height: String(plotH),
+            fill: "transparent", "pointer-events": "all",
+        });
+
+        let hoverTimer = 0;
+        overlay.addEventListener("mousemove", (e: Event) => {
+            const me = e as MouseEvent;
+            const svgRect = svg.getBoundingClientRect();
+            const scaleX = W / svgRect.width;
+            const mouseX = (me.clientX - svgRect.left) * scaleX;
+
+            // Find nearest x-index
+            let nearestIdx = 0;
+            let nearestDist = Infinity;
+            for (let i = 0; i < refPts.length; i++) {
+                const dist = Math.abs(xScale(i) - mouseX);
+                if (dist < nearestDist) { nearestDist = dist; nearestIdx = i; }
+            }
+
+            const snapX = xScale(nearestIdx);
+            crosshair.setAttribute("x1", String(snapX));
+            crosshair.setAttribute("x2", String(snapX));
+            crosshair.setAttribute("opacity", "1");
+            chartContent.style.opacity = "0.35";
+
+            // Update hover dots + build tooltip items
+            const tooltipItems: VisualTooltipDataItem[] = [];
+            allSeriesCoords.forEach((sc, si) => {
+                if (nearestIdx < sc.length) {
+                    const pt = sc[nearestIdx];
+                    hoverDots[si].setAttribute("cx", String(pt.x));
+                    hoverDots[si].setAttribute("cy", String(pt.y));
+                    hoverDots[si].setAttribute("fill", pt.color);
+                    hoverDots[si].setAttribute("opacity", "1");
+                    // Horizontal guide line from Y-axis to dot
+                    hoverGuides[si].setAttribute("x1", String(padL));
+                    hoverGuides[si].setAttribute("y1", String(pt.y));
+                    hoverGuides[si].setAttribute("x2", String(pt.x));
+                    hoverGuides[si].setAttribute("y2", String(pt.y));
+                    hoverGuides[si].setAttribute("stroke", pt.color);
+                    hoverGuides[si].setAttribute("opacity", "0.5");
+                    tooltipItems.push({ displayName: pt.name, value: formatNumber(pt.value) });
+                }
             });
-            txt.textContent = xStr;
-            svg.appendChild(txt);
+
+            // Add x-label to tooltip
+            const xPt = refPts[nearestIdx];
+            const xLabel = xPt.x instanceof Date
+                ? ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][xPt.x.getMonth()] + " " + xPt.x.getFullYear()
+                : String(xPt.x);
+            tooltipItems.unshift({ displayName: "Date", value: xLabel });
+
+            // Throttle tooltip
+            if (hoverTimer) clearTimeout(hoverTimer);
+            hoverTimer = window.setTimeout(() => {
+                this.tooltipService.show({
+                    dataItems: tooltipItems,
+                    identities: [],
+                    coordinates: [me.clientX, me.clientY],
+                    isTouchEvent: false,
+                });
+            }, 30) as any;
+        });
+
+        overlay.addEventListener("mouseleave", () => {
+            crosshair.setAttribute("opacity", "0");
+            hoverDots.forEach(d => d.setAttribute("opacity", "0"));
+            hoverGuides.forEach(g => g.setAttribute("opacity", "0"));
+            chartContent.style.opacity = "1";
+            if (hoverTimer) clearTimeout(hoverTimer);
+            this.tooltipService.hide({ immediately: true, isTouchEvent: false });
+        });
+
+        svg.appendChild(overlay);
+
+        // X-axis labels
+        if (showXLabels) {
+            const maxLabels = 6;
+            const step = Math.max(1, Math.ceil(refPts.length / maxLabels));
+            for (let i = 0; i < refPts.length; i += step) {
+                const p = refPts[i];
+                const xStr = p.x instanceof Date
+                    ? ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][p.x.getMonth()]
+                    : String(p.x);
+                svg.appendChild(svgEl("text", {
+                    x: String(xScale(i)), y: String(H - 3),
+                    "text-anchor": "middle", "font-size": "7", fill: t.text5, "font-family": "Segoe UI",
+                }));
+                (svg.lastChild as SVGTextElement).textContent = xStr.length > 8 ? xStr.slice(0, 7) + ".." : xStr;
+            }
+        }
+
+        // Draw animation clip-path
+        const anim = this.fmtSettings.chartAnimation;
+        if (anim.enableAnimation.value) {
+            this._chartGeneration++;
+            const gen = this._chartGeneration;
+            const clipId = "sc-draw-clip";
+            const clip = document.createElementNS("http://www.w3.org/2000/svg", "clipPath");
+            clip.setAttribute("id", clipId);
+            const clipRect = svgEl("rect", { x: "0", y: "0", width: "0", height: String(H) }) as SVGRectElement;
+            clip.appendChild(clipRect);
+            defs.appendChild(clip);
+
+            const content = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            while (svg.childNodes.length > 1) {
+                const child = svg.childNodes[1];
+                if (child !== defs) content.appendChild(child);
+                else break;
+            }
+            // Move remaining non-defs children
+            const remaining = Array.from(svg.childNodes).filter(n => n !== defs);
+            remaining.forEach(n => content.appendChild(n));
+            content.setAttribute("clip-path", `url(#${clipId})`);
+            svg.appendChild(content);
+
+            const dur = anim.lineDrawSpeed.value || 600;
+            const start = performance.now();
+            const tick = (now: number) => {
+                if (this._chartGeneration !== gen) return;
+                const p = Math.min((now - start) / dur, 1);
+                clipRect.setAttribute("width", String(W * (1 - Math.pow(1 - p, 3))));
+                if (p < 1) requestAnimationFrame(tick);
+                else content.removeAttribute("clip-path");
+            };
+            requestAnimationFrame(tick);
         }
 
         chartWrap.appendChild(svg);
+    }
+
+    private renderBarChart(chartWrap: HTMLElement, chartH: number): void {
+        const d = this.data;
+        const t = this.theme;
+        const fc = this.fmtSettings.lineChart;
+        const visibleSeries = d.trendSeries.filter(s => !this._hiddenMeasures.has(s.name));
+        if (visibleSeries.length === 0) return;
+
+        const showXLabels = fc.showXLabels.value;
+        const showYLabels = fc.showYLabels.value;
+
+        const W = 200, H = chartH;
+        const padL = showYLabels ? 30 : 4;
+        const padR = 6;
+        const padT = 8;
+        const padB = showXLabels ? 22 : 6;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        if (plotW <= 0 || plotH <= 0) return;
+
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+        svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+        svg.style.width = "100%"; svg.style.height = "100%";
+
+        const refPts = visibleSeries[0].points;
+        const numGroups = refPts.length;
+        if (numGroups === 0) return;
+        const groupW = plotW / numGroups;
+        const barPad = 2;
+        const numBars = visibleSeries.length;
+        const barW = Math.max(2, (groupW - barPad * 2) / numBars);
+
+        // Y domain
+        let yMax = 0;
+        visibleSeries.forEach(s => s.points.forEach(p => { if (p.y > yMax) yMax = p.y; }));
+        if (yMax === 0) yMax = 1;
+        const yScale = (v: number) => padT + plotH - (v / yMax) * plotH;
+
+        // Grid
+        const ticks = this.computeYTicks(0, yMax);
+        for (const tick of ticks) {
+            svg.appendChild(svgEl("line", {
+                x1: String(padL), y1: String(yScale(tick)), x2: String(W - padR), y2: String(yScale(tick)),
+                stroke: t.border, "stroke-width": "0.5", "stroke-dasharray": "3,3",
+            }));
+        }
+
+        // Y labels
+        if (showYLabels) {
+            for (const tick of ticks) {
+                const txt = svgEl("text", {
+                    x: String(padL - 3), y: String(yScale(tick) + 3),
+                    "text-anchor": "end", "font-size": "7", fill: t.text5, "font-family": "Segoe UI",
+                });
+                txt.textContent = formatNumber(tick);
+                svg.appendChild(txt);
+            }
+        }
+
+        // Bars + hover
+        const barEls: { rect: SVGRectElement; targetH: number }[] = [];
+        visibleSeries.forEach((series, si) => {
+            const origIdx = d.trendSeries.indexOf(series);
+            const color = this.getSeriesColor(origIdx);
+            series.points.forEach((p, pi) => {
+                if (p.y <= 0) return;
+                const barH = (p.y / yMax) * plotH;
+                const x = padL + pi * groupW + barPad + si * barW;
+                const rect = svgEl("rect", {
+                    x: String(x), y: String(padT + plotH), width: String(Math.max(1, barW - 1)),
+                    height: "0", fill: color, rx: "1",
+                }) as SVGRectElement;
+                barEls.push({ rect, targetH: barH });
+
+                rect.addEventListener("mouseover", (e: Event) => {
+                    const me = e as MouseEvent;
+                    rect.setAttribute("opacity", "0.8");
+                    this.tooltipService.show({
+                        dataItems: [{ displayName: series.name, value: formatNumber(p.y) }],
+                        identities: [],
+                        coordinates: [me.clientX, me.clientY],
+                        isTouchEvent: false,
+                    });
+                });
+                rect.addEventListener("mouseleave", () => {
+                    rect.setAttribute("opacity", "1");
+                    this.tooltipService.hide({ immediately: true, isTouchEvent: false });
+                });
+                svg.appendChild(rect);
+            });
+        });
+
+        // X labels
+        if (showXLabels) {
+            const maxLabels = Math.floor(plotW / 25);
+            const step = Math.max(1, Math.ceil(numGroups / maxLabels));
+            refPts.forEach((p, i) => {
+                if (i % step !== 0) return;
+                const label = p.x instanceof Date
+                    ? ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][p.x.getMonth()]
+                    : String(p.x);
+                const txt = svgEl("text", {
+                    x: String(padL + i * groupW + groupW / 2), y: String(H - 3),
+                    "text-anchor": "middle", "font-size": "6.5", fill: t.text5, "font-family": "Segoe UI",
+                });
+                txt.textContent = label.length > 8 ? label.slice(0, 7) + ".." : label;
+                svg.appendChild(txt);
+            });
+        }
+
+        chartWrap.appendChild(svg);
+
+        // Bar grow animation
+        const anim = this.fmtSettings.chartAnimation;
+        if (anim.enableAnimation.value) {
+            this._chartGeneration++;
+            const gen = this._chartGeneration;
+            const dur = anim.barResizeSpeed.value || 400;
+            const start = performance.now();
+            const tick = (now: number) => {
+                if (this._chartGeneration !== gen) return;
+                const p = Math.min((now - start) / dur, 1);
+                const ep = 1 - Math.pow(1 - p, 3);
+                barEls.forEach(b => {
+                    b.rect.setAttribute("height", String(b.targetH * ep));
+                    b.rect.setAttribute("y", String(padT + plotH - b.targetH * ep));
+                });
+                if (p < 1) requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+        } else {
+            barEls.forEach(b => {
+                b.rect.setAttribute("height", String(b.targetH));
+                b.rect.setAttribute("y", String(padT + plotH - b.targetH));
+            });
+        }
+    }
+
+    private animateErase(svg: SVGSVGElement, durationMs: number, gen: number, onDone: () => void): void {
+        const vb = svg.viewBox.baseVal;
+        const W = vb.width || 200;
+        const H = vb.height || 96;
+        const start = performance.now();
+        const tick = (now: number) => {
+            if (this._chartGeneration !== gen) return;
+            const p = Math.min((now - start) / Math.max(100, durationMs), 1);
+            svg.style.opacity = String(1 - p);
+            svg.style.transform = `scaleX(${1 - p * 0.3})`;
+            svg.style.transformOrigin = "right center";
+            if (p < 1) requestAnimationFrame(tick);
+            else {
+                if (svg.parentNode) svg.parentNode.removeChild(svg);
+                onDone();
+            }
+        };
+        requestAnimationFrame(tick);
+        setTimeout(() => { if (this._chartGeneration === gen && svg.parentNode) { svg.parentNode.removeChild(svg); onDone(); } }, durationMs + 200);
+    }
+
+    private renderLegend(container: HTMLElement): void {
+        const d = this.data;
+        const legend = el("div", "sc-chart-legend", container);
+        d.trendSeries.forEach((series, i) => {
+            const color = this.getSeriesColor(i);
+            const item = el("div", "sc-chart-legend-item", legend);
+            if (this._hiddenMeasures.has(series.name)) item.style.opacity = "0.35";
+            const dot = el("span", "sc-chart-legend-dot", item);
+            dot.style.backgroundColor = color;
+            const lbl = el("span", "", item);
+            lbl.textContent = series.name;
+            lbl.style.fontSize = (8.5 * this.scale) + "px";
+            item.style.cursor = "pointer";
+            item.addEventListener("click", () => {
+                const visible = d.trendSeries.filter(s => !this._hiddenMeasures.has(s.name)).length;
+                if (this._hiddenMeasures.has(series.name)) {
+                    this._hiddenMeasures.delete(series.name);
+                } else if (visible > 1) {
+                    this._hiddenMeasures.add(series.name);
+                }
+                this.renderCard();
+            });
+        });
+    }
+
+    private attachResizeObserver(chartWrap: HTMLElement): void {
+        if (this._resizeObserver) this._resizeObserver.disconnect();
+        let lastW = chartWrap.clientWidth;
+        let timer = 0;
+        this._resizeObserver = new ResizeObserver(() => {
+            if (timer) clearTimeout(timer);
+            timer = window.setTimeout(() => {
+                const newW = chartWrap.clientWidth;
+                if (Math.abs(newW - lastW) > 10) {
+                    lastW = newW;
+                    chartWrap.innerHTML = "";
+                    this.renderChart(chartWrap);
+                }
+            }, 200) as any;
+        });
+        this._resizeObserver.observe(chartWrap);
     }
 
     // ─── PROGRESS BAR ───
