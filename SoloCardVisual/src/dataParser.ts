@@ -135,31 +135,43 @@ function buildValMap(vals: powerbi.DataViewValueColumn[]): Map<string, number[]>
     return map;
 }
 
-function firstStr(vals: powerbi.DataViewValueColumn[], idxArr: number[] | undefined, row: number): string {
-    if (!idxArr || idxArr.length === 0) return "";
-    const v = vals[idxArr[0]].values[row];
-    if (v == null) return "";
-    if (v instanceof Date) {
-        const M = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-        return `${M[v.getMonth()]} ${String(v.getDate()).padStart(2,"0")}, ${v.getFullYear()}`;
-    }
-    return String(v);
+function fmtDate(v: Date): string {
+    const M = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    return `${M[v.getMonth()]} ${String(v.getDate()).padStart(2,"0")}, ${v.getFullYear()}`;
 }
 
-function firstNum(vals: powerbi.DataViewValueColumn[], idxArr: number[] | undefined, row: number): number | null {
+// Aggregate scalar string: first non-blank across all rows (cross-join safe)
+function aggStr(vals: powerbi.DataViewValueColumn[], idxArr: number[] | undefined, rowCount: number): string {
+    if (!idxArr || idxArr.length === 0) return "";
+    const col = vals[idxArr[0]];
+    for (let i = 0; i < rowCount; i++) {
+        const v = col.values[i];
+        if (v == null) continue;
+        if (v instanceof Date) return fmtDate(v);
+        const s = String(v).trim();
+        if (s) return s;
+    }
+    return "";
+}
+
+// Aggregate scalar number: first non-null value across all rows (cross-join safe)
+// For measures like kpiValue/targetValue, PBI evaluates in per-row filter context.
+// In a cross-join, row 0 has a sub-group context — we want the first valid value.
+function aggNum(vals: powerbi.DataViewValueColumn[], idxArr: number[] | undefined, rowCount: number): number | null {
     if (!idxArr || idxArr.length === 0) return null;
-    const v = vals[idxArr[0]].values[row];
-    return v != null ? Number(v) : null;
+    const col = vals[idxArr[0]];
+    for (let i = 0; i < rowCount; i++) {
+        const v = col.values[i];
+        if (v != null) return Number(v);
+    }
+    return null;
 }
 
 function catStr(cats: powerbi.DataViewCategoryColumn[], idxArr: number[] | undefined, row: number): string {
     if (!idxArr || idxArr.length === 0) return "";
     const v = cats[idxArr[0]].values[row];
     if (v == null) return "";
-    if (v instanceof Date) {
-        const M = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-        return `${M[v.getMonth()]} ${String(v.getDate()).padStart(2,"0")}, ${v.getFullYear()}`;
-    }
+    if (v instanceof Date) return fmtDate(v);
     return String(v);
 }
 
@@ -193,26 +205,28 @@ export function parseData(dv: DataView, host: IVisualHost): { data: SoloCardData
             .createSelectionId();
     }
 
-    // Read scalar measures from first row (aggregate across rows if cross-joined)
+    // Scalar measures: aggregate across all rows (cross-join safe)
+    // Grouping columns (lineChartXAxis, tableCategory) create a cross-join,
+    // so row 0 has a sub-group context. aggStr/aggNum scan all rows for first valid value.
     const vArr = vals as powerbi.DataViewValueColumn[];
-    data.mainTitle = firstStr(vArr, valMap.get("mainTitle"), 0);
-    data.kpiValue = firstNum(vArr, valMap.get("kpiValue"), 0);
-    data.label1 = firstStr(vArr, valMap.get("label1"), 0);
-    data.label2 = firstStr(vArr, valMap.get("label2"), 0);
-    data.description = firstStr(vArr, valMap.get("description"), 0);
-    data.alertText = firstStr(vArr, valMap.get("alertText"), 0);
-    data.warningText = firstStr(vArr, valMap.get("warningText"), 0);
-    data.targetLabel = firstStr(vArr, valMap.get("targetLabel"), 0);
-    data.barLabel = firstStr(vArr, valMap.get("barLabel"), 0);
-    data.identifier = firstStr(vArr, valMap.get("identifier"), 0);
-    data.headerTitle = firstStr(vArr, valMap.get("headerTitle"), 0);
-    data.forecastConfidence = firstStr(vArr, valMap.get("forecastConfidence"), 0);
-    data.status = firstStr(vArr, valMap.get("status"), 0);
-    data.lineChartTitle = firstStr(vArr, valMap.get("lineChartTitle"), 0);
+    data.mainTitle = aggStr(vArr, valMap.get("mainTitle"), rowCount);
+    data.kpiValue = aggNum(vArr, valMap.get("kpiValue"), rowCount);
+    data.label1 = aggStr(vArr, valMap.get("label1"), rowCount);
+    data.label2 = aggStr(vArr, valMap.get("label2"), rowCount);
+    data.description = aggStr(vArr, valMap.get("description"), rowCount);
+    data.alertText = aggStr(vArr, valMap.get("alertText"), rowCount);
+    data.warningText = aggStr(vArr, valMap.get("warningText"), rowCount);
+    data.targetLabel = aggStr(vArr, valMap.get("targetLabel"), rowCount);
+    data.barLabel = aggStr(vArr, valMap.get("barLabel"), rowCount);
+    data.identifier = aggStr(vArr, valMap.get("identifier"), rowCount);
+    data.headerTitle = aggStr(vArr, valMap.get("headerTitle"), rowCount);
+    data.forecastConfidence = aggStr(vArr, valMap.get("forecastConfidence"), rowCount);
+    data.status = aggStr(vArr, valMap.get("status"), rowCount);
+    data.lineChartTitle = aggStr(vArr, valMap.get("lineChartTitle"), rowCount);
 
     // Target
-    data.targetValue = firstNum(vArr, valMap.get("targetValue"), 0);
-    data.targetGoal = firstNum(vArr, valMap.get("targetGoal"), 0);
+    data.targetValue = aggNum(vArr, valMap.get("targetValue"), rowCount);
+    data.targetGoal = aggNum(vArr, valMap.get("targetGoal"), rowCount);
 
     // Alerts: split text by newlines, derive count (ProjectInfo pattern)
     // "" → no alerts shown. BLANK() → field unbound (alertText mapped=false)
@@ -223,11 +237,10 @@ export function parseData(dv: DataView, host: IVisualHost): { data: SoloCardData
     data.warningLines = data.warningText ? data.warningText.split(/\r?\n/).filter(l => l.trim()) : [];
     data.warningCount = data.warningLines.length;
 
-    // Indicators (multi-measure, up to 4) — label from source.displayName
+    // Indicators (multi-measure, up to 4) — aggregate across rows, label from source.displayName
     const indValIdxs = valMap.get("indicatorValue") || [];
     for (let i = 0; i < indValIdxs.length && i < 4; i++) {
-        const v = vArr[indValIdxs[i]].values[0];
-        const numVal = v != null ? Number(v) : 0;
+        const numVal = aggNum(vArr, [indValIdxs[i]], rowCount) ?? 0;
         data.indicators.push({
             value: numVal,
             label: vArr[indValIdxs[i]].source.displayName || `Indicator ${i + 1}`,
@@ -236,6 +249,7 @@ export function parseData(dv: DataView, host: IVisualHost): { data: SoloCardData
     }
 
     // Trend data (lineChartXAxis × lineChartYAxis)
+    // Aggregate per unique x-value to handle cross-join with tableCategory (CLAUDE.md §2.3)
     const xIdxs = catMap.get("lineChartXAxis");
     const yIdxs = valMap.get("lineChartYAxis") || [];
     if (xIdxs && xIdxs.length > 0 && yIdxs.length > 0) {
@@ -244,15 +258,21 @@ export function parseData(dv: DataView, host: IVisualHost): { data: SoloCardData
                 name: vArr[yIdx].source.displayName || "Series",
                 points: [],
             };
+            const xAgg = new Map<string, { x: string | Date; sum: number; count: number }>();
             for (let i = 0; i < rowCount; i++) {
-                const xVal = cats[xIdxs[0]].values[i];
+                const xRaw = cats[xIdxs[0]].values[i];
                 const yVal = vArr[yIdx].values[i];
-                if (xVal != null && yVal != null) {
-                    series.points.push({
-                        x: xVal instanceof Date ? xVal : String(xVal),
-                        y: Number(yVal),
-                    });
+                if (xRaw == null || yVal == null) continue;
+                const xKey = xRaw instanceof Date ? xRaw.getTime().toString() : String(xRaw);
+                if (!xAgg.has(xKey)) {
+                    xAgg.set(xKey, { x: xRaw instanceof Date ? xRaw : String(xRaw), sum: 0, count: 0 });
                 }
+                const agg = xAgg.get(xKey)!;
+                agg.sum += Number(yVal);
+                agg.count++;
+            }
+            for (const agg of xAgg.values()) {
+                series.points.push({ x: agg.x, y: agg.sum });
             }
             if (series.points.length > 0) data.trendSeries.push(series);
         }
@@ -267,48 +287,61 @@ export function parseData(dv: DataView, host: IVisualHost): { data: SoloCardData
     const rowTxtIdxs = catMap.get("tableRowTextColor");
 
     if (tableCatIdxs && tableCatIdxs.length > 0) {
-        // Grouped mode: one row per distinct tableCategory value
-        const seen = new Map<string, number>();
+        // Grouped mode: aggregate measures per distinct tableCategory value
+        // Handles cross-join when lineChartXAxis is also bound (CLAUDE.md §2.3)
+        const catRows = new Map<string, number[]>();
         for (let i = 0; i < rowCount; i++) {
-            const catVal = catStr(cats, tableCatIdxs, i);
-            if (!catVal || seen.has(catVal)) continue;
-            seen.set(catVal, i);
+            const cv = catStr(cats, tableCatIdxs, i);
+            if (!cv) continue;
+            if (!catRows.has(cv)) catRows.set(cv, []);
+            catRows.get(cv)!.push(i);
+        }
+
+        for (const [catVal, rowIdxs] of catRows) {
+            const firstRow = rowIdxs[0];
 
             const values: { label: string; value: number | string; color: string }[] = [];
             for (const vIdx of tableValIdxs) {
-                const v = vArr[vIdx].values[i];
+                let sum = 0, count = 0, firstText = "";
+                for (const ri of rowIdxs) {
+                    const v = vArr[vIdx].values[ri];
+                    if (v == null) continue;
+                    if (typeof v === "number" && isFinite(v)) { sum += v; count++; }
+                    else if (!firstText) { firstText = String(v); }
+                }
                 values.push({
                     label: vArr[vIdx].source.displayName || "",
-                    value: v != null ? (typeof v === "number" ? v : String(v)) : "",
+                    value: count > 0 ? sum : (firstText || ""),
                     color: "",
                 });
             }
 
             const sid = host.createSelectionIdBuilder()
-                .withCategory(cats[tableCatIdxs[0]], i)
+                .withCategory(cats[tableCatIdxs[0]], firstRow)
                 .createSelectionId();
 
             data.tableRows.push({
                 category: catVal,
-                icon: tableIconIdxs ? catStr(cats, tableIconIdxs, i) : "",
-                subText: subTextIdxs ? catStr(cats, subTextIdxs, i) : "",
+                icon: tableIconIdxs ? catStr(cats, tableIconIdxs, firstRow) : "",
+                subText: subTextIdxs ? catStr(cats, subTextIdxs, firstRow) : "",
                 values,
-                bgColor: rowBgIdxs ? catStr(cats, rowBgIdxs, i) : "",
-                textColor: rowTxtIdxs ? catStr(cats, rowTxtIdxs, i) : "",
+                bgColor: rowBgIdxs ? catStr(cats, rowBgIdxs, firstRow) : "",
+                textColor: rowTxtIdxs ? catStr(cats, rowTxtIdxs, firstRow) : "",
                 selectionId: sid,
             });
         }
     } else if (tableValIdxs.length > 0) {
-        // Flat mode: one row per bound measure
+        // Flat mode: one row per bound measure, aggregated across all cross-join rows
         for (const vIdx of tableValIdxs) {
-            const v = vArr[vIdx].values[0];
+            const numVal = aggNum(vArr, [vIdx], rowCount);
+            const strVal = numVal != null ? numVal : aggStr(vArr, [vIdx], rowCount);
             data.tableRows.push({
                 category: vArr[vIdx].source.displayName || "",
                 icon: "",
                 subText: "",
                 values: [{
                     label: vArr[vIdx].source.displayName || "",
-                    value: v != null ? (typeof v === "number" ? v : String(v)) : "",
+                    value: strVal != null ? strVal : "",
                     color: "",
                 }],
                 bgColor: "",
