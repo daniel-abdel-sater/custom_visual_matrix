@@ -725,7 +725,7 @@ export class Visual implements IVisual {
         const t = this.theme;
         const fmtColor = clrVal(this.fmtSettings.kpiHero.textColor);
         const wrap = el("div", "sc-gauge", parent);
-        const size = Math.round(96 * this.scale);
+        const size = Math.round(102 * this.scale);
         const cx = size / 2, cy = size / 2;
         const r = size * 0.4;
         const sw = size * 0.078;
@@ -1147,6 +1147,28 @@ export class Visual implements IVisual {
         });
 
         let hoverTimer = 0;
+        let hoveredIdx = -1;
+
+        // Click → cross-filter by x-axis value
+        overlay.addEventListener("click", () => {
+            if (hoveredIdx >= 0 && hoveredIdx < refPts.length) {
+                const sid = refPts[hoveredIdx].selectionId;
+                if (sid) this.selectionManager.select(sid, false);
+            }
+        });
+
+        // Right-click → drillthrough on x-axis value
+        overlay.addEventListener("contextmenu", (e: Event) => {
+            const me = e as MouseEvent;
+            e.preventDefault();
+            if (hoveredIdx >= 0 && hoveredIdx < refPts.length) {
+                const sid = refPts[hoveredIdx].selectionId;
+                if (sid) {
+                    this.selectionManager.showContextMenu(sid, { x: me.clientX, y: me.clientY });
+                }
+            }
+        });
+
         overlay.addEventListener("mousemove", (e: Event) => {
             const me = e as MouseEvent;
             const svgRect = svg.getBoundingClientRect();
@@ -1161,6 +1183,7 @@ export class Visual implements IVisual {
                 if (dist < nearestDist) { nearestDist = dist; nearestIdx = i; }
             }
 
+            hoveredIdx = nearestIdx;
             const snapX = xScale(nearestIdx);
             crosshair.setAttribute("x1", String(snapX));
             crosshair.setAttribute("x2", String(snapX));
@@ -1372,6 +1395,19 @@ export class Visual implements IVisual {
                 rect.addEventListener("mouseleave", () => {
                     rect.setAttribute("opacity", "1");
                     this.tooltipService.hide({ immediately: true, isTouchEvent: false });
+                });
+                // Click → cross-filter by x-axis value
+                rect.addEventListener("click", () => {
+                    if (p.selectionId) this.selectionManager.select(p.selectionId, false);
+                });
+                // Right-click → drillthrough
+                rect.addEventListener("contextmenu", (e: Event) => {
+                    const me = e as MouseEvent;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (p.selectionId) {
+                        this.selectionManager.showContextMenu(p.selectionId, { x: me.clientX, y: me.clientY });
+                    }
                 });
                 barContent.appendChild(rect);
             });

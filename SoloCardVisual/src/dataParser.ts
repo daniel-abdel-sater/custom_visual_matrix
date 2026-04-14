@@ -21,7 +21,7 @@ export interface TableRow {
     selectionId: ISelectionId;
 }
 
-export interface TrendPoint { x: string | Date; y: number; }
+export interface TrendPoint { x: string | Date; y: number; selectionId: ISelectionId | null; }
 export interface TrendSeries { name: string; points: TrendPoint[]; }
 
 export interface SoloCardData {
@@ -258,21 +258,24 @@ export function parseData(dv: DataView, host: IVisualHost): { data: SoloCardData
                 name: vArr[yIdx].source.displayName || "Series",
                 points: [],
             };
-            const xAgg = new Map<string, { x: string | Date; sum: number; count: number }>();
+            const xAgg = new Map<string, { x: string | Date; sum: number; count: number; firstRow: number }>();
             for (let i = 0; i < rowCount; i++) {
                 const xRaw = cats[xIdxs[0]].values[i];
                 const yVal = vArr[yIdx].values[i];
                 if (xRaw == null || yVal == null) continue;
                 const xKey = xRaw instanceof Date ? xRaw.getTime().toString() : String(xRaw);
                 if (!xAgg.has(xKey)) {
-                    xAgg.set(xKey, { x: xRaw instanceof Date ? xRaw : String(xRaw), sum: 0, count: 0 });
+                    xAgg.set(xKey, { x: xRaw instanceof Date ? xRaw : String(xRaw), sum: 0, count: 0, firstRow: i });
                 }
                 const agg = xAgg.get(xKey)!;
                 agg.sum += Number(yVal);
                 agg.count++;
             }
             for (const agg of xAgg.values()) {
-                series.points.push({ x: agg.x, y: agg.sum });
+                const sid = host.createSelectionIdBuilder()
+                    .withCategory(cats[xIdxs[0]], agg.firstRow)
+                    .createSelectionId();
+                series.points.push({ x: agg.x, y: agg.sum, selectionId: sid });
             }
             if (series.points.length > 0) data.trendSeries.push(series);
         }
