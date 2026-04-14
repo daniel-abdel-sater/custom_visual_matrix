@@ -138,39 +138,43 @@ class BarLabelCard extends FormattingSettingsCard {
 
 class Indicator1Card extends FormattingSettingsCard {
     fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Value Font Size", value: 10.5 });
-    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#4ade80" }, instanceKind: FX });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "" }, instanceKind: FX });
     labelFontSize = new formattingSettings.NumUpDown({ name: "labelFontSize", displayName: "Label Font Size", value: 9.5 });
     labelColor = new formattingSettings.ColorPicker({ name: "labelColor", displayName: "Label Text Color", value: { value: "#94a3b8" }, instanceKind: FX });
-    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "#1c2333" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "" }, instanceKind: FX });
+    invertDir = new formattingSettings.ToggleSwitch({ name: "invertDir", displayName: "Invert Direction", value: false });
     name = "indicator1"; displayName = "Indicator 1";
-    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor];
+    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor, this.invertDir];
 }
 class Indicator2Card extends FormattingSettingsCard {
     fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Value Font Size", value: 10.5 });
-    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#4ade80" }, instanceKind: FX });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "" }, instanceKind: FX });
     labelFontSize = new formattingSettings.NumUpDown({ name: "labelFontSize", displayName: "Label Font Size", value: 9.5 });
     labelColor = new formattingSettings.ColorPicker({ name: "labelColor", displayName: "Label Text Color", value: { value: "#94a3b8" }, instanceKind: FX });
-    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "#1c2333" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "" }, instanceKind: FX });
+    invertDir = new formattingSettings.ToggleSwitch({ name: "invertDir", displayName: "Invert Direction", value: false });
     name = "indicator2"; displayName = "Indicator 2";
-    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor];
+    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor, this.invertDir];
 }
 class Indicator3Card extends FormattingSettingsCard {
     fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Value Font Size", value: 10.5 });
-    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#4ade80" }, instanceKind: FX });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "" }, instanceKind: FX });
     labelFontSize = new formattingSettings.NumUpDown({ name: "labelFontSize", displayName: "Label Font Size", value: 9.5 });
     labelColor = new formattingSettings.ColorPicker({ name: "labelColor", displayName: "Label Text Color", value: { value: "#94a3b8" }, instanceKind: FX });
-    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "#1c2333" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "" }, instanceKind: FX });
+    invertDir = new formattingSettings.ToggleSwitch({ name: "invertDir", displayName: "Invert Direction", value: false });
     name = "indicator3"; displayName = "Indicator 3";
-    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor];
+    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor, this.invertDir];
 }
 class Indicator4Card extends FormattingSettingsCard {
     fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Value Font Size", value: 10.5 });
-    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#4ade80" }, instanceKind: FX });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "" }, instanceKind: FX });
     labelFontSize = new formattingSettings.NumUpDown({ name: "labelFontSize", displayName: "Label Font Size", value: 9.5 });
     labelColor = new formattingSettings.ColorPicker({ name: "labelColor", displayName: "Label Text Color", value: { value: "#94a3b8" }, instanceKind: FX });
-    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "#1c2333" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "" }, instanceKind: FX });
+    invertDir = new formattingSettings.ToggleSwitch({ name: "invertDir", displayName: "Invert Direction", value: false });
     name = "indicator4"; displayName = "Indicator 4";
-    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor];
+    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor, this.invertDir];
 }
 
 class IdentifierCard extends TextColorCard {
@@ -307,6 +311,53 @@ class ScalingCard extends FormattingSettingsCard {
     slices = [this.scaleMode, this.referenceSize, this.fixedScale, this.minScale, this.maxScale];
 }
 
+class TableHeaderCard extends FormattingSettingsCard {
+    // Dropdown: "Global" or per-column (populated dynamically with real column names)
+    selectedColumn = new formattingSettings.ItemDropdown({
+        name: "selectedColumn", displayName: "Configure Column",
+        value: { value: "global", displayName: "Global (All Columns)" },
+        items: [{ value: "global", displayName: "Global (All Columns)" }]
+    });
+    // Global defaults
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 9 });
+    textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#6b7a99" }, instanceKind: FX });
+    bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "" }, instanceKind: FX });
+    // Per-column overrides (slot 1-3)
+    fontSize1 = new formattingSettings.NumUpDown({ name: "fontSize1", displayName: "Font Size", value: 0 });
+    textColor1 = new formattingSettings.ColorPicker({ name: "textColor1", displayName: "Text Color", value: { value: "" }, instanceKind: FX });
+    bgColor1 = new formattingSettings.ColorPicker({ name: "bgColor1", displayName: "Background", value: { value: "" }, instanceKind: FX });
+    fontSize2 = new formattingSettings.NumUpDown({ name: "fontSize2", displayName: "Font Size", value: 0 });
+    textColor2 = new formattingSettings.ColorPicker({ name: "textColor2", displayName: "Text Color", value: { value: "" }, instanceKind: FX });
+    bgColor2 = new formattingSettings.ColorPicker({ name: "bgColor2", displayName: "Background", value: { value: "" }, instanceKind: FX });
+    fontSize3 = new formattingSettings.NumUpDown({ name: "fontSize3", displayName: "Font Size", value: 0 });
+    textColor3 = new formattingSettings.ColorPicker({ name: "textColor3", displayName: "Text Color", value: { value: "" }, instanceKind: FX });
+    bgColor3 = new formattingSettings.ColorPicker({ name: "bgColor3", displayName: "Background", value: { value: "" }, instanceKind: FX });
+
+    name = "tableHeader"; displayName = "Table Header";
+    slices: formattingSettings.Slice[] = [
+        this.selectedColumn,
+        this.fontSize, this.textColor, this.bgColor,
+        this.fontSize1, this.textColor1, this.bgColor1,
+        this.fontSize2, this.textColor2, this.bgColor2,
+        this.fontSize3, this.textColor3, this.bgColor3,
+    ];
+}
+
+class TableSpacingCard extends FormattingSettingsCard {
+    rowGap = new formattingSettings.NumUpDown({ name: "rowGap", displayName: "Space Between Rows", value: 2 });
+    rowPadding = new formattingSettings.NumUpDown({ name: "rowPadding", displayName: "Space Inside Row", value: 8 });
+    name = "tableSpacing"; displayName = "Table Spacing";
+    slices = [this.rowGap, this.rowPadding];
+}
+
+class ScrollCard extends FormattingSettingsCard {
+    enableScrollSnap = new formattingSettings.ToggleSwitch({ name: "enableScrollSnap", displayName: "Enable Scroll Snap", value: false });
+    enableSnapTolerance = new formattingSettings.ToggleSwitch({ name: "enableSnapTolerance", displayName: "Enable Snap Tolerance", value: false });
+    snapTolerance = new formattingSettings.NumUpDown({ name: "snapTolerance", displayName: "Snap Tolerance (px)", value: 20 });
+    name = "scroll"; displayName = "Scroll";
+    slices = [this.enableScrollSnap, this.enableSnapTolerance, this.snapTolerance];
+}
+
 // ══════════ MODEL ══════════
 
 export class SoloCardFormattingModel extends FormattingSettingsModel {
@@ -336,7 +387,10 @@ export class SoloCardFormattingModel extends FormattingSettingsModel {
     chartAnimation = new ChartAnimationCard();
     tableCategory = new TableCategoryCard();
     tableValues = new TableValuesCard();
+    tableHeader = new TableHeaderCard();
+    tableSpacing = new TableSpacingCard();
     tableIcons = new TableIconsCard();
+    scroll = new ScrollCard();
     scaling = new ScalingCard();
 
     cards = [
@@ -349,8 +403,8 @@ export class SoloCardFormattingModel extends FormattingSettingsModel {
         this.identifierCard, this.headerTitle,
         this.forecastCard, this.statusCard,
         this.lineChartTitle, this.lineChart, this.chartAnimation,
-        this.tableCategory, this.tableValues, this.tableIcons,
-        this.scaling,
+        this.tableCategory, this.tableValues, this.tableHeader, this.tableSpacing, this.tableIcons,
+        this.scroll, this.scaling,
     ];
 }
 

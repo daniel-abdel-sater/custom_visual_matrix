@@ -205,7 +205,8 @@
         "textColor":     { "displayName": "Text Color",       "type": { "fill": { "solid": { "color": true } } } },
         "labelFontSize": { "displayName": "Label Font Size",  "type": { "numeric": true } },
         "labelColor":    { "displayName": "Label Text Color", "type": { "fill": { "solid": { "color": true } } } },
-        "bgColor":       { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } }
+        "bgColor":       { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } },
+        "invertDir":     { "displayName": "Invert Direction",  "type": { "bool": true } }
       }
     },
     "indicator2": {
@@ -215,7 +216,8 @@
         "textColor":     { "displayName": "Text Color",       "type": { "fill": { "solid": { "color": true } } } },
         "labelFontSize": { "displayName": "Label Font Size",  "type": { "numeric": true } },
         "labelColor":    { "displayName": "Label Text Color", "type": { "fill": { "solid": { "color": true } } } },
-        "bgColor":       { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } }
+        "bgColor":       { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } },
+        "invertDir":     { "displayName": "Invert Direction",  "type": { "bool": true } }
       }
     },
     "indicator3": {
@@ -225,7 +227,8 @@
         "textColor":     { "displayName": "Text Color",       "type": { "fill": { "solid": { "color": true } } } },
         "labelFontSize": { "displayName": "Label Font Size",  "type": { "numeric": true } },
         "labelColor":    { "displayName": "Label Text Color", "type": { "fill": { "solid": { "color": true } } } },
-        "bgColor":       { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } }
+        "bgColor":       { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } },
+        "invertDir":     { "displayName": "Invert Direction",  "type": { "bool": true } }
       }
     },
     "indicator4": {
@@ -235,7 +238,8 @@
         "textColor":     { "displayName": "Text Color",       "type": { "fill": { "solid": { "color": true } } } },
         "labelFontSize": { "displayName": "Label Font Size",  "type": { "numeric": true } },
         "labelColor":    { "displayName": "Label Text Color", "type": { "fill": { "solid": { "color": true } } } },
-        "bgColor":       { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } }
+        "bgColor":       { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } },
+        "invertDir":     { "displayName": "Invert Direction",  "type": { "bool": true } }
       }
     },
     "identifierCard": {
@@ -323,12 +327,45 @@
         "bgColor":   { "displayName": "Background", "type": { "fill": { "solid": { "color": true } } } }
       }
     },
+    "tableHeader": {
+      "displayName": "Table Header",
+      "properties": {
+        "selectedColumn":  { "displayName": "Configure Column", "type": { "text": true } },
+        "fontSize":        { "displayName": "Font Size",        "type": { "numeric": true } },
+        "textColor":       { "displayName": "Text Color",       "type": { "fill": { "solid": { "color": true } } } },
+        "bgColor":         { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } },
+        "fontSize1":       { "displayName": "Font Size",        "type": { "numeric": true } },
+        "textColor1":      { "displayName": "Text Color",       "type": { "fill": { "solid": { "color": true } } } },
+        "bgColor1":        { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } },
+        "fontSize2":       { "displayName": "Font Size",        "type": { "numeric": true } },
+        "textColor2":      { "displayName": "Text Color",       "type": { "fill": { "solid": { "color": true } } } },
+        "bgColor2":        { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } },
+        "fontSize3":       { "displayName": "Font Size",        "type": { "numeric": true } },
+        "textColor3":      { "displayName": "Text Color",       "type": { "fill": { "solid": { "color": true } } } },
+        "bgColor3":        { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "tableSpacing": {
+      "displayName": "Table Spacing",
+      "properties": {
+        "rowGap":     { "displayName": "Space Between Rows", "type": { "numeric": true } },
+        "rowPadding": { "displayName": "Space Inside Row",   "type": { "numeric": true } }
+      }
+    },
     "tableIcons": {
       "displayName": "Table Icons",
       "properties": {
         "fontSize":  { "displayName": "Font Size",  "type": { "numeric": true } },
         "textColor": { "displayName": "Text Color", "type": { "fill": { "solid": { "color": true } } } },
         "bgColor":   { "displayName": "Background", "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "scroll": {
+      "displayName": "Scroll",
+      "properties": {
+        "enableScrollSnap":    { "displayName": "Enable Scroll Snap",    "type": { "bool": true } },
+        "enableSnapTolerance": { "displayName": "Enable Snap Tolerance", "type": { "bool": true } },
+        "snapTolerance":       { "displayName": "Snap Tolerance (px)",   "type": { "numeric": true } }
       }
     },
     "scaling": {

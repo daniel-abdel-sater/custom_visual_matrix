@@ -124,19 +124,41 @@
 .sc-body {
     flex: 1;
     position: relative;
-    overflow: hidden;
+    overflow-y: auto;    /* normal scroll when snap is off */
+    overflow-x: hidden;
     display: flex;
     flex-direction: column;
+}
+.sc-body.sc-snap-active {
+    overflow: hidden;    /* snap mode: clip for translateY animation */
+}
+
+/* ── Snap-Scroll Inner Wrapper ── */
+.sc-snap-inner {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--s) * 21px);
+    padding: calc(var(--s) * 14px) calc(var(--s) * 14px) calc(var(--s) * 16px) calc(var(--s) * 22px);
+    // NO will-change: transform — breaks overflow:hidden clipping in WebView2
+}
+.sc-snap-table-anchor {
+    flex-shrink: 0;
+    /* Break out of inner padding to span full card width */
+    margin-left: calc(var(--s) * -22px);
+    margin-right: calc(var(--s) * -14px);
+    margin-bottom: calc(var(--s) * -16px);
+    .sc-table {
+        margin: 0;
+        border-radius: 0;
+    }
 }
 
 /* ── Content Wrapper ── */
 .sc-content {
     padding: calc(var(--s) * 14px) calc(var(--s) * 14px) calc(var(--s) * 16px) calc(var(--s) * 22px);
-    flex: 1;
     display: flex;
     flex-direction: column;
     gap: calc(var(--s) * 21px);
-    overflow: hidden;
 }
 
 /* ══════════ SECTION 1: Two-column top ══════════ */
@@ -349,25 +371,63 @@
     flex: 1; min-height: 0;
     display: flex;
     flex-direction: column;
-    border-radius: calc(var(--s) * 6px);
     overflow: hidden;
-    border: 1px solid var(--sc-border, #1e2535);
+    border-top: 1px solid var(--sc-border, #1e2535);
+    /* Break out of content padding to span full card width */
+    margin-left: calc(var(--s) * -22px);
+    margin-right: calc(var(--s) * -14px);
+    margin-bottom: calc(var(--s) * -16px);
+    border-radius: 0;
 }
 .sc-trow {
     display: flex;
     align-items: center;
     gap: calc(var(--s) * 13px);
-    flex: 1;
-    padding: 0 calc(var(--s) * 21px);
+    padding: var(--sc-tbl-rowPad, calc(var(--s) * 8px)) calc(var(--s) * 22px) var(--sc-tbl-rowPad, calc(var(--s) * 8px)) calc(var(--s) * 22px);
     cursor: pointer;
     transition: background 0.1s;
     &:hover { filter: brightness(1.08); }
 }
 .sc-trow + .sc-trow {
+    margin-top: var(--sc-tbl-rowGap, calc(var(--s) * 2px));
     border-top: 1px solid var(--sc-border, #1e2535);
+}
+.sc-trow-header {
+    background: var(--sc-th-bg, transparent) !important;
+    border-bottom: 1px solid var(--sc-border, #1e2535);
+    padding: calc(var(--s) * 4px) calc(var(--s) * 22px) !important;
+    cursor: default !important;
+    &:hover { filter: none !important; }
+}
+.sc-theader-label {
+    font-size: var(--sc-th-font, calc(var(--s) * 9px)) !important;
+    font-weight: 600 !important;
+    color: var(--sc-th-color, var(--sc-text5, #6b7a99)) !important;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+.sc-tag-header {
+    background: transparent !important;
+    color: var(--sc-th-color, var(--sc-text5, #6b7a99)) !important;
+    font-size: calc(var(--s) * 8px) !important;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
 }
 .sc-trow-even { background: var(--sc-widget, #1c2333); }
 .sc-trow-odd { background: transparent; }
+
+/* Table row interaction states */
+.sc-trow-hover {
+    filter: brightness(1.12);
+}
+.sc-trow-selected {
+    background: rgba(59,130,246,0.12) !important;
+    border-left: calc(var(--s) * 3px) solid var(--sc-blue, #3b82f6);
+}
+.sc-trow-dimmed {
+    opacity: 0.3;
+    transition: opacity 0.15s;
+}
 
 .sc-tag {
     font-size: calc(var(--s) * 9px); font-weight: 700;
@@ -392,6 +452,11 @@
     font-size: var(--sc-tblVal-fs, calc(var(--s) * 13px)); font-weight: 700;
     color: var(--sc-tblVal-color, inherit);
     white-space: nowrap;
+    text-align: right;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* ══════════ GESTURE DOTS (left side, vertical, centered) ══════════ */
@@ -409,7 +474,7 @@
 .sc-g-pill {
     width: calc(var(--s) * 6px);
     border-radius: calc(var(--s) * 3px);
-    transition: height 900ms cubic-bezier(0.4,0,0.2,1);
+    transition: all 350ms cubic-bezier(0.33, 0, 0.2, 1);
 }
 .sc-g-pill.active { height: calc(var(--s) * 18px); background: var(--sc-blue-light, #60a5fa); }
 .sc-g-pill.inactive { height: calc(var(--s) * 6px); background: var(--sc-widget, #1c2333); }

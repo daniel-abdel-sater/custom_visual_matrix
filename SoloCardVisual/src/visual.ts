@@ -85,6 +85,8 @@ export class Visual implements IVisual {
             // Populate formatting model from dataView (creates fresh instance each time)
             if (dv) {
                 this.fmtSettings = this.fmtService.populateFormattingSettingsModel(SoloCardFormattingModel, dv);
+                // Immediately populate dynamic dropdown items so persisted values can be matched
+                this.populateDropdownItems(dv);
             }
             const s = this.fmtSettings;
 
@@ -205,6 +207,50 @@ export class Visual implements IVisual {
         (s.chartAnimation.lineDrawSpeed as any).visible = animOn;
         (s.chartAnimation.lineEraseSpeed as any).visible = animOn;
         (s.chartAnimation.barResizeSpeed as any).visible = animOn;
+
+        // Table Header: dynamic dropdown with real column names + per-column visibility
+        const th = s.tableHeader;
+        const headerColumns: string[] = [];
+        // Category column name
+        if (dv?.categorical?.categories) {
+            (dv.categorical.categories as any[]).forEach((c: any) => {
+                if (c.source?.roles?.["tableCategory"]) headerColumns.push(c.source.displayName || "Category");
+            });
+        }
+        // Value measure names
+        if (dv?.categorical?.values) {
+            (dv.categorical.values as any[]).forEach((v: any) => {
+                if (v.source?.roles?.["tableValues"]) headerColumns.push(v.source.displayName || "Value");
+            });
+        }
+        // Populate dropdown
+        const thItems: any[] = [{ value: "global", displayName: "Global (All Columns)" }];
+        headerColumns.forEach((name, i) => thItems.push({ value: String(i), displayName: name }));
+        th.selectedColumn.items = thItems;
+
+        const thSel = dropVal(th.selectedColumn) || "global";
+        const thIdx = parseInt(thSel, 10);
+        const thIsGlobal = isNaN(thIdx);
+
+        // Global slices visible only when "Global" selected
+        (th.fontSize as any).visible = thIsGlobal;
+        (th.textColor as any).visible = thIsGlobal;
+        (th.bgColor as any).visible = thIsGlobal;
+        // Per-column slices visible only when that column selected
+        (th.fontSize1 as any).visible = !thIsGlobal && thIdx === 0;
+        (th.textColor1 as any).visible = !thIsGlobal && thIdx === 0;
+        (th.bgColor1 as any).visible = !thIsGlobal && thIdx === 0;
+        (th.fontSize2 as any).visible = !thIsGlobal && thIdx === 1 && headerColumns.length >= 2;
+        (th.textColor2 as any).visible = !thIsGlobal && thIdx === 1 && headerColumns.length >= 2;
+        (th.bgColor2 as any).visible = !thIsGlobal && thIdx === 1 && headerColumns.length >= 2;
+        (th.fontSize3 as any).visible = !thIsGlobal && thIdx === 2 && headerColumns.length >= 3;
+        (th.textColor3 as any).visible = !thIsGlobal && thIdx === 2 && headerColumns.length >= 3;
+        (th.bgColor3 as any).visible = !thIsGlobal && thIdx === 2 && headerColumns.length >= 3;
+
+        // Scroll: conditional visibility
+        const snapOn = s.scroll.enableScrollSnap.value;
+        (s.scroll.enableSnapTolerance as any).visible = snapOn;
+        (s.scroll.snapTolerance as any).visible = snapOn && s.scroll.enableSnapTolerance.value;
 
         return this.fmtService.buildFormattingModel(s);
     }
@@ -350,6 +396,24 @@ export class Visual implements IVisual {
         cv("--sc-tblIcon-color", f.tableIcons.textColor);
         cv("--sc-tblIcon-bg", f.tableIcons.bgColor);
         fv("--sc-tblIcon-fs", f.tableIcons.fontSize);
+
+        // Table spacing
+        const rowGap = f.tableSpacing.rowGap.value ?? 2;
+        const rowPad = f.tableSpacing.rowPadding.value ?? 8;
+        r.style.setProperty("--sc-tbl-rowGap", (rowGap * s) + "px");
+        r.style.setProperty("--sc-tbl-rowPad", (rowPad * s) + "px");
+
+        // Table header (global vs per-column)
+        const th = f.tableHeader;
+        const thSel = dropVal(th.selectedColumn) || "global";
+        const thIdx = parseInt(thSel, 10);
+        const thIsGlobal = isNaN(thIdx);
+        const thFontSize = thIsGlobal ? th.fontSize.value : ([th.fontSize1, th.fontSize2, th.fontSize3][thIdx] ?? th.fontSize).value;
+        const thTextColor = thIsGlobal ? clrVal(th.textColor) : clrVal([th.textColor1, th.textColor2, th.textColor3][thIdx] ?? th.textColor);
+        const thBgColor = thIsGlobal ? clrVal(th.bgColor) : clrVal([th.bgColor1, th.bgColor2, th.bgColor3][thIdx] ?? th.bgColor);
+        r.style.setProperty("--sc-th-font", (thFontSize * s) + "px");
+        r.style.setProperty("--sc-th-color", thTextColor || t.text3);
+        r.style.setProperty("--sc-th-bg", thBgColor || "transparent");
     }
 
     private computeDataHash(): string {
@@ -371,7 +435,11 @@ export class Visual implements IVisual {
             `${clrVal(f.indicator1.textColor)}|${clrVal(f.indicator2.textColor)}|` +
             `${clrVal(f.indicator3.textColor)}|${clrVal(f.indicator4.textColor)}|` +
             `${clrVal(f.indicator1.bgColor)}|${clrVal(f.indicator2.bgColor)}|` +
-            `${f.indicator1.fontSize.value}|${dropVal(f.general.colorMode)}`;
+            `${f.indicator1.fontSize.value}|${dropVal(f.general.colorMode)}|` +
+            `${f.tableHeader.fontSize.value}|${clrVal(f.tableHeader.textColor)}|${clrVal(f.tableHeader.bgColor)}|` +
+            `${f.tableHeader.fontSize1.value}|${clrVal(f.tableHeader.textColor1)}|${clrVal(f.tableHeader.bgColor1)}|` +
+            `${f.tableHeader.fontSize2.value}|${clrVal(f.tableHeader.textColor2)}|${clrVal(f.tableHeader.bgColor2)}|` +
+            `${f.tableHeader.fontSize3.value}|${clrVal(f.tableHeader.textColor3)}|${clrVal(f.tableHeader.bgColor3)}`;
         return `${d.mainTitle}|${d.kpiValue}|${d.alertCount}|${d.warningCount}|` +
             `${d.indicators.map(i => i.value).join(",")}|` +
             `${this.computeTrendHash()}|${d.tableRows.length}|` +
@@ -458,20 +526,120 @@ export class Visual implements IVisual {
             return;
         }
 
-        // Content wrapper
-        const content = el("div", "sc-content", body);
+        const snapEnabled = this.fmtSettings.scroll.enableScrollSnap.value === true;
 
-        // Section 1: Two-column top
-        this.renderTopGroup(content);
+        if (snapEnabled && this.data.tableRows.length > 0) {
+            // ── Snap-scroll mode: card clips, inner wrapper translates ──
+            body.classList.add("sc-snap-active");
 
-        // Section 2: Progress bar
-        if (this.mapped.targetValue || this.mapped.targetGoal) {
-            this.renderProgressBar(content);
-        }
+            const inner = el("div", "sc-snap-inner", body);
 
-        // Section 3: Table
-        if (this.data.tableRows.length > 0) {
-            this.renderTable(content);
+            // Section A: top group + progress bar
+            this.renderTopGroup(inner);
+            if (this.mapped.targetValue || this.mapped.targetGoal) {
+                this.renderProgressBar(inner);
+            }
+
+            // Section B: table (snap anchor)
+            const tableContainer = el("div", "sc-snap-table-anchor", inner);
+            this.renderTable(tableContainer);
+
+            // ── Snap-scroll state & animation ──
+            let isSnapping = false;
+            let viewHidden = false;
+            let currentY = 0;
+
+            const updateDots = (hidden: boolean) => {
+                const dot0 = body.querySelector('[data-dot="0"]');
+                const dot1 = body.querySelector('[data-dot="1"]');
+                if (dot0) { dot0.className = `sc-g-pill ${hidden ? "inactive" : "active"}`; }
+                if (dot1) { dot1.className = `sc-g-pill ${hidden ? "active" : "inactive"}`; }
+            };
+
+            const setY = (y: number) => {
+                currentY = y;
+                inner.style.transform = `translateY(${y}px)`;
+            };
+
+            const getSlideAmt = () => {
+                const cardTop = body.getBoundingClientRect().top;
+                const anchorTop = tableContainer.getBoundingClientRect().top;
+                const innerPad = parseFloat(getComputedStyle(inner).paddingTop) || 14;
+                return -(anchorTop - cardTop - innerPad);
+            };
+
+            const snapAnimate = (from: number, to: number, onDone: () => void) => {
+                isSnapping = true;
+                const diff = to - from;
+                const startTime = performance.now();
+                const DURATION = 350;
+                const ease = (t: number) => 1 - Math.pow(1 - t, 3); // easeOut cubic
+                const step = (now: number) => {
+                    const p = Math.min((now - startTime) / DURATION, 1);
+                    setY(from + diff * ease(p));
+                    if (p < 1) {
+                        requestAnimationFrame(step);
+                    } else {
+                        setY(to);
+                        onDone();
+                        setTimeout(() => { isSnapping = false; }, 50);
+                    }
+                };
+                requestAnimationFrame(step);
+            };
+
+            // Wheel handler
+            const s = this.fmtSettings;
+            body.addEventListener("wheel", (e: WheelEvent) => {
+                if (isSnapping) { e.preventDefault(); return; }
+
+                // Tolerance check
+                if (e.deltaY > 0 && !viewHidden && s.scroll.enableSnapTolerance.value === true) {
+                    const cRect = body.getBoundingClientRect();
+                    const tRect = tableContainer.getBoundingClientRect();
+                    const tolerance = s.scroll.snapTolerance.value ?? 20;
+                    const visiblePx = Math.max(0, cRect.bottom - tRect.top);
+                    if (visiblePx > tolerance && tRect.height > 0) return;
+                }
+
+                // Snap down → show table
+                if (e.deltaY > 0 && !viewHidden) {
+                    e.preventDefault();
+                    updateDots(true); snapAnimate(currentY, getSlideAmt(), () => { viewHidden = true; });
+                }
+                // Snap up → restore top section
+                else if (e.deltaY < 0 && viewHidden) {
+                    e.preventDefault();
+                    updateDots(false); snapAnimate(currentY, 0, () => { viewHidden = false; });
+                }
+            }, { passive: false });
+
+            // Sync event listeners (for future multi-card)
+            body.addEventListener("snap-hide" as any, () => {
+                if (viewHidden || isSnapping) return;
+                updateDots(true); snapAnimate(currentY, getSlideAmt(), () => { viewHidden = true; });
+            });
+            body.addEventListener("snap-restore" as any, () => {
+                if (!viewHidden || isSnapping) return;
+                updateDots(false); snapAnimate(currentY, 0, () => { viewHidden = false; });
+            });
+
+        } else {
+            // ── Normal mode: direct append, no snap ──
+            const content = el("div", "sc-content", body);
+
+            // Section 1: Two-column top
+            this.renderTopGroup(content);
+
+            // Section 2: Progress bar
+            if (this.mapped.targetValue || this.mapped.targetGoal) {
+                this.renderProgressBar(content);
+            }
+
+            // Section 3: Table
+            if (this.data.tableRows.length > 0) {
+                this.renderTable(content);
+            }
         }
     }
 
@@ -524,12 +692,12 @@ export class Visual implements IVisual {
             const indCards = [this.fmtSettings.indicator1, this.fmtSettings.indicator2, this.fmtSettings.indicator3, this.fmtSettings.indicator4] as any[];
             const chips = el("div", "sc-chips", left);
             d.indicators.forEach((ind, idx) => {
-                const isUp = ind.value > 0;
-                const isDown = ind.value < 0;
+                const fc = idx < indCards.length ? indCards[idx] : null;
+                const invertDir = fc?.invertDir?.value ?? false;
+                const isUp = invertDir ? ind.value < 0 : ind.value > 0;
+                const isDown = invertDir ? ind.value > 0 : ind.value < 0;
                 const chip = el("div", `sc-chip ${isUp ? "sc-chip-up" : isDown ? "sc-chip-down" : "sc-chip-up"}`, chips);
                 const arrow = isUp ? "&#9650;" : isDown ? "&#9660;" : "&#8212;";
-
-                const fc = idx < indCards.length ? indCards[idx] : null;
                 const valColor = fc ? clrVal(fc.textColor) : "";
                 const lblColor = fc ? clrVal(fc.labelColor) : "";
                 const valFs = fc?.fontSize?.value ? (fc.fontSize.value * this.scale) + "px" : "";
@@ -883,13 +1051,21 @@ export class Visual implements IVisual {
                 grad.appendChild(svgEl("stop", { offset: "100%", "stop-color": color, "stop-opacity": "0" }));
                 defs.appendChild(grad);
 
-                let areaD = coords.map((c, i) => `${i === 0 ? "M" : "L"}${c.x},${c.y}`).join(" ");
-                areaD += ` L${coords[coords.length - 1].x},${padT + plotH} L${coords[0].x},${padT + plotH}Z`;
+                let areaD = `M ${coords[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
+                for (let ci = 1; ci < coords.length; ci++) {
+                    const pp = coords[ci - 1], cc = coords[ci], cpx = (cc.x - pp.x) / 2.6;
+                    areaD += ` C ${(pp.x + cpx).toFixed(1)} ${pp.y.toFixed(1)} ${(cc.x - cpx).toFixed(1)} ${cc.y.toFixed(1)} ${cc.x.toFixed(1)} ${cc.y.toFixed(1)}`;
+                }
+                areaD += ` L ${coords[coords.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
                 chartContent.appendChild(svgEl("path", { d: areaD, fill: `url(#${gradId})` }));
             }
 
-            // Line
-            const lineD = coords.map((c, i) => `${i === 0 ? "M" : "L"}${c.x},${c.y}`).join(" ");
+            // Line (cubic bezier)
+            let lineD = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
+            for (let ci = 1; ci < coords.length; ci++) {
+                const pp = coords[ci - 1], cc = coords[ci], cpx = (cc.x - pp.x) / 2.6;
+                lineD += ` C ${(pp.x + cpx).toFixed(1)} ${pp.y.toFixed(1)} ${(cc.x - cpx).toFixed(1)} ${cc.y.toFixed(1)} ${cc.x.toFixed(1)} ${cc.y.toFixed(1)}`;
+            }
             const dashArr = style === "dashed" ? "6,4" : style === "dotted" ? "2,2" : "";
             const lineAttrs: Record<string, string> = {
                 d: lineD, fill: "none", stroke: color,
@@ -1396,6 +1572,40 @@ export class Visual implements IVisual {
         const t = this.theme;
         const table = el("div", "sc-table", content);
 
+        // Header row with real field names + per-column format settings
+        const hasIcon = d.tableRows.some(r => r.icon);
+        const thFmt = this.fmtSettings.tableHeader;
+        const globalFs = thFmt.fontSize.value || 9;
+        const globalColor = clrVal(thFmt.textColor);
+        const globalBg = clrVal(thFmt.bgColor);
+
+        const thead = el("div", "sc-trow sc-trow-header", table);
+        if (globalBg) thead.style.background = globalBg;
+
+        let hdrColIdx = 0;
+
+        if (hasIcon) {
+            const iconHeader = el("span", "sc-tag sc-tag-header", thead);
+            iconHeader.textContent = this.resolveLabel("tableIcons", "");
+        }
+
+        // Category column header
+        const catHeader = el("div", "sc-tinfo", thead);
+        const catLabel = el("div", "sc-tname sc-theader-label", catHeader);
+        catLabel.textContent = this.resolveLabel("tableCategory", "Category");
+        this.applyHeaderColStyle(catLabel, thead, hdrColIdx, globalFs, globalColor, globalBg);
+        hdrColIdx++;
+
+        // Value column headers
+        if (d.tableRows[0]?.values.length > 0) {
+            for (const v of d.tableRows[0].values) {
+                const valHeader = el("span", "sc-tval sc-theader-label", thead);
+                valHeader.textContent = v.label || this.resolveLabel("tableValues", "Value");
+                this.applyHeaderColStyle(valHeader, thead, hdrColIdx, globalFs, globalColor, globalBg);
+                hdrColIdx++;
+            }
+        }
+
         d.tableRows.forEach((row, i) => {
             const tr = el("div", `sc-trow ${i % 2 === 0 ? "sc-trow-even" : "sc-trow-odd"}`, table);
 
@@ -1419,20 +1629,50 @@ export class Visual implements IVisual {
                 sub.textContent = row.subText;
             }
 
-            // Value (first value column)
-            if (row.values.length > 0) {
-                const val = el("span", "sc-tval", tr);
-                const v = row.values[0].value;
-                val.textContent = typeof v === "number" ? formatNumber(v) : String(v);
+            // All value columns
+            for (const v of row.values) {
+                const valEl = el("span", "sc-tval", tr);
+                valEl.textContent = typeof v.value === "number" ? formatNumber(v.value) : String(v.value);
             }
 
-            // Click → cross-filter
-            tr.addEventListener("click", () => {
-                this.selectionManager.select(row.selectionId, false);
+            // ── Click: Ctrl+click toggle, plain click replace (MultiGauge pattern) ──
+            tr.style.cursor = "pointer";
+            tr.addEventListener("click", (e: MouseEvent) => {
+                e.stopPropagation();
+                if (e.ctrlKey || e.metaKey) {
+                    // Toggle: add/remove this row from selection
+                    tr.classList.toggle("sc-trow-selected");
+                    this.applyTableSelection(table);
+                } else {
+                    // Replace: clear all, select this row only
+                    table.querySelectorAll(".sc-trow-selected").forEach(r => r.classList.remove("sc-trow-selected"));
+                    tr.classList.add("sc-trow-selected");
+                    this.selectionManager.select(row.selectionId, false);
+                    this.dimNonSelectedRows(table);
+                }
             });
 
-            // Tooltip
-            tr.addEventListener("mouseover", (e: MouseEvent) => {
+            // ── Right-click: drillthrough context menu ──
+            tr.addEventListener("contextmenu", (e: MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                this.selectionManager.showContextMenu(
+                    row.selectionId,
+                    { x: e.clientX, y: e.clientY }
+                );
+            });
+
+            // ── Hover: visual feedback + throttled tooltip ──
+            tr.addEventListener("mouseenter", () => tr.classList.add("sc-trow-hover"));
+            tr.addEventListener("mouseleave", () => {
+                tr.classList.remove("sc-trow-hover");
+                this.tooltipService.hide({ immediately: true, isTouchEvent: false });
+            });
+
+            let ttTimer = 0;
+            tr.addEventListener("mousemove", (e: MouseEvent) => {
+                if (ttTimer) return;
+                ttTimer = window.setTimeout(() => { ttTimer = 0; }, 50) as any;
                 const items: VisualTooltipDataItem[] = [
                     { displayName: row.category, value: "" },
                 ];
@@ -1449,10 +1689,69 @@ export class Visual implements IVisual {
                     isTouchEvent: false,
                 });
             });
-            tr.addEventListener("mouseleave", () => {
-                this.tooltipService.hide({ immediately: true, isTouchEvent: false });
-            });
         });
+
+        // Click on table background → clear selection
+        table.addEventListener("click", (e: MouseEvent) => {
+            if (e.target === table) {
+                table.querySelectorAll(".sc-trow-selected").forEach(r => r.classList.remove("sc-trow-selected"));
+                this.selectionManager.clear();
+                this.clearTableDimming(table);
+            }
+        });
+    }
+
+    // ── Table selection helpers ──
+    private applyTableSelection(table: HTMLElement): void {
+        const selected = table.querySelectorAll(".sc-trow-selected");
+        if (selected.length === 0) {
+            this.selectionManager.clear();
+            this.clearTableDimming(table);
+        } else {
+            const ids: ISelectionId[] = [];
+            selected.forEach(r => {
+                const idx = Array.from(table.children).indexOf(r);
+                if (idx >= 0 && idx < this.data.tableRows.length) {
+                    ids.push(this.data.tableRows[idx].selectionId);
+                }
+            });
+            this.selectionManager.select(ids, false);
+            this.dimNonSelectedRows(table);
+        }
+    }
+
+    private dimNonSelectedRows(table: HTMLElement): void {
+        const hasSelected = table.querySelector(".sc-trow-selected") != null;
+        table.querySelectorAll(".sc-trow").forEach(r => {
+            (r as HTMLElement).classList.toggle("sc-trow-dimmed", hasSelected && !r.classList.contains("sc-trow-selected"));
+        });
+    }
+
+    private clearTableDimming(table: HTMLElement): void {
+        table.querySelectorAll(".sc-trow-dimmed").forEach(r => r.classList.remove("sc-trow-dimmed"));
+    }
+
+    // Apply per-column header style: per-column override > global > CSS default
+    private applyHeaderColStyle(
+        element: HTMLElement, headerRow: HTMLElement,
+        colIdx: number, globalFs: number, globalColor: string, globalBg: string
+    ): void {
+        const th = this.fmtSettings.tableHeader;
+        const slots = [
+            { fs: th.fontSize1, color: th.textColor1, bg: th.bgColor1 },
+            { fs: th.fontSize2, color: th.textColor2, bg: th.bgColor2 },
+            { fs: th.fontSize3, color: th.textColor3, bg: th.bgColor3 },
+        ];
+        const slot = colIdx < slots.length ? slots[colIdx] : null;
+        // Font size: per-column (if > 0) > global
+        const fs = (slot?.fs.value && slot.fs.value > 0) ? slot.fs.value : globalFs;
+        element.style.fontSize = (fs * this.scale) + "px";
+        // Text color: per-column (if set) > global > CSS default
+        const color = (slot ? clrVal(slot.color) : "") || globalColor;
+        if (color) element.style.color = color;
+        // Background: per-column (if set) > global (applied on header row already)
+        const bg = slot ? clrVal(slot.bg) : "";
+        if (bg) element.style.backgroundColor = bg;
     }
 
     private getTagColor(icon: string): string {
@@ -1504,13 +1803,64 @@ export class Visual implements IVisual {
     // ─── GESTURE DOTS ───
     private renderGestureDots(card: HTMLElement): void {
         const bar = el("div", "sc-gesture", card);
-        el("div", "sc-g-pill active", bar);
+        const dot1 = el("div", "sc-g-pill active", bar);
+        dot1.setAttribute("data-dot", "0");
         const chev = el("span", "sc-g-chev", bar);
         chev.innerHTML = "&#8250;";
-        el("div", "sc-g-pill inactive", bar);
+        const dot2 = el("div", "sc-g-pill inactive", bar);
+        dot2.setAttribute("data-dot", "1");
     }
 
     // ─── DYNAMIC LABEL RESOLUTION ───
+    // Populate dynamic dropdown items right after model creation so persisted values match
+    private populateDropdownItems(dv: DataView): void {
+        const s = this.fmtSettings;
+
+        // Line chart series dropdown
+        const boundMeasures: string[] = [];
+        if (dv.categorical?.values) {
+            (dv.categorical.values as any[]).forEach((v: any) => {
+                if (v.source?.roles?.["lineChartYAxis"]) {
+                    boundMeasures.push(v.source.displayName || `Series ${boundMeasures.length + 1}`);
+                }
+            });
+        }
+        const lcItems: any[] = [{ value: "all", displayName: "All Series" }];
+        boundMeasures.forEach((name, i) => lcItems.push({ value: String(i), displayName: name }));
+        s.lineChart.selectedSeries.items = lcItems;
+
+        // Table header column dropdown
+        const headerColumns: string[] = [];
+        if (dv.categorical?.categories) {
+            (dv.categorical.categories as any[]).forEach((c: any) => {
+                if (c.source?.roles?.["tableCategory"]) headerColumns.push(c.source.displayName || "Category");
+            });
+        }
+        if (dv.categorical?.values) {
+            (dv.categorical.values as any[]).forEach((v: any) => {
+                if (v.source?.roles?.["tableValues"]) headerColumns.push(v.source.displayName || "Value");
+            });
+        }
+        const thItems: any[] = [{ value: "global", displayName: "Global (All Columns)" }];
+        headerColumns.forEach((name, i) => thItems.push({ value: String(i), displayName: name }));
+        s.tableHeader.selectedColumn.items = thItems;
+
+        // Reconcile value objects — populateFormattingSettingsModel restores value as
+        // { value: "0" } without displayName. PBI renders from displayName → shows blank.
+        // Match persisted value to the full IEnumMember from items.
+        const thRaw = (s.tableHeader.selectedColumn.value as any)?.value ?? "global";
+        const thMatch = thItems.find((item: any) => item.value === thRaw);
+        if (thMatch) {
+            s.tableHeader.selectedColumn.value = thMatch;
+        }
+
+        const lcRaw = (s.lineChart.selectedSeries.value as any)?.value ?? "all";
+        const lcMatch = lcItems.find((item: any) => item.value === lcRaw);
+        if (lcMatch) {
+            s.lineChart.selectedSeries.value = lcMatch;
+        }
+    }
+
     private resolveLabel(roleName: string, fallback: string): string {
         const dv = this._currentDataView;
         if (!dv) return fallback;
