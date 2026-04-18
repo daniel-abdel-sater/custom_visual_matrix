@@ -5,6 +5,12 @@
             "name": "searchFields",
             "kind": "Grouping",
             "description": "Add one or more columns to search and filter on"
+        },
+        {
+            "displayName": "Default Selection",
+            "name": "defaultSelection",
+            "kind": "Measure",
+            "description": "Optional boolean measure (1/0). Rows evaluating to 1 are pre-selected on first load."
         }
     ],
     "objects": {
@@ -40,7 +46,22 @@
                 },
                 "statusTextColor": {
                     "type": { "fill": { "solid": { "color": true } } }
+                },
+                "bgColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "searchBgColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
                 }
+            }
+        },
+        "modeVisibility": {
+            "properties": {
+                "showContains": { "type": { "bool": true } },
+                "showExact": { "type": { "bool": true } },
+                "showFuzzy": { "type": { "bool": true } },
+                "showAI": { "type": { "bool": true } },
+                "enableNegation": { "type": { "bool": true } }
             }
         },
         "toolbar": {
@@ -49,6 +70,12 @@
                     "type": { "text": true }
                 },
                 "searchModeDefault": {
+                    "type": { "text": true }
+                },
+                "chipsJson": {
+                    "type": { "text": true }
+                },
+                "defaultValuesHash": {
                     "type": { "text": true }
                 }
             }
@@ -77,7 +104,8 @@
         {
             "conditions": [
                 {
-                    "searchFields": { "min": 0, "max": 10 }
+                    "searchFields": { "min": 0, "max": 10 },
+                    "defaultSelection": { "min": 0, "max": 1 }
                 }
             ],
             "categorical": {
@@ -88,6 +116,11 @@
                     "dataReductionAlgorithm": {
                         "top": { "count": 10000 }
                     }
+                },
+                "values": {
+                    "select": [
+                        { "bind": { "to": "defaultSelection" } }
+                    ]
                 }
             }
         }

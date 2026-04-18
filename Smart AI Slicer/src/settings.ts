@@ -81,9 +81,24 @@ class AppearanceCard extends formattingSettings.SimpleCard {
         value: { value: "" }
     });
 
+    bgColor = new formattingSettings.ColorPicker({
+        name: "bgColor",
+        displayName: "Background Color",
+        description: "Visual canvas background color",
+        value: { value: "" }
+    });
+
+    searchBgColor = new formattingSettings.ColorPicker({
+        name: "searchBgColor",
+        displayName: "Search Background",
+        description: "Background color of the search input",
+        value: { value: "" }
+    });
+
     name: string = "appearance";
     displayName: string = "Appearance";
-    slices = [this.darkMode, this.inputTextColor, this.chipTextColor, this.chipBgColor, this.statusTextColor];
+    // bgColor removed from UI — PBI's built-in Background setting (under Size and Style) controls the visual background
+    slices = [this.darkMode, this.searchBgColor, this.inputTextColor, this.chipTextColor, this.chipBgColor, this.statusTextColor];
 }
 
 class ScaleCard extends formattingSettings.SimpleCard {
@@ -133,10 +148,52 @@ class ScaleCard extends formattingSettings.SimpleCard {
     slices = [this.scaleMode, this.refSize, this.minScale, this.maxScale, this.fixedScale];
 }
 
+class ModeVisibilityCard extends formattingSettings.SimpleCard {
+    showContains = new formattingSettings.ToggleSwitch({
+        name: "showContains",
+        displayName: "Show Contains",
+        description: "Show the Contains mode button in the visual",
+        value: true
+    });
+
+    showExact = new formattingSettings.ToggleSwitch({
+        name: "showExact",
+        displayName: "Show Exact",
+        description: "Show the Exact mode button in the visual",
+        value: true
+    });
+
+    showFuzzy = new formattingSettings.ToggleSwitch({
+        name: "showFuzzy",
+        displayName: "Show Fuzzy",
+        description: "Show the Fuzzy mode button in the visual",
+        value: true
+    });
+
+    showAI = new formattingSettings.ToggleSwitch({
+        name: "showAI",
+        displayName: "Show AI",
+        description: "Show the AI mode button in the visual",
+        value: true
+    });
+
+    enableNegation = new formattingSettings.ToggleSwitch({
+        name: "enableNegation",
+        displayName: "Enable Negation (!term or -term)",
+        description: "When on, chips prefixed with ! or - exclude matching values (local modes only)",
+        value: false
+    });
+
+    name: string = "modeVisibility";
+    displayName: string = "Mode Buttons";
+    slices = [this.showContains, this.showExact, this.showFuzzy, this.showAI, this.enableNegation];
+}
+
 export class VisualFormattingSettingsModel extends formattingSettings.Model {
     aiSettingsCard = new AISettingsCard();
     appearanceCard = new AppearanceCard();
+    modeVisibilityCard = new ModeVisibilityCard();
     scaleCard = new ScaleCard();
 
-    cards = [this.aiSettingsCard, this.appearanceCard, this.scaleCard];
+    cards = [this.aiSettingsCard, this.appearanceCard, this.modeVisibilityCard, this.scaleCard];
 }

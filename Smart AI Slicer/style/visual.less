@@ -7,19 +7,15 @@
     flex-direction: column;
     gap: var(--gap, 6px);
     overflow: hidden;
+    // PBI's built-in Background setting (Size and Style → Background) controls this — keep transparent
     background: transparent;
     color: #1e293b;
 
     * { box-sizing: border-box; }
 
-    // ── Chips ────────────────────────────────────────────────────────
+    // ── Chips (legacy — now hidden; chips are accessed via badges + popover) ──
     .chips-container {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--gap, 4px);
-        min-height: 0;
-        max-height: 60px;
-        overflow-y: auto;
+        display: none;
     }
 
     .chip {
@@ -49,30 +45,69 @@
         &:hover { color: #ef4444; }
     }
 
+    // Negative chips (when negation is enabled and chip starts with ! or -)
+    .chip.chip--negative {
+        background: #fee2e2;
+        color: #991b1b;
+        .chip-text { text-decoration: line-through; }
+        .chip-x { color: #dc2626; &:hover { color: #7f1d1d; } }
+    }
+
+    // Inline edit input (appears during chip double-click edit)
+    .chip-edit-input {
+        background: #ffffff;
+        color: #1e293b;
+        border: 1px solid #3b82f6;
+        border-radius: 10px;
+        padding: 0 6px;
+        font-size: var(--chip-fs, 11px);
+        font-family: inherit;
+        outline: none;
+        min-width: 60px;
+        max-width: 160px;
+        margin: -1px 0;
+    }
+
     // ── Input Row ────────────────────────────────────────────────────
     .input-row {
         display: flex;
         gap: var(--gap, 4px);
+        // [fit-container] flex: 1 1 0; min-height: 32px; max-height: 80px; align-items: stretch;  // disabled
         flex-shrink: 0;
     }
+
+    // [fit-container] disabled — when mode row is hidden, search input no longer absorbs the space
+    // &.no-modes {
+    //     .input-row {
+    //         flex: 1 1 auto;
+    //         max-height: none;
+    //     }
+    //     .chips-container {
+    //         flex: 0 0 auto;
+    //         max-height: 30%;
+    //     }
+    // }
 
     .input-wrap {
         position: relative;
         flex: 1;
         display: flex;
+        // [fit-container] align-items: stretch;  // disabled
     }
 
     .search-input {
         flex: 1;
         padding: var(--input-pad-v, 6px) var(--input-pad-h, 10px);
-        padding-right: calc(var(--input-pad-h, 10px) + 22px);
+        // Right padding reserves room for up to 2 badges (28px each) + clear btn (24px) + spacing
+        padding-right: calc(var(--input-pad-h, 10px) + 80px);
         font-size: var(--input-fs, 14px);
         border: 1px solid #cbd5e1;
         border-radius: var(--input-radius, 4px);
         outline: none;
-        background: #ffffff;
+        background: var(--search-bg, #ffffff);
         color: var(--input-color, #1e293b);
         width: 100%;
+        // [fit-container] height: 100%;  // disabled
         &:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.15); }
         &::placeholder { color: #94a3b8; }
     }
@@ -100,6 +135,208 @@
         &:hover { background: #94a3b8; color: #ffffff; }
     }
 
+    // ── Chip Badges (in-input counters) ─────────────────────────────
+    .chip-badge {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        min-width: 22px;
+        height: 18px;
+        padding: 0 6px;
+        border: none;
+        border-radius: 10px;
+        font-size: 10px;
+        font-weight: 700;
+        font-family: inherit;
+        line-height: 1;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2;
+        transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+        &.active {
+            outline: 2px solid rgba(59, 130, 246, 0.4);
+            outline-offset: 1px;
+        }
+        &.pop { animation: chip-badge-pop 0.25s ease-out; }
+    }
+    .chip-badge--pos {
+        right: 54px;  // leaves room for: neg badge (22+6) + clear btn (18+6) + spacing
+        background: #3b82f6;
+        color: #ffffff;
+        &:hover { background: #2563eb; }
+    }
+    .chip-badge--neg {
+        right: 30px;  // leaves room for clear btn + spacing
+        background: #ef4444;
+        color: #ffffff;
+        &:hover { background: #dc2626; }
+    }
+    // When only one badge is shown, it sits where the other would be
+    .chip-badge--pos:only-of-type,
+    .chip-badge--neg:only-of-type { right: 30px; }
+
+    @keyframes chip-badge-pop {
+        0%   { transform: translateY(-50%) scale(1); }
+        40%  { transform: translateY(-50%) scale(1.25); }
+        100% { transform: translateY(-50%) scale(1); }
+    }
+
+    // ── Chip Popover ────────────────────────────────────────────────
+    .chips-popover {
+        position: absolute;
+        top: calc(100% + 2px);
+        left: 0;
+        right: 0;
+        max-height: 220px;
+        display: flex;
+        flex-direction: column;
+        background: var(--search-bg, #ffffff);
+        border: 1px solid #3b82f6;
+        border-radius: var(--input-radius, 4px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        z-index: 101;
+        overflow: hidden;
+    }
+
+    .chips-popover-header {
+        padding: 6px 10px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        background: #f1f5f9;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .chips-popover-list {
+        overflow-y: auto;
+        flex: 1 1 auto;
+        scrollbar-width: none;
+        &::-webkit-scrollbar { display: none; width: 0; height: 0; }
+    }
+
+    .chips-popover-empty {
+        padding: 14px;
+        text-align: center;
+        color: #94a3b8;
+        font-size: 12px;
+        font-style: italic;
+    }
+
+    .chips-popover-item {
+        display: flex;
+        align-items: center;
+        padding: 6px 10px;
+        font-size: var(--btn-fs, 12px);
+        color: #1e293b;
+        border-bottom: 1px solid #f1f5f9;
+        &:last-child { border-bottom: none; }
+        &:hover { background: #eff6ff; }
+        &.chips-popover-item--neg {
+            color: #991b1b;
+            .chips-popover-text { text-decoration: line-through; }
+            &:hover { background: #fef2f2; }
+        }
+    }
+
+    .chips-popover-text {
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        cursor: text;
+    }
+
+    .chips-popover-x {
+        cursor: pointer;
+        font-weight: bold;
+        color: #94a3b8;
+        padding: 0 4px;
+        margin-left: 6px;
+        &:hover { color: #ef4444; }
+    }
+
+    // ── Suggestions Dropdown ─────────────────────────────────────────
+    .suggest-dropdown {
+        position: absolute;
+        top: calc(100% + 2px);
+        left: 0;
+        right: 0;
+        max-height: 320px;
+        display: flex;
+        flex-direction: column;
+        background: var(--search-bg, #ffffff);
+        border: 1px solid #3b82f6;
+        border-radius: var(--input-radius, 4px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        z-index: 100;
+        overflow: hidden;
+    }
+
+    .suggest-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        padding: 6px 8px;
+        border-bottom: 1px solid #e2e8f0;
+        background: #f8fafc;
+        flex-shrink: 0;
+    }
+
+    .suggest-pill {
+        padding: 3px 10px;
+        font-size: calc(var(--btn-fs, 12px) * 0.92);
+        font-family: inherit;
+        color: #475569;
+        background: #e2e8f0;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: background 0.15s, color 0.15s, border-color 0.15s;
+        white-space: nowrap;
+        &:hover { background: #cbd5e1; color: #1e293b; }
+        &.active { background: #3b82f6; color: #ffffff; border-color: #2563eb; }
+    }
+
+    .suggest-list {
+        position: relative;  // makes offsetTop of child headers measured from here
+        flex: 1 1 auto;
+        overflow-y: auto;
+        min-height: 0;
+        // Hide scrollbar
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+        &::-webkit-scrollbar { display: none; width: 0; height: 0; }
+    }
+
+    .suggest-group-header {
+        padding: 4px 10px;
+        font-size: calc(var(--status-fs, 11px) * 0.95);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        background: #f1f5f9;
+        border-bottom: 1px solid #e2e8f0;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+    }
+
+    .suggest-item {
+        padding: 5px 10px 5px 16px;
+        font-size: var(--btn-fs, 12px);
+        color: #1e293b;
+        cursor: pointer;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        &:hover, &.highlighted { background: #eff6ff; color: #1d4ed8; }
+    }
+
     .search-btn {
         padding: var(--btn-pad-v, 6px) var(--btn-pad-h, 14px);
         font-size: var(--btn-fs, 12px);
@@ -110,6 +347,7 @@
         cursor: pointer;
         white-space: nowrap;
         flex-shrink: 0;
+        // [fit-container] height: 100%;  // disabled
         &:hover { background: #2563eb; }
         &:disabled { opacity: 0.5; cursor: not-allowed; }
     }
@@ -117,6 +355,7 @@
     // ── Mode Toggle ──────────────────────────────────────────────────
     .mode-row {
         display: flex;
+        // [fit-container] flex: 1 1 0; min-height: 28px; max-height: 70px;  // disabled
         flex-shrink: 0;
         border-radius: var(--input-radius, 4px);
         overflow: hidden;
@@ -195,7 +434,9 @@
 
     // ── Dark Mode ────────────────────────────────────────────────────
     &.slicer-dark {
-        background: #0f1117;
+        // Dark mode also stays transparent — PBI's built-in Background controls the visual canvas.
+        // Users should set PBI's background to dark when pairing with dark mode.
+        background: transparent;
         color: #e2e8f0;
 
         .chip {
@@ -204,8 +445,42 @@
         }
         .chip-x { color: #64748b; &:hover { color: #ef4444; } }
 
+        .chip.chip--negative {
+            background: #4c1d1d;
+            color: #fecaca;
+            .chip-x { color: #fca5a5; &:hover { color: #fff; } }
+        }
+
+        .chip-edit-input {
+            background: #0f1117;
+            color: #e2e8f0;
+            border-color: #3b82f6;
+        }
+
+        .chips-popover {
+            background: var(--search-bg, #1a1f2e);
+            border-color: #3b82f6;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+        .chips-popover-header {
+            color: #94a3b8;
+            background: #252c3d;
+            border-bottom-color: #2a3347;
+        }
+        .chips-popover-item {
+            color: #e2e8f0;
+            border-bottom-color: #2a3347;
+            &:hover { background: #1e3a5f; }
+            &.chips-popover-item--neg {
+                color: #fecaca;
+                &:hover { background: #4c1d1d; }
+            }
+        }
+        .chips-popover-empty { color: #64748b; }
+        .chips-popover-x { color: #64748b; &:hover { color: #ef4444; } }
+
         .search-input {
-            background: #1e2433;
+            background: var(--search-bg, #1e2433);
             border-color: #2a3347;
             color: #e2e8f0;
             &:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.2); }
@@ -216,6 +491,31 @@
             background: #2a3347;
             color: #94a3b8;
             &:hover { background: #475569; color: #ffffff; }
+        }
+
+        .suggest-dropdown {
+            background: var(--search-bg, #1a1f2e);
+            border-color: #3b82f6;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+        .suggest-pills {
+            background: #161b26;
+            border-bottom-color: #2a3347;
+        }
+        .suggest-pill {
+            background: #252c3d;
+            color: #cbd5e1;
+            &:hover { background: #334155; color: #ffffff; }
+            &.active { background: #3b82f6; color: #ffffff; border-color: #2563eb; }
+        }
+        .suggest-group-header {
+            color: #94a3b8;
+            background: #252c3d;
+            border-bottom-color: #2a3347;
+        }
+        .suggest-item {
+            color: #e2e8f0;
+            &:hover, &.highlighted { background: #1e3a5f; color: #93c5fd; }
         }
 
         .mode-row { border-color: #2a3347; }
