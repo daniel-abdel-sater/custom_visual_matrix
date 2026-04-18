@@ -1035,14 +1035,9 @@ export class Visual implements IVisual {
             text.textContent = isNeg ? chipValue.slice(1) : chipValue;
             row.appendChild(text);
 
-            // Double-click to edit
+            // Double-click to edit inline within the popover row
             text.addEventListener("dblclick", (e) => {
                 e.stopPropagation();
-                // Close popover first so the edit UI is visible
-                this.closePopover();
-                // Re-render chips in chipsContainer temporarily so beginChipEdit has a chip element
-                // Simplest: just replace in-place via prompt-less edit. Since chips don't render anymore,
-                // we'll just trigger an inline prompt here by reusing the chip edit pattern.
                 this.editChipInline(idx, row, text);
             });
 
@@ -1072,13 +1067,16 @@ export class Visual implements IVisual {
     private editChipInline(index: number, rowEl: HTMLElement, textEl: HTMLElement): void {
         if (index < 0 || index >= this.chips.length) return;
         const original = this.chips[index];
+        const wasNegative = this.isChipNegative(original);
+        // Strip prefix for editing display when negative — user edits the underlying value
+        const seedValue = wasNegative ? original.slice(1) : original;
 
         textEl.style.display = "none";
 
         const editInput = document.createElement("input");
         editInput.type = "text";
         editInput.className = "chip-edit-input";
-        editInput.value = original;
+        editInput.value = seedValue;
         editInput.spellcheck = false;
         rowEl.insertBefore(editInput, textEl);
 
@@ -1087,7 +1085,12 @@ export class Visual implements IVisual {
             if (finished) return;
             finished = true;
             if (save) {
-                const raw = editInput.value.trim();
+                let raw = editInput.value.trim();
+                // If chip was in the negative section and user didn't type a prefix,
+                // re-prepend ! to preserve negativity. If they typed ! or - explicitly, accept as-is.
+                if (wasNegative && raw.length > 0 && !/^[!-]/.test(raw)) {
+                    raw = "!" + raw;
+                }
                 if (raw.length === 0) {
                     this.chips.splice(index, 1);
                 } else if (raw !== original && this.chips.some((c, i) => i !== index && c === raw)) {
@@ -1098,10 +1101,6 @@ export class Visual implements IVisual {
                 this.renderChips();
                 this.executeFilter();
                 this.persistChipsState();
-                // Re-open the popover in the same mode so user sees the update
-                if (this.popoverMode === null) {
-                    // If popover was closed, no need to reopen; chips are persisted in badges
-                }
             } else {
                 editInput.remove();
                 textEl.style.display = "";
