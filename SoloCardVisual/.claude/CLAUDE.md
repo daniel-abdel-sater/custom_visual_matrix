@@ -89,6 +89,23 @@ new formattingSettings.ColorPicker({
 
 **Architecture rule**: CSS-styled elements get format pane values via CSS variables (zero DOM rebuild). JS-rendered SVG elements read format pane values in render methods AND must be included in the data hash to trigger rebuild.
 
+### L5. Per-series legend toggle needs per-series clipPath
+[date: 2026-04-14]
+
+**Problem**: Clicking legend to hide one series triggered a full chart erase + redraw of all remaining series, instead of the intuitive "only the toggled line animates."
+
+**Root cause**: The chart wrapped all series in a single `<g>` with one global clip-path for the draw animation. Legend click → `renderCard()` → `saveChartSvg` captured the whole SVG → restoreOrRenderChart routed through the normal erase/redraw branch (because the saved structure no longer matched the now-visible series set).
+
+**Solution**: Each series rendered inside its own `<clipPath id="sc-s-clip-<idx>">` + `<g data-series="<name>" clip-path="…">`. Added `_pendingLegendToggle: { name, action }` state — legend click sets it, then the chart renderer short-circuits:
+- **Hide**: re-attach saved SVG, animate target series' clip rect width → 0, remove group.
+- **Show**: render fresh with `skipAnimation=true`, set new series' clip width to 0, animate 0 → plotW.
+
+`hiddenMeasures` is NOT in the data hash — keeps the normal branch stable across toggles.
+
+**Key rule**: any multi-series chart with legend toggling needs per-series clip-paths from the start. A single global clip can only animate the whole chart.
+
+Skill updated: `/pbi-trend-panel` section G.1 documents the full pattern.
+
 ## Future: Multi-Card Conversion
 - Add `cardCategory` Grouping role to `categories.select`
 - `parseData()` returns `SoloCardData[]` grouped by category

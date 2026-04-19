@@ -45,9 +45,16 @@ export class Visual implements IVisual {
     private _savedChartSvg: SVGSVGElement | null = null;
     private _savedTrendHash: string = "";
     private _resizeObserver: ResizeObserver | null = null;
+    private _headerResizeObserver: ResizeObserver | null = null;
     private _hiddenMeasures: Set<string> = new Set();
     private _preParseTrendHash: string = "";
     private _skipChartAnimation: boolean = false;
+    private _playBackFade: boolean = false;
+    private _pendingLegendToggle: { name: string; action: "hide" | "show" } | null = null;
+    private _tableCatTarget: { table: string; column: string } | null = null;
+    private _xAxisTarget: { table: string; column: string } | null = null;
+    private _selectedFilter: "table" | "xaxis" | "none" = "none";
+    private _selectedXValue: string | number | Date | null = null;
 
     constructor(options?: VisualConstructorOptions) {
         if (!options) return;
@@ -123,6 +130,7 @@ export class Visual implements IVisual {
                     const result = parseData(dv, this.host);
                     this.data = result.data;
                     this.mapped = result.mapped;
+                    this.refreshFilterTargets();
                 } catch (e) {
                     console.error("Solo Card data parse error:", e);
                 }
@@ -480,7 +488,7 @@ export class Visual implements IVisual {
 
         if (m.alertText && d.alertCount > 0) {
             const chip = el("span", "sc-h-chip sc-h-chip-red", header);
-            chip.innerHTML = `<span class="sc-h-dot sc-h-dot-red"></span> ${d.alertCount} Alert${d.alertCount > 1 ? "s" : ""}`;
+            chip.innerHTML = `<span class="sc-h-dot sc-h-dot-red"></span><span class="sc-h-chip-count">${d.alertCount}</span><span class="sc-h-chip-label"> Alert${d.alertCount > 1 ? "s" : ""}</span>`;
             chip.addEventListener("click", () => {
                 this.activeDetailPanel = this.activeDetailPanel === "alert" ? "none" : "alert";
                 this._skipChartAnimation = true;
@@ -490,7 +498,7 @@ export class Visual implements IVisual {
 
         if (m.warningText && d.warningCount > 0) {
             const chip = el("span", "sc-h-chip sc-h-chip-yellow", header);
-            chip.innerHTML = `<span class="sc-h-dot sc-h-dot-yellow"></span> ${d.warningCount} Warning${d.warningCount > 1 ? "s" : ""}`;
+            chip.innerHTML = `<span class="sc-h-dot sc-h-dot-yellow"></span><span class="sc-h-chip-count">${d.warningCount}</span><span class="sc-h-chip-label"> Warning${d.warningCount > 1 ? "s" : ""}</span>`;
             chip.addEventListener("click", () => {
                 this.activeDetailPanel = this.activeDetailPanel === "warning" ? "none" : "warning";
                 this._skipChartAnimation = true;
@@ -503,7 +511,8 @@ export class Visual implements IVisual {
 
         if (m.forecastConfidence && d.forecastConfidence) {
             const fc = el("span", "sc-h-forecast", right);
-            fc.innerHTML = `Forecast confidence: <b>${escapeHtml(d.forecastConfidence)}</b>`;
+            const fcLabel = this.resolveLabel("forecastConfidence", "Forecast confidence");
+            fc.innerHTML = `${escapeHtml(fcLabel)}: <b>${escapeHtml(d.forecastConfidence)}</b>`;
         }
 
         if (m.status && d.status) {
@@ -511,11 +520,39 @@ export class Visual implements IVisual {
             const st = el("span", "sc-h-status", right);
             st.textContent = d.status;
         }
+
+        // Responsive: hide chip labels when header overflows horizontally
+        const checkChipOverflow = () => {
+            const chips = header.querySelectorAll(".sc-h-chip");
+            // First pass: show all labels to measure natural width
+            chips.forEach(c => {
+                const lbl = c.querySelector(".sc-h-chip-label") as HTMLElement | null;
+                if (lbl) lbl.style.display = "";
+            });
+            // If header content exceeds container width, hide labels one by one
+            if (header.scrollWidth > header.clientWidth + 1) {
+                chips.forEach(c => {
+                    const lbl = c.querySelector(".sc-h-chip-label") as HTMLElement | null;
+                    if (lbl) lbl.style.display = "none";
+                });
+            }
+        };
+        requestAnimationFrame(() => {
+            checkChipOverflow();
+            // Re-check on container resize
+            if (this._headerResizeObserver) this._headerResizeObserver.disconnect();
+            this._headerResizeObserver = new ResizeObserver(() => checkChipOverflow());
+            this._headerResizeObserver.observe(header);
+        });
     }
 
     // ─── BODY ───
     private renderBody(card: HTMLElement): void {
         const body = el("div", "sc-body", card);
+        if (this._playBackFade && this.activeDetailPanel === "none") {
+            body.classList.add("sc-back-fade");
+            this._playBackFade = false;
+        }
 
         // Gesture dots (left side, vertical)
         this.renderGestureDots(body);
@@ -847,6 +884,49 @@ export class Visual implements IVisual {
         const skipAnim = this._skipChartAnimation;
         this._skipChartAnimation = false;
 
+        // Per-series legend toggle — animate only the toggled series
+        if (this._pendingLegendToggle) {
+            const toggle = this._pendingLegendToggle;
+            this._pendingLegendToggle = null;
+            const anim = this.fmtSettings.chartAnimation;
+            const eraseSpeed = anim.lineEraseSpeed.value || 300;
+            const drawSpeed = anim.lineDrawSpeed.value || 600;
+
+            if (toggle.action === "hide" && this._savedChartSvg) {
+                const oldSvg = this._savedChartSvg;
+                this._savedChartSvg = null;
+                chartWrap.appendChild(oldSvg);
+                const clipRect = this.findSeriesClipRect(oldSvg, toggle.name);
+                const group = this.findSeriesGroup(oldSvg, toggle.name);
+                if (clipRect && group && anim.enableAnimation.value) {
+                    const w0 = parseFloat(clipRect.getAttribute("width") || "0");
+                    this.animateClipRectWidth(clipRect, w0, 0, eraseSpeed, () => {
+                        if (group.parentNode) group.parentNode.removeChild(group);
+                    });
+                } else if (group) {
+                    group.parentNode?.removeChild(group);
+                }
+                this.attachResizeObserver(chartWrap);
+                return;
+            }
+
+            if (toggle.action === "show") {
+                this._savedChartSvg = null;
+                this.renderChart(chartWrap, true);
+                if (anim.enableAnimation.value) {
+                    const newSvg = chartWrap.querySelector("svg") as SVGSVGElement | null;
+                    const clipRect = newSvg ? this.findSeriesClipRect(newSvg, toggle.name) : null;
+                    if (clipRect) {
+                        const fullW = parseFloat(clipRect.getAttribute("width") || "0");
+                        clipRect.setAttribute("width", "0");
+                        this.animateClipRectWidth(clipRect, 0, fullW, drawSpeed, () => {});
+                    }
+                }
+                this.attachResizeObserver(chartWrap);
+                return;
+            }
+        }
+
         if (skipAnim) {
             // Panel toggle — render chart quietly, no animation
             console.log("[SC] → Skip animation (panel toggle)");
@@ -940,8 +1020,9 @@ export class Visual implements IVisual {
         const nice = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
         const step = nice * mag;
         const start = Math.floor(yMin / step) * step;
+        const end = Math.ceil(yMax / step) * step;
         const ticks: number[] = [];
-        for (let v = start; v <= yMax + step * 0.5; v += step) ticks.push(v);
+        for (let v = start; v <= end + step * 0.5; v += step) ticks.push(v);
         return ticks;
     }
 
@@ -1040,6 +1121,23 @@ export class Visual implements IVisual {
             const coords = series.points.map((p, i) => ({ x: xScale(i), y: yScale(p.y) }));
             if (coords.length === 0) return;
 
+            // Per-series clip-path — enables individual erase/draw animation on legend toggle
+            const sClipId = `sc-s-clip-${origIdx}`;
+            const sClip = document.createElementNS("http://www.w3.org/2000/svg", "clipPath");
+            sClip.setAttribute("id", sClipId);
+            const sClipRect = svgEl("rect", {
+                x: String(padL), y: String(padT),
+                width: String(plotW), height: String(plotH),
+                "data-series-clip": series.name,
+            }) as SVGRectElement;
+            sClip.appendChild(sClipRect);
+            defs.appendChild(sClip);
+
+            const seriesGroup = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            seriesGroup.setAttribute("class", "sc-series");
+            seriesGroup.setAttribute("data-series", series.name);
+            seriesGroup.setAttribute("clip-path", `url(#${sClipId})`);
+
             // Gradient for area fill
             if (opacity > 0) {
                 const gradId = `sc-grad-${origIdx}`;
@@ -1057,7 +1155,7 @@ export class Visual implements IVisual {
                     areaD += ` C ${(pp.x + cpx).toFixed(1)} ${pp.y.toFixed(1)} ${(cc.x - cpx).toFixed(1)} ${cc.y.toFixed(1)} ${cc.x.toFixed(1)} ${cc.y.toFixed(1)}`;
                 }
                 areaD += ` L ${coords[coords.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
-                chartContent.appendChild(svgEl("path", { d: areaD, fill: `url(#${gradId})` }));
+                seriesGroup.appendChild(svgEl("path", { d: areaD, fill: `url(#${gradId})` }));
             }
 
             // Line (cubic bezier)
@@ -1072,7 +1170,7 @@ export class Visual implements IVisual {
                 "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round",
             };
             if (dashArr) lineAttrs["stroke-dasharray"] = dashArr;
-            chartContent.appendChild(svgEl("path", lineAttrs));
+            seriesGroup.appendChild(svgEl("path", lineAttrs));
 
             // Data point dots
             if (showDots) {
@@ -1081,18 +1179,19 @@ export class Visual implements IVisual {
                         cx: String(c.x), cy: String(c.y), r: String(dotR),
                         fill: color, stroke: t.card, "stroke-width": "1.5",
                     });
-                    chartContent.appendChild(circle);
+                    seriesGroup.appendChild(circle);
                 });
             }
 
             // Endpoint glow (last point, first series only or all)
             if (si === 0) {
                 const last = coords[coords.length - 1];
-                chartContent.appendChild(svgEl("circle", { cx: String(last.x), cy: String(last.y), r: "5", fill: color, "fill-opacity": "0.15" }));
-                chartContent.appendChild(svgEl("circle", { cx: String(last.x), cy: String(last.y), r: "3", fill: color }));
-                chartContent.appendChild(svgEl("circle", { cx: String(last.x), cy: String(last.y), r: "1.5", fill: "#fff" }));
+                seriesGroup.appendChild(svgEl("circle", { cx: String(last.x), cy: String(last.y), r: "5", fill: color, "fill-opacity": "0.15" }));
+                seriesGroup.appendChild(svgEl("circle", { cx: String(last.x), cy: String(last.y), r: "3", fill: color }));
+                seriesGroup.appendChild(svgEl("circle", { cx: String(last.x), cy: String(last.y), r: "1.5", fill: "#fff" }));
             }
 
+            chartContent.appendChild(seriesGroup);
         });
 
         svg.appendChild(chartContent);
@@ -1128,16 +1227,19 @@ export class Visual implements IVisual {
             hoverGuides.push(guide);
         });
 
-        // Create highlight dots (one per series, hidden initially)
-        const hoverDots: SVGCircleElement[] = [];
+        // Create highlight markers (3-layer glow: halo + solid + white center), one per series
+        const hoverDots: SVGGElement[] = [];
         allSeriesCoords.forEach(sc => {
-            const dot = svgEl("circle", {
-                cx: "0", cy: "0", r: "4",
-                fill: sc[0]?.color || t.blueLight, stroke: t.card, "stroke-width": "1.5",
-                "pointer-events": "none", opacity: "0",
-            }) as SVGCircleElement;
-            svg.appendChild(dot);
-            hoverDots.push(dot);
+            const color = sc[0]?.color || t.blueLight;
+            const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            g.setAttribute("pointer-events", "none");
+            g.setAttribute("opacity", "0");
+            const halo = svgEl("circle", { cx: "0", cy: "0", r: "6", fill: color, "fill-opacity": "0.2" });
+            const solid = svgEl("circle", { cx: "0", cy: "0", r: "3.5", fill: color, stroke: t.card, "stroke-width": "1.2" });
+            const inner = svgEl("circle", { cx: "0", cy: "0", r: "1.4", fill: "#fff" });
+            g.appendChild(halo); g.appendChild(solid); g.appendChild(inner);
+            svg.appendChild(g);
+            hoverDots.push(g as SVGGElement);
         });
 
         // Single overlay rect for mouse tracking
@@ -1149,11 +1251,74 @@ export class Visual implements IVisual {
         let hoverTimer = 0;
         let hoveredIdx = -1;
 
-        // Click → cross-filter by x-axis value
+        // Dim only line + area paths; keep dots/markers/endpoint glow at full opacity
+        const dimPathsOnly = (dim: boolean) => {
+            chartContent.querySelectorAll("path").forEach(p => {
+                (p as SVGPathElement).style.opacity = dim ? "0.35" : "1";
+            });
+        };
+
+        // Shared highlight render — used by hover, click-select, and restore-on-mouseleave
+        const paintHighlightAt = (idx: number) => {
+            const snapX = xScale(idx);
+            crosshair.setAttribute("x1", String(snapX));
+            crosshair.setAttribute("x2", String(snapX));
+            crosshair.setAttribute("opacity", "1");
+            dimPathsOnly(true);
+            allSeriesCoords.forEach((sc, si) => {
+                if (idx < sc.length) {
+                    const pt = sc[idx];
+                    const g = hoverDots[si];
+                    g.setAttribute("transform", `translate(${pt.x}, ${pt.y})`);
+                    const kids = g.children;
+                    if (kids[0]) (kids[0] as SVGCircleElement).setAttribute("fill", pt.color);
+                    if (kids[1]) (kids[1] as SVGCircleElement).setAttribute("fill", pt.color);
+                    g.setAttribute("opacity", "1");
+                    hoverGuides[si].setAttribute("x1", String(padL));
+                    hoverGuides[si].setAttribute("y1", String(pt.y));
+                    hoverGuides[si].setAttribute("x2", String(pt.x));
+                    hoverGuides[si].setAttribute("y2", String(pt.y));
+                    hoverGuides[si].setAttribute("stroke", pt.color);
+                    hoverGuides[si].setAttribute("opacity", "0.5");
+                }
+            });
+        };
+        const clearHighlight = () => {
+            crosshair.setAttribute("opacity", "0");
+            hoverDots.forEach(d => d.setAttribute("opacity", "0"));
+            hoverGuides.forEach(g => g.setAttribute("opacity", "0"));
+            dimPathsOnly(false);
+        };
+        const xEquals = (a: string | number | Date, b: string | number | Date | null) => {
+            if (b == null) return false;
+            if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
+            return !(a instanceof Date) && !(b instanceof Date) && a === b;
+        };
+
+        // Restore selected-point highlight on re-render (e.g. after legend toggle, resize)
+        let selectedIdx = -1;
+        if (this._selectedFilter === "xaxis") {
+            for (let i = 0; i < refPts.length; i++) {
+                if (xEquals(refPts[i].x, this._selectedXValue)) { selectedIdx = i; break; }
+            }
+            if (selectedIdx >= 0) paintHighlightAt(selectedIdx);
+        }
+
+        // Click → toggle selection by x-axis value (applies cross-filter + persistent highlight)
         overlay.addEventListener("click", () => {
-            if (hoveredIdx >= 0 && hoveredIdx < refPts.length) {
-                const sid = refPts[hoveredIdx].selectionId;
-                if (sid) this.selectionManager.select(sid, false);
+            if (hoveredIdx < 0 || hoveredIdx >= refPts.length) return;
+            const xVal = refPts[hoveredIdx].x;
+            if (selectedIdx === hoveredIdx) {
+                // Clicking selected point again → deselect
+                selectedIdx = -1;
+                this.clearCrossFilter();
+                clearHighlight();
+            } else {
+                selectedIdx = hoveredIdx;
+                this.applyCrossFilter(this._xAxisTarget, [this.xValueToFilter(xVal)]);
+                this._selectedFilter = "xaxis";
+                this._selectedXValue = xVal;
+                paintHighlightAt(selectedIdx);
             }
         });
 
@@ -1188,18 +1353,19 @@ export class Visual implements IVisual {
             crosshair.setAttribute("x1", String(snapX));
             crosshair.setAttribute("x2", String(snapX));
             crosshair.setAttribute("opacity", "1");
-            chartContent.style.opacity = "0.35";
+            dimPathsOnly(true);
 
-            // Update hover dots + build tooltip items
+            // Update hover markers + build tooltip items
             const tooltipItems: VisualTooltipDataItem[] = [];
             allSeriesCoords.forEach((sc, si) => {
                 if (nearestIdx < sc.length) {
                     const pt = sc[nearestIdx];
-                    hoverDots[si].setAttribute("cx", String(pt.x));
-                    hoverDots[si].setAttribute("cy", String(pt.y));
-                    hoverDots[si].setAttribute("fill", pt.color);
-                    hoverDots[si].setAttribute("opacity", "1");
-                    // Horizontal guide line from Y-axis to dot
+                    const g = hoverDots[si];
+                    g.setAttribute("transform", `translate(${pt.x}, ${pt.y})`);
+                    const kids = g.children;
+                    if (kids[0]) (kids[0] as SVGCircleElement).setAttribute("fill", pt.color);
+                    if (kids[1]) (kids[1] as SVGCircleElement).setAttribute("fill", pt.color);
+                    g.setAttribute("opacity", "1");
                     hoverGuides[si].setAttribute("x1", String(padL));
                     hoverGuides[si].setAttribute("y1", String(pt.y));
                     hoverGuides[si].setAttribute("x2", String(pt.x));
@@ -1230,12 +1396,14 @@ export class Visual implements IVisual {
         });
 
         overlay.addEventListener("mouseleave", () => {
-            crosshair.setAttribute("opacity", "0");
-            hoverDots.forEach(d => d.setAttribute("opacity", "0"));
-            hoverGuides.forEach(g => g.setAttribute("opacity", "0"));
-            chartContent.style.opacity = "1";
             if (hoverTimer) clearTimeout(hoverTimer);
             this.tooltipService.hide({ immediately: true, isTouchEvent: false });
+            if (selectedIdx >= 0) {
+                // Keep selection highlight visible after mouse leaves
+                paintHighlightAt(selectedIdx);
+            } else {
+                clearHighlight();
+            }
         });
 
         svg.appendChild(overlay);
@@ -1396,9 +1564,16 @@ export class Visual implements IVisual {
                     rect.setAttribute("opacity", "1");
                     this.tooltipService.hide({ immediately: true, isTouchEvent: false });
                 });
-                // Click → cross-filter by x-axis value
+                // Click → cross-filter by x-axis value ONLY (ignore tableCategory)
                 rect.addEventListener("click", () => {
-                    if (p.selectionId) this.selectionManager.select(p.selectionId, false);
+                    const xVal = p.x;
+                    if (this._selectedFilter === "xaxis" && this._selectedXValue === xVal) {
+                        this.clearCrossFilter();
+                    } else {
+                        this.applyCrossFilter(this._xAxisTarget, [this.xValueToFilter(xVal)]);
+                        this._selectedFilter = "xaxis";
+                        this._selectedXValue = xVal;
+                    }
                 });
                 // Right-click → drillthrough
                 rect.addEventListener("contextmenu", (e: Event) => {
@@ -1458,6 +1633,35 @@ export class Visual implements IVisual {
                 b.rect.setAttribute("y", String(padT + plotH - b.targetH));
             });
         }
+    }
+
+    private findSeriesGroup(svg: SVGSVGElement, name: string): SVGGElement | null {
+        const groups = svg.querySelectorAll("g.sc-series");
+        for (const g of Array.from(groups)) {
+            if (g.getAttribute("data-series") === name) return g as SVGGElement;
+        }
+        return null;
+    }
+
+    private findSeriesClipRect(svg: SVGSVGElement, name: string): SVGRectElement | null {
+        const rects = svg.querySelectorAll("rect[data-series-clip]");
+        for (const r of Array.from(rects)) {
+            if (r.getAttribute("data-series-clip") === name) return r as SVGRectElement;
+        }
+        return null;
+    }
+
+    private animateClipRectWidth(rect: SVGRectElement, from: number, to: number, dur: number, onDone: () => void): void {
+        const start = performance.now();
+        const ease = (t: number) => 1 - Math.pow(1 - t, 3);
+        const tick = (now: number) => {
+            const p = Math.min((now - start) / dur, 1);
+            const w = from + (to - from) * ease(p);
+            rect.setAttribute("width", w.toFixed(1));
+            if (p < 1) requestAnimationFrame(tick);
+            else { rect.setAttribute("width", String(to)); onDone(); }
+        };
+        requestAnimationFrame(tick);
     }
 
     private animateErase(svg: SVGSVGElement, durationMs: number, gen: number, onDone: () => void): void {
@@ -1535,8 +1739,12 @@ export class Visual implements IVisual {
                 const visible = d.trendSeries.filter(s => !this._hiddenMeasures.has(s.name)).length;
                 if (this._hiddenMeasures.has(series.name)) {
                     this._hiddenMeasures.delete(series.name);
+                    this._pendingLegendToggle = { name: series.name, action: "show" };
                 } else if (visible > 1) {
                     this._hiddenMeasures.add(series.name);
+                    this._pendingLegendToggle = { name: series.name, action: "hide" };
+                } else {
+                    return;
                 }
                 this.renderCard();
             });
@@ -1680,11 +1888,18 @@ export class Visual implements IVisual {
                     tr.classList.toggle("sc-trow-selected");
                     this.applyTableSelection(table);
                 } else {
-                    // Replace: clear all, select this row only
+                    const alreadySelected = tr.classList.contains("sc-trow-selected");
                     table.querySelectorAll(".sc-trow-selected").forEach(r => r.classList.remove("sc-trow-selected"));
-                    tr.classList.add("sc-trow-selected");
-                    this.selectionManager.select(row.selectionId, false);
-                    this.dimNonSelectedRows(table);
+                    if (alreadySelected) {
+                        // Clicking the currently selected row → deselect
+                        this.clearCrossFilter();
+                        table.querySelectorAll(".sc-trow-dimmed").forEach(r => r.classList.remove("sc-trow-dimmed"));
+                    } else {
+                        tr.classList.add("sc-trow-selected");
+                        this.applyCrossFilter(this._tableCatTarget, [row.category]);
+                        this._selectedFilter = "table";
+                        this.dimNonSelectedRows(table);
+                    }
                 }
             });
 
@@ -1731,7 +1946,7 @@ export class Visual implements IVisual {
         table.addEventListener("click", (e: MouseEvent) => {
             if (e.target === table) {
                 table.querySelectorAll(".sc-trow-selected").forEach(r => r.classList.remove("sc-trow-selected"));
-                this.selectionManager.clear();
+                this.clearCrossFilter();
                 this.clearTableDimming(table);
             }
         });
@@ -1741,17 +1956,18 @@ export class Visual implements IVisual {
     private applyTableSelection(table: HTMLElement): void {
         const selected = table.querySelectorAll(".sc-trow-selected");
         if (selected.length === 0) {
-            this.selectionManager.clear();
+            this.clearCrossFilter();
             this.clearTableDimming(table);
         } else {
-            const ids: ISelectionId[] = [];
+            const categories: string[] = [];
             selected.forEach(r => {
                 const idx = Array.from(table.children).indexOf(r);
                 if (idx >= 0 && idx < this.data.tableRows.length) {
-                    ids.push(this.data.tableRows[idx].selectionId);
+                    categories.push(this.data.tableRows[idx].category);
                 }
             });
-            this.selectionManager.select(ids, false);
+            this.applyCrossFilter(this._tableCatTarget, categories);
+            this._selectedFilter = "table";
             this.dimNonSelectedRows(table);
         }
     }
@@ -1765,6 +1981,48 @@ export class Visual implements IVisual {
 
     private clearTableDimming(table: HTMLElement): void {
         table.querySelectorAll(".sc-trow-dimmed").forEach(r => r.classList.remove("sc-trow-dimmed"));
+    }
+
+    // ─── INDEPENDENT CROSS-FILTER (tableCategory vs lineChartXAxis) ───
+    // Cross-join categorical creates composite identities — selectionManager.select would
+    // filter external visuals by BOTH fields at once. applyJsonFilter scopes to one column.
+    private refreshFilterTargets(): void {
+        const dv = this._currentDataView;
+        this._tableCatTarget = null;
+        this._xAxisTarget = null;
+        const cats = dv?.categorical?.categories;
+        if (!cats) return;
+        for (const c of cats) {
+            const qn = c.source.queryName;
+            if (!qn) continue;
+            const dot = qn.lastIndexOf(".");
+            const tgt = dot > 0 ? { table: qn.slice(0, dot), column: qn.slice(dot + 1) } : { table: "", column: qn };
+            if (c.source.roles?.["tableCategory"]) this._tableCatTarget = tgt;
+            if (c.source.roles?.["lineChartXAxis"]) this._xAxisTarget = tgt;
+        }
+    }
+
+    private applyCrossFilter(target: { table: string; column: string } | null, values: (string | number)[]): void {
+        if (!target || values.length === 0) { this.clearCrossFilter(); return; }
+        const filter = {
+            $schema: "http://powerbi.com/product/schema#basic",
+            target,
+            operator: "In",
+            values,
+            filterType: 1,
+        };
+        this.host.applyJsonFilter(filter as any, "general", "filter", 0 /* merge */);
+    }
+
+    private clearCrossFilter(): void {
+        this.host.applyJsonFilter(null as any, "general", "filter", 1 /* remove */);
+        this._selectedFilter = "none";
+        this._selectedXValue = null;
+    }
+
+    private xValueToFilter(x: string | number | Date): string | number {
+        if (x instanceof Date) return x.toISOString();
+        return x as any;
     }
 
     // Apply per-column header style: per-column override > global > CSS default
@@ -1814,6 +2072,7 @@ export class Visual implements IVisual {
         back.addEventListener("click", () => {
             this.activeDetailPanel = "none";
             this._skipChartAnimation = true;
+            this._playBackFade = true;
             this.renderCard();
         });
 

@@ -305,8 +305,8 @@ class ScalingCard extends FormattingSettingsCard {
     });
     referenceSize = new formattingSettings.NumUpDown({ name: "referenceSize", displayName: "Reference Size (px)", value: 958 });
     fixedScale = new formattingSettings.NumUpDown({ name: "fixedScale", displayName: "Fixed Scale", value: 1.0 });
-    minScale = new formattingSettings.NumUpDown({ name: "minScale", displayName: "Min Scale", value: 0.7 });
-    maxScale = new formattingSettings.NumUpDown({ name: "maxScale", displayName: "Max Scale", value: 2.5 });
+    minScale = new formattingSettings.NumUpDown({ name: "minScale", displayName: "Min Scale", value: 0.3 });
+    maxScale = new formattingSettings.NumUpDown({ name: "maxScale", displayName: "Max Scale", value: 5.0 });
     name = "scaling"; displayName = "Scaling";
     slices = [this.scaleMode, this.referenceSize, this.fixedScale, this.minScale, this.maxScale];
 }

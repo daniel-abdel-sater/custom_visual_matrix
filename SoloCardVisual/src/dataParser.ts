@@ -167,12 +167,38 @@ function aggNum(vals: powerbi.DataViewValueColumn[], idxArr: number[] | undefine
     return null;
 }
 
+// Rolled-up text normalization — when a text role is bound from a RELATED table,
+// PBI may deliver rolled-up values like "A,A,A" / "A;B" / " A ". Strict equality
+// (Map.get, CSS color, applyJsonFilter values) then fails silently.
+//
+// SAFE all-same collapse: only flatten when every delimited part is identical
+// (the PBI rollup signature). Legitimate commas survive untouched:
+//   "Active,Active,Active" → "Active"      (rollup — collapsed)
+//   "Acme, Inc."           → "Acme, Inc."  (real comma — preserved)
+//   "A;B"                  → "A;B"         (genuinely mixed — preserved)
+//   "Active"               → "Active"      (clean — unchanged)
+const _rollupLogged = new Set<string>();
+function normalizeRolledUpText(raw: any): string {
+    const s = raw == null ? "" : String(raw).trim();
+    if (!s) return "";
+    if (s.indexOf(",") < 0 && s.indexOf(";") < 0 && s.indexOf("|") < 0) return s;
+    const parts = s.split(/[,;|]\s*/).map(p => p.trim()).filter(p => p.length > 0);
+    if (parts.length <= 1) return s;
+    const allSame = parts.every(p => p === parts[0]);
+    if (!allSame) return s;
+    if (!_rollupLogged.has(s)) {
+        _rollupLogged.add(s);
+        console.log("[SC] rolled-up text normalized (bind from primary table to avoid):", s, "→", parts[0]);
+    }
+    return parts[0];
+}
+
 function catStr(cats: powerbi.DataViewCategoryColumn[], idxArr: number[] | undefined, row: number): string {
     if (!idxArr || idxArr.length === 0) return "";
     const v = cats[idxArr[0]].values[row];
     if (v == null) return "";
     if (v instanceof Date) return fmtDate(v);
-    return String(v);
+    return normalizeRolledUpText(v);
 }
 
 export function parseData(dv: DataView, host: IVisualHost): { data: SoloCardData; mapped: MappedFields } {
@@ -263,9 +289,11 @@ export function parseData(dv: DataView, host: IVisualHost): { data: SoloCardData
                 const xRaw = cats[xIdxs[0]].values[i];
                 const yVal = vArr[yIdx].values[i];
                 if (xRaw == null || yVal == null) continue;
-                const xKey = xRaw instanceof Date ? xRaw.getTime().toString() : String(xRaw);
+                const xNorm: string | Date = xRaw instanceof Date ? xRaw : normalizeRolledUpText(xRaw);
+                if (xNorm === "") continue;
+                const xKey = xNorm instanceof Date ? xNorm.getTime().toString() : xNorm;
                 if (!xAgg.has(xKey)) {
-                    xAgg.set(xKey, { x: xRaw instanceof Date ? xRaw : String(xRaw), sum: 0, count: 0, firstRow: i });
+                    xAgg.set(xKey, { x: xNorm, sum: 0, count: 0, firstRow: i });
                 }
                 const agg = xAgg.get(xKey)!;
                 agg.sum += Number(yVal);
