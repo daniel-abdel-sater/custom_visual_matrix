@@ -90,14 +90,22 @@ function toStr(v: any): string {
   return String(v);
 }
 
-/** Normalize a severity/category text value coming from a related/rolled-up column.
- *  Handles PBI aggregations that return comma/semicolon-joined strings or whitespace. */
+/** Normalize text values that PBI may roll up when a Grouping text role is bound from a RELATED
+ *  table (not the primary Row dimension). Canonical source: /GENERIC:PBI-RolledUpText-Audit skill.
+ *
+ *  SAFE: only collapses when all delimited parts are IDENTICAL (the PBI rollup signature).
+ *  Legitimate text with commas is preserved:
+ *    "Active,Active,Active" \u2192 "Active"     (rollup \u2014 collapsed)
+ *    "Acme, Inc."           \u2192 "Acme, Inc." (real comma \u2014 preserved)
+ *    "A;B"                  \u2192 "A;B"        (mixed values \u2014 preserved)
+ *    "Active"               \u2192 "Active"     (clean \u2014 unchanged) */
 function normSeverity(raw: any): string {
   const s = toStr(raw).trim();
   if(!s) return "";
-  // Split on common PBI aggregation separators and take the first non-empty token.
-  const parts = s.split(/[,;|]\s*/);
-  return (parts.find(p => p.trim().length > 0) || s).trim();
+  const parts = s.split(/[,;|]\s*/).map(p => p.trim()).filter(p => p.length > 0);
+  if(parts.length <= 1) return s;
+  const allSame = parts.every(p => p === parts[0]);
+  return allSame ? parts[0] : s;
 }
 function toNum(v: any): number | undefined {
   if(v == null) return undefined;

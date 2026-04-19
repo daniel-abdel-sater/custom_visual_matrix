@@ -1627,16 +1627,23 @@ if (hasSaved && !dataChanged) {
 
 Strict `value === "critical"` misses all of the above.
 
-**Solution**: Normalize at parse time. Trim, split on common aggregation separators (`,` `;` `|`), take the first non-empty token.
+**Solution**: Normalize at parse time with an **all-identical** guard. Only collapse delimited parts when they are ALL the same value (the PBI rollup signature). Canonical implementation lives in the **/GENERIC:PBI-RolledUpText-Audit** skill.
 
 ```typescript
 function normalizeRolledUpText(raw: any): string {
   const s = raw == null ? "" : String(raw).trim();
   if(!s) return "";
-  const parts = s.split(/[,;|]\s*/);
-  return (parts.find(p => p.trim().length > 0) || s).trim();
+  const parts = s.split(/[,;|]\s*/).map(p => p.trim()).filter(p => p.length > 0);
+  if(parts.length <= 1) return s;
+  const allSame = parts.every(p => p === parts[0]);
+  return allSame ? parts[0] : s;
 }
+// "Active,Active,Active" \u2192 "Active"     (rollup \u2014 collapsed)
+// "Acme, Inc."           \u2192 "Acme, Inc." (real comma \u2014 preserved)
+// "A;B"                  \u2192 "A;B"        (mixed values \u2014 visual displays composite)
 ```
+
+**DO NOT use the aggressive version** `return (parts.find(p => p.trim().length > 0) || s).trim();` \u2014 it corrupts legitimate `"Acme, Inc." \u2192 "Acme"`. The all-identical check is safe because PBI rollups always produce N copies of the same value.
 
 Apply at the parser layer (never at comparison sites) so the rest of the visual sees only canonical values.
 
