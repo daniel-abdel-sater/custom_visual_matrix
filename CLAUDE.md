@@ -1578,5 +1578,76 @@ if (hasSaved && !dataChanged) {
 
 **Anti-pattern**: Only setting theme CSS vars, not format pane overrides → color pickers do nothing.
 
-*Last updated: 2026-04-13*
-*Sources: MultiGaugeVisual, InteractiveMap, ProjectInfo, SoloCardVisual*
+---
+
+## P27. Per-Series Clip-Path for Legend Toggle Animation
+**Category**: Rendering / Animation
+
+**Context**: Multi-series chart (line/area/bar) with a legend that toggles series visibility. Naive re-render on legend click erases ALL lines and redraws the remaining ones.
+
+**Core Principle**: A single global clip-path on the chart can only animate the whole chart at once. To animate ONE series independently, each series must own its own `<clipPath>` + wrapping `<g data-series="name">`. Legend click sets a pending-toggle flag; the render entry short-circuits the normal erase/redraw branch and animates only the target clip rect.
+
+**Trigger Signals**:
+- "All lines erase together when I hide one"
+- "Only one line should animate, others should stay put"
+- "Legend toggle feels heavy / redraws everything"
+
+**Implementation Strategy**:
+1. Each series renders inside `<g class="series" data-series="X" clip-path="url(#clip-X)">`; each clip in defs has a `<rect data-series-clip="X" width={plotW} .../>`.
+2. Instance state: `_pendingLegendToggle: { name, action: "hide"|"show" } | null`.
+3. Legend click: update hidden set, set pending flag, call full re-render.
+4. Render entry: if pending is set, skip the normal full-erase branch.
+   - **Hide**: re-attach saved SVG, animate target clip rect width → 0, remove group on done.
+   - **Show**: render fresh with `skipAnimation=true`, set new series' clip width=0, animate to plotW.
+5. Do NOT include the hidden-set in the data hash — keeps the normal branch stable across toggles.
+
+**Anti-Patterns**:
+- Single global clip-path for draw animation (forces all-or-nothing)
+- Including `hiddenMeasures` in data hash (legend toggles look like data changes)
+- Re-rendering chart container on legend click without per-series animation hooks
+- Endpoint glow / decorators outside the first series' group (orphaned when that series hidden)
+
+---
+
+## P28. Defensive Text Normalization for Cross-Table Rolled-Up Fields
+**Category**: Data Parsing
+**Date**: 2026-04-19
+**Source**: HeatMap visual (severity field bound from related `tasks` table)
+
+**Context**: A PBI visual binds a categorical text field (severity label, status code, region name, animation name) that lives in a different table than the Row/Column dimensions. At the visual's grain, multiple source rows roll up into one cell and PBI aggregates the text.
+
+**Problem**: Lookup against a known set of values (e.g. `"critical"`, `"warning"`, `"Red Alert"`) silently fails — no color/animation/preset matches — even though the data visibly contains the expected values.
+
+**Root cause**: PBI's default text aggregation is inconsistent. Depending on the column type (calculated column vs measure), relationship direction, and summarization setting, the rolled-up value can arrive as:
+- `" critical "` (leading/trailing whitespace)
+- `"critical,critical,critical"` (comma-joined duplicates)
+- `"critical;warning"` (semicolon-joined distinct values)
+- `"Red Alert | Red Alert"` (pipe-joined)
+- Empty string when nothing matches
+
+Strict `value === "critical"` misses all of the above.
+
+**Solution**: Normalize at parse time. Trim, split on common aggregation separators (`,` `;` `|`), take the first non-empty token.
+
+```typescript
+function normalizeRolledUpText(raw: any): string {
+  const s = raw == null ? "" : String(raw).trim();
+  if(!s) return "";
+  const parts = s.split(/[,;|]\s*/);
+  return (parts.find(p => p.trim().length > 0) || s).trim();
+}
+```
+
+Apply at the parser layer (never at comparison sites) so the rest of the visual sees only canonical values.
+
+**Also**: log distinct observed values at parse time so authors can diagnose mismatches quickly:
+```typescript
+console.log("[Visual] <field> distinct values:", [...valueSet], "raw sample:", rawSample.slice(0,5));
+```
+
+**Better long-term fix** (recommend to authors): make the field a **DAX measure**, not a calculated column. A measure evaluates once per visual cell and returns a single scalar — no aggregation ambiguity. The parser normalization stays as a safety net.
+
+**Impact**: Unlocks related-table bindings for any visual that matches text against known sets (severity, status, category, animation, region). Without this the visual appears broken whenever the author binds cross-table, even though the data is correct.
+
+*Last updated: 2026-04-19*
+*Sources: MultiGaugeVisual, InteractiveMap, ProjectInfo, SoloCardVisual, HeatMap*

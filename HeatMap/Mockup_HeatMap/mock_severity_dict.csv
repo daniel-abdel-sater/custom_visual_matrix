@@ -1,0 +1,5 @@
+Severity,Rank,DefaultColor
+critical,1,#ef4444
+warning,2,#f59e0b
+alert,3,#eab308
+low,4,#3b82f6

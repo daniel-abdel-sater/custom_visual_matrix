@@ -1,0 +1,97 @@
+Region,Month,Sales,PriorSales,Severity,AlertReason,IsNew,OutlierFlag,ColorOverride,AnimStyle,AnimSpeed,Owner,Tier
+North America,2025-01,549,483,,,0,,,,,Alice,T1
+North America,2025-02,536,553,warning,Duplicate events,0,,,,,Alice,T1
+North America,2025-03,252,269,,,0,,,pulse,70,Alice,T1
+North America,2025-04,709,629,,,0,,,,,Alice,T1
+North America,2025-05,571,499,,,0,,,,,Alice,T1
+North America,2025-06,508,558,,,0,,,,,Alice,T1
+North America,2025-07,793,885,,,0,top,,,,Alice,T1
+North America,2025-08,554,567,,,0,,,,,Alice,T1
+North America,2025-09,279,241,warning,Unusual variance,0,,,,,Alice,T1
+North America,2025-10,393,425,,,0,,,,,Alice,T1
+North America,2025-11,265,293,,,0,,,,,Alice,T1
+North America,2025-12,311,300,,,0,,,,,Alice,T1
+EMEA,2025-01,624,649,critical,SLA breach,0,,,,,Bob,T1
+EMEA,2025-02,557,501,,,1,,,,,Bob,T1
+EMEA,2025-03,571,521,,,0,,,,,Bob,T1
+EMEA,2025-04,433,459,,,0,,,,,Bob,T1
+EMEA,2025-05,847,738,,,0,top,,,,Bob,T1
+EMEA,2025-06,858,773,,,0,top,,,,Bob,T1
+EMEA,2025-07,410,369,,,0,,,,,Bob,T1
+EMEA,2025-08,572,533,,,0,,,,,Bob,T1
+EMEA,2025-09,863,912,,,0,top,,,,Bob,T1
+EMEA,2025-10,384,405,warning,Refund spike,0,,,,,Bob,T1
+EMEA,2025-11,241,221,critical,Quota exhausted,0,,,,,Bob,T1
+EMEA,2025-12,240,262,,,0,,,,,Bob,T1
+Asia Pacific,2025-01,570,530,,,0,,,,,Chen,T1
+Asia Pacific,2025-02,400,450,,,0,,,,,Chen,T1
+Asia Pacific,2025-03,788,877,,,0,top,,,,Chen,T1
+Asia Pacific,2025-04,482,440,,,0,,,,,Chen,T1
+Asia Pacific,2025-05,695,673,,,0,,#8b5cf6,,,Chen,T1
+Asia Pacific,2025-06,866,855,,,0,top,,,,Chen,T1
+Asia Pacific,2025-07,431,384,,,0,,,,,Chen,T1
+Asia Pacific,2025-08,758,767,,,0,top,,,,Chen,T1
+Asia Pacific,2025-09,806,789,,,0,top,,,,Chen,T1
+Asia Pacific,2025-10,757,734,,,0,top,,,,Chen,T1
+Asia Pacific,2025-11,408,469,,,0,,,,,Chen,T1
+Asia Pacific,2025-12,349,350,,,1,,,,,Chen,T1
+LATAM,2025-01,253,272,,,0,,,,,Diego,T2
+LATAM,2025-02,296,265,,,0,,,,,Diego,T2
+LATAM,2025-03,371,404,critical,Outlier vs sigma,0,,,,,Diego,T2
+LATAM,2025-04,592,609,warning,Stale data,0,,,,,Diego,T2
+LATAM,2025-05,578,557,,,0,,,,,Diego,T2
+LATAM,2025-06,687,693,,,1,,,,,Diego,T2
+LATAM,2025-07,726,805,,,0,,,bounce,60,Diego,T2
+LATAM,2025-08,195,206,,,0,,,,,Diego,T2
+LATAM,2025-09,325,343,,,0,,,,,Diego,T2
+LATAM,2025-10,709,762,,,0,,,,,Diego,T2
+LATAM,2025-11,840,800,,,0,top,,,,Diego,T2
+LATAM,2025-12,508,498,warning,Threshold exceeded,0,,,,,Diego,T2
+Middle East,2025-01,624,531,,,1,,,,,Fatima,T2
+Middle East,2025-02,453,517,,,0,,,,,Fatima,T2
+Middle East,2025-03,390,391,,,1,,,,,Fatima,T2
+Middle East,2025-04,268,298,critical,Sudden drop >25%,0,,,,,Fatima,T2
+Middle East,2025-05,489,539,,,0,,,,,Fatima,T2
+Middle East,2025-06,727,751,,,0,,,,,Fatima,T2
+Middle East,2025-07,316,304,,,0,,,,,Fatima,T2
+Middle East,2025-08,349,353,,,0,,,,,Fatima,T2
+Middle East,2025-09,751,845,,,0,top,,,,Fatima,T2
+Middle East,2025-10,773,732,,,0,top,,,,Fatima,T2
+Middle East,2025-11,203,179,,,0,,,,,Fatima,T2
+Middle East,2025-12,579,645,,,0,,,,,Fatima,T2
+Africa,2025-01,474,437,,,0,,,,,Kwame,T3
+Africa,2025-02,430,479,,,0,,,,,Kwame,T3
+Africa,2025-03,288,252,,,0,,,,,Kwame,T3
+Africa,2025-04,657,719,,,0,,,,,Kwame,T3
+Africa,2025-05,729,787,,,0,,,,,Kwame,T3
+Africa,2025-06,339,355,,,0,,,,,Kwame,T3
+Africa,2025-07,722,649,,,0,,,,,Kwame,T3
+Africa,2025-08,724,805,,,0,,,,,Kwame,T3
+Africa,2025-09,641,730,,,0,,,,,Kwame,T3
+Africa,2025-10,712,767,,,0,,,,,Kwame,T3
+Africa,2025-11,389,414,,,0,,,spin,45,Kwame,T3
+Africa,2025-12,616,708,,,0,,,,,Kwame,T3
+Oceania,2025-01,825,794,warning,Missing telemetry,0,top,,,,Liam,T2
+Oceania,2025-02,713,703,,,0,,,,,Liam,T2
+Oceania,2025-03,461,423,,,0,,,,,Liam,T2
+Oceania,2025-04,506,433,,,1,,,,,Liam,T2
+Oceania,2025-05,751,690,,,0,top,,,,Liam,T2
+Oceania,2025-06,433,369,,,1,,,,,Liam,T2
+Oceania,2025-07,806,699,,,0,top,,,,Liam,T2
+Oceania,2025-08,253,284,,,0,,,,,Liam,T2
+Oceania,2025-09,546,476,,,0,,#22c55e,,,Liam,T2
+Oceania,2025-10,403,376,,,0,,,,,Liam,T2
+Oceania,2025-11,681,623,,,0,,,,,Liam,T2
+Oceania,2025-12,343,366,,,0,,,,,Liam,T2
+Nordics,2025-01,744,761,,,0,,,,,Elsa,T3
+Nordics,2025-02,432,469,,,0,,,,,Elsa,T3
+Nordics,2025-03,624,566,,,0,,,,,Elsa,T3
+Nordics,2025-04,259,271,,,0,,,,,Elsa,T3
+Nordics,2025-05,546,533,,,0,,,,,Elsa,T3
+Nordics,2025-06,686,761,,,0,,,,,Elsa,T3
+Nordics,2025-07,215,226,,,0,,,,,Elsa,T3
+Nordics,2025-08,845,743,,,0,top,,,,Elsa,T3
+Nordics,2025-09,620,662,,,0,,,,,Elsa,T3
+Nordics,2025-10,271,251,,,1,,,,,Elsa,T3
+Nordics,2025-11,378,382,,,0,,,,,Elsa,T3
+Nordics,2025-12,351,343,,,0,,,,,Elsa,T3
