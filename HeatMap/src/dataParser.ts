@@ -103,9 +103,10 @@ function normSeverity(raw: any): string {
   const s = toStr(raw).trim();
   if(!s) return "";
   const parts = s.split(/[,;|]\s*/).map(p => p.trim()).filter(p => p.length > 0);
-  if(parts.length <= 1) return s;
+  if(parts.length === 0) return "";
+  if(parts.length === 1) return parts[0];          // "Red Alert," \u2192 "Red Alert"
   const allSame = parts.every(p => p === parts[0]);
-  return allSame ? parts[0] : s;
+  return allSame ? parts[0] : s;                    // "Acme, Inc." stays as-is
 }
 function toNum(v: any): number | undefined {
   if(v == null) return undefined;
@@ -239,10 +240,17 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
   });
 
   // Debug: surface distinct severity values so the user can see what PBI actually sent.
-  if(iSev >= 0){
+  // One-shot diagnostic for cross-table bindings (canonical skill: /GENERIC:PBI-RolledUpText-Audit).
+  // Fires once per session, and only when the raw column shows delimiter patterns or the parser
+  // normalized at least one value. Silent on clean single-table data.
+  if(iSev >= 0 && !(globalThis as any)._hmRolledUpCheck){
     const rawSample = rowsRaw.slice(0, 5).map(r => r[iSev]);
-    console.log("[HeatmapVisual] severity distinct values:", [...severitySet],
-                "| first 5 raw from column:", rawSample);
+    const looksRolled = rawSample.some(v => typeof v === "string" && /[,;|]/.test(v));
+    if(looksRolled){
+      (globalThis as any)._hmRolledUpCheck = true;
+      console.log("[HeatmapVisual] severity rolled-up text detected. distinct:", [...severitySet],
+                  "| raw sample:", rawSample);
+    }
   }
 
   const cells = [...aggregate.values()];

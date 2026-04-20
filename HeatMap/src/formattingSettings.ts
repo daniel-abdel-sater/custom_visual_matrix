@@ -182,16 +182,17 @@ export class SeverityCard extends Card {
     });
   }
 
-  /** Show only slots that map to observed severity values. Populate runs BEFORE this \u2014 values are already loaded. */
-  configureForSeverities(names: string[]): void {
+  /** Show only slots that map to observed severity values, using the persisted indexMap so
+   *  format-pane controls target the SAME slot that rendering reads. */
+  configureForSeverities(assignments: { name: string; slotIdx: number }[]): void {
     this.slots.forEach(s => {
       (s.color as any).visible = false;
       (s.anim  as any).visible = false;
       (s.speed as any).visible = false;
       (s.rand  as any).visible = false;
     });
-    names.forEach((name, i)=>{
-      const s = this.slots[i];
+    assignments.forEach(({ name, slotIdx }) => {
+      const s = this.slots[slotIdx];
       if(!s) return;
       s.color.displayName = `${name} \u2014 color`;
       s.anim.displayName  = `${name} \u2014 animation`;

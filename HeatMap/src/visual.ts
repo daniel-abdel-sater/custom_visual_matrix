@@ -477,10 +477,13 @@ export class HeatmapVisual implements IVisual {
       });
     }
 
-    // Show only used slots with proper labels
-    const usedNames = names.filter(n => indexMap[n] !== undefined);
-    const orderedNames = usedNames.sort((a,b)=> (indexMap[a]||0) - (indexMap[b]||0));
-    card.configureForSeverities(orderedNames);
+    // Show only used slots with proper labels. Pass actual slot indices so format-pane
+    // controls target the SAME slot that rendering reads (fixes cross-wiring bug).
+    const assignments = names
+      .filter(n => indexMap[n] !== undefined)
+      .map(n => ({ name: n, slotIdx: indexMap[n] }))
+      .sort((a, b) => a.slotIdx - b.slotIdx);
+    card.configureForSeverities(assignments);
     (this as any)._severityIndexMap = indexMap;
   }
 
