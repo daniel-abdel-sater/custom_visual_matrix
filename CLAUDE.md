@@ -277,6 +277,7 @@ When status values come from data (unknown at build time), PBI requires properti
 - Building slices before `populateFormattingSettingsModel` — populate creates a fresh model, wipes slices
 - `supportsMultipleInstances` — pbiviz schema validator (API 5.9) rejects it
 - Manual `persistProperties` with stale `dv.metadata.objects` values — causes reset loop
+- **Positional iteration to reveal slots** — `names.forEach((name, i) => reveal(slots[i]))` silently cross-wires the UI to the wrong slot whenever `indexMap[name] !== i`. Always pass the mapped `{name, slotIdx}` tuples (or the indexMap itself) to every consumer, so the UI reveal and the render path read the same slot. See P29 for the full case study.
 
 ### 3.6 Toolbar Toggle Sync (Visual ↔ Format Pane)
 
@@ -1425,6 +1426,45 @@ This separation makes toolbar and format pane truly independent controls.
 
 ---
 
+## 11.0 FX Conditional Formatting Silently Fails for withSeries / Inner-Grain Identities (CRITICAL)
+[retry-lesson] [date: 2026-04-20]
+
+**Context**: A categorical dataview using `for.in` + `group.by` (separated identity axes). Per-data-point identity for the inner grain is built with `.withCategory(cats, i).withSeries(values, grp).createSelectionId()`. FX Mode 2/3 is wired up per the `SampleBarChart` pattern — `dataViewWildcard` + `altConstantSelector`, `instanceKind: ConstantOrRule`, Container/ContainerItem pickers.
+
+**Problem**: FX lightning-bolt displays. Rule editor accepts measures/rules. No error. But nothing persists — `dv.metadata.objects` shows no `$instances`, per-row `col.objects?.[i]?.[card]?.[prop]` is undefined everywhere, visual renders fallback color forever.
+
+**Root cause**: PBI exposes series identity as `{ identityIndex: N }` (index-based pointer into `valueGroups`), NOT a resolvable `DataViewScopeIdentity` with an expression. The FX rule resolver requires a full identity expression to key per-instance storage. With only an index, it cannot map evaluated output back to `cat.values[i].objects[j]` — output silently dropped. Inspecting `grp.identity` directly confirms shape is `{ identityIndex: N }`. Confirmed in PBI Desktop + Service as of API 5.x.
+
+**No code-side fix exists.** Platform limitation. Mode 2 `altConstantSelector` and Mode 3 raw `altConstantValueSelector` fail identically — same resolver.
+
+**Solution — Mode 0 (data role)**:
+1. Add a `Measure` data role in `capabilities.json` (e.g., `sliceColor`)
+2. Bind inside `values.group.select` — PBI evaluates at (category × series) natively
+3. Read in `parseDataView` via `grp.values.find(v => v.source.roles?.["X"]).values[i]`
+4. Include measure values in Data Hash Gate (P4) for live updates
+5. Author writes DAX `SWITCH(...)` as the color measure — that DAX IS the conditional rule
+
+**Keep FX for category-only identities** (`withCategory(cats, i)` alone) — those produce proper `DataViewScopeIdentity` and work correctly.
+
+**Diagnostic signature**:
+- FX editor visibly works in format pane
+- `selectionId.getSelector()` returns `{ data: [{ identityIndex: N }] }` (bad) vs `{ data: [{ identity: ..., kind: 1 }] }` (good)
+- `readRowColor(dv, i, card, prop)` returns `null` for every row after user sets a rule
+- No `$instances` key under `dv.metadata.objects.<card>`
+
+**First attempts that failed**:
+- `selector: ["category", "tableCategory"]` on capability rule → multi-role selectors silently invalid
+- `selector: ["tableCategory"]` single-role → FX engine still dropped output because per-series identity was index-only
+- Building altConstantSelector from `withSeries(...).createSelectionId().getSelector()` → selector shape is `{identityIndex:N}`, engine can't persist to it
+
+**What finally worked**: Abandon FX entirely for per-segment scope. Add `sliceColor` Measure data role. User binds their DAX color measure directly. Zero FX plumbing, works reliably.
+
+**Impact**: Any visual with `for.in` + `group.by` needing per-segment/per-slice/per-bubble color must use a Measure data role, NOT FX. Applies to: multi-gauge with inner table pills, sliced pie/bubble charts, grouped bar per-bar override, heatmap cell color, any sliced chart built on category+series dataviews.
+
+**Sources**: MultiGaugeVisual per-slice pie/bubble color, 2026-04-20. Skills updated: `PBI-add-fx-conditional-formatting-segmented`, `add-fx-conditional-formatting`.
+
+---
+
 ## 11.1 Dual dataViewMappings Role Collision (CRITICAL)
 
 Two `dataViewMappings` that share ANY data role (even via different access patterns like `categories` vs `group.by`) cause PBI's query engine to crash with `additionalProjections` errors. The `max: 0` constraint approach does NOT prevent the collision — PBI sees the shared role in both mappings regardless. The error message gives no hint that the root cause is the capabilities structure.
@@ -1656,5 +1696,54 @@ console.log("[Visual] <field> distinct values:", [...valueSet], "raw sample:", r
 
 **Impact**: Unlocks related-table bindings for any visual that matches text against known sets (severity, status, category, animation, region). Without this the visual appears broken whenever the author binds cross-table, even though the data is correct.
 
-*Last updated: 2026-04-19*
+---
+
+## P29. Slot-Based Pattern Cross-Wiring: Format Pane and Render Must Read Same Slot Index
+**Category**: Format Pane / State
+**Date**: 2026-04-20
+**Source**: HeatMap visual (severity slot assignment from related table)
+**Tag**: [retry-lesson]
+
+**Context**: A slot-based format pane card (\u00a73.5 pattern \u2014 fixed `s0_*`...`s19_*` properties with a persisted `indexMap` JSON mapping name \u2192 slot index) has two consumers:
+1. UI reveal: which slots to show and how to label them in the format pane
+2. Render path: for each observed name, look up its slot's color/anim/speed
+
+**Problem**: Configuring a severity in the format pane has no effect on the rendered cells \u2014 UI controls appear to work, user picks a color, but cells stay at their default. Binding the same field from the primary table may "work" by coincidence; rebinding from a related table exposes the bug.
+
+**Root cause**: The UI reveal used **positional iteration** over observed names: `names.forEach((name, i) => reveal slot[i])`. This works only when the observed names map to sequential slot indices starting at 0 \u2014 true on first binding (indexMap builds 0,1,2\u2026) but false once the indexMap has accumulated assignments across sessions. If `indexMap["Red Alert"] = 5` and current data has `names = ["Red Alert"]`, the UI reveals `slot[0]` labeled "Red Alert" while the renderer reads `slot[5]`. Writes land on the wrong slot; reads return defaults.
+
+**First attempt (wrong)**: Assumed the normalizer (\u00a7P28) was the culprit because the bug surfaced after changing severity bindings. Spent a cycle tightening the normalizer's edge cases. Diagnostic logging revealed the normalizer was fine \u2014 preset map had the right entries, cells had the right `cell.severity` strings \u2014 but the slot values themselves were untouched defaults.
+
+**Why it fooled early testing**: On a fresh visual, indexMap builds in insertion order matching observed order, so `i === indexMap[name]` for every name. Tests pass. The mismatch only appears after:
+- Other severities configured in a prior session persisted into indexMap
+- Current data's severity list is a SUBSET (or reorder) of previously-seen names
+- The persisted indexMap's slot indices no longer match the current array's positional indices
+
+The eye also lies: when you change a color picker and "some cells light up", confirmation bias says "works". The cells that lit up were a different severity than the one labeled. Only side-by-side with a distinct severity name does the mismatch show.
+
+**Solution**: Pass the full `{ name, slotIdx }` tuple (or pass the indexMap directly) to every consumer. Never reconstruct slot index from positional iteration.
+
+```typescript
+// WRONG
+configureSlots(names: string[]) {
+  names.forEach((name, i) => reveal(this.slots[i]));
+}
+
+// CORRECT
+configureSlots(assignments: { name: string; slotIdx: number }[]) {
+  assignments.forEach(({ name, slotIdx }) => reveal(this.slots[slotIdx]));
+}
+
+// Caller derives from indexMap:
+const assignments = names
+  .filter(n => indexMap[n] !== undefined)
+  .map(n => ({ name: n, slotIdx: indexMap[n] }))
+  .sort((a, b) => a.slotIdx - b.slotIdx);
+```
+
+**Impact**: Any visual using the \u00a73.5 slot pattern is at risk. The symptom is silent \u2014 no errors, format pane looks right, cells just don't honor configured values. Update the \u00a73.5 pattern docs to spell out this constraint explicitly.
+
+**Generalized rule**: Whenever UI and render paths share a name\u2194index mapping, **pass the mapping through**. Never let one path iterate positionally while the other looks up by name \u2014 the two paths must read from the same source of truth.
+
+*Last updated: 2026-04-20*
 *Sources: MultiGaugeVisual, InteractiveMap, ProjectInfo, SoloCardVisual, HeatMap*
