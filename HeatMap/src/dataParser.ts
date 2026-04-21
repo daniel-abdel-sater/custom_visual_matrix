@@ -256,6 +256,10 @@ export function computeMapped(dv: DataView): MappedFields {
 }
 
 export function parseData(dv: DataView, host: IVisualHost): ParsedData {
+  // Perf instrumentation \u2014 disable by setting globalThis._hmPerf = false.
+  const PERF = (globalThis as any)._hmPerf !== false;
+  const tP0 = PERF ? performance.now() : 0;
+
   const tbl = dv.table!;
   const cols = tbl.columns as any[];
   const rowsRaw = tbl.rows as any[];
@@ -279,18 +283,48 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
   // col.source.queryName (typically "Table.Column" for dimension columns). We don't
   // use these columns for any cell value / stat / FX computation \u2014 identity only.
   type FilterMeta = { queryName: string; table: string; column: string };
+  // A valid filterTarget binding is a RAW COLUMN reference: queryName === "Table.Column".
+  // Measures and implicit aggregations (e.g. Sum(Table.Column), Count(...), CountRows(...))
+  // contain parentheses or function-call shapes and cannot be used as filter targets \u2014
+  // PBI's applyJsonFilter needs a real dimension column, and measures are recomputed per
+  // visual context so filtering another visual by a measure output is nonsensical. We
+  // detect and reject these bindings (slot becomes null \u2192 treated as unbound \u2192 click
+  // dispatch falls back to native selectionManager cross-filter by row+col).
+  const rejected: { slot: number; qn: string }[] = [];
   const filterTargetMeta: (FilterMeta | null)[] = iVals.map((_, k) => {
     const fi = iFilters[k];
     if(fi === undefined) return null;
     const qn = (cols[fi]?.queryName as string) || (cols[fi]?.source?.queryName as string) || "";
+    // Reject: empty, no dot, OR contains any parens / function-call shape.
+    const isFunctionCall = /[()]/.test(qn);
     const dotIdx = qn.indexOf(".");
-    if(dotIdx < 0) return null;
+    if(!qn || dotIdx < 0 || isFunctionCall){
+      rejected.push({ slot: k, qn });
+      return null;
+    }
+    // Reject explicit measures too (col.isMeasure or col.source.isMeasure flag).
+    const isMeasure = (cols[fi] as any)?.isMeasure === true
+                   || (cols[fi] as any)?.source?.isMeasure === true;
+    if(isMeasure){
+      rejected.push({ slot: k, qn });
+      return null;
+    }
     return {
       queryName: qn,
       table:  qn.substring(0, dotIdx),
       column: qn.substring(dotIdx + 1)
     };
   });
+  // One-shot warning so the author understands why their binding was ignored.
+  if(rejected.length > 0 && !(globalThis as any)._hmFilterTargetWarn){
+    (globalThis as any)._hmFilterTargetWarn = true;
+    console.warn(
+      `[HeatMap] filterTargets rejected invalid bindings (measures / aggregations are `
+      + `not valid cross-filter targets \u2014 bind the underlying COLUMN instead, e.g. `
+      + `dimcwp[cwp_name]):`,
+      rejected
+    );
+  }
 
 
   const fmts = buildFormatters(cols);
@@ -333,6 +367,9 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
   if(hl){
     for(let i=0;i<hl.length;i++){ if(hl[i]!=null){ hasHighlights = true; break; } }
   }
+
+  const tP1 = PERF ? performance.now() : 0;
+  let selectionIdsBuilt = 0;
 
   // Grain-expansion warning: binding filterTargets adds Grouping fields, inflating
   // dv.table.rows.length. One-shot log when we cross a threshold so authors are aware.
@@ -389,6 +426,7 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
 
     if(!cell){
       const sb = host.createSelectionIdBuilder().withTable(tbl, ri).createSelectionId();
+      if(PERF) selectionIdsBuilt++;
       // Search corpus: row label, column label, all Values (formatted), severity,
       // alert reason, tooltip values.
       const searchParts: string[] = [rowDisplay, colDisplay];
@@ -441,6 +479,7 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
       // Collect additional contributing row selectionIds for UNION cross-filter
       // when filterTargets grain expansion produces multiple rows per logical cell.
       const sbAdd = host.createSelectionIdBuilder().withTable(tbl, ri).createSelectionId();
+      if(PERF) selectionIdsBuilt++;
       if(cell.selectionIds) cell.selectionIds.push(sbAdd);
       if(cell.values && cell.hasValues && cell.formatted){
         for(let k = 0; k < valueTypes.length; k++){
@@ -465,6 +504,7 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
     }
     if(cell.severity) severitySet.add(cell.severity);
   });
+  const tP2 = PERF ? performance.now() : 0;
 
   // Debug: surface distinct severity values so the user can see what PBI actually sent.
   // One-shot diagnostic for cross-table bindings (canonical skill: /GENERIC:PBI-RolledUpText-Audit).
@@ -589,6 +629,18 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
       if(kind === "bg") fxColIndex[slotIdx].bgIdx   = j;
       else              fxColIndex[slotIdx].textIdx = j;
     }
+  }
+
+  if(PERF){
+    const tP3 = performance.now();
+    const ms = (a: number, b: number) => (b - a).toFixed(1);
+    console.log(
+      `[HeatMap/perf] parseData: rows=${rowsRaw.length} cells=${cells.length} `
+      + `measures=${iVals.length} filterTargets=${iFilters.length} `
+      + `selectionIds=${selectionIdsBuilt} | `
+      + `setup=${ms(tP0, tP1)}ms rowLoop=${ms(tP1, tP2)}ms stats+fx=${ms(tP2, tP3)}ms `
+      + `total=${ms(tP0, tP3)}ms`
+    );
   }
 
   return {

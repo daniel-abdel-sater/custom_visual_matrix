@@ -65,15 +65,23 @@ export interface GridSettings {
   focusedRow: string | null;
   focusedCol: string | null;
   selectedKey: string | null;
+  /** Where the column-header row renders. "top" (default) matches legacy layout;
+   *  "bottom" places the header AFTER data rows but BEFORE the col-total row. */
+  colHeaderPos?: "top" | "bottom";
   /** True when filterTargets role is bound \u2014 cell will wear a distinct "page filtered
    *  by this" ring in addition to the plain selection marker. */
   filterTargetsBound?: boolean;
+  /** Filter behavior mode \u2014 drives sub-box hover grouping in split mode. */
+  filterMode?: "independent" | "dependentAnd";
+  /** Per-slot include flags (6 entries); drives which sub-boxes hover together in
+   *  dependentAnd mode. Ignored in independent mode. */
+  includedSlots?: boolean[];
   highlightMode: boolean;
 }
 
 export interface GridCallbacks {
   onCellClick: (c: Cell, shift: boolean, subIdx?: number) => void;
-  onCellContext: (c: Cell, e: MouseEvent) => void;
+  onCellContext: (c: Cell, e: MouseEvent, subIdx?: number) => void;
   onRowHeaderClick: (row: string) => void;
   onColHeaderClick: (col: string) => void;
   onAttachHover: (el: HTMLElement, c: Cell) => void;
@@ -159,6 +167,48 @@ export class GridManager {
       if(e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // native horizontal scroll
       // Let vertical wheel keep vertical scroll as primary; shift+wheel for horizontal stays standard.
     }, { passive: true });
+
+    // JS-driven sticky \u2014 set CSS variables on every scroll so the transform-based
+    // freeze rules (in visual.less) follow the scroll position precisely. This
+    // replaces `position: sticky` which had a Chromium paint-cache bug where the
+    // sticky element's background stopped repainting on cross-axis scroll.
+    //
+    // rAF-throttled to coalesce multiple scroll events per frame. The diagnostic
+    // log is folded into the same listener \u2014 toggle with globalThis._hmScrollLog.
+    let scrollRaf = 0;
+    const onScroll = () => {
+      if(scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0;
+        const sL = this.root.scrollLeft;
+        const sT = this.root.scrollTop;
+        const scrollMaxY = Math.max(0, this.root.scrollHeight - this.root.clientHeight);
+        this.root.style.setProperty("--hm-scroll-x", sL + "px");
+        this.root.style.setProperty("--hm-scroll-y-top", sT + "px");
+        this.root.style.setProperty("--hm-scroll-y-bottom", (sT - scrollMaxY) + "px");
+
+        if((globalThis as any)._hmScrollLog !== false){
+          const wrapRect = this.root.getBoundingClientRect();
+          const hdr = this.root.querySelector<HTMLElement>(".hm-col-header");
+          const firstLbl = this.root.querySelector<HTMLElement>(".hm-data-row .hm-row-label");
+          const hdrRect = hdr?.getBoundingClientRect();
+          const lblRect = firstLbl?.getBoundingClientRect();
+          console.log(
+            `[HeatMap/scroll] sL=${sL} sT=${sT} maxY=${scrollMaxY} ` +
+            `| wrap=${Math.round(wrapRect.left)},${Math.round(wrapRect.top)} ${Math.round(wrapRect.width)}x${Math.round(wrapRect.height)} ` +
+            (hdrRect
+              ? `| hdr=${Math.round(hdrRect.left - wrapRect.left)},${Math.round(hdrRect.top - wrapRect.top)} ${Math.round(hdrRect.width)}x${Math.round(hdrRect.height)} `
+              : "| hdr=<missing> ") +
+            (lblRect
+              ? `| lbl=${Math.round(lblRect.left - wrapRect.left)},${Math.round(lblRect.top - wrapRect.top)} ${Math.round(lblRect.width)}x${Math.round(lblRect.height)}`
+              : "| lbl=<missing>")
+          );
+        }
+      });
+    };
+    this.root.addEventListener("scroll", onScroll, { passive: true });
+    // Run once immediately so initial vars are set before the user scrolls.
+    onScroll();
   }
 
   getRoot(): HTMLElement { return this.root; }
@@ -273,10 +323,14 @@ export class GridManager {
     const colExtra = anyCellSplit ? Math.max(0, Number(s.multiValueColumnGap) || 0) * sc : 0;
     const effectiveGap = gap + colExtra;
 
-    // header row (skipped entirely when column labels are hidden)
-    if(s.showColLabels){
+    // Build (but don't append) the column header row \u2014 it may go at the top OR the
+    // bottom of the grid depending on `s.colHeaderPos`. The position class stamped
+    // here (`col-hdr-top` / `col-hdr-bottom`) drives the sticky rule in CSS so the
+    // freeze pins to the correct edge.
+    const buildColHeader = (): HTMLElement => {
       const hdr = document.createElement("div");
-      hdr.className = "hm-row hm-col-header";
+      hdr.className = "hm-row hm-col-header "
+        + (s.colHeaderPos === "bottom" ? "col-hdr-bottom" : "col-hdr-top");
       hdr.style.gridTemplateColumns = gridTemplate;
       hdr.style.gap = effectiveGap + "px";
       if(s.showRowLabels) hdr.appendChild(this.elDiv("", "hm-row-label-spacer"));
@@ -286,7 +340,13 @@ export class GridManager {
         hdr.appendChild(el);
       });
       if(s.showTotals) hdr.appendChild(this.elDiv("\u03a3", "hm-col-total-spacer"));
-      this.root.appendChild(hdr);
+      return hdr;
+    };
+
+    // Append column header at top if requested (bottom placement is handled after
+    // the data rows are appended below).
+    if(s.showColLabels && s.colHeaderPos !== "bottom"){
+      this.root.appendChild(buildColHeader());
     }
 
     // data rows
@@ -482,7 +542,10 @@ export class GridManager {
         if(isSplit){
           // SPLIT MODE: render one .hm-subbox per measure horizontally. Each sub-box
           // carries its own background color (scale OR FX) and text color (auto OR FX).
-          const valFs = Math.max(10 * sc, Math.floor(cellH * 0.24));
+          // Font cap is per-sub-box below because text length + box width drive the
+          // width-aware clamp (long text in a narrow sub-box needs a smaller font than
+          // the height-based cap would allow).
+          const heightCap = Math.floor(cellH * 0.24);
           for(let vi = 0; vi < count; vi++){
             const sub = document.createElement("div");
             sub.className = "hm-subbox";
@@ -551,7 +614,15 @@ export class GridManager {
             if(showValue){
               const v = document.createElement("span");
               v.className = "hm-v";
-              v.textContent = allFormatted[vi] ?? "";
+              const txt = allFormatted[vi] ?? "";
+              v.textContent = txt;
+              // Width-aware cap: estimate px-per-char \u2248 0.58 * fontSize for Segoe UI.
+              // subWGuess = fixed slot width OR equal flex share of the cell. Subtract a
+              // small horizontal padding (~8px) so text doesn't kiss the edge.
+              const subWGuess = slotW > 0 ? slotW * sc : Math.max(1, cellW / count);
+              const textLen = Math.max(1, txt.length);
+              const widthCap = Math.floor((subWGuess - 8) / (textLen * 0.58));
+              const valFs = Math.max(10 * sc, Math.min(heightCap, widthCap));
               v.style.fontSize = valFs + "px";
               sub.appendChild(v);
             }
@@ -559,22 +630,56 @@ export class GridManager {
             // mode can filter by just this measure's paired target column. stopPropagation
             // prevents the outer cell listener from also firing (which would filter by all).
             const subSlotIdx = vi;
+            sub.dataset.slot = String(subSlotIdx);
             sub.addEventListener("click", (e) => {
               e.stopPropagation();
               this.callbacks.onCellClick(cell, e.shiftKey, subSlotIdx);
             });
             sub.addEventListener("contextmenu", (e) => {
               e.stopPropagation();
-              this.callbacks.onCellContext(cell, e as MouseEvent);
+              this.callbacks.onCellContext(cell, e as MouseEvent, subSlotIdx);
+            });
+            // Per-sub-box hover that mirrors filter-click scope.
+            //   independent \u2192 only this sub-box highlights.
+            //   dependentAnd + slot toggled ON  \u2192 highlight all toggled-ON siblings.
+            //   dependentAnd + slot toggled OFF \u2192 only this sub-box (acts independent).
+            // This matches the click contract: hovering previews what clicking would do.
+            sub.addEventListener("mouseenter", () => {
+              const mode = s.filterMode ?? "dependentAnd";
+              const inc  = s.includedSlots ?? [];
+              const groupWithSiblings = mode === "dependentAnd" && inc[subSlotIdx] !== false;
+              if(groupWithSiblings){
+                const subs = el.querySelectorAll<HTMLElement>(".hm-subbox");
+                subs.forEach(sib => {
+                  const k = Number(sib.dataset.slot);
+                  if(!isFinite(k)) return;
+                  if(inc[k] !== false) sib.classList.add("hm-subbox-hover");
+                });
+              } else {
+                sub.classList.add("hm-subbox-hover");
+              }
+            });
+            sub.addEventListener("mouseleave", () => {
+              const subs = el.querySelectorAll<HTMLElement>(".hm-subbox.hm-subbox-hover");
+              subs.forEach(sib => sib.classList.remove("hm-subbox-hover"));
             });
             sub.style.cursor = "pointer";
             el.appendChild(sub);
           }
         } else if(showValue){
           // STACK MODE (or single value): current behavior \u2014 one box, vertically stacked measures.
+          // Font is capped by BOTH cellH (so rows divide sensibly when multiple measures
+          // stack) AND cellW (so long text in wide-cell / few-row scenarios doesn't blow
+          // out horizontally). Critical after cross-filter: when filtering reduces rows
+          // to ~3, cellH becomes huge and a height-only cap produced 150px+ fonts that
+          // overflowed into neighbouring columns.
           const stack = document.createElement("div");
           stack.className = "hm-cell-stack";
-          const valFs = Math.max(10 * sc, Math.floor(cellH * (count > 1 ? 0.22 : 0.28) / Math.max(1, count === 1 ? 1 : count)));
+          const heightCap = Math.floor(cellH * (count > 1 ? 0.22 : 0.28) / Math.max(1, count === 1 ? 1 : count));
+          // Longest string across all measures drives the width cap (uniform font in stack).
+          const maxLen = Math.max(1, ...allFormatted.map(f => (f ?? "").length));
+          const widthCap = Math.floor((cellW - 8) / (maxLen * 0.58));
+          const valFs = Math.max(10 * sc, Math.min(heightCap, widthCap));
           for(let vi = 0; vi < count; vi++){
             const pair = document.createElement("div");
             pair.className = "hm-cell-pair" + (count > 1 ? " multi" : "");
@@ -632,7 +737,14 @@ export class GridManager {
         }
 
         // Events
-        el.addEventListener("click", (e) => this.callbacks.onCellClick(cell, e.shiftKey));
+        // In split mode each sub-box owns its click (per-measure filter dispatch).
+        // Attaching an outer click would fire with subIdx=0 whenever the user taps
+        // the cell's gap/padding \u2014 producing an all-measures AND filter in dependent
+        // mode. That contradicts "click per each measure, not all cells." Outer click
+        // is only wired up when the cell renders as a single box (stack / single measure).
+        if(!isSplit){
+          el.addEventListener("click", (e) => this.callbacks.onCellClick(cell, e.shiftKey));
+        }
         el.addEventListener("contextmenu", (e) => this.callbacks.onCellContext(cell, e));
         this.callbacks.onAttachHover(el, cell);
 
@@ -648,6 +760,12 @@ export class GridManager {
       }
       this.root.appendChild(row);
     });
+
+    // Column header at BOTTOM \u2014 appended after data rows, before the col-total row
+    // (so totals, if shown, still sit at the visual bottom).
+    if(s.showColLabels && s.colHeaderPos === "bottom"){
+      this.root.appendChild(buildColHeader());
+    }
 
     // col totals row
     if(s.showTotals){
@@ -678,6 +796,14 @@ export class GridManager {
     // don't get clamped to 0 during the empty interval.
     this.root.scrollLeft = prevScrollLeft;
     this.root.scrollTop  = prevScrollTop;
+
+    // Sync scroll-driven CSS vars (JS-sticky variables) for the freshly-rebuilt DOM.
+    // Programmatic scroll assignments above may or may not fire a scroll event; setting
+    // vars directly guarantees the freeze-element transforms match the current offset.
+    const scrollMaxY = Math.max(0, this.root.scrollHeight - this.root.clientHeight);
+    this.root.style.setProperty("--hm-scroll-x", prevScrollLeft + "px");
+    this.root.style.setProperty("--hm-scroll-y-top", prevScrollTop + "px");
+    this.root.style.setProperty("--hm-scroll-y-bottom", (prevScrollTop - scrollMaxY) + "px");
   }
 
   private elDiv(text: string, cls: string): HTMLElement {

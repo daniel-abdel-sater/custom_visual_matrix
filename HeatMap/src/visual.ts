@@ -136,7 +136,7 @@ export class HeatmapVisual implements IVisual {
     // Grid
     this.grid = new GridManager(this.stageEl, {
       onCellClick: (c, shift, subIdx) => this.onCellClick(c, shift, subIdx ?? 0),
-      onCellContext: (c, e) => this.onCellContext(c, e),
+      onCellContext: (c, e, subIdx) => this.onCellContext(c, e, subIdx),
       onRowHeaderClick: (r) => this.onRowHeaderClick(r),
       onColHeaderClick: (c) => this.onColHeaderClick(c),
       onAttachHover: (el, cell) => {
@@ -171,6 +171,9 @@ export class HeatmapVisual implements IVisual {
 
   public update(options: VisualUpdateOptions): void {
     this.host.eventService?.renderingStarted(options);
+    const PERF = (globalThis as any)._hmPerf !== false;
+    const tU0 = PERF ? performance.now() : 0;
+    let tParse = 0, tRender = 0, fastPath = false;
     try {
       this._viewport = { width: options.viewport.width, height: options.viewport.height };
       const dv: DataView | undefined = options.dataViews?.[0];
@@ -196,7 +199,9 @@ export class HeatmapVisual implements IVisual {
 
       // Parse data
       try {
+        const t1 = PERF ? performance.now() : 0;
         this.parsedData = parseData(dv!, this.host);
+        if(PERF) tParse = performance.now() - t1;
       } catch(e){
         console.error("HeatmapVisual parse error", e);
         this.parsedData = null;
@@ -241,17 +246,24 @@ export class HeatmapVisual implements IVisual {
       const hash = this.dataHash();
       if(hash === this.lastHash){
         this.applyCssVars();   // settings changes still propagate via CSS vars
+        fastPath = true;
         return;
       }
       this.lastHash = hash;
 
       // Render
       this.applyCssVars();
+      const tR = PERF ? performance.now() : 0;
       this.render();
+      if(PERF) tRender = performance.now() - tR;
     } catch(e){
       console.error("HeatmapVisual update error", e);
     } finally {
       this.host.eventService?.renderingFinished(options);
+      if(PERF && this.hasData){
+        const tag = fastPath ? " (fast-path, hash hit)" : "";
+        console.log(`[HeatMap/perf] update${tag}: parse=${tParse.toFixed(1)}ms render=${tRender.toFixed(1)}ms total=${(performance.now()-tU0).toFixed(1)}ms`);
+      }
     }
   }
 
@@ -366,7 +378,15 @@ export class HeatmapVisual implements IVisual {
       focusedCol: _sessionState.focusedCol ?? null,
       selectedKey: _sessionState.selectedKey ?? null,
       highlightMode: this.parsedData!.hasHighlights,
+      colHeaderPos: (this.formattingSettings.features.colHeaderPos.value.value as "top" | "bottom") || "top",
       filterTargetsBound: this.mappedFields.filterTargets,
+      // Filter behavior state exposed to the grid so sub-box hover can mirror click
+      // scope: independent \u2192 hover only the one sub-box; dependentAnd \u2192 hover all
+      // toggled-ON siblings together (toggled-OFF sub-boxes hover alone).
+      filterMode: ((dv: any) => dv?.metadata?.objects?.filterBehavior?.mode)((this as any)._lastDv) === "independent"
+        ? "independent" : "dependentAnd",
+      includedSlots: [0,1,2,3,4,5].map(i =>
+        (this.formattingSettings.filterBehavior.includeSlot(i)?.value) !== false),
       // Multi-value layout toggle + related spacing.
       multiValueLayout:        this.formattingSettings.grid.multiValueLayout.value.value as "split" | "stack",
       multiValueGroupBg:       this.formattingSettings.grid.multiValueGroupBg.value,
@@ -546,16 +566,31 @@ export class HeatmapVisual implements IVisual {
       filters = [this.buildBasicFilter(ft)];
       scopeKey = `indep|${key}|${subIdx}`;
     } else {
-      // dependentAnd \u2014 one IBasicFilter per enabled slot with a bound + non-null target
-      console.log("[HM click] dependentAnd \u2192 building filters for all enabled slots");
-      c.filterRowTargets!.forEach((ft, k) => {
-        const included = (s.filterBehavior.includeSlot(k)?.value) !== false;
-        console.log("[HM click]   slot", k, "\u2192 include:", included, ", target:", JSON.stringify(ft));
-        if(!ft || ft.value == null) return;
-        if(!included) return;
-        filters.push(this.buildBasicFilter(ft));
-      });
-      scopeKey = `and|${key}|${filters.length}`;
+      // dependentAnd \u2014 if the CLICKED slot is toggled OFF, it acts independently
+      // (filter by that slot only). If toggled ON, AND together all toggled-ON slots.
+      const clickedIncluded = (s.filterBehavior.includeSlot(subIdx)?.value) !== false;
+      console.log("[HM click] dependentAnd \u2192 clicked slot", subIdx, "included:", clickedIncluded);
+      if(!clickedIncluded){
+        const ft = c.filterRowTargets![subIdx];
+        console.log("[HM click]   clicked slot toggled OFF \u2192 independent, target:", JSON.stringify(ft));
+        if(!ft || ft.value == null){
+          console.log("[HM click]   slot has no target or null value \u2192 no-op");
+          this.render();
+          return;
+        }
+        filters = [this.buildBasicFilter(ft)];
+        scopeKey = `indep|${key}|${subIdx}`;
+      } else {
+        console.log("[HM click]   clicked slot toggled ON \u2192 AND all toggled-ON slots");
+        c.filterRowTargets!.forEach((ft, k) => {
+          const included = (s.filterBehavior.includeSlot(k)?.value) !== false;
+          console.log("[HM click]     slot", k, "\u2192 include:", included, ", target:", JSON.stringify(ft));
+          if(!ft || ft.value == null) return;
+          if(!included) return;
+          filters.push(this.buildBasicFilter(ft));
+        });
+        scopeKey = `and|${key}|${filters.length}`;
+      }
     }
 
     console.log("[HM click] built", filters.length, "filters:", JSON.stringify(filters));
@@ -612,9 +647,51 @@ export class HeatmapVisual implements IVisual {
     } catch(e) { /* host may not support remove on empty \u2014 ignore */ }
   }
 
-  private onCellContext(c: Cell, e: MouseEvent){
+  private onCellContext(c: Cell, e: MouseEvent, subIdx?: number){
     e.preventDefault();
-    this.selectionManager.showContextMenu(c.selectionId, { x: e.clientX, y: e.clientY });
+
+    console.log("[HM ctx] ====================================");
+    console.log("[HM ctx] cell:", c.rowLabel, "|", c.colLabel, "| rowIdx:", c.rowIdx, "| subIdx:", subIdx);
+
+    // Default selector: full-row identity via withTable (what the parser already built).
+    let id: any = c.selectionId;
+
+    // Build a MEASURE-SCOPED identity for the clicked sub-box. Chain:
+    //   withTable(row)       \u2192 carries row identity (supplies filterTarget column
+    //                          values for the drillthrough destination's filter context)
+    //   withMeasure(mId)     \u2192 scopes the identity to THIS measure, so drillthrough
+    //                          pages whose bucket contains a DIFFERENT measure don't match
+    //
+    // This is the right PBI-native path for per-measure drillthrough on a table
+    // dataview. Requires the destination pages to have the MEASURE in their
+    // drillthrough bucket (not just a column), which is what the user is doing.
+    if(subIdx !== undefined && this.parsedData){
+      const dv = (this as any)._lastDv as DataView | undefined;
+      const valColIdx = this.parsedData.valueColIndex?.[subIdx];
+      if(dv?.table && c.rowIdx !== undefined && valColIdx !== undefined){
+        const measureCol: any = (dv.table.columns as any[])[valColIdx];
+        const measureId: string | undefined = measureCol?.queryName;
+        console.log("[HM ctx] measureId for slot", subIdx, ":", measureId);
+        if(measureId){
+          try {
+            const builder: any = this.host.createSelectionIdBuilder();
+            builder.withTable(dv.table, c.rowIdx);
+            if(typeof builder.withMeasure === "function"){
+              builder.withMeasure(measureId);
+            } else {
+              console.warn("[HM ctx] builder.withMeasure NOT available in this PBI API version");
+            }
+            const mid = builder.createSelectionId();
+            console.log("[HM ctx] measure-scoped id getSelector():", JSON.stringify((mid as any)?.getSelector?.()));
+            id = mid;
+          } catch(err){
+            console.warn("[HM ctx] withMeasure build threw, falling back to default id:", err);
+          }
+        }
+      }
+    }
+
+    this.selectionManager.showContextMenu(id, { x: e.clientX, y: e.clientY });
   }
   private onRowHeaderClick(r: string){
     _sessionState.focusedRow = _sessionState.focusedRow === r ? null : r;
@@ -844,6 +921,13 @@ export class HeatmapVisual implements IVisual {
     this.root.style.setProperty("--hm-outlier-top", s.colors.outlierTop.value.value);
     this.root.style.setProperty("--hm-outlier-bot", s.colors.outlierBot.value.value);
     this.root.style.setProperty("--hm-shimmer-amp", String(s.general.shimmerIntensity.value/100));
+    // Freeze toggles are applied as classes on the grid scroll container. CSS rules
+    // `.hm-grid-wrap.freeze-rows .hm-row-label` / `.freeze-cols .hm-col-header.col-hdr-*`
+    // activate `position: sticky`. Applied here (not in gridManager.render) so fast-path
+    // format-pane edits flip freeze without rebuilding the grid DOM.
+    const gridRoot = this.grid.getRoot();
+    gridRoot.classList.toggle("freeze-rows", s.features.freezeRowHeaders.value === true);
+    gridRoot.classList.toggle("freeze-cols", s.features.freezeColHeaders.value === true);
   }
 
   // ========= Severity slot pattern (\u00a73.5) =========
@@ -1118,11 +1202,18 @@ export class HeatmapVisual implements IVisual {
     const card = this.formattingSettings.filterBehavior;
     const valueNames = this.parsedData.valueFieldNames ?? [];
     const valueCount = valueNames.length;
+    // Read mode from metadata directly (text-typed ItemDropdown, parent CLAUDE.md \u00a711.0c).
+    const dv = (this as any)._lastDv as DataView | undefined;
+    const metaMode = (dv?.metadata?.objects as any)?.filterBehavior?.mode;
+    const mode = (typeof metaMode === "string" && metaMode === "independent") ? "independent" : "dependentAnd";
+    // Toggles are only meaningful in dependent mode. In independent mode each click
+    // already filters by only its own slot, so the toggles have nothing to govern.
+    const showIncludes = mode === "dependentAnd";
     for(let i = 0; i < 6; i++){
       const slot = card.includeSlot(i);
       if(!slot) continue;
       const hasValue = i < valueCount;
-      (slot as any).visible = hasValue;
+      (slot as any).visible = showIncludes && hasValue;
       if(hasValue) slot.displayName = `Include ${valueNames[i]} in filter`;
     }
     // Mode dropdown always visible when the card is shown.
@@ -1166,6 +1257,9 @@ export class HeatmapVisual implements IVisual {
       rowMax: tb.showRowMax, newBadge: tb.showNewBadge, pivot: tb.pivot,
       ld: s.features.labelDensity.value,
       srl: s.features.showRowLabels.value, scl: s.features.showColLabels.value,
+      chp: s.features.colHeaderPos.value.value,
+      frR: s.features.freezeRowHeaders.value ? 1 : 0,
+      frC: s.features.freezeColHeaders.value ? 1 : 0,
       sort: tb.sortMode, rs: tb.rowSort, cs: tb.colSort,
       search: tb.showSearch, panel: tb.showAlertPanel, theme: tb.themeMode,
       cr: s.grid.cellRadius.value, cg: s.grid.cellGap.value, cgv: s.grid.cellGapV.value,
@@ -1263,7 +1357,7 @@ export class HeatmapVisual implements IVisual {
       });
       this.grid = new GridManager(this.stageEl, {
         onCellClick: (c, shift, subIdx) => this.onCellClick(c, shift, subIdx ?? 0),
-        onCellContext: (c, e) => this.onCellContext(c, e),
+        onCellContext: (c, e, subIdx) => this.onCellContext(c, e, subIdx),
         onRowHeaderClick: (r) => this.onRowHeaderClick(r),
         onColHeaderClick: (c) => this.onColHeaderClick(c),
         onAttachHover: (elHost, cell) => {

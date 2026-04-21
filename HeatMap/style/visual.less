@@ -121,10 +121,17 @@
   .hm-grid-wrap {
     background: var(--hm-surface); border: 1px solid var(--hm-border);
     border-radius: 0;
-    padding: calc(var(--hm-s) * 14px);
-    transform-origin: top left; transition: transform .2s ease;
+    /* No padding: sticky children anchor directly at the border edge, so there's no
+       transparent strip between the border and the sticky element. This removes the
+       need for `::before` extenders inside sticky parents \u2014 which were themselves
+       triggering the Chromium compositor paint-cache bug (absolute pseudo inside
+       sticky parent gets composited once and doesn't redraw on cross-axis scroll).
+       Breathing room, if desired, can be added via a parent margin / outer wrapper. */
+    padding: 0;
     position: relative;
-    contain: layout paint;
+    /* No `contain` \u2014 even `contain: layout` has been observed to interact with sticky
+       compositor layers when both axes scroll. Subtree layout isolation isn't needed
+       at the grid-wrap level; the grid is already the root of its own layout subtree. */
     flex: 1 1 0; min-height: 0; min-width: 0;
     overflow: auto;
     font-size: calc(var(--hm-s) * 13px);
@@ -146,7 +153,10 @@
     text-transform: uppercase; letter-spacing: .08em; text-align: center;
     padding: calc(var(--hm-s) * 6px) calc(var(--hm-s) * 2px);
     border-radius: calc(var(--hm-s) * 6px); cursor: pointer; transition: all .15s;
-    white-space: nowrap; overflow: visible;
+    /* Clip strictly to the grid cell. Without this, centred labels like "OCTOBER 2025"
+       overflow horizontally beyond their cell bounds and bleed into adjacent columns
+       \u2014 visible as ghost text when the sticky header scrolls horizontally. */
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
   }
   .hm-col-label:hover { background: rgba(255,255,255,.04); color: var(--hm-text); }
   .hm-col-label.focused { color: var(--hm-primary); background: rgba(59,130,246,.18); box-shadow: 0 0 0 1px rgba(59,130,246,.45) inset; }
@@ -157,17 +167,83 @@
     font-size: calc(var(--hm-s) * 13px);
     cursor: pointer; border-radius: calc(var(--hm-s) * 6px);
     height: var(--hm-cell-h); transition: all .15s;
+    /* Clip row-label text strictly to the label column. Prevents overflow into
+       the frozen-extender strip or into the first data cell. */
+    overflow: hidden; min-width: 0; white-space: nowrap;
   }
   .hm-row-label:hover { background: rgba(255,255,255,.03); }
   .hm-row-label.focused { color: var(--hm-primary); background: rgba(59,130,246,.12); box-shadow: 0 0 0 1px rgba(59,130,246,.45) inset; }
   .hm-row-label.muted { color: var(--hm-muted); font-size: calc(var(--hm-s) * 11px); text-transform: uppercase; letter-spacing: .08em; }
+
+  /* \u2500\u2500 Frozen column header (top OR bottom, driven by col-hdr-* class in gridManager) \u2500\u2500
+   * `.hm-grid-wrap` already has `overflow: auto` so it is the sticky scroll ancestor \u2014
+   * no wrapper chain refactor needed. The col-header row itself is a grid-display row
+   * but grid-children layout only applies to ITS OWN children; the row itself is a
+   * block-level sticky target relative to .hm-grid-wrap, which works. */
+  /* JS-DRIVEN STICKY (replaces `position: sticky`). Chromium's implicit sticky layer
+     caches the element's background at first-engagement extent and fails to repaint
+     it on cross-axis scroll \u2014 even `will-change: transform` didn't reliably fix
+     it in WebView2. Instead, we keep the element in natural flow at the top (or
+     bottom) of the grid, and on every scroll tick set the CSS variables
+     `--hm-scroll-y-top` and `--hm-scroll-y-bottom` on `.hm-grid-wrap`. The
+     translate-based positioning forces a compositor invalidation every scroll,
+     so the background always repaints correctly across the full element width. */
+  .hm-grid-wrap.freeze-cols .hm-col-header.col-hdr-top {
+    position: relative; z-index: 10;
+    background: var(--hm-surface);
+    margin-bottom: 0;
+    box-shadow: 0 2px 4px rgba(0,0,0,.18);
+    transform: translateY(var(--hm-scroll-y-top, 0px));
+    will-change: transform;
+  }
+  .hm-grid-wrap.freeze-cols .hm-col-header.col-hdr-bottom {
+    position: relative; z-index: 10;
+    background: var(--hm-surface);
+    margin-top: 0; margin-bottom: 0;
+    box-shadow: 0 -2px 4px rgba(0,0,0,.18);
+    transform: translateY(var(--hm-scroll-y-bottom, 0px));
+    will-change: transform;
+  }
+
+  /* \u2500\u2500 Frozen row labels \u2500\u2500 sticky-left on each data row's first grid child.
+   * Also applies to the .hm-row-label-spacer inside the header row so the corner
+   * cell stays pinned when both freezes are active. background is solid so cells
+   * scrolling under it are visually hidden. */
+  /* JS-DRIVEN STICKY for row labels (same reason as col-header above).
+     `--hm-scroll-x` is set on .hm-grid-wrap by the scroll handler; all row labels
+     in every data row + the spacer inside the col-header track it via translateX.
+     The spacer inherits the col-header's translateY AND adds its own translateX
+     \u2014 transforms compose, so the corner ends up at (0, 0) in the viewport. */
+  .hm-grid-wrap.freeze-rows .hm-row-label,
+  .hm-grid-wrap.freeze-rows .hm-row-label-spacer {
+    position: relative; z-index: 5;
+    background: var(--hm-surface);
+    box-shadow: 2px 0 4px rgba(0,0,0,.18);
+    transform: translateX(var(--hm-scroll-x, 0px));
+    will-change: transform;
+  }
+  /* Corner intersection: row-label-spacer lives INSIDE the sticky col-header row,
+   * so the parent owns top/bottom positioning and the child rule above owns left.
+   * Bump z-index so the corner paints above adjacent col-labels (z:10) and above
+   * sibling data-row row-labels (z:5). */
+  .hm-grid-wrap.freeze-cols.freeze-rows .hm-col-header .hm-row-label-spacer {
+    z-index: 15;
+  }
 
   .hm-cell {
     position: relative; border-radius: var(--hm-cell-radius); height: var(--hm-cell-h);
     display: flex; align-items: center; justify-content: center;
     cursor: pointer; font-weight: 600;
     transition: transform .12s ease, box-shadow .12s ease, opacity .2s;
-    will-change: filter;
+    /* `will-change: filter` was removed here \u2014 it forced a compositor layer per cell,
+       which combined with sticky header layers produced a complex layer tree that
+       mis-composed during multi-axis scroll. Filter hover animation is fast enough
+       without the hint. */
+    // Clip anything that would overflow the cell bounds. Critical when cross-filter
+    // reduces the row count: cellH balloons, font computation is capped by width but
+    // any residual overshoot (long unbroken strings, emoji, RTL punctuation) is kept
+    // inside the cell instead of bleeding into neighbouring columns.
+    overflow: hidden;
   }
   .hm-cell:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.2) inset; animation-play-state: paused; filter: brightness(1.2); }
   .hm-cell.empty { background: transparent; cursor: default; }
@@ -188,7 +264,12 @@
     box-shadow: 0 0 0 3px rgba(59,130,246,.9) inset, 0 6px 22px rgba(59,130,246,.35) !important;
   }
   .hm-cell.row-max { box-shadow: 0 0 0 1.5px var(--hm-row-max-color) inset, 0 0 10px rgba(252,211,77,.3); }
-  .hm-v { pointer-events: none; line-height: 1.1; }
+  // Default value rendering \u2014 clip + ellipsis so long strings in stack/single cells
+  // never overflow horizontally. Sub-box variant below tightens this further.
+  .hm-v {
+    pointer-events: none; line-height: 1.1;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
   .hm-t { pointer-events: none; line-height: 1.1; opacity: .85; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .hm-cell-stack {
     display: flex; flex-direction: column; align-items: stretch; justify-content: center;
@@ -209,12 +290,27 @@
     padding: var(--hm-mv-group-padding, 2px);
   }
   &.hm-light .hm-cell.multi-split.group-bg { background: rgba(15,23,42,.06); }
-  .hm-cell.multi-split:hover { filter: brightness(1.12); }
+  // In split mode, the cell itself does NOT get a hover effect \u2014 hover is delegated
+  // to individual .hm-subbox elements below. This lets Independent mode highlight one
+  // sub-box at a time and Dependent mode highlight the toggled-ON group (which may be
+  // a subset of the sub-boxes in the cell).
+  .hm-cell.multi-split:hover { transform: none; box-shadow: none; filter: none; }
+  .hm-subbox.hm-subbox-hover {
+    filter: brightness(1.18);
+    box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35);
+    transform: translateY(-1px);
+    transition: filter .12s ease, box-shadow .12s ease, transform .12s ease;
+  }
   .hm-subbox {
     flex: 1 1 0; min-width: 0;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     border-radius: calc(var(--hm-cell-radius) * .7);
-    pointer-events: none;
+    // pointer-events MUST be auto so sub-box-level click and hover listeners fire.
+    // The inner .hm-v / .hm-t spans stay pointer-events:none so hover targets the
+    // sub-box itself (stable target, no flicker as the cursor crosses text). The
+    // drag-state rule `.hm-grid-wrap.hm-dragging *` disables events globally during
+    // a drag, so this doesn't break drag-to-scroll.
+    pointer-events: auto;
     overflow: hidden;
     transition: background-color .15s ease;
   }

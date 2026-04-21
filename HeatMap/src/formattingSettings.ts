@@ -221,7 +221,26 @@ export class ColorsByMeasureCard extends Card {
 
 export class FeaturesCard extends Card {
   showRowLabels  = new formattingSettings.ToggleSwitch({ name: "showRowLabels",  displayName: "Row labels",     value: true });
+  freezeRowHeaders = new formattingSettings.ToggleSwitch({
+    name: "freezeRowHeaders", displayName: "Freeze row labels",
+    description: "Pin row labels to the left edge while the grid scrolls horizontally.",
+    value: true
+  });
   showColLabels  = new formattingSettings.ToggleSwitch({ name: "showColLabels",  displayName: "Column labels",  value: true });
+  colHeaderPos = new formattingSettings.ItemDropdown({
+    name: "colHeaderPos", displayName: "Column header position",
+    description: "Render the column header row at the top or bottom of the grid.",
+    items: [
+      { value: "top",    displayName: "Top" },
+      { value: "bottom", displayName: "Bottom" }
+    ],
+    value: { value: "top", displayName: "Top" }
+  });
+  freezeColHeaders = new formattingSettings.ToggleSwitch({
+    name: "freezeColHeaders", displayName: "Freeze column header",
+    description: "Pin the column header row while the grid scrolls vertically (sticks to top OR bottom to match its render position).",
+    value: true
+  });
   showLabels     = new formattingSettings.ToggleSwitch({ name: "showLabels",     displayName: "Cell value",     value: true });
   showTotals     = new formattingSettings.ToggleSwitch({ name: "showTotals",     displayName: "Row/Col totals", value: true });
   showOutliers   = new formattingSettings.ToggleSwitch({ name: "showOutliers",   displayName: "Outlier markers",value: false });
@@ -236,7 +255,13 @@ export class FeaturesCard extends Card {
     value: 100
   });
   name = "features"; displayName = "Features (defaults)";
-  slices = [this.showRowLabels, this.showColLabels, this.showLabels, this.labelDensity, this.showTotals, this.showOutliers, this.showRowMax, this.showNewBadge, this.showAlertPanel, this.showSearch, this.pivot];
+  slices = [
+    this.showRowLabels, this.freezeRowHeaders,
+    this.showColLabels, this.colHeaderPos, this.freezeColHeaders,
+    this.showLabels, this.labelDensity,
+    this.showTotals, this.showOutliers, this.showRowMax, this.showNewBadge,
+    this.showAlertPanel, this.showSearch, this.pivot
+  ];
 }
 
 // Slot-based severity card (global KB \u00a73.5)
