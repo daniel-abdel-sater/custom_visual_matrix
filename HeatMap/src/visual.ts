@@ -57,7 +57,7 @@ export class HeatmapVisual implements IVisual {
   private mappedFields: MappedFields = {
     rowCategory:false, colCategory:false, values:false, severity:false, alertReason:false,
     isNew:false, outlierFlag:false,
-    animStyle:false, animSpeed:false, tooltips:false
+    animStyle:false, animSpeed:false, tooltips:false, filterTargets:false
   };
   private parsedData: ParsedData | null = null;
   private hasData = false;
@@ -135,7 +135,7 @@ export class HeatmapVisual implements IVisual {
 
     // Grid
     this.grid = new GridManager(this.stageEl, {
-      onCellClick: (c, shift) => this.onCellClick(c, shift),
+      onCellClick: (c, shift, subIdx) => this.onCellClick(c, shift, subIdx ?? 0),
       onCellContext: (c, e) => this.onCellContext(c, e),
       onRowHeaderClick: (r) => this.onRowHeaderClick(r),
       onColHeaderClick: (c) => this.onColHeaderClick(c),
@@ -213,6 +213,10 @@ export class HeatmapVisual implements IVisual {
       // Configure Binding Fields card: populate dropdowns with numeric/date measures,
       // default each to the primary numeric idx; resolve persisted user overrides.
       this.configureBindingFieldsCard();
+
+      // Configure Filter behavior card: show include toggles only for bound measures,
+      // rename each with the measure's actual field name. Unbound slots stay hidden.
+      this.configureFilterBehaviorCard();
 
       // Configure Scaling card: toggle body vs toolbar slice visibility based on the
       // "View" dropdown (read directly from metadata.objects \u2014 text-typed ItemDropdown).
@@ -328,11 +332,13 @@ export class HeatmapVisual implements IVisual {
       showOutliers: ts.showOutliers, showRowMax: ts.showRowMax,
       showNewBadge: ts.showNewBadge,
       labelDensity: this.formattingSettings.features.labelDensity.value,
-      showCellText: this.formattingSettings.features.showCellText.value,
-      cellTextDensity: this.formattingSettings.features.cellTextDensity.value,
+      // Cell text + compare-delta features removed from format pane (2026-04); keep
+      // downstream wiring pinned so grid renderer doesn't break.
+      showCellText: false,
+      cellTextDensity: 0,
       showRowLabels: this.formattingSettings.features.showRowLabels.value,
       showColLabels: this.formattingSettings.features.showColLabels.value,
-      compare: this.formattingSettings.features.compare.value === true, pivot: ts.pivot,
+      compare: false, pivot: ts.pivot,
       cellRadius: this.formattingSettings.grid.cellRadius.value,
       cellGap: this.formattingSettings.grid.cellGap.value,
       cellGapV: Number(this.formattingSettings.grid.cellGapV.value),
@@ -360,6 +366,7 @@ export class HeatmapVisual implements IVisual {
       focusedCol: _sessionState.focusedCol ?? null,
       selectedKey: _sessionState.selectedKey ?? null,
       highlightMode: this.parsedData!.hasHighlights,
+      filterTargetsBound: this.mappedFields.filterTargets,
       // Multi-value layout toggle + related spacing.
       multiValueLayout:        this.formattingSettings.grid.multiValueLayout.value.value as "split" | "stack",
       multiValueGroupBg:       this.formattingSettings.grid.multiValueGroupBg.value,
@@ -472,12 +479,139 @@ export class HeatmapVisual implements IVisual {
   }
 
   // ========= Interaction =========
-  private onCellClick(c: Cell, shift: boolean){
+  /** Click handler with filterTargets-aware scope.
+   *  `subIdx` is the Values slot clicked (0-based). In split mode, sub-box clicks pass
+   *  their slot index; in single-measure / stack mode, defaults to 0 (the primary).
+   *
+   *  Dispatch:
+   *  - No filterTargets bound: selectionManager.select with the cell's UNION identity
+   *    set (all contributing rows) \u2192 native cross-filter by row+col (+any bound
+   *    grouping fields present via withTable).
+   *  - Mode = "independent": host.applyJsonFilter with ONE IBasicFilter for the clicked
+   *    measure's paired filterTarget column. Re-click same sub-box \u2192 clear.
+   *  - Mode = "dependentAnd": host.applyJsonFilter with N IBasicFilters (one per
+   *    enabled slot that has a filterTarget binding AND a non-null value). PBI ANDs
+   *    them. Re-click same cell \u2192 clear. */
+  private onCellClick(c: Cell, shift: boolean, subIdx: number = 0){
     const key = c.rowKey + "\u0001" + c.colKey;
-    _sessionState.selectedKey = _sessionState.selectedKey === key ? null : key;
-    this.selectionManager.select(c.selectionId, shift);
+    const s = this.formattingSettings;
+    const dv = (this as any)._lastDv as DataView | undefined;
+    const hasFilterTargets = this.mappedFields.filterTargets
+      && !!c.filterRowTargets
+      && c.filterRowTargets.some(ft => ft != null);
+
+    // \u2500\u2500 CLICK DIAGNOSTIC \u2014 remove once cross-filter behavior is confirmed \u2500\u2500
+    console.log("[HM click] ========================================");
+    console.log("[HM click] cell key:", key, "| row:", c.rowLabel, "| col:", c.colLabel);
+    console.log("[HM click] subIdx:", subIdx, "| shift:", shift);
+    console.log("[HM click] cell values:", c.values);
+    console.log("[HM click] cell formatted:", c.formatted);
+    console.log("[HM click] selectionIds count:", c.selectionIds?.length ?? 1);
+    console.log("[HM click] mappedFields.filterTargets:", this.mappedFields.filterTargets);
+    console.log("[HM click] filterRowTargets:", JSON.stringify(c.filterRowTargets));
+    console.log("[HM click] hasFilterTargets:", hasFilterTargets);
+    console.log("[HM click] _lastFilteredScope (before):", this._lastFilteredScope);
+    // \u2500\u2500 END DIAG (path-specific logs continue below) \u2500\u2500
+
+    // Path 1: no filterTargets \u2192 native selection cross-filter (row+col only).
+    if(!hasFilterTargets){
+      console.log("[HM click] PATH: no-filterTargets \u2192 native selectionManager.select");
+      _sessionState.selectedKey = _sessionState.selectedKey === key ? null : key;
+      const ids = c.selectionIds && c.selectionIds.length > 0 ? c.selectionIds : [c.selectionId];
+      console.log("[HM click] selecting", ids.length, "identities; _sessionState.selectedKey =", _sessionState.selectedKey);
+      this.selectionManager.select(ids as any, shift);
+      this.clearJsonFilter();
+      this._lastFilteredScope = null;
+      this.render();
+      return;
+    }
+
+    // Path 2: filterTargets bound \u2192 applyJsonFilter with mode-based scope.
+    const metaMode = (dv?.metadata?.objects as any)?.filterBehavior?.mode;
+    const mode = (typeof metaMode === "string" && metaMode === "independent") ? "independent" : "dependentAnd";
+    console.log("[HM click] PATH: filterTargets-bound \u2192 applyJsonFilter");
+    console.log("[HM click] mode:", mode, "(raw metadata:", metaMode, ")");
+
+    let filters: any[] = [];
+    let scopeKey: string;
+
+    if(mode === "independent"){
+      const ft = c.filterRowTargets![subIdx];
+      console.log("[HM click] independent \u2192 slot", subIdx, "target:", JSON.stringify(ft));
+      if(!ft || ft.value == null) {
+        console.log("[HM click] slot has no target or null value \u2192 no-op");
+        this.render();
+        return;
+      }
+      filters = [this.buildBasicFilter(ft)];
+      scopeKey = `indep|${key}|${subIdx}`;
+    } else {
+      // dependentAnd \u2014 one IBasicFilter per enabled slot with a bound + non-null target
+      console.log("[HM click] dependentAnd \u2192 building filters for all enabled slots");
+      c.filterRowTargets!.forEach((ft, k) => {
+        const included = (s.filterBehavior.includeSlot(k)?.value) !== false;
+        console.log("[HM click]   slot", k, "\u2192 include:", included, ", target:", JSON.stringify(ft));
+        if(!ft || ft.value == null) return;
+        if(!included) return;
+        filters.push(this.buildBasicFilter(ft));
+      });
+      scopeKey = `and|${key}|${filters.length}`;
+    }
+
+    console.log("[HM click] built", filters.length, "filters:", JSON.stringify(filters));
+    console.log("[HM click] scopeKey:", scopeKey);
+
+    // Re-click same scope \u2192 clear
+    if(this._lastFilteredScope === scopeKey){
+      console.log("[HM click] same scope as last click \u2192 CLEARING filter");
+      _sessionState.selectedKey = null;
+      this.clearJsonFilter();
+      this.selectionManager.clear();
+      this._lastFilteredScope = null;
+      this.render();
+      return;
+    }
+
+    if(filters.length === 0){
+      // Nothing to apply (all includes off / all nulls) \u2014 fall back to native select.
+      console.log("[HM click] 0 filters (all includes off / nulls) \u2192 fallback to native select");
+      _sessionState.selectedKey = _sessionState.selectedKey === key ? null : key;
+      const ids = c.selectionIds && c.selectionIds.length > 0 ? c.selectionIds : [c.selectionId];
+      this.selectionManager.select(ids as any, shift);
+      this.render();
+      return;
+    }
+
+    console.log("[HM click] APPLYING json filter; setting selected + scope");
+    _sessionState.selectedKey = key;
+    (this.host as any).applyJsonFilter(filters, "general", "filter", 0 /* FilterAction.merge */);
+    this._lastFilteredScope = scopeKey;
+    // Also set native selection so highlights + selection visuals behave correctly.
+    const ids = c.selectionIds && c.selectionIds.length > 0 ? c.selectionIds : [c.selectionId];
+    this.selectionManager.select(ids as any, shift);
     this.render();
   }
+
+  private _lastFilteredScope: string | null = null;
+
+  /** Build an IBasicFilter matching one filterTarget column to one value. */
+  private buildBasicFilter(ft: { queryName: string; table: string; column: string; value: any }): any {
+    return {
+      $schema: "http://powerbi.com/product/schema#basic",
+      target: { table: ft.table, column: ft.column },
+      operator: "In",
+      values: [ft.value],
+      filterType: 1 // Basic
+    };
+  }
+
+  /** Clear any applyJsonFilter-applied filter. Uses FilterAction.remove (1). */
+  private clearJsonFilter(){
+    try {
+      (this.host as any).applyJsonFilter(null, "general", "filter", 1 /* FilterAction.remove */);
+    } catch(e) { /* host may not support remove on empty \u2014 ignore */ }
+  }
+
   private onCellContext(c: Cell, e: MouseEvent){
     e.preventDefault();
     this.selectionManager.showContextMenu(c.selectionId, { x: e.clientX, y: e.clientY });
@@ -972,6 +1106,29 @@ export class HeatmapVisual implements IVisual {
     };
   }
 
+  /** Filter behavior card: show one "Include <measureName> in filter" toggle per
+   *  bound Values measure (same UX pattern as the Alerts card reacting to bound
+   *  severity). The card appears as soon as any Values measure is bound, regardless
+   *  of whether filterTargets is bound yet \u2014 so users discover and pre-configure
+   *  the behavior before they wire up the column columns. If filterTargets isn't
+   *  bound yet, the toggles are visible but inactive (click handler falls back to
+   *  row+col cross-filter per \u00a75 of the plan). */
+  private configureFilterBehaviorCard(){
+    if(!this.parsedData) return;
+    const card = this.formattingSettings.filterBehavior;
+    const valueNames = this.parsedData.valueFieldNames ?? [];
+    const valueCount = valueNames.length;
+    for(let i = 0; i < 6; i++){
+      const slot = card.includeSlot(i);
+      if(!slot) continue;
+      const hasValue = i < valueCount;
+      (slot as any).visible = hasValue;
+      if(hasValue) slot.displayName = `Include ${valueNames[i]} in filter`;
+    }
+    // Mode dropdown always visible when the card is shown.
+    (card.mode as any).visible = true;
+  }
+
   private getSeverityPresets(): Map<string, SeverityPreset> {
     const out = new Map<string, SeverityPreset>();
     const map: Record<string, number> = (this as any)._severityIndexMap || {};
@@ -1006,8 +1163,8 @@ export class HeatmapVisual implements IVisual {
     const settings = JSON.stringify({
       scale: tb.scaleName, div: tb.diverging,
       labels: tb.showLabels, totals: tb.showTotals, outliers: tb.showOutliers,
-      rowMax: tb.showRowMax, newBadge: tb.showNewBadge, compare: s.features.compare.value === true, pivot: tb.pivot,
-      ld: s.features.labelDensity.value, sct: s.features.showCellText.value, ctd: s.features.cellTextDensity.value,
+      rowMax: tb.showRowMax, newBadge: tb.showNewBadge, pivot: tb.pivot,
+      ld: s.features.labelDensity.value,
       srl: s.features.showRowLabels.value, scl: s.features.showColLabels.value,
       sort: tb.sortMode, rs: tb.rowSort, cs: tb.colSort,
       search: tb.showSearch, panel: tb.showAlertPanel, theme: tb.themeMode,
@@ -1046,6 +1203,12 @@ export class HeatmapVisual implements IVisual {
         }).join(";");
       })(),
       bind: JSON.stringify(this._bindingFields),
+      // Filter behavior \u2014 mode + per-slot include toggles (affects which filters fire
+      // on click but not the rendered output; still include so the hash invalidates
+      // when author changes them so clicks pick up the new scope on next render).
+      fbMode: ((dv: any) => dv?.metadata?.objects?.filterBehavior?.mode)((this as any)._lastDv) || "dependentAnd",
+      fbIncl: [0,1,2,3,4,5].map(i => (s.filterBehavior.includeSlot(i)?.value) !== false ? 1 : 0).join(""),
+      fbBound: this.mappedFields.filterTargets ? 1 : 0,
       scMode: s.scaling.scaleMode.value.value, scRef: s.scaling.referenceSize.value,
       scFx: s.scaling.fixedScale.value, scMin: s.scaling.minScale.value, scMax: s.scaling.maxScale.value,
       // Toolbar scale + view switcher (independent from body scale).
@@ -1099,7 +1262,7 @@ export class HeatmapVisual implements IVisual {
         onFocusGroup: (cells) => this.focusGroup(cells)
       });
       this.grid = new GridManager(this.stageEl, {
-        onCellClick: (c, shift) => this.onCellClick(c, shift),
+        onCellClick: (c, shift, subIdx) => this.onCellClick(c, shift, subIdx ?? 0),
         onCellContext: (c, e) => this.onCellContext(c, e),
         onRowHeaderClick: (r) => this.onRowHeaderClick(r),
         onColHeaderClick: (c) => this.onColHeaderClick(c),
@@ -1123,6 +1286,12 @@ export class HeatmapVisual implements IVisual {
     (s.features as any).visible = this.hasData;
     (s.severity as any).visible = this.hasData && !!this.parsedData?.severityValues.length;
     (s.scaling as any).visible  = this.hasData;
+    // Filter behavior card: appears as soon as any Values measure is bound, so the
+    // user can pre-configure include toggles and mode before binding filterTargets
+    // (same UX as the Alerts card, which shows when severity is bound regardless of
+    // whether each slot has been configured). The toggles are no-ops until
+    // filterTargets is also bound \u2014 click handler gracefully falls back.
+    (s.filterBehavior as any).visible = this.hasData && !!this.parsedData && this.parsedData.valueFieldNames.length > 0;
 
     // Scaling card \u2014 view-aware conditional visibility. The ScalingCard holds slices
     // for BOTH body (5 slices) and toolbar (5 slices) plus a view dropdown. Which

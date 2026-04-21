@@ -70,6 +70,17 @@ export interface Cell {
   animSpeed?: number;
   tooltipItems?: { displayName: string; value: string }[];
   selectionId: ISelectionId;
+  /** All dv.table row selection identities that contributed to this cell. When
+   *  filterTargets is bound, one cell may span multiple rows (one per target column
+   *  value combination). Passing the FULL array to `selectionManager.select` produces
+   *  UNION cross-filter semantics matching all contributing identities. Used by the
+   *  fallback path (filterTargets not bound \u2192 just [selectionId]). */
+  selectionIds?: ISelectionId[];
+  /** Per-slot target column metadata + resolved VALUE at this cell. Aligned with
+   *  Values slot index (filterRowTargets[k] pairs with Values[k]). Populated only
+   *  when filterTargets is bound at slot k; null/undefined otherwise. Used by the
+   *  applyJsonFilter cross-filter path. */
+  filterRowTargets?: ({ queryName: string; table: string; column: string; value: any } | null)[];
   searchable: string;
   highlighted?: boolean;
   /** First dv.table.rows index that contributed to this cell. Used by the renderer to
@@ -127,4 +138,5 @@ export interface MappedFields {
   animStyle: boolean;
   animSpeed: boolean;
   tooltips: boolean;
+  filterTargets: boolean;
 }

@@ -30,7 +30,7 @@ export class GeneralCard extends Card {
     name: "defaultAnimation", displayName: "Default animation",
     description: "Applied to every cell. Per-cell Animation style field and severity presets override this.",
     items: ANIM_ITEMS_WITH_SHIMMER,
-    value: { value: "shimmer", displayName: "shimmer" }
+    value: { value: "none", displayName: "none" }
   });
   shimmerIntensity       = new formattingSettings.NumUpDown({ name: "shimmerIntensity",       displayName: "Shimmer intensity (0-100)", value: 30 });
   defaultAnimationSpeed  = new formattingSettings.NumUpDown({ name: "defaultAnimationSpeed",  displayName: "Default speed (0-100)",     value: 50 });
@@ -39,7 +39,7 @@ export class GeneralCard extends Card {
     description: "Per-cell timing offset. 0 = all cells in sync. 100 = each cell starts at a random point in the cycle (like ambient shimmer).",
     value: 30
   });
-  maxAnimatedCells       = new formattingSettings.NumUpDown({ name: "maxAnimatedCells",       displayName: "Max animated cells",        value: 500 });
+  maxAnimatedCells       = new formattingSettings.NumUpDown({ name: "maxAnimatedCells",       displayName: "Max animated cells",        value: 100 });
   name = "general"; displayName = "General";
   slices = [this.themeMode, this.defaultAnimation, this.shimmerIntensity, this.defaultAnimationSpeed, this.animationRandomness, this.maxAnimatedCells];
 }
@@ -198,7 +198,7 @@ export class ColorsByMeasureCard extends Card {
   // Note: the "measureSettings" property is declared in capabilities.json and persisted
   // directly via host.persistProperties \u2014 not bound to a slice here, so it stays invisible
   // in the format pane and doesn't interfere with slice binding.
-  name = "colorsByMeasure"; displayName = "Colors by measure";
+  name = "colorsByMeasure"; displayName = "Per Measure Settings";
   slices = [
     this.measurePicker, this.bgScale,
     this.m0_bgFx, this.m1_bgFx, this.m2_bgFx, this.m3_bgFx, this.m4_bgFx, this.m5_bgFx,
@@ -223,15 +223,12 @@ export class FeaturesCard extends Card {
   showRowLabels  = new formattingSettings.ToggleSwitch({ name: "showRowLabels",  displayName: "Row labels",     value: true });
   showColLabels  = new formattingSettings.ToggleSwitch({ name: "showColLabels",  displayName: "Column labels",  value: true });
   showLabels     = new formattingSettings.ToggleSwitch({ name: "showLabels",     displayName: "Cell value",     value: true });
-  showCellText   = new formattingSettings.ToggleSwitch({ name: "showCellText",   displayName: "Cell text",      value: true });
-  cellTextDensity= new formattingSettings.NumUpDown({   name: "cellTextDensity", displayName: "Cell text density (0-100)", value: 100 });
   showTotals     = new formattingSettings.ToggleSwitch({ name: "showTotals",     displayName: "Row/Col totals", value: true });
-  showOutliers   = new formattingSettings.ToggleSwitch({ name: "showOutliers",   displayName: "Outlier markers",value: true });
-  showRowMax     = new formattingSettings.ToggleSwitch({ name: "showRowMax",     displayName: "Row-max outline",value: true });
-  showNewBadge   = new formattingSettings.ToggleSwitch({ name: "showNewBadge",   displayName: "New dot",        value: true });
+  showOutliers   = new formattingSettings.ToggleSwitch({ name: "showOutliers",   displayName: "Outlier markers",value: false });
+  showRowMax     = new formattingSettings.ToggleSwitch({ name: "showRowMax",     displayName: "Row-max outline",value: false });
+  showNewBadge   = new formattingSettings.ToggleSwitch({ name: "showNewBadge",   displayName: "New dot",        value: false });
   showAlertPanel = new formattingSettings.ToggleSwitch({ name: "showAlertPanel", displayName: "Alerts side panel", value: true });
   showSearch     = new formattingSettings.ToggleSwitch({ name: "showSearch",     displayName: "Search bar",     value: true });
-  compare        = new formattingSettings.ToggleSwitch({ name: "compare",        displayName: "Compare mode (delta)", value: false });
   pivot          = new formattingSettings.ToggleSwitch({ name: "pivot",          displayName: "Pivot rows\u2194cols", value: false });
   labelDensity = new formattingSettings.NumUpDown({
     name: "labelDensity", displayName: "Cell value density (0-100)",
@@ -239,7 +236,7 @@ export class FeaturesCard extends Card {
     value: 100
   });
   name = "features"; displayName = "Features (defaults)";
-  slices = [this.showRowLabels, this.showColLabels, this.showLabels, this.labelDensity, this.showCellText, this.cellTextDensity, this.showTotals, this.showOutliers, this.showRowMax, this.showNewBadge, this.showAlertPanel, this.showSearch, this.compare, this.pivot];
+  slices = [this.showRowLabels, this.showColLabels, this.showLabels, this.labelDensity, this.showTotals, this.showOutliers, this.showRowMax, this.showNewBadge, this.showAlertPanel, this.showSearch, this.pivot];
 }
 
 // Slot-based severity card (global KB \u00a73.5)
@@ -401,14 +398,46 @@ export class BindingFieldsCard extends Card {
   slices = [this.rowTotalMeasure, this.outlierMeasure, this.rowMaxMeasure, this.compareMeasure, this.glowMeasure];
 }
 
+/** Filter behavior card \u2014 controls how clicking a cell cross-filters other visuals
+ *  when `filterTargets` is bound. `mode` is text-typed (read directly from metadata
+ *  per \u00a711.0c). Include toggles are applied positionally to Values slots (m0..m5). */
+export class FilterBehaviorCard extends Card {
+  mode = new formattingSettings.ItemDropdown({
+    name: "mode", displayName: "Scope when clicking cell",
+    description: "Independent = each sub-box filters only its own target column. Dependent (AND) = any click filters by ALL enabled targets ANDed.",
+    items: [
+      { value: "independent",  displayName: "Independent (per-measure)" },
+      { value: "dependentAnd", displayName: "Dependent \u2014 AND all enabled" }
+    ],
+    value: { value: "dependentAnd", displayName: "Dependent \u2014 AND all enabled" }
+  });
+  m0_includeInFilter = new formattingSettings.ToggleSwitch({ name: "m0_includeInFilter", displayName: "Include M1 in filter", value: true });
+  m1_includeInFilter = new formattingSettings.ToggleSwitch({ name: "m1_includeInFilter", displayName: "Include M2 in filter", value: true });
+  m2_includeInFilter = new formattingSettings.ToggleSwitch({ name: "m2_includeInFilter", displayName: "Include M3 in filter", value: true });
+  m3_includeInFilter = new formattingSettings.ToggleSwitch({ name: "m3_includeInFilter", displayName: "Include M4 in filter", value: true });
+  m4_includeInFilter = new formattingSettings.ToggleSwitch({ name: "m4_includeInFilter", displayName: "Include M5 in filter", value: true });
+  m5_includeInFilter = new formattingSettings.ToggleSwitch({ name: "m5_includeInFilter", displayName: "Include M6 in filter", value: true });
+
+  name = "filterBehavior"; displayName = "Filter behavior";
+  slices = [
+    this.mode,
+    this.m0_includeInFilter, this.m1_includeInFilter, this.m2_includeInFilter,
+    this.m3_includeInFilter, this.m4_includeInFilter, this.m5_includeInFilter
+  ];
+
+  /** Accessor for slot index \u2014 used by visual.ts to rename + show/hide per-measure toggles. */
+  includeSlot(i: number): formattingSettings.ToggleSwitch { return (this as any)[`m${i}_includeInFilter`]; }
+}
+
 export class HeatmapModel extends Model {
   general          = new GeneralCard();
   grid             = new GridCard();
   colors           = new ColorsCard();
   colorsByMeasure  = new ColorsByMeasureCard();
   bindingFields    = new BindingFieldsCard();
+  filterBehavior   = new FilterBehaviorCard();
   features         = new FeaturesCard();
   severity         = new SeverityCard();
   scaling          = new ScalingCard();
-  cards: any[] = [this.general, this.grid, this.colors, this.colorsByMeasure, this.bindingFields, this.features, this.severity, this.scaling];
+  cards: any[] = [this.general, this.grid, this.colors, this.colorsByMeasure, this.bindingFields, this.filterBehavior, this.features, this.severity, this.scaling];
 }

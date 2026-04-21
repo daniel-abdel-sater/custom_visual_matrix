@@ -65,11 +65,14 @@ export interface GridSettings {
   focusedRow: string | null;
   focusedCol: string | null;
   selectedKey: string | null;
+  /** True when filterTargets role is bound \u2014 cell will wear a distinct "page filtered
+   *  by this" ring in addition to the plain selection marker. */
+  filterTargetsBound?: boolean;
   highlightMode: boolean;
 }
 
 export interface GridCallbacks {
-  onCellClick: (c: Cell, shift: boolean) => void;
+  onCellClick: (c: Cell, shift: boolean, subIdx?: number) => void;
   onCellContext: (c: Cell, e: MouseEvent) => void;
   onRowHeaderClick: (row: string) => void;
   onColHeaderClick: (col: string) => void;
@@ -437,7 +440,12 @@ export class GridManager {
         if(s.focusedCol && s.focusedCol !== c) el.classList.add("dim");
         if(s.highlightMode && !cell.highlighted) el.classList.add("dim");
         if(s.searchFilter && !s.searchFilter.has(r+"\u0001"+c) && !s.searchFilter.has(c+"\u0001"+r)) el.classList.add("faded");
-        if(s.selectedKey === (s.pivot? c+"\u0001"+r : r+"\u0001"+c)) el.classList.add("selected");
+        if(s.selectedKey === (s.pivot? c+"\u0001"+r : r+"\u0001"+c)){
+          el.classList.add("selected");
+          // When the selected cell is ALSO driving a cross-filter via applyJsonFilter
+          // (filterTargets bound), add a distinct ring to signal "page is filtered by this"
+          if(s.filterTargetsBound) el.classList.add("cross-filter-active");
+        }
 
         // Row-max outline (only when row-max measure is bound and this cell has the max)
         if(s.showRowMax && rowMaxIdx >= 0 && ci === rowMaxIdx && !cell.severity) el.classList.add("row-max");
@@ -547,6 +555,19 @@ export class GridManager {
               v.style.fontSize = valFs + "px";
               sub.appendChild(v);
             }
+            // Sub-box click \u2192 pass the slot index to the click callback so independent
+            // mode can filter by just this measure's paired target column. stopPropagation
+            // prevents the outer cell listener from also firing (which would filter by all).
+            const subSlotIdx = vi;
+            sub.addEventListener("click", (e) => {
+              e.stopPropagation();
+              this.callbacks.onCellClick(cell, e.shiftKey, subSlotIdx);
+            });
+            sub.addEventListener("contextmenu", (e) => {
+              e.stopPropagation();
+              this.callbacks.onCellContext(cell, e as MouseEvent);
+            });
+            sub.style.cursor = "pointer";
             el.appendChild(sub);
           }
         } else if(showValue){

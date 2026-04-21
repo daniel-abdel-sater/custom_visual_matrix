@@ -91,26 +91,31 @@
   .hm-panel-host { display: flex; min-height: 0; }
 
   /* ========= Search ========= */
+  /* Lives inside the toolbar; uses --hm-toolbar-s (not --hm-s) so it scales with the
+     toolbar's independent scale setting, not the body. */
   .hm-searchbar {
-    display: flex; align-items: center; gap: calc(var(--hm-s) * 6px); flex-shrink: 0;
+    display: flex; align-items: center; gap: calc(var(--hm-toolbar-s) * 6px); flex-shrink: 0;
     background: var(--hm-bg); border: 1px solid var(--hm-border);
-    border-radius: calc(var(--hm-s) * 6px);
-    padding: calc(var(--hm-s) * 4px) calc(var(--hm-s) * 8px);
-    font-size: calc(var(--hm-s) * 12px);
-    width: calc(var(--hm-s) * 200px);
+    border-radius: calc(var(--hm-toolbar-s) * 6px);
+    padding: calc(var(--hm-toolbar-s) * 4px) calc(var(--hm-toolbar-s) * 8px);
+    font-size: calc(var(--hm-toolbar-s) * 12px);
+    width: calc(var(--hm-toolbar-s) * 200px);
   }
   .hm-searchbar input {
-    font-size: calc(var(--hm-s) * 12px);
+    font-size: calc(var(--hm-toolbar-s) * 12px);
     background: transparent; border: 0; color: var(--hm-text); outline: none;
     flex: 1; min-width: 0;
+    font-family: inherit;
   }
   .hm-searchbar-inline { /* when mounted inside toolbar */ }
-  .hm-searchbar-icon { color: var(--hm-muted); display: flex; }
-  .hm-searchbar input {
-    flex: 1; background: transparent; border: 0; color: var(--hm-text); outline: none;
-    font-size: 12px; font-family: inherit;
+  .hm-searchbar-icon {
+    color: var(--hm-muted); display: flex;
+    width: calc(var(--hm-toolbar-s) * 14px); height: calc(var(--hm-toolbar-s) * 14px);
   }
-  .hm-searchbar-clear { background: transparent; border: 0; color: var(--hm-muted); cursor: pointer; font-size: 16px; }
+  .hm-searchbar-clear {
+    background: transparent; border: 0; color: var(--hm-muted); cursor: pointer;
+    font-size: calc(var(--hm-toolbar-s) * 16px);
+  }
 
   /* ========= Grid ========= */
   .hm-grid-wrap {
@@ -176,6 +181,11 @@
   .hm-cell.selected {
     box-shadow: 0 0 0 2px #fff inset, 0 6px 18px rgba(0,0,0,.5) !important;
     z-index: 2;
+  }
+  // Selected AND cross-filter active \u2014 blue ring to signal "page is filtered by this cell"
+  // when filterTargets is bound. Overrides the plain white selection ring.
+  .hm-cell.selected.cross-filter-active {
+    box-shadow: 0 0 0 3px rgba(59,130,246,.9) inset, 0 6px 22px rgba(59,130,246,.35) !important;
   }
   .hm-cell.row-max { box-shadow: 0 0 0 1.5px var(--hm-row-max-color) inset, 0 0 10px rgba(252,211,77,.3); }
   .hm-v { pointer-events: none; line-height: 1.1; }

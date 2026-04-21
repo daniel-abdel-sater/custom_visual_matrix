@@ -55,6 +55,12 @@
       "name": "tooltips",
       "kind": "Measure",
       "displayName": "Tooltips"
+    },
+    {
+      "name": "filterTargets",
+      "kind": "GroupingOrMeasure",
+      "displayName": "Filter target columns",
+      "description": "Optional. Bind the underlying COLUMN (not a measure) corresponding to each Values measure. Clicking a cell cross-filters other visuals by these columns; drillthrough carries them too. Paired positionally with Values. Does not affect cell values, colors, or animations."
     }
   ],
   "dataViewMappings": [
@@ -87,6 +93,9 @@
           },
           "animSpeed": {
             "max": 1
+          },
+          "filterTargets": {
+            "max": 6
           }
         }
       ],
@@ -142,11 +151,16 @@
               "for": {
                 "in": "tooltips"
               }
+            },
+            {
+              "for": {
+                "in": "filterTargets"
+              }
             }
           ],
           "dataReductionAlgorithm": {
             "top": {
-              "count": 30000
+              "count": 60000
             }
           }
         }
@@ -167,6 +181,9 @@
     "general": {
       "displayName": "General",
       "properties": {
+        "filter": {
+          "type": { "filter": true }
+        },
         "themeMode": {
           "displayName": "Theme",
           "type": {
@@ -448,7 +465,7 @@
       }
     },
     "colorsByMeasure": {
-      "displayName": "Colors by measure",
+      "displayName": "Per Measure Settings",
       "properties": {
         "measurePicker": {
           "displayName": "Apply settings to",
@@ -506,6 +523,18 @@
         "rowMaxMeasure":    { "displayName": "Row-max measure",        "type": { "text": true } },
         "compareMeasure":   { "displayName": "Compare delta measure",  "type": { "text": true } },
         "glowMeasure":      { "displayName": "Animation glow measure", "type": { "text": true } }
+      }
+    },
+    "filterBehavior": {
+      "displayName": "Filter behavior",
+      "properties": {
+        "mode": { "displayName": "Scope when clicking cell", "type": { "text": true } },
+        "m0_includeInFilter": { "displayName": "Include M1 in filter", "type": { "bool": true } },
+        "m1_includeInFilter": { "displayName": "Include M2 in filter", "type": { "bool": true } },
+        "m2_includeInFilter": { "displayName": "Include M3 in filter", "type": { "bool": true } },
+        "m3_includeInFilter": { "displayName": "Include M4 in filter", "type": { "bool": true } },
+        "m4_includeInFilter": { "displayName": "Include M5 in filter", "type": { "bool": true } },
+        "m5_includeInFilter": { "displayName": "Include M6 in filter", "type": { "bool": true } }
       }
     },
     "colors": {

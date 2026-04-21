@@ -246,7 +246,7 @@ export function computeMapped(dv: DataView): MappedFields {
   const mf: MappedFields = {
     rowCategory:false, colCategory:false, values:false, severity:false, alertReason:false,
     isNew:false, outlierFlag:false,
-    animStyle:false, animSpeed:false, tooltips:false
+    animStyle:false, animSpeed:false, tooltips:false, filterTargets:false
   };
   cols.forEach(c=>{
     const r = c.roles || {};
@@ -272,6 +272,25 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
   const iAnm  = colIdx(cols, "animStyle");
   const iAsp  = colIdx(cols, "animSpeed");
   const iTips = colIndices(cols, "tooltips");
+  const iFilters = colIndices(cols, "filterTargets");   // all filterTargets columns in bind order
+
+  // Build per-slot filter target metadata, aligned positionally with Values. entry is
+  // null at slot k if user hasn't bound a filterTarget at that position. Extracted from
+  // col.source.queryName (typically "Table.Column" for dimension columns). We don't
+  // use these columns for any cell value / stat / FX computation \u2014 identity only.
+  type FilterMeta = { queryName: string; table: string; column: string };
+  const filterTargetMeta: (FilterMeta | null)[] = iVals.map((_, k) => {
+    const fi = iFilters[k];
+    if(fi === undefined) return null;
+    const qn = (cols[fi]?.queryName as string) || (cols[fi]?.source?.queryName as string) || "";
+    const dotIdx = qn.indexOf(".");
+    if(dotIdx < 0) return null;
+    return {
+      queryName: qn,
+      table:  qn.substring(0, dotIdx),
+      column: qn.substring(dotIdx + 1)
+    };
+  });
 
 
   const fmts = buildFormatters(cols);
@@ -313,6 +332,15 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
   let hasHighlights = false;
   if(hl){
     for(let i=0;i<hl.length;i++){ if(hl[i]!=null){ hasHighlights = true; break; } }
+  }
+
+  // Grain-expansion warning: binding filterTargets adds Grouping fields, inflating
+  // dv.table.rows.length. One-shot log when we cross a threshold so authors are aware.
+  if(iFilters.length > 0 && rowsRaw.length > 10000 && !(globalThis as any)._hmGrainWarn){
+    (globalThis as any)._hmGrainWarn = true;
+    console.warn(`[HeatMap] filterTargets grain expansion: ${rowsRaw.length} dataview rows. `
+      + `If performance suffers, consider binding fewer filterTarget columns or raising `
+      + `dataReductionAlgorithm.top.count in capabilities.json (currently 60000).`);
   }
 
   rowsRaw.forEach((r, ri)=>{
@@ -373,6 +401,17 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
         value: fmts[ti](r[ti])
       }));
 
+      // Build per-slot filterRowTargets: resolved value + metadata at this row,
+      // aligned with Values[k]. null for slots where filterTargets isn't bound.
+      const filterRowTargets = iVals.length > 0
+        ? iVals.map((_, k) => {
+            const meta = filterTargetMeta[k];
+            const fi = iFilters[k];
+            if(!meta || fi === undefined) return null;
+            return { ...meta, value: r[fi] };
+          })
+        : undefined;
+
       cell = {
         rowKey: rowVal, colKey: colVal,
         rowLabel: rowDisplay, colLabel: colDisplay,
@@ -390,6 +429,8 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
         animSpeed:     iAsp>=0 ? toNum(r[iAsp]) : undefined,
         tooltipItems:  tipItems.length ? tipItems : undefined,
         selectionId: sb,
+        selectionIds: [sb],
+        filterRowTargets,
         searchable: searchParts.join(" ").toLowerCase(),
         highlighted: hl ? hl[ri] != null : false
       };
@@ -397,6 +438,10 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
     } else {
       // Aggregate: numeric measures SUM; text/date keep first non-empty.
       if(primHas) { cell.value += primValue; cell.hasValue = true; }
+      // Collect additional contributing row selectionIds for UNION cross-filter
+      // when filterTargets grain expansion produces multiple rows per logical cell.
+      const sbAdd = host.createSelectionIdBuilder().withTable(tbl, ri).createSelectionId();
+      if(cell.selectionIds) cell.selectionIds.push(sbAdd);
       if(cell.values && cell.hasValues && cell.formatted){
         for(let k = 0; k < valueTypes.length; k++){
           const t = valueTypes[k];
