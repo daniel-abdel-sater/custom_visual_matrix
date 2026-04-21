@@ -14,6 +14,33 @@ export const ANIM_NAMES: AnimName[] = [
   "alertCrit", "alertWarn"
 ];
 
+/** Canonical (internal code) \u2192 human label used in the format-pane dropdown. The
+ *  normalizer accepts either form in DAX-bound animStyle fields so end users can
+ *  write the label they see in the dropdown ("Pulse + beacon") instead of having
+ *  to remember the internal code ("alertCrit"). */
+export const ANIM_LABELS: Record<AnimName, string> = {
+  none:       "None",
+  blink:      "Blink",
+  pulse:      "Pulse",
+  bounce:     "Bounce",
+  shake:      "Shake",
+  spin:       "Spin",
+  breathe:    "Breathe",
+  colorshift: "Color shift",
+  wobble:     "Wobble",
+  siren:      "Siren",
+  radar:      "Radar sweep",
+  ripple:     "Ripple",
+  strobe:     "Strobe",
+  heartbeat:  "Heartbeat",
+  flicker:    "Flicker",
+  scanner:    "Scanner",
+  stripes:    "Warning stripes",
+  corner:     "Corner chase",
+  alertCrit:  "Pulse + beacon",
+  alertWarn:  "Amber Pulse"
+};
+
 /** Semantic type of a bound Values-role measure. Drives which color-scale options are
  *  offered in the format pane and how the sub-box renders. */
 export type ValueType = "number" | "text" | "date";
@@ -39,8 +66,6 @@ export interface Cell {
   alertReason?: string;
   isNew?: boolean;
   outlierFlag?: string;
-  priorValue?: number;
-  colorOverride?: string;
   animStyle?: AnimName | string;
   animSpeed?: number;
   tooltipItems?: { displayName: string; value: string }[];
@@ -99,8 +124,6 @@ export interface MappedFields {
   alertReason: boolean;
   isNew: boolean;
   outlierFlag: boolean;
-  priorValue: boolean;
-  colorOverride: boolean;
   animStyle: boolean;
   animSpeed: boolean;
   tooltips: boolean;

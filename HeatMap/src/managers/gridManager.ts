@@ -338,7 +338,6 @@ export class GridManager {
         //   2. If val:0 is numeric/date AND bgScale === "conditional" \u2192 FX reader / constant
         //   3. If val:0 is numeric/date AND bgScale is a specific scale \u2192 colorForValue
         //   4. Fallback \u2192 global Colors card scale (lowest priority).
-        // NOTE: cell.colorOverride is temporarily IGNORED per user request.
         const primaryCfg  = s.measureConfigs["val:0"];
         const primaryType = data.valueTypes[0] ?? "number";
         const colIdx0 = data.valueColIndex[0];
@@ -518,6 +517,12 @@ export class GridManager {
               const scale = cfg.bgScale || s.scaleName;
               subBg = colorForValue(isFinite(vNum) ? vNum : 0, mn, mx, me, scale, s.diverging);
             }
+            // SEVERITY OVERRIDE (split mode): when the user has picked a color for the
+            // active severity slot (plan.background is non-empty), it beats per-measure
+            // FX / scale on EVERY sub-box of this cell. Matches single-measure behaviour
+            // where outer cell gets `plan.background || baseBg`. Empty plan.background
+            // means the user hasn't picked a severity color \u2192 fall through to per-slot.
+            if(plan.background) subBg = plan.background;
             sub.style.background = subBg;
 
             // Text color resolution priority:
@@ -584,20 +589,25 @@ export class GridManager {
         }
 
         // Compare delta badge
-        // Compare delta uses the Binding Fields compare measure. Computes pct diff against
-        // cell.priorValue. Disabled when compare measure is -1 or the selected measure's
-        // value isn't numeric.
+        // Computes pct diff between the PRIMARY numeric measure and the Binding Fields
+        // "compare" measure: (primary - compare) / compare * 100. The compare measure acts
+        // as the reference (e.g. prior-period, plan, baseline) and is bound from the
+        // existing Values role \u2014 no separate priorValue data role is needed.
+        // Disabled when: compare toggle off, no compare measure chosen (-1), primary and
+        // compare point at the same measure, or either value isn't finite / is zero.
         const compareIdx = s.bindingFields.compare;
-        const compareVal = compareIdx >= 0 && cell.values
-          ? valAsNumber(cell.values[compareIdx])
-          : cell.value;
-        if(s.compare && compareIdx >= 0 && isFinite(compareVal) && cell.priorValue != null && cell.priorValue !== 0){
-          const pct = ((compareVal - cell.priorValue) / cell.priorValue) * 100;
-          const abs = Math.abs(pct);
-          const b = document.createElement("div");
-          b.className = "hm-delta " + (abs < 1 ? "flat" : pct > 0 ? "pos" : "neg");
-          b.textContent = (pct > 0 ? "+" : "") + pct.toFixed(1) + "%";
-          el.appendChild(b);
+        const primaryIdx = data.primaryNumericIdx;
+        if(s.compare && compareIdx >= 0 && primaryIdx >= 0 && compareIdx !== primaryIdx && cell.values){
+          const primaryVal = valAsNumber(cell.values[primaryIdx]);
+          const compareVal = valAsNumber(cell.values[compareIdx]);
+          if(isFinite(primaryVal) && isFinite(compareVal) && compareVal !== 0){
+            const pct = ((primaryVal - compareVal) / compareVal) * 100;
+            const abs = Math.abs(pct);
+            const b = document.createElement("div");
+            b.className = "hm-delta " + (abs < 1 ? "flat" : pct > 0 ? "pos" : "neg");
+            b.textContent = (pct > 0 ? "+" : "") + pct.toFixed(1) + "%";
+            el.appendChild(b);
+          }
         }
 
         // Events

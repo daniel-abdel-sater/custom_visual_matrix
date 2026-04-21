@@ -25,12 +25,8 @@ export class TooltipManager {
       { displayName: data.colFieldName || "Column", value: cell.colLabel },
       { displayName: data.valuesFieldName, value: fmt(cell.value) }
     ];
-    if(cell.priorValue != null){
-      const pct = cell.priorValue ? ((cell.value - cell.priorValue) / cell.priorValue) * 100 : 0;
-      base.push({ displayName: "vs prior", value: (pct>=0?"+":"")+pct.toFixed(1)+"%" });
-    }
-    if(cell.severity)    base.push({ displayName: "Severity",    value: cell.severity });
-    if(cell.alertReason) base.push({ displayName: "Alert reason", value: cell.alertReason });
+    if(cell.severity)    base.push({ displayName: "Alert",             value: cell.severity });
+    if(cell.alertReason) base.push({ displayName: "Alert description", value: cell.alertReason });
     if(cell.outlierFlag) base.push({ displayName: "Outlier",      value: cell.outlierFlag });
     if(cell.isNew)       base.push({ displayName: "New",          value: "yes" });
     return [...base, ...extras, ...(cell.tooltipItems ?? [])];

@@ -56,7 +56,7 @@ export class HeatmapVisual implements IVisual {
 
   private mappedFields: MappedFields = {
     rowCategory:false, colCategory:false, values:false, severity:false, alertReason:false,
-    isNew:false, outlierFlag:false, priorValue:false, colorOverride:false,
+    isNew:false, outlierFlag:false,
     animStyle:false, animSpeed:false, tooltips:false
   };
   private parsedData: ParsedData | null = null;
@@ -111,8 +111,7 @@ export class HeatmapVisual implements IVisual {
     this.toolbarEl.className = "hm-toolbar-wrap";
     this.root.appendChild(this.toolbarEl);
     this.toolbar = new ToolbarManager(this.toolbarEl, {
-      onChange: (next, commit) => this.onToolbarChange(next, commit),
-      onJumpAlert: () => this.alertPanel.jumpNext()
+      onChange: (next, commit) => this.onToolbarChange(next, commit)
     });
 
     // Main split
@@ -215,6 +214,10 @@ export class HeatmapVisual implements IVisual {
       // default each to the primary numeric idx; resolve persisted user overrides.
       this.configureBindingFieldsCard();
 
+      // Configure Scaling card: toggle body vs toolbar slice visibility based on the
+      // "View" dropdown (read directly from metadata.objects \u2014 text-typed ItemDropdown).
+      this.configureScalingCard(dv);
+
       // Auto-focus lifecycle: feed data + detect external filter narrowing.
       this.autoFocus.onDataUpdate(this.parsedData.cells.map(c => this.cellToFocusable(c)));
       this.applyExternalFilterFocus();
@@ -264,12 +267,57 @@ export class HeatmapVisual implements IVisual {
     return Math.max(minS, Math.min(maxS, Math.max(w, h) / ref));
   }
 
+  /** Compute toolbar's independent scale. "sync" \u2192 inherit body scale; "auto" \u2192
+   *  container-relative with toolbar-specific min/max/reference; "fixed" \u2192 explicit
+   *  multiplier. Default = "sync" so existing reports behave exactly as before. */
+  private computeToolbarScale(bodyScale: number): number {
+    const sc = this.formattingSettings.scaling;
+    const mode = (sc.toolbarScaleMode.value?.value as string) ?? "sync";
+    if(mode === "sync") return bodyScale;
+    if(mode === "fixed"){
+      const fs = Number(sc.toolbarFixedScale.value) || 1;
+      return Math.max(0.1, Math.min(5.0, fs));
+    }
+    // auto
+    const w = this._viewport.width  || this.root.clientWidth  || 1200;
+    const h = this._viewport.height || this.root.clientHeight || 600;
+    const ref  = Math.max(100, Number(sc.toolbarReferenceSize.value) || 1200);
+    const minS = Math.max(0.1, Number(sc.toolbarMinScale.value) || 0.3);
+    const maxS = Math.max(minS, Number(sc.toolbarMaxScale.value) || 5.0);
+    return Math.max(minS, Math.min(maxS, Math.max(w, h) / ref));
+  }
+
+  /** Configure ScalingCard slot visibility based on the "view" dropdown. Read directly
+   *  from metadata.objects because populateFormattingSettingsModel doesn't reliably bind
+   *  text-typed ItemDropdowns (parent CLAUDE.md \u00a711.0c). Default view = "body". */
+  private configureScalingCard(dv: DataView | undefined){
+    const card = this.formattingSettings.scaling;
+    const meta = (dv?.metadata?.objects as any)?.scaling?.view;
+    const view = (typeof meta === "string" && meta === "toolbar") ? "toolbar" : "body";
+    card.view.value = {
+      value: view,
+      displayName: view === "toolbar" ? "Toolbar" : "Body"
+    };
+    const showBody = view === "body";
+    (card.scaleMode     as any).visible = showBody;
+    (card.referenceSize as any).visible = showBody;
+    (card.fixedScale    as any).visible = showBody;
+    (card.minScale      as any).visible = showBody;
+    (card.maxScale      as any).visible = showBody;
+    (card.toolbarScaleMode     as any).visible = !showBody;
+    (card.toolbarReferenceSize as any).visible = !showBody;
+    (card.toolbarFixedScale    as any).visible = !showBody;
+    (card.toolbarMinScale      as any).visible = !showBody;
+    (card.toolbarMaxScale      as any).visible = !showBody;
+  }
+
   /** Re-render only the grid (keeps toolbar + search input intact so typing doesn't lose focus). */
   private renderGridOnly(){
     if(!this.hasData || !this.parsedData) return;
     const ts = this.toolbarState();
     const base = this.computeScale();
-    this.applyScales(base, ts.zoomLevel);
+    const toolbarScale = this.computeToolbarScale(base);
+    this.applyScales(base, ts.zoomLevel, toolbarScale);
     this.grid.render(this.parsedData, this.buildGridSettings(ts));
   }
 
@@ -284,7 +332,7 @@ export class HeatmapVisual implements IVisual {
       cellTextDensity: this.formattingSettings.features.cellTextDensity.value,
       showRowLabels: this.formattingSettings.features.showRowLabels.value,
       showColLabels: this.formattingSettings.features.showColLabels.value,
-      compare: ts.compare, pivot: ts.pivot,
+      compare: this.formattingSettings.features.compare.value === true, pivot: ts.pivot,
       cellRadius: this.formattingSettings.grid.cellRadius.value,
       cellGap: this.formattingSettings.grid.cellGap.value,
       cellGapV: Number(this.formattingSettings.grid.cellGapV.value),
@@ -378,13 +426,19 @@ export class HeatmapVisual implements IVisual {
 
     const ts = this.toolbarState();
     const base = this.computeScale();
-    this.applyScales(base, ts.zoomLevel);
-    // Compact toolbar is driven by the CONTAINER scale only, not user zoom \u2014
-    // zooming out shouldn't collapse the toolbar into icon-only mode.
-    const isCompact = base < 0.85;
-    this.root.classList.toggle("compact", isCompact);
+    const toolbarScale = this.computeToolbarScale(base);
+    this.applyScales(base, ts.zoomLevel, toolbarScale);
+    // Compact mode is now SPLIT: body-compact for grid/layout rules, toolbar-compact
+    // for toolbar chrome (button labels hidden, padding tightened). Each is driven by
+    // its own scale so you can shrink the body without collapsing the toolbar \u2014 and
+    // vice versa.
+    const isBodyCompact    = base         < 0.85;
+    const isToolbarCompact = toolbarScale < 0.85;
+    this.root.classList.toggle("compact",         isBodyCompact);  // legacy \u2014 grid still reads this
+    this.root.classList.toggle("compact-body",    isBodyCompact);
+    this.root.classList.toggle("compact-toolbar", isToolbarCompact);
 
-    this.toolbar.render(ts, isCompact, this.search.getRoot());
+    this.toolbar.render(ts, isToolbarCompact, this.search.getRoot());
 
     // Search
     this.search.setCells(this.parsedData.cells);
@@ -399,15 +453,15 @@ export class HeatmapVisual implements IVisual {
 
   }
 
-  /** Apply the container scale to the visual root (for toolbar + grid via CSS cascade),
-   *  then apply zoom as the CSS `zoom` property on the grid wrapper only. CSS `zoom` is
-   *  the browser's native "make everything smaller/larger" control (what Ctrl +/- does):
-   *  layout is preserved 1:1, components + text untouched, the rendered output is simply
-   *  scaled so more/less fits in the viewport. Toolbar sits outside the grid wrapper so
-   *  it is not affected. */
-  private applyScales(base: number, zoomLevel: number){
+  /** Apply BOTH scales to the visual root: body scale drives the grid layout (--hm-scale);
+   *  toolbar scale is independent and drives the toolbar chrome (--hm-toolbar-scale). CSS
+   *  `zoom` on the grid wrapper is PBI's Ctrl +/- analog \u2014 layout preserved, components
+   *  untouched, output scaled so more/less fits. Toolbar sits outside the grid wrapper so
+   *  it is not affected by `zoom` \u2014 only by its own scale variable. */
+  private applyScales(base: number, zoomLevel: number, toolbarScale: number){
     const z = Math.max(0.05, Math.min(5, Number(zoomLevel) || 1));
     this.root.style.setProperty("--hm-scale", String(base));
+    this.root.style.setProperty("--hm-toolbar-scale", String(toolbarScale));
     const gridRoot = this.grid.getRoot();
     // Clear stale properties from earlier implementations.
     gridRoot.style.transform = "";
@@ -588,7 +642,6 @@ export class HeatmapVisual implements IVisual {
       showNewBadge:   pick("showNewBadge",   s.features.showNewBadge.value),
       showAlertPanel: pick("showAlertPanel", s.features.showAlertPanel.value),
       showSearch:     pick("showSearch",     s.features.showSearch.value),
-      compare:        pick("compare",        s.features.compare.value),
       pivot:          pick("pivot",          s.features.pivot.value),
       diverging:      pick("diverging",      s.colors.diverging.value),
       scaleName:      pick("scaleName",      s.colors.scaleName.value.value as string),
@@ -948,12 +1001,12 @@ export class HeatmapVisual implements IVisual {
     const tb = this.toolbarState();
     const data = this.parsedData.cells.map(c => {
       const vs = c.formatted ? c.formatted.join(",") : String(c.value);
-      return `${c.rowKey}|${c.colKey}|${vs}|${c.severity||""}|${c.isNew?1:0}|${c.outlierFlag||""}|${c.priorValue??""}|${c.colorOverride||""}|${c.animStyle||""}|${c.animSpeed??""}|${c.highlighted?1:0}`;
+      return `${c.rowKey}|${c.colKey}|${vs}|${c.severity||""}|${c.isNew?1:0}|${c.outlierFlag||""}|${c.animStyle||""}|${c.animSpeed??""}|${c.highlighted?1:0}`;
     }).join(";");
     const settings = JSON.stringify({
       scale: tb.scaleName, div: tb.diverging,
       labels: tb.showLabels, totals: tb.showTotals, outliers: tb.showOutliers,
-      rowMax: tb.showRowMax, newBadge: tb.showNewBadge, compare: tb.compare, pivot: tb.pivot,
+      rowMax: tb.showRowMax, newBadge: tb.showNewBadge, compare: s.features.compare.value === true, pivot: tb.pivot,
       ld: s.features.labelDensity.value, sct: s.features.showCellText.value, ctd: s.features.cellTextDensity.value,
       srl: s.features.showRowLabels.value, scl: s.features.showColLabels.value,
       sort: tb.sortMode, rs: tb.rowSort, cs: tb.colSort,
@@ -995,6 +1048,11 @@ export class HeatmapVisual implements IVisual {
       bind: JSON.stringify(this._bindingFields),
       scMode: s.scaling.scaleMode.value.value, scRef: s.scaling.referenceSize.value,
       scFx: s.scaling.fixedScale.value, scMin: s.scaling.minScale.value, scMax: s.scaling.maxScale.value,
+      // Toolbar scale + view switcher (independent from body scale).
+      scView: ((dv: any) => dv?.metadata?.objects?.scaling?.view)((this as any)._lastDv) || "body",
+      tbScMode: s.scaling.toolbarScaleMode.value.value,
+      tbScRef: s.scaling.toolbarReferenceSize.value, tbScFx: s.scaling.toolbarFixedScale.value,
+      tbScMin: s.scaling.toolbarMinScale.value, tbScMax: s.scaling.toolbarMaxScale.value,
       vpW: this._viewport.width, vpH: this._viewport.height,
       hrow: _sessionState.focusedRow || "", hcol: _sessionState.focusedCol || "",
       sel: _sessionState.selectedKey || ""
@@ -1065,14 +1123,58 @@ export class HeatmapVisual implements IVisual {
     (s.features as any).visible = this.hasData;
     (s.severity as any).visible = this.hasData && !!this.parsedData?.severityValues.length;
     (s.scaling as any).visible  = this.hasData;
-    // Conditional sub-visibility within scaling card
-    const mode = (s.scaling.scaleMode.value?.value as string) ?? "auto";
-    const isAuto  = mode === "auto";
-    const isFixed = mode === "fixed";
-    (s.scaling.referenceSize as any).visible = isAuto;
-    (s.scaling.minScale as any).visible      = isAuto;
-    (s.scaling.maxScale as any).visible      = isAuto;
-    (s.scaling.fixedScale as any).visible    = isFixed;
+
+    // Scaling card \u2014 view-aware conditional visibility. The ScalingCard holds slices
+    // for BOTH body (5 slices) and toolbar (5 slices) plus a view dropdown. Which
+    // group is visible depends on the `view` text property read DIRECTLY from metadata
+    // (\u00a711.0c \u2014 populateFormattingSettingsModel doesn't reliably bind text-typed
+    // ItemDropdowns). Within the visible group, mode-conditional visibility hides
+    // reference/min/max in fixed mode and hides fixedScale in auto mode. Toolbar has
+    // a third mode "sync" that hides ALL toolbar slices below Scale Mode (no knobs \u2014
+    // it just mirrors the body scale).
+    const dv = (this as any)._lastDv as DataView | undefined;
+    const viewMeta = (dv?.metadata?.objects as any)?.scaling?.view;
+    const view = (typeof viewMeta === "string" && viewMeta === "toolbar") ? "toolbar" : "body";
+    const showBody = view === "body";
+
+    // The View dropdown itself is always visible
+    (s.scaling.view as any).visible = true;
+
+    if(showBody){
+      const bMode = (s.scaling.scaleMode.value?.value as string) ?? "auto";
+      const bAuto  = bMode === "auto";
+      const bFixed = bMode === "fixed";
+      (s.scaling.scaleMode as any).visible     = true;
+      (s.scaling.referenceSize as any).visible = bAuto;
+      (s.scaling.minScale as any).visible      = bAuto;
+      (s.scaling.maxScale as any).visible      = bAuto;
+      (s.scaling.fixedScale as any).visible    = bFixed;
+      // Toolbar slices hidden entirely
+      (s.scaling.toolbarScaleMode as any).visible     = false;
+      (s.scaling.toolbarReferenceSize as any).visible = false;
+      (s.scaling.toolbarMinScale as any).visible      = false;
+      (s.scaling.toolbarMaxScale as any).visible      = false;
+      (s.scaling.toolbarFixedScale as any).visible    = false;
+    } else {
+      // View = Toolbar
+      const tMode = (s.scaling.toolbarScaleMode.value?.value as string) ?? "sync";
+      const tSync  = tMode === "sync";
+      const tAuto  = tMode === "auto";
+      const tFixed = tMode === "fixed";
+      (s.scaling.toolbarScaleMode as any).visible     = true;
+      (s.scaling.toolbarReferenceSize as any).visible = tAuto;
+      (s.scaling.toolbarMinScale as any).visible      = tAuto;
+      (s.scaling.toolbarMaxScale as any).visible      = tAuto;
+      (s.scaling.toolbarFixedScale as any).visible    = tFixed;
+      // In sync mode, no sub-knobs show \u2014 the dropdown alone says "mirror body"
+      void tSync;
+      // Body slices hidden entirely
+      (s.scaling.scaleMode as any).visible     = false;
+      (s.scaling.referenceSize as any).visible = false;
+      (s.scaling.minScale as any).visible      = false;
+      (s.scaling.maxScale as any).visible      = false;
+      (s.scaling.fixedScale as any).visible    = false;
+    }
 
     // Conditional: general default animation
     const defAnim = (s.general.defaultAnimation.value?.value as string) ?? "none";

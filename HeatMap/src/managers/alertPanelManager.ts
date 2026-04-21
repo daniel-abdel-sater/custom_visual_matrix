@@ -19,15 +19,6 @@ export class AlertPanelManager {
     title.appendChild(this.count);
     header.appendChild(title);
 
-    const jump = document.createElement("button");
-    jump.className = "hm-btn hm-jump-btn hm-panel-jump";
-    jump.title = "Jump to next alert";
-    jump.appendChild(parseSvg(ICONS.next));
-    const jSpan = document.createElement("span"); jSpan.textContent = "Next";
-    jump.appendChild(jSpan);
-    jump.addEventListener("click", () => this.jumpNext());
-    header.appendChild(jump);
-
     this.panel.appendChild(header);
     this.list = el("div", "hm-alert-list");
     this.panel.appendChild(this.list);

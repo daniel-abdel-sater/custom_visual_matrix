@@ -1,6 +1,7 @@
 // Simplified toolbar.
-// Left: Labels, Compare toggles + Sort + Zoom + inline Search.
+// Left: Sort + Zoom + inline Search.
 // Right: Alerts (toggles side panel). Next-alert lives inside the panel header.
+// Compare-delta is a format-pane default only (Features card) \u2014 no toolbar button.
 
 import { ICONS } from "../icons";
 import { parseSvg, clear } from "../dom";
@@ -8,14 +9,13 @@ import { parseSvg, clear } from "../dom";
 export interface ToolbarState {
   showLabels: boolean; showTotals: boolean; showOutliers: boolean;
   showRowMax: boolean; showNewBadge: boolean; showAlertPanel: boolean;
-  showSearch: boolean; compare: boolean; pivot: boolean; diverging: boolean;
+  showSearch: boolean; pivot: boolean; diverging: boolean;
   scaleName: string; sortMode: string; rowSort: string; colSort: string;
   zoomLevel: number; themeMode: string;
 }
 
 export interface ToolbarCallbacks {
   onChange: (next: Partial<ToolbarState>, commit: boolean) => void;
-  onJumpAlert: () => void; // retained but button lives in panel header
 }
 
 export class ToolbarManager {
@@ -40,12 +40,6 @@ export class ToolbarManager {
       b.addEventListener("click", ()=> this.callbacks.onChange({ [key]: !isOn } as any, true));
       return b;
     };
-
-    // Left: Compare toggle
-    const toggles = document.createElement("div");
-    toggles.className = "hm-tb-group";
-    toggles.appendChild(btn("compare", ICONS.sparkle, "Compare", state.compare));
-    this.root.appendChild(toggles);
 
     // Sort \u2014 independent row + column axes
     const sortGroup = document.createElement("div");

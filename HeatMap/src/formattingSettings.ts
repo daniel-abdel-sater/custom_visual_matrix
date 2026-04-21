@@ -1,29 +1,19 @@
 import powerbi from "powerbi-visuals-api";
 import { formattingSettings } from "powerbi-visuals-utils-formattingmodel";
+import { ANIM_NAMES } from "./types";
 import Card = formattingSettings.SimpleCard;
 import Model = formattingSettings.Model;
 
-const ANIM_ITEMS = [
-  { value: "none",       displayName: "None" },
-  { value: "blink",      displayName: "Blink" },
-  { value: "pulse",      displayName: "Pulse" },
-  { value: "bounce",     displayName: "Bounce" },
-  { value: "shake",      displayName: "Shake" },
-  { value: "spin",       displayName: "Spin" },
-  { value: "breathe",    displayName: "Breathe" },
-  { value: "colorshift", displayName: "Color shift" },
-  { value: "wobble",     displayName: "Wobble" },
-  { value: "siren",      displayName: "Siren" },
-  { value: "radar",      displayName: "Radar sweep" },
-  { value: "ripple",     displayName: "Ripple" },
-  { value: "strobe",     displayName: "Strobe" },
-  { value: "heartbeat",  displayName: "Heartbeat" },
-  { value: "flicker",    displayName: "Flicker" },
-  { value: "scanner",    displayName: "Scanner" },
-  { value: "stripes",    displayName: "Warning stripes" },
-  { value: "corner",     displayName: "Corner chase" },
-  { value: "alertCrit",  displayName: "Pulse + beacon" },
-  { value: "alertWarn",  displayName: "Amber Pulse" }
+// Dropdown items for animation pickers. Display name = internal code (by design)
+// so users see the exact string to write in DAX for the animStyle data role. The
+// normalizer in dataParser also accepts friendly labels (see ANIM_LABELS).
+const ANIM_ITEMS = ANIM_NAMES.map(c => ({ value: c, displayName: c }));
+// Full list for the General card's default animation (includes "shimmer" which
+// isn't a normal severity-slot option but IS a valid global default).
+const ANIM_ITEMS_WITH_SHIMMER = [
+  { value: "none",    displayName: "none" },
+  { value: "shimmer", displayName: "shimmer" },
+  ...ANIM_NAMES.filter(c => c !== "none").map(c => ({ value: c, displayName: c }))
 ];
 
 export class GeneralCard extends Card {
@@ -39,30 +29,8 @@ export class GeneralCard extends Card {
   defaultAnimation = new formattingSettings.ItemDropdown({
     name: "defaultAnimation", displayName: "Default animation",
     description: "Applied to every cell. Per-cell Animation style field and severity presets override this.",
-    items: [
-      { value: "none",       displayName: "None" },
-      { value: "shimmer",    displayName: "Ambient shimmer" },
-      { value: "blink",      displayName: "Blink" },
-      { value: "pulse",      displayName: "Pulse" },
-      { value: "bounce",     displayName: "Bounce" },
-      { value: "shake",      displayName: "Shake" },
-      { value: "spin",       displayName: "Spin" },
-      { value: "breathe",    displayName: "Breathe" },
-      { value: "colorshift", displayName: "Color shift" },
-      { value: "wobble",     displayName: "Wobble" },
-      { value: "siren",      displayName: "Siren" },
-      { value: "radar",      displayName: "Radar sweep" },
-      { value: "ripple",     displayName: "Ripple" },
-      { value: "strobe",     displayName: "Strobe" },
-      { value: "heartbeat",  displayName: "Heartbeat" },
-      { value: "flicker",    displayName: "Flicker" },
-      { value: "scanner",    displayName: "Scanner" },
-      { value: "stripes",    displayName: "Warning stripes" },
-      { value: "corner",     displayName: "Corner chase" },
-      { value: "alertCrit",  displayName: "Pulse + beacon" },
-      { value: "alertWarn",  displayName: "Amber Pulse" }
-    ],
-    value: { value: "shimmer", displayName: "Ambient shimmer" }
+    items: ANIM_ITEMS_WITH_SHIMMER,
+    value: { value: "shimmer", displayName: "shimmer" }
   });
   shimmerIntensity       = new formattingSettings.NumUpDown({ name: "shimmerIntensity",       displayName: "Shimmer intensity (0-100)", value: 30 });
   defaultAnimationSpeed  = new formattingSettings.NumUpDown({ name: "defaultAnimationSpeed",  displayName: "Default speed (0-100)",     value: 50 });
@@ -280,8 +248,12 @@ export class SeveritySlot {
   anim : formattingSettings.ItemDropdown;
   speed: formattingSettings.NumUpDown;
   rand : formattingSettings.NumUpDown;
-  constructor(i: number, defaultColor: string){
-    this.color = new formattingSettings.ColorPicker({ name: `s${i}_color`, displayName: `Slot ${i} color`, value: { value: defaultColor } });
+  constructor(i: number, _defaultColor: string){
+    // Color default is EMPTY STRING ("") \u2014 sentinel for "user hasn't picked a color".
+    // When empty, per-measure FX / scale color takes over (renderer's `plan.background
+    // || baseBg` falls through). Only when the user explicitly picks a color does this
+    // slot's color override per-measure coloring \u2014 that's when severity wins.
+    this.color = new formattingSettings.ColorPicker({ name: `s${i}_color`, displayName: `Slot ${i} color`, value: { value: "" } });
     this.anim  = new formattingSettings.ItemDropdown({ name: `s${i}_anim`, displayName: `Slot ${i} animation`,
       items: ANIM_ITEMS, value: ANIM_ITEMS[0] });
     this.speed = new formattingSettings.NumUpDown({ name: `s${i}_speed`, displayName: `Slot ${i} speed (0-100)`, value: 50 });
@@ -292,7 +264,7 @@ export class SeveritySlot {
 export class SeverityCard extends Card {
   indexMap = new formattingSettings.ReadOnlyText({ name: "indexMap", displayName: "(internal) slot map", value: "" });
   slots: SeveritySlot[] = [];
-  name = "severityCard"; displayName = "Severity";
+  name = "severityCard"; displayName = "Alerts";
   slices: formattingSettings.Slice[] = [];
 
   constructor(){
@@ -339,6 +311,22 @@ export class SeverityCard extends Card {
 }
 
 export class ScalingCard extends Card {
+  // "View" switcher \u2014 drives which group of slices is visible below.
+  //   "body"    \u2192 shows the 5 body scale slices
+  //   "toolbar" \u2192 shows the 5 toolbar scale slices
+  // Read DIRECTLY from metadata.objects in visual.ts (text-typed ItemDropdown binding
+  // gap, CLAUDE.md \u00a711.0c) \u2014 don't trust `view.value` after populateFormattingSettingsModel.
+  view = new formattingSettings.ItemDropdown({
+    name: "view", displayName: "View",
+    description: "Switches the settings below between body scale and toolbar scale.",
+    items: [
+      { value: "body",    displayName: "Body" },
+      { value: "toolbar", displayName: "Toolbar" }
+    ],
+    value: { value: "body", displayName: "Body" }
+  });
+
+  // Body scale slices (existing \u2014 unchanged names for back-compat with saved reports)
   scaleMode = new formattingSettings.ItemDropdown({
     name: "scaleMode", displayName: "Scale Mode",
     items: [
@@ -355,8 +343,34 @@ export class ScalingCard extends Card {
   fixedScale = new formattingSettings.NumUpDown({ name: "fixedScale", displayName: "Fixed Scale", value: 1 });
   minScale   = new formattingSettings.NumUpDown({ name: "minScale",   displayName: "Min Scale",   value: 0.3 });
   maxScale   = new formattingSettings.NumUpDown({ name: "maxScale",   displayName: "Max Scale",   value: 5.0 });
+
+  // Toolbar scale slices (new). Default toolbarScaleMode = "sync" \u2192 toolbar inherits the
+  // body's computed scale, so existing reports see no behavioural change on upgrade.
+  toolbarScaleMode = new formattingSettings.ItemDropdown({
+    name: "toolbarScaleMode", displayName: "Scale Mode",
+    description: "Sync = toolbar follows body scale. Auto = independent, container-relative. Fixed = explicit multiplier.",
+    items: [
+      { value: "sync",  displayName: "Sync with body" },
+      { value: "auto",  displayName: "Auto" },
+      { value: "fixed", displayName: "Fixed" }
+    ],
+    value: { value: "sync", displayName: "Sync with body" }
+  });
+  toolbarReferenceSize = new formattingSettings.NumUpDown({
+    name: "toolbarReferenceSize", displayName: "Reference Size (px)",
+    description: "Container size where toolbar scale = 1.0 (Auto mode only)",
+    value: 1200
+  });
+  toolbarFixedScale = new formattingSettings.NumUpDown({ name: "toolbarFixedScale", displayName: "Fixed Scale", value: 1 });
+  toolbarMinScale   = new formattingSettings.NumUpDown({ name: "toolbarMinScale",   displayName: "Min Scale",   value: 0.3 });
+  toolbarMaxScale   = new formattingSettings.NumUpDown({ name: "toolbarMaxScale",   displayName: "Max Scale",   value: 5.0 });
+
   name = "scaling"; displayName = "Scaling";
-  slices = [this.scaleMode, this.referenceSize, this.fixedScale, this.minScale, this.maxScale];
+  slices = [
+    this.view,
+    this.scaleMode, this.referenceSize, this.fixedScale, this.minScale, this.maxScale,
+    this.toolbarScaleMode, this.toolbarReferenceSize, this.toolbarFixedScale, this.toolbarMinScale, this.toolbarMaxScale
+  ];
 }
 
 /** Binding fields \u2014 picks which bound NUMERIC Values-role measure drives each feature.

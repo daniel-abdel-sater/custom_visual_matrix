@@ -2,7 +2,7 @@ import powerbi from "powerbi-visuals-api";
 import DataView = powerbi.DataView;
 import IVisualHost = powerbi.extensibility.visual.IVisualHost;
 import { valueFormatter as vf } from "powerbi-visuals-utils-formattingutils";
-import { Cell, ParsedData, MappedFields, AnimName, ANIM_NAMES, ValueType } from "./types";
+import { Cell, ParsedData, MappedFields, AnimName, ANIM_NAMES, ANIM_LABELS, ValueType } from "./types";
 
 function colIdx(cols: any[], role: string): number {
   return cols.findIndex(c => c.roles?.[role]);
@@ -216,17 +216,36 @@ function toBool(v: any): boolean {
   const s = String(v).toLowerCase().trim();
   return s === "true" || s === "yes" || s === "y";
 }
+/** Accept either the internal code ("alertCrit") OR the dropdown display label
+ *  ("Pulse + beacon") in DAX output for animStyle. Case-insensitive; collapses
+ *  whitespace and punctuation spacing so " pulse+beacon ", "PULSE + BEACON",
+ *  "Pulse+Beacon" all resolve to "alertCrit". Returns undefined when nothing
+ *  matches (renderer falls back to format-pane default or "none"). */
+const ANIM_LABEL_TO_CODE: Record<string, AnimName> = (() => {
+  const normKey = (s: string) => s.toLowerCase().replace(/\s+/g, "").replace(/[^a-z0-9+]/g, "");
+  const out: Record<string, AnimName> = {};
+  // Internal codes first
+  for(const code of ANIM_NAMES) out[normKey(code)] = code;
+  // Display labels override/augment (both forms accepted; codes still win on collision)
+  for(const [code, label] of Object.entries(ANIM_LABELS) as [AnimName, string][]){
+    const k = normKey(label);
+    if(!(k in out)) out[k] = code;
+  }
+  return out;
+})();
+
 function normalizeAnim(v: any): AnimName | undefined {
-  const s = toStr(v).toLowerCase().trim();
-  if(!s) return undefined;
-  return (ANIM_NAMES as string[]).includes(s) ? (s as AnimName) : undefined;
+  const raw = toStr(v).trim();
+  if(!raw) return undefined;
+  const key = raw.toLowerCase().replace(/\s+/g, "").replace(/[^a-z0-9+]/g, "");
+  return ANIM_LABEL_TO_CODE[key];
 }
 
 export function computeMapped(dv: DataView): MappedFields {
   const cols = dv?.table?.columns ?? [];
   const mf: MappedFields = {
     rowCategory:false, colCategory:false, values:false, severity:false, alertReason:false,
-    isNew:false, outlierFlag:false, priorValue:false, colorOverride:false,
+    isNew:false, outlierFlag:false,
     animStyle:false, animSpeed:false, tooltips:false
   };
   cols.forEach(c=>{
@@ -250,8 +269,6 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
   const iRes  = colIdx(cols, "alertReason");
   const iNew  = colIdx(cols, "isNew");
   const iOut  = colIdx(cols, "outlierFlag");
-  const iPri  = colIdx(cols, "priorValue");
-  const iOvr  = colIdx(cols, "colorOverride");
   const iAnm  = colIdx(cols, "animStyle");
   const iAsp  = colIdx(cols, "animSpeed");
   const iTips = colIndices(cols, "tooltips");
@@ -369,11 +386,6 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
         alertReason:   iRes>=0 ? (toStr(r[iRes]) || undefined) : undefined,
         isNew:         iNew>=0 ? toBool(r[iNew]) : false,
         outlierFlag:   iOut>=0 ? (toStr(r[iOut]) || undefined) : undefined,
-        priorValue:    iPri>=0 ? toNum(r[iPri]) : undefined,
-        // When the colorOverride role is bound, a blank/null return from the measure
-        // means "no fill" \u2192 transparent (NOT white, NOT the scale color).
-        // When the role is not bound, leave undefined so the scale drives color.
-        colorOverride: iOvr>=0 ? (toStr(r[iOvr]) || "transparent") : undefined,
         animStyle:     iAnm>=0 ? normalizeAnim(r[iAnm]) : undefined,
         animSpeed:     iAsp>=0 ? toNum(r[iAsp]) : undefined,
         tooltipItems:  tipItems.length ? tipItems : undefined,
@@ -405,7 +417,6 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
           }
         }
       }
-      if(iPri>=0 && cell.priorValue!=null){ cell.priorValue += toNum(r[iPri]) ?? 0; }
     }
     if(cell.severity) severitySet.add(cell.severity);
   });

@@ -16,6 +16,10 @@
   --hm-scale: 1;
   --hm-shimmer-amp: 0.3;
   --hm-s: var(--hm-scale, 1);
+  // Toolbar scale \u2014 independent from body scale. Defaults to body scale if JS hasn't
+  // set --hm-toolbar-scale yet (new sync mode + pre-init fallback).
+  --hm-toolbar-scale: var(--hm-scale, 1);
+  --hm-toolbar-s: var(--hm-toolbar-scale, var(--hm-s, 1));
 
   font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
   width: 100%; height: 100%;
@@ -33,46 +37,49 @@
   }
 
   /* ========= Toolbar ========= */
+  /* All toolbar chrome scales on --hm-toolbar-s (independent of body --hm-s). */
   .hm-toolbar-wrap { flex-shrink: 0; background: var(--hm-surface); border-bottom: 1px solid var(--hm-border); }
   .hm-toolbar {
-    display: flex; flex-wrap: wrap; gap: calc(var(--hm-s) * 10px); align-items: center;
-    padding: calc(var(--hm-s) * 10px) calc(var(--hm-s) * 14px);
-    font-size: calc(var(--hm-s) * 12px);
+    display: flex; flex-wrap: wrap; gap: calc(var(--hm-toolbar-s) * 10px); align-items: center;
+    padding: calc(var(--hm-toolbar-s) * 10px) calc(var(--hm-toolbar-s) * 14px);
+    font-size: calc(var(--hm-toolbar-s) * 12px);
   }
   .hm-tb-group {
-    display: flex; gap: calc(var(--hm-s) * 6px); align-items: center;
-    padding: calc(var(--hm-s) * 4px) calc(var(--hm-s) * 8px);
-    border: 1px solid var(--hm-border); border-radius: calc(var(--hm-s) * 8px); background: var(--hm-bg);
+    display: flex; gap: calc(var(--hm-toolbar-s) * 6px); align-items: center;
+    padding: calc(var(--hm-toolbar-s) * 4px) calc(var(--hm-toolbar-s) * 8px);
+    border: 1px solid var(--hm-border); border-radius: calc(var(--hm-toolbar-s) * 8px); background: var(--hm-bg);
   }
-  .hm-tb-label { font-size: calc(var(--hm-s) * 10px); color: var(--hm-muted); text-transform: uppercase; letter-spacing: .08em; }
+  .hm-tb-label { font-size: calc(var(--hm-toolbar-s) * 10px); color: var(--hm-muted); text-transform: uppercase; letter-spacing: .08em; }
   .hm-btn {
     background: var(--hm-bg); color: var(--hm-text); border: 1px solid var(--hm-border);
-    border-radius: calc(var(--hm-s) * 6px);
-    padding: calc(var(--hm-s) * 6px) calc(var(--hm-s) * 10px);
-    font-size: calc(var(--hm-s) * 12px); cursor: pointer;
-    display: inline-flex; align-items: center; gap: calc(var(--hm-s) * 6px); transition: all .15s;
+    border-radius: calc(var(--hm-toolbar-s) * 6px);
+    padding: calc(var(--hm-toolbar-s) * 6px) calc(var(--hm-toolbar-s) * 10px);
+    font-size: calc(var(--hm-toolbar-s) * 12px); cursor: pointer;
+    display: inline-flex; align-items: center; gap: calc(var(--hm-toolbar-s) * 6px); transition: all .15s;
   }
-  .hm-btn svg { width: calc(var(--hm-s) * 14px); height: calc(var(--hm-s) * 14px); }
+  .hm-btn svg { width: calc(var(--hm-toolbar-s) * 14px); height: calc(var(--hm-toolbar-s) * 14px); }
   .hm-btn:hover { border-color: #3b4252; background: var(--hm-surface); }
   .hm-btn.active { background: rgba(59,130,246,.14); border-color: rgba(59,130,246,.5); color: #93c5fd; }
   .hm-select {
     background: var(--hm-bg); color: var(--hm-text); border: 1px solid var(--hm-border);
-    border-radius: calc(var(--hm-s) * 6px);
-    padding: calc(var(--hm-s) * 6px) calc(var(--hm-s) * 10px);
-    font-size: calc(var(--hm-s) * 12px); cursor: pointer;
+    border-radius: calc(var(--hm-toolbar-s) * 6px);
+    padding: calc(var(--hm-toolbar-s) * 6px) calc(var(--hm-toolbar-s) * 10px);
+    font-size: calc(var(--hm-toolbar-s) * 12px); cursor: pointer;
   }
-  .hm-sort-axis { display: flex; align-items: center; gap: calc(var(--hm-s) * 4px); }
-  .hm-sort-axis + .hm-sort-axis { margin-left: calc(var(--hm-s) * 6px); }
-  .hm-sort-seg { display: flex; border: 1px solid var(--hm-border); border-radius: calc(var(--hm-s) * 6px); overflow: hidden; }
-  .hm-sort-seg button { background: var(--hm-bg); color: var(--hm-muted); border: 0; padding: calc(var(--hm-s) * 6px) calc(var(--hm-s) * 10px); font-size: calc(var(--hm-s) * 11px); cursor: pointer; }
+  .hm-sort-axis { display: flex; align-items: center; gap: calc(var(--hm-toolbar-s) * 4px); }
+  .hm-sort-axis + .hm-sort-axis { margin-left: calc(var(--hm-toolbar-s) * 6px); }
+  .hm-sort-seg { display: flex; border: 1px solid var(--hm-border); border-radius: calc(var(--hm-toolbar-s) * 6px); overflow: hidden; }
+  .hm-sort-seg button { background: var(--hm-bg); color: var(--hm-muted); border: 0; padding: calc(var(--hm-toolbar-s) * 6px) calc(var(--hm-toolbar-s) * 10px); font-size: calc(var(--hm-toolbar-s) * 11px); cursor: pointer; }
   .hm-sort-seg button.active { background: rgba(59,130,246,.14); color: #93c5fd; }
-  .hm-tb-zoom-val { font-size: calc(var(--hm-s) * 11px); color: var(--hm-muted); min-width: calc(var(--hm-s) * 38px); text-align: center; }
+  .hm-tb-zoom-val { font-size: calc(var(--hm-toolbar-s) * 11px); color: var(--hm-muted); min-width: calc(var(--hm-toolbar-s) * 38px); text-align: center; }
   .hm-jump-btn { background: #ef4444; color: #fff; border-color: rgba(239,68,68,.6); }
   .hm-jump-btn:hover { background: #dc2626; }
 
-  &.compact .hm-btn span { display: none; }
-  &.compact .hm-tb-label { display: none; }
-  &.compact .hm-toolbar { padding: 8px; gap: 6px; }
+  /* Compact mode is split: toolbar chrome responds to its own scale (compact-toolbar),
+     grid/body rules continue to use .compact for back-compat. */
+  &.compact-toolbar .hm-btn span { display: none; }
+  &.compact-toolbar .hm-tb-label { display: none; }
+  &.compact-toolbar .hm-toolbar { padding: calc(var(--hm-toolbar-s) * 8px); gap: calc(var(--hm-toolbar-s) * 6px); }
 
   /* ========= Main split ========= */
   .hm-main { flex: 1; display: flex; min-height: 0; min-width: 0; }
@@ -328,6 +335,12 @@
     0%,100% { box-shadow: 0 0 0 0  rgba(var(--hm-sev-rgb,239,68,68),.6); }
     50%     { box-shadow: 0 0 0 14px rgba(var(--hm-sev-rgb,239,68,68),0); }
   }
+  /* The parent cell must have a matching keyframes name for the inline `animation:
+     anim-siren <dur> ...` rule applied by gridManager. Reuse the ring pulse. */
+  @keyframes anim-siren {
+    0%,100% { box-shadow: 0 0 0 0  rgba(var(--hm-sev-rgb,239,68,68),.55); }
+    50%     { box-shadow: 0 0 0 12px rgba(var(--hm-sev-rgb,239,68,68),0); }
+  }
   .hm-cell.anim-siren::after {
     content:""; position:absolute; inset:0; border-radius: var(--hm-cell-radius); pointer-events:none;
     animation: anim-siren-a inherit; animation-delay: -0.5s;
@@ -392,7 +405,10 @@
     100% { background-position: 40px 0; }
   }
   .hm-cell.anim-stripes {
-    background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.2) 0 10px, rgba(0,0,0,.2) 10px 20px);
+    /* !important because gridManager sets `el.style.background = bg` (shorthand) which
+       clears background-image. We want the stripes gradient to win over the solid-color
+       inline style so the animation is actually visible. */
+    background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.2) 0 10px, rgba(0,0,0,.2) 10px 20px) !important;
     box-shadow: 0 0 10px rgba(var(--hm-sev-rgb,239,68,68),.4);
   }
 

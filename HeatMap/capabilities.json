@@ -24,12 +24,12 @@
     {
       "name": "severity",
       "kind": "GroupingOrMeasure",
-      "displayName": "Severity"
+      "displayName": "Alerts"
     },
     {
       "name": "alertReason",
       "kind": "GroupingOrMeasure",
-      "displayName": "Alert reason"
+      "displayName": "Alerts Description"
     },
     {
       "name": "isNew",
@@ -42,19 +42,9 @@
       "displayName": "Outlier flag"
     },
     {
-      "name": "priorValue",
-      "kind": "Measure",
-      "displayName": "Prior value"
-    },
-    {
-      "name": "colorOverride",
-      "kind": "GroupingOrMeasure",
-      "displayName": "Color override"
-    },
-    {
       "name": "animStyle",
       "kind": "GroupingOrMeasure",
-      "displayName": "Animation style"
+      "displayName": "Animation"
     },
     {
       "name": "animSpeed",
@@ -90,12 +80,6 @@
             "max": 1
           },
           "outlierFlag": {
-            "max": 1
-          },
-          "priorValue": {
-            "max": 1
-          },
-          "colorOverride": {
             "max": 1
           },
           "animStyle": {
@@ -142,16 +126,6 @@
             {
               "for": {
                 "in": "outlierFlag"
-              }
-            },
-            {
-              "for": {
-                "in": "priorValue"
-              }
-            },
-            {
-              "for": {
-                "in": "colorOverride"
               }
             },
             {
@@ -216,90 +190,27 @@
           "displayName": "Default animation",
           "type": {
             "enumeration": [
-              {
-                "value": "none",
-                "displayName": "None"
-              },
-              {
-                "value": "shimmer",
-                "displayName": "Ambient shimmer"
-              },
-              {
-                "value": "blink",
-                "displayName": "Blink"
-              },
-              {
-                "value": "pulse",
-                "displayName": "Pulse"
-              },
-              {
-                "value": "bounce",
-                "displayName": "Bounce"
-              },
-              {
-                "value": "shake",
-                "displayName": "Shake"
-              },
-              {
-                "value": "spin",
-                "displayName": "Spin"
-              },
-              {
-                "value": "breathe",
-                "displayName": "Breathe"
-              },
-              {
-                "value": "colorshift",
-                "displayName": "Color shift"
-              },
-              {
-                "value": "wobble",
-                "displayName": "Wobble"
-              },
-              {
-                "value": "siren",
-                "displayName": "Siren"
-              },
-              {
-                "value": "radar",
-                "displayName": "Radar sweep"
-              },
-              {
-                "value": "ripple",
-                "displayName": "Ripple"
-              },
-              {
-                "value": "strobe",
-                "displayName": "Strobe"
-              },
-              {
-                "value": "heartbeat",
-                "displayName": "Heartbeat"
-              },
-              {
-                "value": "flicker",
-                "displayName": "Flicker"
-              },
-              {
-                "value": "scanner",
-                "displayName": "Scanner"
-              },
-              {
-                "value": "stripes",
-                "displayName": "Warning stripes"
-              },
-              {
-                "value": "corner",
-                "displayName": "Corner chase"
-              },
-              {
-                "value": "alertCrit",
-                "displayName": "Pulse + beacon"
-              },
-              {
-                "value": "alertWarn",
-                "displayName": "Amber Pulse"
-              }
+              { "value": "none",       "displayName": "none" },
+              { "value": "shimmer",    "displayName": "shimmer" },
+              { "value": "blink",      "displayName": "blink" },
+              { "value": "pulse",      "displayName": "pulse" },
+              { "value": "bounce",     "displayName": "bounce" },
+              { "value": "shake",      "displayName": "shake" },
+              { "value": "spin",       "displayName": "spin" },
+              { "value": "breathe",    "displayName": "breathe" },
+              { "value": "colorshift", "displayName": "colorshift" },
+              { "value": "wobble",     "displayName": "wobble" },
+              { "value": "siren",      "displayName": "siren" },
+              { "value": "radar",      "displayName": "radar" },
+              { "value": "ripple",     "displayName": "ripple" },
+              { "value": "strobe",     "displayName": "strobe" },
+              { "value": "heartbeat",  "displayName": "heartbeat" },
+              { "value": "flicker",    "displayName": "flicker" },
+              { "value": "scanner",    "displayName": "scanner" },
+              { "value": "stripes",    "displayName": "stripes" },
+              { "value": "corner",     "displayName": "corner" },
+              { "value": "alertCrit",  "displayName": "alertCrit" },
+              { "value": "alertWarn",  "displayName": "alertWarn" }
             ]
           }
         },
@@ -363,11 +274,6 @@
           }
         },
         "showSearch": {
-          "type": {
-            "bool": true
-          }
-        },
-        "compare": {
           "type": {
             "bool": true
           }
@@ -443,11 +349,6 @@
           }
         },
         "showSearchDefault": {
-          "type": {
-            "bool": true
-          }
-        },
-        "compareDefault": {
           "type": {
             "bool": true
           }
@@ -1011,49 +912,41 @@
     "scaling": {
       "displayName": "Scaling",
       "properties": {
+        "view": {
+          "displayName": "View",
+          "type": { "text": true }
+        },
         "scaleMode": {
           "displayName": "Scale Mode",
           "type": {
             "enumeration": [
-              {
-                "value": "auto",
-                "displayName": "Auto"
-              },
-              {
-                "value": "fixed",
-                "displayName": "Fixed"
-              }
+              { "value": "auto",  "displayName": "Auto" },
+              { "value": "fixed", "displayName": "Fixed" }
             ]
           }
         },
-        "referenceSize": {
-          "displayName": "Reference Size (px)",
+        "referenceSize":  { "displayName": "Reference Size (px)", "type": { "numeric": true } },
+        "fixedScale":     { "displayName": "Fixed Scale Value",   "type": { "numeric": true } },
+        "minScale":       { "displayName": "Min Scale",           "type": { "numeric": true } },
+        "maxScale":       { "displayName": "Max Scale",           "type": { "numeric": true } },
+        "toolbarScaleMode": {
+          "displayName": "Toolbar Scale Mode",
           "type": {
-            "numeric": true
+            "enumeration": [
+              { "value": "sync",  "displayName": "Sync with body" },
+              { "value": "auto",  "displayName": "Auto" },
+              { "value": "fixed", "displayName": "Fixed" }
+            ]
           }
         },
-        "fixedScale": {
-          "displayName": "Fixed Scale Value",
-          "type": {
-            "numeric": true
-          }
-        },
-        "minScale": {
-          "displayName": "Min Scale",
-          "type": {
-            "numeric": true
-          }
-        },
-        "maxScale": {
-          "displayName": "Max Scale",
-          "type": {
-            "numeric": true
-          }
-        }
+        "toolbarReferenceSize": { "displayName": "Toolbar Reference Size (px)", "type": { "numeric": true } },
+        "toolbarFixedScale":    { "displayName": "Toolbar Fixed Scale Value",   "type": { "numeric": true } },
+        "toolbarMinScale":      { "displayName": "Toolbar Min Scale",           "type": { "numeric": true } },
+        "toolbarMaxScale":      { "displayName": "Toolbar Max Scale",           "type": { "numeric": true } }
       }
     },
     "severityCard": {
-      "displayName": "Severity",
+      "displayName": "Alerts",
       "properties": {
         "indexMap": {
           "displayName": "(internal) slot map",
@@ -1065,86 +958,26 @@
           "displayName": "Default animation",
           "type": {
             "enumeration": [
-              {
-                "value": "none",
-                "displayName": "None"
-              },
-              {
-                "value": "blink",
-                "displayName": "Blink"
-              },
-              {
-                "value": "pulse",
-                "displayName": "Pulse"
-              },
-              {
-                "value": "bounce",
-                "displayName": "Bounce"
-              },
-              {
-                "value": "shake",
-                "displayName": "Shake"
-              },
-              {
-                "value": "spin",
-                "displayName": "Spin"
-              },
-              {
-                "value": "breathe",
-                "displayName": "Breathe"
-              },
-              {
-                "value": "colorshift",
-                "displayName": "Color shift"
-              },
-              {
-                "value": "wobble",
-                "displayName": "Wobble"
-              },
-              {
-                "value": "siren",
-                "displayName": "Siren"
-              },
-              {
-                "value": "radar",
-                "displayName": "Radar sweep"
-              },
-              {
-                "value": "ripple",
-                "displayName": "Ripple"
-              },
-              {
-                "value": "strobe",
-                "displayName": "Strobe"
-              },
-              {
-                "value": "heartbeat",
-                "displayName": "Heartbeat"
-              },
-              {
-                "value": "flicker",
-                "displayName": "Flicker"
-              },
-              {
-                "value": "scanner",
-                "displayName": "Scanner"
-              },
-              {
-                "value": "stripes",
-                "displayName": "Warning stripes"
-              },
-              {
-                "value": "corner",
-                "displayName": "Corner chase"
-              },
-              {
-                "value": "alertCrit",
-                "displayName": "Pulse + beacon"
-              },
-              {
-                "value": "alertWarn",
-                "displayName": "Amber Pulse"
-              }
+              { "value": "none",       "displayName": "none" },
+              { "value": "blink",      "displayName": "blink" },
+              { "value": "pulse",      "displayName": "pulse" },
+              { "value": "bounce",     "displayName": "bounce" },
+              { "value": "shake",      "displayName": "shake" },
+              { "value": "spin",       "displayName": "spin" },
+              { "value": "breathe",    "displayName": "breathe" },
+              { "value": "colorshift", "displayName": "colorshift" },
+              { "value": "wobble",     "displayName": "wobble" },
+              { "value": "siren",      "displayName": "siren" },
+              { "value": "radar",      "displayName": "radar" },
+              { "value": "ripple",     "displayName": "ripple" },
+              { "value": "strobe",     "displayName": "strobe" },
+              { "value": "heartbeat",  "displayName": "heartbeat" },
+              { "value": "flicker",    "displayName": "flicker" },
+              { "value": "scanner",    "displayName": "scanner" },
+              { "value": "stripes",    "displayName": "stripes" },
+              { "value": "corner",     "displayName": "corner" },
+              { "value": "alertCrit",  "displayName": "alertCrit" },
+              { "value": "alertWarn",  "displayName": "alertWarn" }
             ]
           }
         },

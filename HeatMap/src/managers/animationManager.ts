@@ -52,11 +52,15 @@ export function planAnimation(i: AnimationInputs): AnimationPlan {
     };
   }
 
-  // 2) Severity preset \u2014 isolated from General (uses its own randomness)
+  // 2) Severity preset \u2014 isolated from General (uses its own randomness).
+  //    Per-cell animSpeed field, when SET (> 0), overrides severity preset's speed.
+  //    Per-cell animStyle is already handled above as case 1; by this point it's
+  //    either "none" or unset, so severity anim wins.
   if(c.severity && i.severityPreset){
     const p = i.severityPreset;
+    const effectiveSpeed = (c.animSpeed != null && c.animSpeed > 0) ? c.animSpeed : p.speed;
     if(p.anim && p.anim !== "none"){
-      const dur = speedToDuration(p.speed);
+      const dur = speedToDuration(effectiveSpeed);
       const delay = delayForRandomness(dur, p.randomness, i.rndDelay);
       return {
         cssClass: `anim-${p.anim}`,
@@ -64,7 +68,8 @@ export function planAnimation(i: AnimationInputs): AnimationPlan {
         background: p.color
       };
     }
-    // Color-only severity (anim = none)
+    // Color-only severity (anim = none). Background empty string \u2192 falls through
+    // to per-measure FX / scale color in gridManager's `plan.background || baseBg`.
     return { cssClass: null, inlineAnimation: null, background: p.color };
   }
 
