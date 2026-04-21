@@ -4,9 +4,20 @@ import { planAnimation, SeverityPreset } from "./animationManager";
 import { clear, rnd01 } from "../dom";
 
 function hexToRgbTriple(hex: string): string {
+  if(!hex || !hex.startsWith('#')) return "148,163,184"; // fallback for "transparent" / named colors
   const h = hex.replace('#','');
   const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
   return `${r|0},${g|0},${b|0}`;
+}
+
+/** Coerce a mixed-type Cell.values[i] entry to a number for scale coloring / totals /
+ *  outlier math. Returns NaN when the value isn't numeric (text measure). */
+function valAsNumber(v: any): number {
+  if(v == null) return NaN;
+  if(v instanceof Date) return v.getTime();
+  if(typeof v === "number") return isFinite(v) ? v : NaN;
+  const n = Number(v);
+  return isFinite(n) ? n : NaN;
 }
 
 export interface GridSettings {
@@ -17,12 +28,37 @@ export interface GridSettings {
   showRowLabels: boolean; showColLabels: boolean;
   labelDensity: number;
   compare: boolean; pivot: boolean;
-  cellRadius: number; cellGap: number; cellHeightMax: number;
+  cellRadius: number; cellGap: number; cellGapV: number; cellHeightMax: number; cellWidth: number;
+  zoom: number;
+  // Multi-value layout
+  multiValueLayout: "split" | "stack";
+  multiValueGroupBg: boolean;
+  multiValueBoxGap: number;
+  multiValueColumnGap: number;
+  multiValueGroupPadding: number;
+  // Per-measure configs + FX reader (called with (rowIdx, colIdx, "bgColorFx"|"textColorFx"))
+  // bgScale: "" = use global, "conditional" = FX, else = specific scale name
+  // textScale: "auto" = luminance flip, "conditional" = FX, else = specific scale name
+  // width: 0 = auto (flex equal share), >0 = fixed pixels (scaled)
+  measureConfigs: Record<string, { bgScale: string; bgFx: string; textScale: string; textFx: string; width: number }>;
+  fxReader: (rowIdx: number, colIdx: number, prop: string) => string | null;
+  /** Per-slot FX constants \u2014 ColorPicker values for each of the 6 measure slots. Used
+   *  as the fallback color when the FX rule returns null for a row, and as the active
+   *  color when the user just picks a constant (no rule). Indexed 0\u20135. */
+  slotBgFx:   string[];
+  slotTextFx: string[];
+  /** Per-slot box widths (0 = auto, flex equal share; >0 = fixed px * scale). */
+  slotWidths: number[];
+  /** Binding Fields: which measure index drives each numeric-only feature. -1 = no
+   *  numeric measure bound \u2192 feature disabled. */
+  bindingFields: { rowTotal: number; outlier: number; rowMax: number; compare: number; glow: number };
   rowLabelWidth: number; totalColWidth: number;
   rowMaxColor: string; newDotColor: string; outlierTop: string; outlierBot: string;
   shimmerIntensity: number; maxAnimatedCells: number; animationRandomness: number;
   cellColor: string;
-  sortMode: "none"|"asc"|"desc";
+  sortMode: "none"|"asc"|"desc"; // legacy (unused; kept for back-compat)
+  rowSort: "none"|"asc"|"desc";
+  colSort: "none"|"asc"|"desc";
   severityPresets: Map<string, SeverityPreset>;
   defaultAnim: any; defaultSpeed: number;
   searchFilter: Set<string> | null;
@@ -129,6 +165,12 @@ export class GridManager {
   }
 
   render(data: ParsedData, s: GridSettings){
+    // Save scroll position so the viewport doesn't snap to (0,0) during the rebuild
+    // transition. Without this, every keystroke in the search box re-runs renderGridOnly,
+    // which clears children \u2192 scrollTop clamps to 0 \u2192 user sees the grid jumping to top
+    // before the focus scroll re-runs.
+    const prevScrollLeft = this.root.scrollLeft;
+    const prevScrollTop  = this.root.scrollTop;
     clear(this.root);
     // pivot
     const rows = s.pivot ? data.cols.slice() : data.rows.slice();
@@ -138,11 +180,28 @@ export class GridManager {
     const at = (r: string, c: string): Cell | undefined =>
       s.pivot ? data.cellByKey.get(c+"\u0001"+r) : data.cellByKey.get(r+"\u0001"+c);
 
-    // sort rows
+    // Sort arrows operate on the AXIS FIELD VALUE (not on row/col totals).
+    // parseData returns rows/cols already sorted ascending by detected field type
+    // (number / date / text). So asc = as-is, desc = reverse. "none" falls through unchanged.
+    // Row totals use the Binding Fields rowTotal measure if set; else fall back to
+    // primary numeric value. If no numeric measure is bound (rowTotal = -1), totals are
+    // all zero and the totals column is effectively hidden (showTotals is a separate toggle).
+    const rowTotalIdx = s.bindingFields.rowTotal;
     const rowTotals = new Map<string, number>();
-    rows.forEach(r => rowTotals.set(r, cols.reduce((a,c)=>a+((at(r,c)?.value)||0), 0)));
-    if(s.sortMode === "desc") rows.sort((a,b)=> (rowTotals.get(b)!) - (rowTotals.get(a)!));
-    if(s.sortMode === "asc")  rows.sort((a,b)=> (rowTotals.get(a)!) - (rowTotals.get(b)!));
+    rows.forEach(r => rowTotals.set(r, cols.reduce((a,c)=>{
+      const cell = at(r, c);
+      if(!cell) return a;
+      if(rowTotalIdx >= 0 && cell.values){
+        const n = valAsNumber(cell.values[rowTotalIdx]);
+        return isFinite(n) ? a + n : a;
+      }
+      return a + (cell.value || 0);
+    }, 0)));
+    if(s.rowSort === "desc") rows.reverse();
+    // rowSort === "asc" or "none" \u2192 leave natural ascending order
+
+    if(s.colSort === "desc") cols.reverse();
+    // colSort === "asc" or "none" \u2192 leave natural ascending order
 
     // sizing (scaled; fill both W and H)
     const sc = parseFloat(getComputedStyle(this.root).getPropertyValue("--hm-scale")) || 1;
@@ -164,33 +223,59 @@ export class GridManager {
         totalW = Math.max(48 * sc, totalW);
       }
     }
-    const gap = s.cellGap * sc;
+    const gap  = s.cellGap  * sc;                                    // horizontal (between columns)
+    const gapV = (Number(s.cellGapV) >= 0 ? Number(s.cellGapV) : s.cellGap) * sc; // vertical (between rows)
     const headerH = s.showColLabels ? 30 * sc : 0; // col header row
     const totalRowH = s.showTotals ? 50 * sc : 0; // col totals row
     // Min cell width derived from widest column header so headers don't wrap/truncate.
     const headerLabels = cols.map(c => colLabels[c] ?? c);
     const headerMinW = this.measureMaxText(headerLabels, 11 * sc, 600) + 20 * sc;
-    const cellWFromFit = Math.floor((availW - labelW - totalW - (cols.length+1)*gap) / Math.max(1, cols.length));
-    const cellW = Math.max(36, cellWFromFit, Math.ceil(headerMinW));
-    const cellHFromAvail = Math.floor((availH - headerH - totalRowH - (rows.length+1)*gap) / Math.max(1, rows.length));
-    const maxCap = s.cellHeightMax > 0 ? s.cellHeightMax * sc : Infinity;
-    const cellH = Math.max(24 * sc, Math.min(cellHFromAvail, maxCap));
+    // Zoom is handled as a CSS transform on the grid wrapper by visual.ts, so grid
+    // layout/sizing logic ignores zoom entirely \u2014 it always computes at 1:1 and the
+    // transform scales the whole thing proportionally (cells, text, gaps, headers).
+    const minCell = Math.max(2, Math.round(4 * sc));
+
+    // Width: 0 = dynamic (fill container, not smaller than header min). >0 = fixed (exact pixels * scale).
+    const fixedW = Number(s.cellWidth) || 0;
+    let cellW: number;
+    if(fixedW > 0){
+      cellW = Math.max(minCell, fixedW * sc);
+    } else {
+      const cellWFromFit = Math.floor((availW - labelW - totalW - (cols.length+1)*gap) / Math.max(1, cols.length));
+      cellW = Math.max(minCell, cellWFromFit, Math.ceil(headerMinW));
+    }
+    // Height: 0 = dynamic (fill available). >0 = fixed (exact pixels * scale).
+    const fixedH = Number(s.cellHeightMax) || 0;
+    let cellH: number;
+    if(fixedH > 0){
+      cellH = Math.max(minCell, fixedH * sc);
+    } else {
+      const cellHFromAvail = Math.floor((availH - headerH - totalRowH - (rows.length+1)*gapV) / Math.max(1, rows.length));
+      cellH = Math.max(minCell, cellHFromAvail);
+    }
     const gridTemplate = (s.showRowLabels ? `${labelW}px ` : "") + `repeat(${cols.length}, ${cellW}px)${s.showTotals ? ` ${totalW}px` : ""}`;
 
     this.root.style.setProperty("--hm-cell-h", cellH+"px");
     this.root.style.setProperty("--hm-cell-radius", s.cellRadius+"px");
     this.root.style.setProperty("--hm-cell-gap", gap+"px");
+    this.root.style.setProperty("--hm-cell-gap-v", gapV+"px");
     this.root.style.setProperty("--hm-row-max-color", s.rowMaxColor);
     this.root.style.setProperty("--hm-new-dot-color", s.newDotColor);
     this.root.style.setProperty("--hm-outlier-top", s.outlierTop);
     this.root.style.setProperty("--hm-outlier-bot", s.outlierBot);
+
+    // Extra column gap for multi-value split mode (affects header row + all data rows).
+    const anyCellSplit = s.multiValueLayout === "split" &&
+      !!data.cells.find(c => c.values && c.values.length > 1);
+    const colExtra = anyCellSplit ? Math.max(0, Number(s.multiValueColumnGap) || 0) * sc : 0;
+    const effectiveGap = gap + colExtra;
 
     // header row (skipped entirely when column labels are hidden)
     if(s.showColLabels){
       const hdr = document.createElement("div");
       hdr.className = "hm-row hm-col-header";
       hdr.style.gridTemplateColumns = gridTemplate;
-      hdr.style.gap = gap+"px";
+      hdr.style.gap = effectiveGap + "px";
       if(s.showRowLabels) hdr.appendChild(this.elDiv("", "hm-row-label-spacer"));
       cols.forEach(c=>{
         const el = this.elDiv(colLabels[c] ?? c, "hm-col-label" + (s.focusedCol===c ? " focused" : ""));
@@ -207,16 +292,26 @@ export class GridManager {
       const row = document.createElement("div");
       row.className = "hm-row hm-data-row";
       row.style.gridTemplateColumns = gridTemplate;
-      row.style.gap = gap+"px";
+      row.style.gap = effectiveGap + "px";
       if(s.focusedRow && s.focusedRow !== r) row.classList.add("dim");
 
       const rowLabel = this.elDiv(rowLabels[r] ?? r, "hm-row-label" + (s.focusedRow===r ? " focused" : ""));
       rowLabel.addEventListener("click", ()=> this.callbacks.onRowHeaderClick(r));
       if(s.showRowLabels) row.appendChild(rowLabel);
 
-      // row max
-      const rowCells = cols.map(c => at(r,c)?.value ?? -Infinity);
-      const rowMaxIdx = rowCells.indexOf(Math.max(...rowCells));
+      // Row-max detection: use the user-picked binding measure (Binding Fields card).
+      // Falls back to primary numeric value (cell.value). If no numeric bound (all text),
+      // disable row-max by setting idx to -1.
+      const rowMaxMeasureIdx = s.bindingFields.rowMax;
+      const rowCells = cols.map(c => {
+        const cell = at(r, c);
+        if(!cell) return -Infinity;
+        if(rowMaxMeasureIdx >= 0 && cell.values){
+          return valAsNumber(cell.values[rowMaxMeasureIdx]);
+        }
+        return cell.value;
+      });
+      const rowMaxIdx = rowMaxMeasureIdx >= 0 ? rowCells.indexOf(Math.max(...rowCells)) : -1;
 
       cols.forEach((c, ci)=>{
         const cell = at(r, c);
@@ -232,9 +327,39 @@ export class GridManager {
           return;
         }
 
-        const baseBg = cell.colorOverride
-          || (s.scaleName === "fixed" ? s.cellColor
-              : colorForValue(cell.value, data.min, data.max, data.mean, s.scaleName, s.diverging));
+        // Multi-value split detection: user bound 2+ Cell value fields AND layout is "split".
+        const valuesCount = cell.values ? cell.values.length : 1;
+        const isSplit = valuesCount > 1 && s.multiValueLayout === "split";
+
+        // Primary cell background (drives animation glow; used as outer cell bg when NOT split).
+        // Priority (highest first):
+        //   1. If val:0 is TEXT \u2192 the per-measure FX/constant color is the ONLY valid path
+        //      (no scale makes sense for text).
+        //   2. If val:0 is numeric/date AND bgScale === "conditional" \u2192 FX reader / constant
+        //   3. If val:0 is numeric/date AND bgScale is a specific scale \u2192 colorForValue
+        //   4. Fallback \u2192 global Colors card scale (lowest priority).
+        // NOTE: cell.colorOverride is temporarily IGNORED per user request.
+        const primaryCfg  = s.measureConfigs["val:0"];
+        const primaryType = data.valueTypes[0] ?? "number";
+        const colIdx0 = data.valueColIndex[0];
+        let baseBg: string;
+        if(primaryType === "text"){
+          // Text val:0 \u2014 always route through per-slot FX/picker. Rule output > constant.
+          const fxColor = cell.rowIdx !== undefined ? s.fxReader(cell.rowIdx, colIdx0, "m0_bgFx") : null;
+          baseBg = fxColor ?? s.slotBgFx[0] ?? "#3b82f6";
+        } else if(primaryCfg && primaryCfg.bgScale === "conditional"){
+          const fxColor = cell.rowIdx !== undefined ? s.fxReader(cell.rowIdx, colIdx0, "m0_bgFx") : null;
+          baseBg = fxColor ?? s.slotBgFx[0] ?? "#3b82f6";
+        } else if(primaryCfg && primaryCfg.bgScale){
+          // Per-measure scale override (e.g., Viridis/Plasma/...).
+          const mn0 = data.mins[0]  ?? data.min;
+          const mx0 = data.maxes[0] ?? data.max;
+          const me0 = data.means[0] ?? data.mean;
+          baseBg = colorForValue(cell.value, mn0, mx0, me0, primaryCfg.bgScale, s.diverging);
+        } else {
+          baseBg = s.scaleName === "fixed" ? s.cellColor
+            : colorForValue(cell.value, data.min, data.max, data.mean, s.scaleName, s.diverging);
+        }
 
         // animation
         const preset = cell.severity ? s.severityPresets.get(cell.severity) : undefined;
@@ -250,10 +375,61 @@ export class GridManager {
         });
 
         const bg = plan.background || baseBg;
-        el.style.background = bg;
-        el.style.color = textColorFor(bg);
-        // Border/glow color for animations (beacon, alert rings) follows the cell's actual color.
-        el.style.setProperty("--hm-sev-rgb", hexToRgbTriple(bg));
+        const isTransparent = bg === "transparent";
+
+        if(isSplit){
+          // Split mode: outer cell is a flex container with sub-boxes carrying their own colors.
+          el.classList.add("multi-split");
+          if(s.multiValueGroupBg) el.classList.add("group-bg");
+          el.style.background = "";    // sub-boxes paint their own
+          el.style.color = "";
+          el.style.setProperty("--hm-mv-box-gap",        (Number(s.multiValueBoxGap)       * sc) + "px");
+          el.style.setProperty("--hm-mv-group-padding",  (Number(s.multiValueGroupPadding) * sc) + "px");
+        } else {
+          el.style.background = bg;
+          if(isTransparent) el.classList.add("transparent");
+          // Text color: per-measure config (val:0) wins; fallback to luminance flip.
+          // For TEXT val:0, color scale path is skipped \u2014 only FX or auto.
+          let primaryText: string;
+          if(primaryCfg && primaryCfg.textScale === "conditional"){
+            const fxColor = cell.rowIdx !== undefined ? s.fxReader(cell.rowIdx, colIdx0, "m0_textFx") : null;
+            primaryText = fxColor ?? s.slotTextFx[0] ?? textColorFor(bg);
+          } else if(primaryCfg && primaryCfg.textScale && primaryCfg.textScale !== "auto" && primaryType !== "text"){
+            const mn0 = data.mins[0]  ?? data.min;
+            const mx0 = data.maxes[0] ?? data.max;
+            const me0 = data.means[0] ?? data.mean;
+            primaryText = colorForValue(cell.value, mn0, mx0, me0, primaryCfg.textScale, s.diverging);
+          } else {
+            primaryText = textColorFor(bg);
+          }
+          el.style.color = isTransparent ? "" : primaryText;
+        }
+        // Border/glow color for animations (beacon, alert rings). Defaults to the outer
+        // cell's resolved bg; when the Binding Fields glowMeasure is set to a different
+        // measure, we resolve THAT measure's per-measure bg color and use it instead.
+        let glowColor = bg;
+        const glowIdx = s.bindingFields.glow;
+        if(glowIdx >= 0 && glowIdx !== 0 && cell.values){
+          const glowCfg = s.measureConfigs["val:" + glowIdx];
+          const gType = data.valueTypes[glowIdx] ?? "number";
+          const glowSlotProp = `m${glowIdx}_bgFx`;
+          if(gType === "text"){
+            const fx = cell.rowIdx !== undefined ? s.fxReader(cell.rowIdx, data.valueColIndex[glowIdx], glowSlotProp) : null;
+            glowColor = fx ?? s.slotBgFx[glowIdx] ?? glowColor;
+          } else {
+            const mnG = data.mins[glowIdx]  ?? data.min;
+            const mxG = data.maxes[glowIdx] ?? data.max;
+            const meG = data.means[glowIdx] ?? data.mean;
+            const vN = valAsNumber(cell.values[glowIdx]);
+            if(glowCfg?.bgScale === "conditional"){
+              const fx = cell.rowIdx !== undefined ? s.fxReader(cell.rowIdx, data.valueColIndex[glowIdx], glowSlotProp) : null;
+              glowColor = fx ?? s.slotBgFx[glowIdx] ?? glowColor;
+            } else if(isFinite(vN)){
+              glowColor = colorForValue(vN, mnG, mxG, meG, glowCfg?.bgScale || s.scaleName, s.diverging);
+            }
+          }
+        }
+        el.style.setProperty("--hm-sev-rgb", hexToRgbTriple(glowColor));
         if(plan.inlineAnimation){ el.style.animation = plan.inlineAnimation; }
         if(plan.cssClass){ el.classList.add(plan.cssClass); }
         if(plan.cssClass === "anim-shimmer") shimmerBudget--;
@@ -264,36 +440,124 @@ export class GridManager {
         if(s.searchFilter && !s.searchFilter.has(r+"\u0001"+c) && !s.searchFilter.has(c+"\u0001"+r)) el.classList.add("faded");
         if(s.selectedKey === (s.pivot? c+"\u0001"+r : r+"\u0001"+c)) el.classList.add("selected");
 
-        // Row-max outline
-        if(s.showRowMax && ci === rowMaxIdx && !cell.severity) el.classList.add("row-max");
+        // Row-max outline (only when row-max measure is bound and this cell has the max)
+        if(s.showRowMax && rowMaxIdx >= 0 && ci === rowMaxIdx && !cell.severity) el.classList.add("row-max");
+
+        // Outlier detection uses the Binding Fields outlier measure if configured; otherwise
+        // it's disabled. Uses per-measure p10/p90 so the threshold matches the measure's own range.
+        const outlierIdx = s.bindingFields.outlier;
+        let isOutlierTop = false, isOutlierBot = false;
+        if(s.showOutliers && outlierIdx >= 0 && cell.values){
+          if(cell.outlierFlag === "top") isOutlierTop = true;
+          else if(cell.outlierFlag === "bottom") isOutlierBot = true;
+          else if(cell.outlierFlag == null){
+            const vNum = valAsNumber(cell.values[outlierIdx]);
+            if(isFinite(vNum)){
+              const p10 = data.perP10s[outlierIdx] ?? data.p10;
+              const p90 = data.perP90s[outlierIdx] ?? data.p90;
+              if(vNum >= p90) isOutlierTop = true;
+              else if(vNum <= p10) isOutlierBot = true;
+            }
+          }
+        }
 
         // Labels \u2014 density-gated; special cells always show
-        const densityV = Math.max(0, Math.min(100, Number(s.labelDensity)    || 100));
-        const densityT = Math.max(0, Math.min(100, Number(s.cellTextDensity) || 100));
-        const isSpecial = !!cell.severity || !!cell.isNew
-          || (s.showOutliers && (cell.outlierFlag === "top" || cell.outlierFlag === "bottom"
-            || (cell.outlierFlag == null && (cell.value >= data.p90 || cell.value <= data.p10))));
+        const densityV = Math.max(0, Math.min(100, Number(s.labelDensity) || 100));
+        const isSpecial = !!cell.severity || !!cell.isNew || isOutlierTop || isOutlierBot;
         let h = 0; const key = r + "|" + c;
         for(let k=0;k<key.length;k++) h = ((h<<5) - h + key.charCodeAt(k)) | 0;
         const bucket = Math.abs(h) % 100;
-        const showValue = s.showLabels   && (isSpecial || bucket < densityV);
-        const showText  = s.showCellText && !!cell.cellText && (isSpecial || bucket < densityT);
-        if(showValue || showText){
+        const showValue = s.showLabels && (isSpecial || bucket < densityV);
+        const allValues: (number | string | Date | null)[] = cell.values && cell.values.length > 0 ? cell.values : [cell.value];
+        const allFormatted = cell.formatted && cell.formatted.length > 0 ? cell.formatted : [this.fmt(cell.value)];
+        const count = allValues.length;
+
+        if(isSplit){
+          // SPLIT MODE: render one .hm-subbox per measure horizontally. Each sub-box
+          // carries its own background color (scale OR FX) and text color (auto OR FX).
+          const valFs = Math.max(10 * sc, Math.floor(cellH * 0.24));
+          for(let vi = 0; vi < count; vi++){
+            const sub = document.createElement("div");
+            sub.className = "hm-subbox";
+
+            const mKey = "val:" + vi;
+            const cfg = s.measureConfigs[mKey] ?? { bgScale: "", bgFx: "#3b82f6", textScale: "auto", textFx: "#ffffff", width: 0 };
+            const vType = data.valueTypes[vi] ?? "number";
+            // Per-measure width: 0 = flex equal share (default), >0 = fixed px * scale.
+            // Per-measure width comes from the per-slot m<vi>_boxWidth property
+            // (independent per measure). 0 = auto (flex equal share); >0 = fixed px.
+            const slotW = s.slotWidths[vi] ?? 0;
+            if(slotW > 0){
+              const w = slotW * sc;
+              sub.style.flex = `0 0 ${w}px`;
+              sub.style.width = w + "px";
+            }
+            const colIdx = data.valueColIndex[vi];
+            const mn = data.mins[vi]   ?? data.min;
+            const mx = data.maxes[vi]  ?? data.max;
+            const me = data.means[vi]  ?? data.mean;
+            const vNum = valAsNumber(allValues[vi]);
+
+            // Background resolution priority:
+            //   TEXT measure \u2014 per-slot FX rule output / per-slot constant (no scale applies)
+            //   bgScale === "conditional" \u2192 per-slot FX rule ?? per-slot constant
+            //   bgScale is a named scale     \u2192 colorForValue with that scale (numeric/date)
+            //   bgScale === "" (default)     \u2192 colorForValue with the global scale
+            const slotBgProp = `m${vi}_bgFx`;
+            const slotTextProp = `m${vi}_textFx`;
+            const slotBgConst   = s.slotBgFx[vi]   ?? "#3b82f6";
+            const slotTextConst = s.slotTextFx[vi] ?? "#ffffff";
+            let subBg: string;
+            if(vType === "text"){
+              const fxColor = cell.rowIdx !== undefined ? s.fxReader(cell.rowIdx, colIdx, slotBgProp) : null;
+              subBg = fxColor ?? slotBgConst;
+            } else if(cfg.bgScale === "conditional"){
+              const fxColor = cell.rowIdx !== undefined ? s.fxReader(cell.rowIdx, colIdx, slotBgProp) : null;
+              subBg = fxColor ?? slotBgConst;
+            } else {
+              const scale = cfg.bgScale || s.scaleName;
+              subBg = colorForValue(isFinite(vNum) ? vNum : 0, mn, mx, me, scale, s.diverging);
+            }
+            sub.style.background = subBg;
+
+            // Text color resolution priority:
+            //   textScale === "conditional" \u2192 per-slot FX rule ?? per-slot constant ?? luminance flip
+            //   textScale === "auto"         \u2192 luminance flip
+            //   textScale is a named scale (numeric only) \u2192 colorForValue applied to text color
+            let subTxt: string;
+            if(cfg.textScale === "conditional"){
+              const fxColor = cell.rowIdx !== undefined ? s.fxReader(cell.rowIdx, colIdx, slotTextProp) : null;
+              subTxt = fxColor ?? slotTextConst ?? textColorFor(subBg);
+            } else if(cfg.textScale === "auto" || !cfg.textScale || vType === "text"){
+              subTxt = textColorFor(subBg);
+            } else {
+              subTxt = colorForValue(isFinite(vNum) ? vNum : 0, mn, mx, me, cfg.textScale, s.diverging);
+            }
+            sub.style.color = subTxt;
+
+            if(showValue){
+              const v = document.createElement("span");
+              v.className = "hm-v";
+              v.textContent = allFormatted[vi] ?? "";
+              v.style.fontSize = valFs + "px";
+              sub.appendChild(v);
+            }
+            el.appendChild(sub);
+          }
+        } else if(showValue){
+          // STACK MODE (or single value): current behavior \u2014 one box, vertically stacked measures.
           const stack = document.createElement("div");
           stack.className = "hm-cell-stack";
-          if(showText){
-            const t = document.createElement("span");
-            t.className = "hm-t";
-            t.textContent = cell.cellText!;
-            t.style.fontSize = Math.max(10 * sc, Math.floor(cellH*0.22))+"px";
-            stack.appendChild(t);
-          }
-          if(showValue){
+          const valFs = Math.max(10 * sc, Math.floor(cellH * (count > 1 ? 0.22 : 0.28) / Math.max(1, count === 1 ? 1 : count)));
+          for(let vi = 0; vi < count; vi++){
+            const pair = document.createElement("div");
+            pair.className = "hm-cell-pair" + (count > 1 ? " multi" : "");
             const v = document.createElement("span");
             v.className = "hm-v";
-            v.textContent = this.fmt(cell.value);
-            v.style.fontSize = Math.max(11 * sc, Math.floor(cellH*0.28))+"px";
-            stack.appendChild(v);
+            v.textContent = allFormatted[vi] ?? "";
+            v.style.fontSize = valFs + "px";
+            pair.appendChild(v);
+            stack.appendChild(pair);
           }
           el.appendChild(stack);
         }
@@ -306,9 +570,9 @@ export class GridManager {
         }
 
         // Outlier marker
-        if(s.showOutliers && !cell.severity){
-          const isTop = cell.outlierFlag === "top" || (cell.outlierFlag == null && cell.value >= data.p90);
-          const isBot = cell.outlierFlag === "bottom" || (cell.outlierFlag == null && cell.value <= data.p10);
+        if(s.showOutliers && !cell.severity && (isOutlierTop || isOutlierBot)){
+          const isTop = isOutlierTop;
+          const isBot = isOutlierBot;
           if(isTop || isBot){
             const leg = Math.floor(Math.min(cellW, cellH) * 0.3);
             const mk = document.createElement("div");
@@ -320,8 +584,15 @@ export class GridManager {
         }
 
         // Compare delta badge
-        if(s.compare && cell.priorValue != null && cell.priorValue !== 0){
-          const pct = ((cell.value - cell.priorValue) / cell.priorValue) * 100;
+        // Compare delta uses the Binding Fields compare measure. Computes pct diff against
+        // cell.priorValue. Disabled when compare measure is -1 or the selected measure's
+        // value isn't numeric.
+        const compareIdx = s.bindingFields.compare;
+        const compareVal = compareIdx >= 0 && cell.values
+          ? valAsNumber(cell.values[compareIdx])
+          : cell.value;
+        if(s.compare && compareIdx >= 0 && isFinite(compareVal) && cell.priorValue != null && cell.priorValue !== 0){
+          const pct = ((compareVal - cell.priorValue) / cell.priorValue) * 100;
           const abs = Math.abs(pct);
           const b = document.createElement("div");
           b.className = "hm-delta " + (abs < 1 ? "flat" : pct > 0 ? "pos" : "neg");
@@ -337,9 +608,12 @@ export class GridManager {
         row.appendChild(el);
       });
 
-      if(s.showTotals){
+      if(s.showTotals && rowTotalIdx >= 0){
         const t = this.elDiv(this.fmt(rowTotals.get(r) ?? 0), "hm-total-chip");
         row.appendChild(t);
+      } else if(s.showTotals){
+        // No numeric measure \u2192 empty placeholder to preserve grid layout.
+        row.appendChild(this.elDiv("", "hm-total-chip"));
       }
       this.root.appendChild(row);
     });
@@ -353,13 +627,26 @@ export class GridManager {
       if(s.showRowLabels) ctr.appendChild(this.elDiv("\u03a3", "hm-row-label muted"));
       let grand = 0;
       cols.forEach(c=>{
-        const tot = rows.reduce((a,r)=> a + ((at(r,c)?.value) || 0), 0);
+        const tot = rows.reduce((a,r)=>{
+          const cell = at(r, c);
+          if(!cell) return a;
+          if(rowTotalIdx >= 0 && cell.values){
+            const n = valAsNumber(cell.values[rowTotalIdx]);
+            return isFinite(n) ? a + n : a;
+          }
+          return a + (cell.value || 0);
+        }, 0);
         grand += tot;
         ctr.appendChild(this.elDiv(this.fmt(tot), "hm-total-chip col"));
       });
       ctr.appendChild(this.elDiv(this.fmt(grand), "hm-total-chip grand"));
       this.root.appendChild(ctr);
     }
+
+    // Restore scroll position AFTER children are back in the DOM so scrollTop/scrollLeft
+    // don't get clamped to 0 during the empty interval.
+    this.root.scrollLeft = prevScrollLeft;
+    this.root.scrollTop  = prevScrollTop;
   }
 
   private elDiv(text: string, cls: string): HTMLElement {

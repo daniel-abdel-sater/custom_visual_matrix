@@ -17,13 +17,9 @@
     },
     {
       "name": "values",
-      "kind": "Measure",
-      "displayName": "Cell value"
-    },
-    {
-      "name": "cellText",
       "kind": "GroupingOrMeasure",
-      "displayName": "Cell text"
+      "displayName": "Values",
+      "description": "Numeric, text, date \u2014 any data type. Each bound measure gets its own sub-box. Format pane adapts color options to the detected type."
     },
     {
       "name": "severity",
@@ -66,11 +62,6 @@
       "displayName": "Animation speed (0-100)"
     },
     {
-      "name": "searchFields",
-      "kind": "Grouping",
-      "displayName": "Search fields"
-    },
-    {
       "name": "tooltips",
       "kind": "Measure",
       "displayName": "Tooltips"
@@ -81,13 +72,13 @@
       "conditions": [
         {
           "rowCategory": {
-            "max": 1
+            "max": 2
           },
           "colCategory": {
             "max": 1
           },
           "values": {
-            "max": 1
+            "max": 6
           },
           "severity": {
             "max": 1
@@ -112,9 +103,6 @@
           },
           "animSpeed": {
             "max": 1
-          },
-          "cellText": {
-            "max": 1
           }
         }
       ],
@@ -133,17 +121,7 @@
             },
             {
               "for": {
-                "in": "searchFields"
-              }
-            },
-            {
-              "for": {
                 "in": "values"
-              }
-            },
-            {
-              "for": {
-                "in": "cellText"
               }
             },
             {
@@ -414,6 +392,16 @@
             "text": true
           }
         },
+        "rowSort": {
+          "type": {
+            "text": true
+          }
+        },
+        "colSort": {
+          "type": {
+            "text": true
+          }
+        },
         "zoomLevel": {
           "type": {
             "numeric": true
@@ -501,8 +489,20 @@
             "numeric": true
           }
         },
+        "cellGapV": {
+          "displayName": "Vertical cell gap",
+          "type": {
+            "numeric": true
+          }
+        },
         "cellHeightMax": {
-          "displayName": "Max cell height",
+          "displayName": "Cell height",
+          "type": {
+            "numeric": true
+          }
+        },
+        "cellWidth": {
+          "displayName": "Cell width",
           "type": {
             "numeric": true
           }
@@ -518,7 +518,93 @@
           "type": {
             "numeric": true
           }
+        },
+        "multiValueLayout": {
+          "displayName": "Multi-value layout",
+          "type": {
+            "enumeration": [
+              { "value": "split", "displayName": "Split \u2014 one box per measure" },
+              { "value": "stack", "displayName": "Stack \u2014 all measures in one box" }
+            ]
+          }
+        },
+        "multiValueGroupBg": {
+          "displayName": "Group background (multi-value)",
+          "type": { "bool": true }
+        },
+        "multiValueBoxGap": {
+          "displayName": "Space between boxes (px)",
+          "type": { "numeric": true }
+        },
+        "multiValueColumnGap": {
+          "displayName": "Extra space between columns (multi-value, px)",
+          "type": { "numeric": true }
+        },
+        "multiValueGroupPadding": {
+          "displayName": "Group background padding (px)",
+          "type": { "numeric": true }
         }
+      }
+    },
+    "colorsByMeasure": {
+      "displayName": "Colors by measure",
+      "properties": {
+        "measurePicker": {
+          "displayName": "Apply settings to",
+          "type": { "text": true }
+        },
+        "bgScale": {
+          "displayName": "Background color scale",
+          "type": { "text": true }
+        },
+        "bgColorFx": {
+          "displayName": "Background color",
+          "type": { "fill": { "solid": { "color": true } } }
+        },
+        "textScale": {
+          "displayName": "Text color scale",
+          "type": { "text": true }
+        },
+        "textColorFx": {
+          "displayName": "Text color",
+          "type": { "fill": { "solid": { "color": true } } }
+        },
+        "boxWidth": {
+          "displayName": "Box width (px, 0 = auto)",
+          "type": { "numeric": true }
+        },
+        "measureSettings": {
+          "displayName": "Measure settings (internal)",
+          "type": { "text": true }
+        },
+        "m0_bgFx":   { "displayName": "Background color (M1)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m0_bgFx",   "selector": ["values"] } } },
+        "m0_textFx": { "displayName": "Text color (M1)",       "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m0_textFx", "selector": ["values"] } } },
+        "m1_bgFx":   { "displayName": "Background color (M2)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m1_bgFx",   "selector": ["values"] } } },
+        "m1_textFx": { "displayName": "Text color (M2)",       "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m1_textFx", "selector": ["values"] } } },
+        "m2_bgFx":   { "displayName": "Background color (M3)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m2_bgFx",   "selector": ["values"] } } },
+        "m2_textFx": { "displayName": "Text color (M3)",       "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m2_textFx", "selector": ["values"] } } },
+        "m3_bgFx":   { "displayName": "Background color (M4)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m3_bgFx",   "selector": ["values"] } } },
+        "m3_textFx": { "displayName": "Text color (M4)",       "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m3_textFx", "selector": ["values"] } } },
+        "m4_bgFx":   { "displayName": "Background color (M5)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m4_bgFx",   "selector": ["values"] } } },
+        "m4_textFx": { "displayName": "Text color (M5)",       "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m4_textFx", "selector": ["values"] } } },
+        "m5_bgFx":   { "displayName": "Background color (M6)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m5_bgFx",   "selector": ["values"] } } },
+        "m5_textFx": { "displayName": "Text color (M6)",       "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m5_textFx", "selector": ["values"] } } },
+        "m0_boxWidth": { "displayName": "Box width (M1)", "type": { "numeric": true } },
+        "m1_boxWidth": { "displayName": "Box width (M2)", "type": { "numeric": true } },
+        "m2_boxWidth": { "displayName": "Box width (M3)", "type": { "numeric": true } },
+        "m3_boxWidth": { "displayName": "Box width (M4)", "type": { "numeric": true } },
+        "m4_boxWidth": { "displayName": "Box width (M5)", "type": { "numeric": true } },
+        "m5_boxWidth": { "displayName": "Box width (M6)", "type": { "numeric": true } }
+      }
+    },
+    "bindingFields": {
+      "displayName": "Binding fields",
+      "properties": {
+        "rowTotalMeasure":  { "displayName": "Row total measure",      "type": { "text": true } },
+        "outlierMeasure":   { "displayName": "Outlier measure",        "type": { "text": true } },
+        "rowMaxMeasure":    { "displayName": "Row-max measure",        "type": { "text": true } },
+        "compareMeasure":   { "displayName": "Compare delta measure",  "type": { "text": true } },
+        "glowMeasure":      { "displayName": "Animation glow measure", "type": { "text": true } }
       }
     },
     "colors": {

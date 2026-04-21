@@ -9,7 +9,8 @@ export interface ToolbarState {
   showLabels: boolean; showTotals: boolean; showOutliers: boolean;
   showRowMax: boolean; showNewBadge: boolean; showAlertPanel: boolean;
   showSearch: boolean; compare: boolean; pivot: boolean; diverging: boolean;
-  scaleName: string; sortMode: string; zoomLevel: number; themeMode: string;
+  scaleName: string; sortMode: string; rowSort: string; colSort: string;
+  zoomLevel: number; themeMode: string;
 }
 
 export interface ToolbarCallbacks {
@@ -46,21 +47,30 @@ export class ToolbarManager {
     toggles.appendChild(btn("compare", ICONS.sparkle, "Compare", state.compare));
     this.root.appendChild(toggles);
 
-    // Sort
+    // Sort \u2014 independent row + column axes
     const sortGroup = document.createElement("div");
     sortGroup.className = "hm-tb-group";
-    const sortLabel = document.createElement("span"); sortLabel.className = "hm-tb-label"; sortLabel.textContent = "Sort";
-    sortGroup.appendChild(sortLabel);
-    const seg = document.createElement("div");
-    seg.className = "hm-sort-seg";
-    ([["none","None"],["desc","Desc"],["asc","Asc"]] as const).forEach(([v,label])=>{
-      const b = document.createElement("button");
-      b.textContent = label;
-      if(state.sortMode === v) b.classList.add("active");
-      b.addEventListener("click", ()=> this.callbacks.onChange({ sortMode: v }, true));
-      seg.appendChild(b);
-    });
-    sortGroup.appendChild(seg);
+    const buildSortSeg = (axis: "rowSort" | "colSort", labelText: string) => {
+      const wrap = document.createElement("div");
+      wrap.className = "hm-sort-axis";
+      const lbl = document.createElement("span"); lbl.className = "hm-tb-label"; lbl.textContent = labelText;
+      wrap.appendChild(lbl);
+      const seg = document.createElement("div");
+      seg.className = "hm-sort-seg";
+      const current = (state as any)[axis] || "none";
+      ([["none","\u2014"],["desc","\u2193"],["asc","\u2191"]] as const).forEach(([v,label])=>{
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.title = `${labelText}: ${v}`;
+        if(current === v) b.classList.add("active");
+        b.addEventListener("click", ()=> this.callbacks.onChange({ [axis]: v } as any, true));
+        seg.appendChild(b);
+      });
+      wrap.appendChild(seg);
+      return wrap;
+    };
+    sortGroup.appendChild(buildSortSeg("rowSort", "Rows"));
+    sortGroup.appendChild(buildSortSeg("colSort", "Cols"));
     this.root.appendChild(sortGroup);
 
     // Zoom
@@ -69,10 +79,19 @@ export class ToolbarManager {
     const zLabel = document.createElement("span"); zLabel.className = "hm-tb-label"; zLabel.textContent = "Zoom";
     zoomGroup.appendChild(zLabel);
     const zOut = document.createElement("button"); zOut.className="hm-btn"; zOut.textContent="\u2212";
-    zOut.addEventListener("click", ()=> this.callbacks.onChange({ zoomLevel: Math.max(0.5, +(state.zoomLevel-0.1).toFixed(2)) }, true));
+    zOut.addEventListener("click", ()=> {
+      const cur = state.zoomLevel;
+      // Finer steps when already small so user can reach "fit everything" levels
+      const step = cur <= 0.4 ? 0.05 : 0.1;
+      this.callbacks.onChange({ zoomLevel: Math.max(0.1, +(cur-step).toFixed(2)) }, true);
+    });
     const zVal = document.createElement("span"); zVal.className="hm-tb-zoom-val"; zVal.textContent = Math.round(state.zoomLevel*100)+"%";
     const zIn  = document.createElement("button"); zIn.className="hm-btn"; zIn.textContent="+";
-    zIn.addEventListener("click", ()=> this.callbacks.onChange({ zoomLevel: Math.min(2.0, +(state.zoomLevel+0.1).toFixed(2)) }, true));
+    zIn.addEventListener("click", ()=> {
+      const cur = state.zoomLevel;
+      const step = cur < 0.4 ? 0.05 : 0.1;
+      this.callbacks.onChange({ zoomLevel: Math.min(3.0, +(cur+step).toFixed(2)) }, true);
+    });
     zoomGroup.append(zOut, zVal, zIn);
     this.root.appendChild(zoomGroup);
 

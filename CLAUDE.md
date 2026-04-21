@@ -253,7 +253,30 @@ const color = rowColor ?? settings.defaultColor;  // ?? not ||
 const size = rowSize != null ? Math.max(min, Math.min(max, rowSize)) : settings.defaultSize;
 ```
 - Use `??` (nullish coalescing), NOT `||` — so valid falsy values like `"#000000"` or `0` are not skipped
-- Priority chain: per-row value → format pane setting → hardcoded default
+- Priority chain: per-row value \u2192 format pane setting \u2192 hardcoded default
+
+### 3.4b Transparent Fallback for Blank Per-Row Color Override
+[date: 2026-04-22]
+
+When a per-row color-override data role returns blank/null, treat it as "no override" (transparent passthrough), NOT as a default visible color. Guard with `??` AND assign the inline style to empty string so any prior override is REMOVED (not kept stale):
+
+```typescript
+const override = (row.colorOverride ?? "").trim();   // blank \u2192 ""
+el.style.background = override || "";                // "" removes inline style, falls back to CSS class / scale
+```
+
+Binding `row.colorOverride` directly without the guard makes blank render as the string `"undefined"` \u2014 breaks the cascade and produces an invisible visual bug. Applies to any optional color-override role (cell color, marker color, bar color).
+
+### 3.4c Split Horizontal + Vertical Gap Inputs for Grid Layouts
+[date: 2026-04-22]
+
+CSS `gap: <row> <col>` accepts two values, so expose `cellGap` AND `cellGapV` as separate format-pane inputs when users want dense horizontal + airy vertical (or vice versa) \u2014 common for time-series heatmaps, calendar grids, dashboards.
+
+```less
+.hm-grid { gap: var(--hm-gap-v, 2px) var(--hm-gap-h, 2px); }
+```
+
+Default both to the same value on first install so the visual looks identical pre/post-feature. Common failure: writing only one var and relying on the single-value shorthand fallback \u2014 CSS silently uses the single value for BOTH axes, so changing one input appears to do nothing.
 
 ### 3.5 Dynamic Color Pickers from Data (Slot-Based)
 
@@ -693,10 +716,27 @@ LESS compiles with zero errors even if no selectors match any DOM element. Alway
 `position: sticky` only works relative to the nearest scrolling ancestor. If any parent has `overflow: hidden`, sticky has no effect:
 ```
 .outer-wrapper       overflow: hidden   (for border-radius clipping)
-  └─ .scroll-area    overflow-y: auto   (the REAL scroll container)
-       ├─ .header    position: sticky; top: 0   (works ✓)
-       └─ .body
+  \u2514\u2500 .scroll-area    overflow-y: auto   (the REAL scroll container)
+       \u251c\u2500 .header    position: sticky; top: 0   (works \u2713)
+       \u2514\u2500 .body
 ```
+
+### 7.8 Selection Border Must Win Against Feature Borders
+[date: 2026-04-22]
+
+When multiple features draw borders on the same element (selection highlight + row-max outline + outlier marker + hover ring), selection must ALWAYS visually win. Rules:
+
+1. Use `outline` or `box-shadow`, NOT `border`, for selection \u2014 they don't affect layout, so toggling selection doesn't reflow the grid.
+2. Selection rule has the HIGHEST specificity AND `!important` on the relevant property \u2014 feature borders set through CSS classes will otherwise win the specificity battle depending on declaration order.
+3. Never bind selection to inline `style.border` \u2014 same problem, plus stale-style risk.
+
+```less
+.hm-cell.row-max  { box-shadow: inset 0 0 0 2px var(--row-max-color); }
+.hm-cell.outlier  { box-shadow: inset 0 0 0 2px var(--outlier-color); }
+.hm-cell.selected { box-shadow: inset 0 0 0 3px var(--selected-color) !important; }
+```
+
+Rule of thumb: selection is UI state, feature borders are data state. UI state always beats data state visually. Same pattern applies to hover (ephemeral UI state beats feature data too).
 
 ---
 
@@ -804,7 +844,49 @@ this.container.classList.toggle("compact-toolbar", scale < 0.85);
 - Use CSS to toggle between text/icon — no JS DOM manipulation needed
 - Collapsible filter bar: add a toggle button that shows/hides the filter row entirely
 - The threshold (`0.85`) should be tuned per visual, not hardcoded globally
-- Never hide functional controls — only demote labels to icons
+- Never hide functional controls \u2014 only demote labels to icons
+
+### 10.1 "0 = dynamic" Convention for Size Inputs
+[date: 2026-04-22]
+
+When a format-pane number input drives an element size that should also support "auto-fit container", use `0` as the sentinel for dynamic. Reserve positive values for explicit pixel overrides. Keeps one input doing double duty without adding a second toggle:
+
+```typescript
+const widthPx = s.grid.cellWidth.value;                           // 0 or >0
+const effective = widthPx > 0 ? `${widthPx * scale}px` : "auto";  // scale with zoom
+root.style.setProperty("--hm-cell-w", effective);
+```
+```less
+.hm-cell { width: var(--hm-cell-w, auto); }
+```
+
+Works for width, height, font-size, radius, gap \u2014 any size property where "auto" is a meaningful default. Scale the pixel override by the same factor as other scaled values so user overrides track zoom.
+
+### 10.2 Scope Zoom to Content Only \u2014 Not Toolbar
+[date: 2026-04-22]
+
+When a zoom control should scale ONLY the content area (chart, grid) and leave the toolbar at 100%, expose the zoom variable on the content container \u2014 never on the root. Placing it on the root scales toolbar text/controls too, which is almost never what the user wants.
+
+```less
+.hm-root {
+    display: flex; flex-direction: column;
+    > .toolbar { flex-shrink: 0; /* unaffected by content zoom */ }
+    > .content-area {
+        flex: 1; overflow: auto;
+        transform: scale(var(--zoom-content, 1));
+        transform-origin: top left;
+    }
+}
+```
+
+Toolbar's own responsive scaling (auto vs fixed, compact-mode at `< 0.85`) is a SEPARATE system driven by container size, independent of the user-controlled content zoom. Don't conflate them.
+
+### 10.3 Zoom Slider Max Must Exceed 1 for High-DPI Displays
+[date: 2026-04-22]
+
+Default auto-scale clamp (e.g., 0.7 \u2013 2.5) is not enough for a user on a 4K/retina display who wants to magnify to read small cells. Fixed-zoom mode should clamp to `[0.5, 4.0]` or higher, AND expose `minScale` / `maxScale` as format-pane inputs so downstream users can tune per-report. Never hardcode the upper bound \u2014 a sane max for one density is restrictive for another.
+
+Rule of thumb: "can the user zoom enough that a 2px element is visible on their display?" If the max doesn't allow it, raise the max.
 
 ---
 
@@ -1465,6 +1547,154 @@ This separation makes toolbar and format pane truly independent controls.
 
 ---
 
+## 11.0b Table DataView Per-Slot FX \u2014 Full Protocol (CRITICAL)
+[retry-lesson] [date: 2026-04-22]
+
+**Context**: A `table` dataViewMapping visual with N capability slot properties (`m0_bgFx`..`m5_bgFx` + text equivalents), each driving an independent ColorPicker FX rule per bound measure. `instanceKind: ConstantOrRule` is set on every slice. User sets different DAX rules on different slots; expects each slot's rule to evaluate per-row-per-column and paint only its own measure's cells.
+
+**Full story across three bugs, solved in order**:
+
+### Bug 1: FX rule accepted in UI but rows[i] never gains color values
+
+**Symptom**: `dv.table.columns.length` grows by one per active rule (synthetic column appears with `roles: {}`, `type.text: true`, queryName like `"__Measures.<M> Background Color"`), but `dv.table.rows[i].length` stays unchanged \u2014 the synthetic column has no per-row values. Reading `row.objects[colIdx]` / `column.objects[rowIdx]` returns null every time.
+
+**Root cause**: Capability missing the `rule` metadata block. `instanceKind: ConstantOrRule` on the slice makes the lightning bolt APPEAR; `rule` metadata on the capability makes PBI actually EMIT values. Both are required and they are independent switches.
+
+**Fix**: each FX-capable property needs:
+```json
+"m0_bgFx": {
+  "type": { "fill": { "solid": { "color": true } } },
+  "rule": {
+    "inputRole": "values",
+    "output": { "property": "m0_bgFx", "selector": ["values"] }
+  }
+}
+```
+
+After this, `rows[i].length === columns.length` and the color hex strings appear at the synthetic column's positional index.
+
+### Bug 2: Name-matching synthetic columns to slots is unreliable
+
+**Symptom** (after Bug 1 fix): Measure 1's FX works. Measure 2/3+ do not \u2014 cells still paint the fallback constant. Diagnostic shows the synthetic column IS being emitted and contains per-row colors, but our parser can't identify which slot it belongs to.
+
+**Root cause**: PBI names the synthetic column after the measure the rule's DAX REFERENCES, not after the slot's "base" measure. A rule on `m1_bgFx` (M2's slot) whose DAX evaluates `IF [PWP Finish Plan Skyline] > X, red, default` produces a column named `"PWP Finish Plan Skyline Background Color"` \u2014 even when that measure isn't bound to Values at all. Name-matching `baseName + " Background Color"` misses everything except the degenerate case where the user's rule happens to reference the slot's own base measure.
+
+**Fix**: PBI encodes the owning capability property on the synthetic column's `relatedObjects` field:
+```
+col.relatedObjects = { colorsByMeasure: { m1_bgFx: [null] } }
+```
+Match by `col.relatedObjects.<cardName>.<slotProperty>`, NOT by displayName. This is bulletproof regardless of what the rule DAX references.
+
+```typescript
+for(let j = 0; j < cols.length; j++){
+  const related: any = (cols[j] as any)?.relatedObjects?.colorsByMeasure;
+  if(!related) continue;
+  for(const prop of Object.keys(related)){
+    const m = /^m(\d+)_(bg|text)Fx$/.exec(prop);
+    if(!m) continue;
+    const slotIdx = Number(m[1]);
+    const kind    = m[2] as "bg" | "text";
+    if(kind === "bg") fxColIndex[slotIdx].bgIdx   = j;
+    else              fxColIndex[slotIdx].textIdx = j;
+  }
+}
+```
+
+Also verified: `col.expr.ref` holds the display-name-like string; `col.isMeasure: true`; `col.rolesIndex: {}`. Only `relatedObjects` carries the slot identity.
+
+### Bug 3: Editing an FX rule doesn't update the visual live
+
+**Symptom** (after Bugs 1 & 2 fixed): FX rules paint correctly when first applied. But editing an existing rule (changing threshold, color, condition) does nothing until the user navigates pages or reloads. Cells remain painted per the OLD rule's output.
+
+**Root cause**: Data Hash Gate (P4) misses the FX color value stream. `fxColIndex` structure is unchanged when a rule is edited (same slot, same synthetic column index), and cell-level data is unchanged (the underlying measure values haven't changed). Only the synthetic column's per-row values change. Not hashed \u2192 fast path \u2192 no re-render.
+
+**Fix**: include a sampled signature of each synthetic column's per-row values in the data hash:
+```typescript
+fxSig: ((): string => {
+  const rows: any[] = dv?.table?.rows ?? [];
+  const step = Math.max(1, Math.floor(rows.length / 256) || 8);
+  return fxColIndex.map((e, k) => {
+    const sample = (idx: number) => {
+      if(idx < 0) return "";
+      const out: string[] = [];
+      for(let i = 0; i < rows.length; i += step) out.push(String(rows[i]?.[idx] ?? ""));
+      return out.join("|");
+    };
+    return `${k}:${e.bgIdx}:${sample(e.bgIdx)}:${e.textIdx}:${sample(e.textIdx)}`;
+  }).join(";");
+})()
+```
+Samples every Nth row (~256 samples per column) \u2014 strong signal, bounded cost. Any rule edit changes some sampled rows' output \u2192 hash differs \u2192 full rebuild fires.
+
+### Full checklist for per-slot FX on table dataviews
+
+1. **Capability**: per-slot property with BOTH `type: fill.solid.color` AND `rule: { inputRole, output: { property, selector } }`.
+2. **Slice**: `instanceKind: ConstantOrRule` on the ColorPicker.
+3. **Visibility**: toggle `slice.visible` per-slot based on the measure-picker selection (standard \u00a73.5 pattern).
+4. **Parser**: build `fxColIndex[slotIdx] = { bgIdx, textIdx }` by scanning `col.relatedObjects.<cardName>.<slotProp>` \u2014 never by name.
+5. **Renderer**: `readRowFxColor(dv, rowIdx, fxColIdx)` returns `dv.table.rows[rowIdx][fxColIdx]` as string (or null when rule returned "default"). Fallback chain: FX output \u2192 slot's constant ColorPicker value \u2192 hardcoded default.
+6. **Hash**: include both `fxColIndex` structure AND a sampled signature of per-row synthetic column values. Both are needed \u2014 neither alone covers rule edits.
+7. **Migration**: capability changes CAN invalidate persisted rules. After changing `rule` metadata, users may need to re-set rules on existing reports. Acceptable during development; plan migration for production.
+
+**Do NOT use for**:
+- Per-segment / per-slice / per-bubble scope in categorical dataviews \u2014 see \u00a711.0 (Mode 0 data role is the only reliable path).
+- ItemDropdown / NumUpDown / ToggleSwitch properties \u2014 `ConstantOrRule` is ColorPicker-only.
+
+**Impact**: Unlocks native-matrix-grade conditional formatting in custom table visuals, with per-slot independence (each measure's rule stands alone, no overwrites), live editing, and correct evaluation in row\u00d7column filter context.
+
+**Sources**: HeatMap per-measure FX, 2026-04-22. Three sequential diagnostic sessions established the full protocol. Verified with 3 measures \u00d7 bg+text FX rules on each, independently editable.
+
+---
+
+## 11.0c populateFormattingSettingsModel Does Not Reliably Bind Text-Typed ItemDropdowns (CRITICAL)
+[retry-lesson] [date: 2026-04-22]
+
+**Context**: A format-pane `ItemDropdown` slice whose capability property is declared as `"type": { "text": true }` (the standard way to store dynamic enum selections that aren't known at build time \u2014 e.g., a "which measure" picker whose items are bound field names). `populateFormattingSettingsModel` is called each update.
+
+**Symptom**: User picks a value in the dropdown. `dv.metadata.objects.<card>.<picker> = "val:2"` (correctly persisted). But on the next `update()` call, `s.<card>.<picker>.value` is either `undefined` or stuck on the default. Switching selections in the dropdown does nothing \u2014 the visual never responds. Adding `console.log(s.<card>.<picker>.value)` shows `undefined` right after `populateFormattingSettingsModel` runs, even though `dv.metadata.objects.<card>.<picker>` contains the correct string.
+
+**Root cause**: `populateFormattingSettingsModel` (formattingSettingsService, `powerbi-visuals-utils-formattingmodel` 6.x) reliably binds primitive-typed slices (`ToggleSwitch` \u2192 bool, `NumUpDown` \u2192 number, `ColorPicker` \u2192 `{value:string}`) but has a gap for `ItemDropdown` whose capability is stored as `text`. The service expects an `enumeration` capability type, which doesn't fit dynamic item lists. It silently does not populate the slice's `.value` field.
+
+**Solution**: skip the formattingSettings API for dynamic text dropdowns. Read the persisted value directly from `dv.metadata.objects`:
+
+```typescript
+private configureCard(dv: DataView): void {
+  // Build the dropdown items from runtime data (e.g. bound measure names)
+  const items = this.buildItemsFromData();
+  card.picker.items = items;
+
+  // Read the persisted selection DIRECTLY \u2014 don't trust s.card.picker.value
+  const metaPicker = (dv?.metadata?.objects as any)?.card?.picker;
+  const persisted = typeof metaPicker === "string" ? metaPicker : "";
+  const selected  = items.find(i => i.value === persisted)?.value
+                 ?? items[0]?.value
+                 ?? "";
+
+  // Write back into the slice so the format pane reflects the resolved selection
+  card.picker.value = { value: selected, displayName: items.find(i => i.value === selected)?.displayName ?? "" };
+}
+```
+
+**Alternative that also works**: subscribe to picker changes via a `persistProperties` hook in the dropdown's `onChange`, but that requires a round-trip through PBI and has the same staleness problem if you read from `formattingSettings` after.
+
+**Applies to**:
+- Dynamic "which measure / which field" dropdowns whose items come from bound data roles
+- Severity/status dropdowns whose values come from observed data (when not using the \u00a73.5 indexed slot pattern)
+- Any `ItemDropdown` where the capability is `text` (not `enumeration`)
+
+**Does NOT apply to**: static `enumeration` dropdowns declared entirely in capabilities.json. Those bind correctly through the service.
+
+**Detection signature**:
+- `metaPicker` in `dv.metadata.objects` is a string like `"val:2"` (correct)
+- `s.<card>.<picker>.value` is `undefined` or the default (incorrect)
+- Debug log in the slice's change handler never fires, but format pane shows correct selection visually
+
+**Impact**: unlocks dynamic dropdowns that drive per-measure / per-field UI. Without this fix, any text-typed ItemDropdown stays frozen and the user thinks the picker is broken.
+
+**Sources**: HeatMap per-measure color picker (colorsByMeasure.measurePicker) and Binding Fields card (bindingFields.*Measure), 2026-04-09 \u2192 2026-04-22.
+
+---
+
 ## 11.1 Dual dataViewMappings Role Collision (CRITICAL)
 
 Two `dataViewMappings` that share ANY data role (even via different access patterns like `categories` vs `group.by`) cause PBI's query engine to crash with `additionalProjections` errors. The `max: 0` constraint approach does NOT prevent the collision — PBI sees the shared role in both mappings regardless. The error message gives no hint that the root cause is the capabilities structure.
@@ -1745,5 +1975,46 @@ const assignments = names
 
 **Generalized rule**: Whenever UI and render paths share a name\u2194index mapping, **pass the mapping through**. Never let one path iterate positionally while the other looks up by name \u2014 the two paths must read from the same source of truth.
 
-*Last updated: 2026-04-20*
+---
+
+## P30. Preserve Scroll Position Across DOM Rebuilds in Scroll-Containing Roots
+**Category**: Rendering / Scroll
+**Date**: 2026-04-21
+**Source**: HeatMap visual (search-driven auto-scroll)
+**Tag**: [retry-lesson]
+
+**Context**: A manager/renderer whose root element is itself the scroll container (`overflow: auto`) and that rebuilds its children on every render pass (`clear(root) \u2192 append fresh rows`). A higher layer (search, auto-focus, filter) calls the render repeatedly (e.g. on every keystroke) and then issues a `scrollBy({behavior: "smooth"})` to reframe the view.
+
+**Problem**: Every keystroke the viewport appears to "rewind to the top" before sliding to the target. Cumulative scroll animations never feel continuous. The user reads it as "the scroll restarts from top on each char".
+
+**Root cause**: When `clear(root)` wipes children, the scroll container is momentarily empty. Browsers **clamp `scrollTop`/`scrollLeft` to 0** when the scrollable content is smaller than the viewport. By the time the fresh children are re-appended, the scroll position has been silently reset. The subsequent `scrollBy` animates from 0 to target, which looks like a full rewind instead of a continuation from the user's current vantage point.
+
+**Why it's subtle**: The root element is never removed from the DOM; naive intuition says scroll state should survive. It doesn't, because the clamp happens as a side effect of the intermediate "zero content" state, not as a reaction to element removal. Saving `scrollTop` AFTER `clear()` reads 0; saving in a `requestAnimationFrame` after append works but adds a visible flicker.
+
+**Solution**: Snapshot scroll position **before** `clear()`, restore it **after** children are re-appended, inside the same synchronous render function.
+
+```typescript
+render(data, settings) {
+  const prevScrollLeft = this.root.scrollLeft;
+  const prevScrollTop  = this.root.scrollTop;
+  clear(this.root);
+  // \u2026 build and append fresh children \u2026
+  this.root.scrollLeft = prevScrollLeft;
+  this.root.scrollTop  = prevScrollTop;
+}
+```
+
+Subsequent `scrollBy({behavior: "smooth"})` calls then compute delta from the preserved position and animate from there. Rapid keystrokes look like one continuous pan, not a sequence of rewind-and-scrolls.
+
+**Applies to**: any PBI visual where the grid/table/list manager owns its scroll container AND rebuilds children per render \u2014 HeatMap, dashboards, scrollable lists, timeline lanes. Also applies to search/filter/auto-focus flows that issue smooth scrolls during a stream of updates.
+
+**Anti-patterns**:
+- Saving scroll position AFTER `clear()` (reads 0)
+- Restoring in `setTimeout(0)` / `requestAnimationFrame` (adds a visible flash to top)
+- Using `scrollIntoView` on the target cell instead of `scrollBy` delta \u2014 doesn't help here, the rebuild still zeroed the position; `scrollIntoView` ends up centering in a freshly-zeroed container (works by luck if content height > viewport but drops to 0 for short content)
+- Persisting scroll position across the full `update()` cycle without accounting for data changes (stale position when rows fundamentally change)
+
+**Related**: P22 (Never Bulk-Clear Saved State Between Render Cycles) \u2014 same class of bug, different state (SVG vs scroll). P4 (Data Hash Gate) \u2014 reduces but doesn't eliminate the need; even data-free re-renders triggered by selection/search still rebuild.
+
+*Last updated: 2026-04-21*
 *Sources: MultiGaugeVisual, InteractiveMap, ProjectInfo, SoloCardVisual, HeatMap*

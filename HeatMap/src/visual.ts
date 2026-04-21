@@ -15,8 +15,8 @@ import VisualObjectInstance = powerbi.VisualObjectInstance;
 import VisualObjectInstanceEnumeration = powerbi.VisualObjectInstanceEnumeration;
 
 import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
-import { HeatmapModel } from "./formattingSettings";
-import { parseData, computeMapped } from "./dataParser";
+import { HeatmapModel, SCALE_ITEMS as SCALE_ITEMS_REF } from "./formattingSettings";
+import { parseData, computeMapped, readRowFxColor } from "./dataParser";
 import { ParsedData, Cell, MappedFields, AnimName } from "./types";
 import { luminance } from "./colorScales";
 
@@ -26,7 +26,11 @@ import { AlertPanelManager } from "./managers/alertPanelManager";
 import { SearchManager } from "./managers/searchManager";
 import { TooltipManager } from "./managers/tooltipManager";
 import { SeverityPreset } from "./managers/animationManager";
+import { AutoFocusManager } from "./managers/autoFocusManager";
 import { el, clear } from "./dom";
+
+/** Adapter shape for AutoFocusManager \u2014 a cell keyed by row+col. */
+interface FocusableCell { id: string; cell: Cell; [k: string]: unknown; }
 
 /* Session state (survives page navigation, resets on report refresh) */
 let _sessionState: {
@@ -51,9 +55,9 @@ export class HeatmapVisual implements IVisual {
   private formattingService: FormattingSettingsService;
 
   private mappedFields: MappedFields = {
-    rowCategory:false, colCategory:false, values:false, cellText:false, severity:false, alertReason:false,
+    rowCategory:false, colCategory:false, values:false, severity:false, alertReason:false,
     isNew:false, outlierFlag:false, priorValue:false, colorOverride:false,
-    animStyle:false, animSpeed:false, searchFields:false, tooltips:false
+    animStyle:false, animSpeed:false, tooltips:false
   };
   private parsedData: ParsedData | null = null;
   private hasData = false;
@@ -63,6 +67,7 @@ export class HeatmapVisual implements IVisual {
   private alertPanel!: AlertPanelManager;
   private search!: SearchManager;
   private tooltip!: TooltipManager;
+  private autoFocus!: AutoFocusManager<FocusableCell>;
 
   private lastHash = "";
   private lastHashForSettings = "";
@@ -71,6 +76,23 @@ export class HeatmapVisual implements IVisual {
   private persistPending = false;
   private _searchFilter: Set<string> | null = null;
   private persistTime = 0;
+  private _prevHighlightedKeys: Set<string> = new Set();
+  private _flashTimer = 0;
+  /** Per-measure color config, loaded from persisted JSON on update().
+   *  Keys: "val:<i>" for Cell value fields (bind order), "txt:<i>" for Cell text fields.
+   *  `bgScale` is either a color-scale name (e.g. "Viridis"), "" = use global scale,
+   *  or "conditional" = use FX reader + bgFx constant fallback.
+   *  `textScale` adds "auto" (luminance flip) as the default. */
+  private _measureConfigs: Record<string, { bgScale: string; bgFx: string; textScale: string; textFx: string; width: number }> = {};
+  /** Remembers the measurePicker value from the previous update() so we can distinguish
+   *  "user just switched which measure they're editing" (DON'T persist live slices) from
+   *  "user edited a slice" (DO persist). Without this, switching measures writes the old
+   *  measure's slice values into the new measure's config. */
+  private _lastSelectedMeasure: string | null = null;
+  /** Binding Fields: user-chosen measure index per feature. -1 means "use primary numeric
+   *  measure" (first numeric/date). Updated every update() via configureBindingFieldsCard. */
+  private _bindingFields: { rowTotal: number; outlier: number; rowMax: number; compare: number; glow: number } =
+    { rowTotal: -1, outlier: -1, rowMax: -1, compare: -1, glow: -1 };
 
   constructor(options?: VisualConstructorOptions){
     if(!options) throw new Error("VisualConstructorOptions missing");
@@ -105,8 +127,12 @@ export class HeatmapVisual implements IVisual {
     // Search bar (not mounted \u2014 toolbar will host it)
     this.search = new SearchManager(null, {
       onFilter: (matches) => { this._searchFilter = matches; this.renderGridOnly(); },
-      onFocusItem: (c) => this.focusCell(c)
+      onFocusItem: (c) => this.focusCell(c),
+      onFocusGroup: (cells) => this.focusGroup(cells)
     });
+
+    // Auto-focus lifecycle (/map-pbi-auto-focus-lifecycle)
+    this.autoFocus = this.buildAutoFocus();
 
     // Grid
     this.grid = new GridManager(this.stageEl, {
@@ -166,6 +192,7 @@ export class HeatmapVisual implements IVisual {
         this.renderLandingPage();
         return;
       }
+
       this.clearLandingPage();
 
       // Parse data
@@ -179,6 +206,18 @@ export class HeatmapVisual implements IVisual {
 
       // Configure severity card slots from observed values
       this.configureSeveritySlots(this.parsedData.severityValues);
+
+      // Configure per-measure colors card (build picker items, load selected config,
+      // detect in-slice changes and persist the per-measure JSON blob).
+      this.configureColorsByMeasureCard();
+
+      // Configure Binding Fields card: populate dropdowns with numeric/date measures,
+      // default each to the primary numeric idx; resolve persisted user overrides.
+      this.configureBindingFieldsCard();
+
+      // Auto-focus lifecycle: feed data + detect external filter narrowing.
+      this.autoFocus.onDataUpdate(this.parsedData.cells.map(c => this.cellToFocusable(c)));
+      this.applyExternalFilterFocus();
 
       // Persist-skip guard DISABLED \u2014 hash gate below already prevents redundant renders,
       // and the 500ms guard was eating fast format-pane edits (e.g. changing a severity color
@@ -228,9 +267,9 @@ export class HeatmapVisual implements IVisual {
   /** Re-render only the grid (keeps toolbar + search input intact so typing doesn't lose focus). */
   private renderGridOnly(){
     if(!this.hasData || !this.parsedData) return;
-    const scale = this.computeScale();
-    this.root.style.setProperty("--hm-scale", String(scale));
     const ts = this.toolbarState();
+    const base = this.computeScale();
+    this.applyScales(base, ts.zoomLevel);
     this.grid.render(this.parsedData, this.buildGridSettings(ts));
   }
 
@@ -248,7 +287,10 @@ export class HeatmapVisual implements IVisual {
       compare: ts.compare, pivot: ts.pivot,
       cellRadius: this.formattingSettings.grid.cellRadius.value,
       cellGap: this.formattingSettings.grid.cellGap.value,
-      cellHeightMax: this.formattingSettings.grid.cellHeightMax.value,
+      cellGapV: Number(this.formattingSettings.grid.cellGapV.value),
+      cellHeightMax: this.formattingSettings.grid.cellHeight.value,
+      cellWidth: Number(this.formattingSettings.grid.cellWidth.value) || 0,
+      zoom: Number(ts.zoomLevel) || 1,
       rowLabelWidth: this.formattingSettings.grid.rowLabelWidth.value,
       totalColWidth: Number(this.formattingSettings.grid.totalColWidth.value) || 0,
       rowMaxColor: this.formattingSettings.colors.rowMaxColor.value.value,
@@ -260,6 +302,8 @@ export class HeatmapVisual implements IVisual {
       animationRandomness: Number(this.formattingSettings.general.animationRandomness.value) || 0,
       cellColor: this.formattingSettings.colors.cellColor.value.value,
       sortMode: ts.sortMode as any,
+      rowSort: ts.rowSort as any,
+      colSort: ts.colSort as any,
       severityPresets: this.getSeverityPresets(),
       defaultAnim: (this.formattingSettings.general.defaultAnimation.value.value as any),
       defaultSpeed: Number(this.formattingSettings.general.defaultAnimationSpeed.value) || 50,
@@ -267,68 +311,110 @@ export class HeatmapVisual implements IVisual {
       focusedRow: _sessionState.focusedRow ?? null,
       focusedCol: _sessionState.focusedCol ?? null,
       selectedKey: _sessionState.selectedKey ?? null,
-      highlightMode: this.parsedData!.hasHighlights
+      highlightMode: this.parsedData!.hasHighlights,
+      // Multi-value layout toggle + related spacing.
+      multiValueLayout:        this.formattingSettings.grid.multiValueLayout.value.value as "split" | "stack",
+      multiValueGroupBg:       this.formattingSettings.grid.multiValueGroupBg.value,
+      multiValueBoxGap:        Number(this.formattingSettings.grid.multiValueBoxGap.value) || 0,
+      multiValueColumnGap:     Number(this.formattingSettings.grid.multiValueColumnGap.value) || 0,
+      multiValueGroupPadding:  Number(this.formattingSettings.grid.multiValueGroupPadding.value) || 0,
+      // Per-measure color configs + FX reader so the grid can resolve bg/text colors
+      // for each sub-box in split-mode rendering.
+      measureConfigs: this._measureConfigs,
+      fxReader: (rowIdx: number, _colIdx: number, prop: string) => {
+        // Resolve "m<k>_bgFx" / "m<k>_textFx" \u2192 (slotIdx, kind) \u2192 synthetic FX column
+        // index from parsedData.fxColIndex, then read the per-row color from the table
+        // rows array. _colIdx (the base measure's column index) is no longer consulted
+        // here \u2014 kept in the signature for call-site stability.
+        const dv = (this as any)._lastDv as DataView | undefined;
+        if(!dv || !this.parsedData) return null;
+        const m = /^m(\d+)_(bg|text)Fx$/.exec(prop);
+        if(!m) return null;
+        const slotIdx = Number(m[1]);
+        const kind    = m[2] as "bg" | "text";
+        const entry   = this.parsedData.fxColIndex?.[slotIdx];
+        if(!entry) return null;
+        const fxColIdx = kind === "bg" ? entry.bgIdx : entry.textIdx;
+        return readRowFxColor(dv, rowIdx, fxColIdx);
+      },
+      // Per-measure FX constant fallbacks: `slotBgFx[i]` / `slotTextFx[i]` is the color
+      // picker's current value for measure i. Used when the FX rule returns null for a
+      // given row, or when there's no rule set and the user just picked a constant color.
+      slotBgFx:   this.getSlotFxColors("bg"),
+      slotTextFx: this.getSlotFxColors("text"),
+      slotWidths: this.getSlotWidths(),
+      // Binding fields: which bound measure index drives each numeric-only feature.
+      // -1 means "no numeric measure bound" \u2192 feature disabled.
+      bindingFields: this._bindingFields
     };
+  }
+
+  /** Collect the 6 per-slot ColorPicker values (either "bg" or "text") so the renderer
+   *  can use them as fallback constants when FX rule output is null. */
+  private getSlotFxColors(kind: "bg" | "text"): string[] {
+    const cm = this.formattingSettings.colorsByMeasure as any;
+    const out: string[] = [];
+    for(let i = 0; i < 6; i++){
+      const slot = kind === "bg" ? cm.bgFxSlot(i) : cm.textFxSlot(i);
+      const v = slot?.value?.value as string | undefined;
+      out.push(v || (kind === "bg" ? "#3b82f6" : "#ffffff"));
+    }
+    return out;
+  }
+
+  /** Collect the 6 per-slot box widths (0 = auto). */
+  private getSlotWidths(): number[] {
+    const cm = this.formattingSettings.colorsByMeasure as any;
+    const out: number[] = [];
+    for(let i = 0; i < 6; i++){
+      const slot = cm.boxWidthSlot(i);
+      out.push(Number(slot?.value) || 0);
+    }
+    return out;
   }
 
   private render(){
     if(!this.hasData || !this.parsedData) return;
 
-    // Auto-scale + compact toolbar
-    const scale = this.computeScale();
-    this.root.style.setProperty("--hm-scale", String(scale));
-    const isCompact = scale < 0.85;
+    const ts = this.toolbarState();
+    const base = this.computeScale();
+    this.applyScales(base, ts.zoomLevel);
+    // Compact toolbar is driven by the CONTAINER scale only, not user zoom \u2014
+    // zooming out shouldn't collapse the toolbar into icon-only mode.
+    const isCompact = base < 0.85;
     this.root.classList.toggle("compact", isCompact);
 
-    const ts = this.toolbarState();
     this.toolbar.render(ts, isCompact, this.search.getRoot());
 
     // Search
     this.search.setCells(this.parsedData.cells);
     this.search.setVisible(true);
 
-    // Grid
-    this.grid.render(this.parsedData, {
-      scaleName: ts.scaleName, diverging: ts.diverging,
-      showLabels: ts.showLabels, showTotals: ts.showTotals,
-      showOutliers: ts.showOutliers, showRowMax: ts.showRowMax,
-      showNewBadge: ts.showNewBadge,
-      labelDensity: this.formattingSettings.features.labelDensity.value,
-      showCellText: this.formattingSettings.features.showCellText.value,
-      cellTextDensity: this.formattingSettings.features.cellTextDensity.value,
-      showRowLabels: this.formattingSettings.features.showRowLabels.value,
-      showColLabels: this.formattingSettings.features.showColLabels.value,
-      compare: ts.compare, pivot: ts.pivot,
-      cellRadius: this.formattingSettings.grid.cellRadius.value,
-      cellGap: this.formattingSettings.grid.cellGap.value,
-      cellHeightMax: this.formattingSettings.grid.cellHeightMax.value,
-      rowLabelWidth: this.formattingSettings.grid.rowLabelWidth.value,
-      totalColWidth: Number(this.formattingSettings.grid.totalColWidth.value) || 0,
-      rowMaxColor: this.formattingSettings.colors.rowMaxColor.value.value,
-      newDotColor: this.formattingSettings.colors.newDotColor.value.value,
-      outlierTop: this.formattingSettings.colors.outlierTop.value.value,
-      outlierBot: this.formattingSettings.colors.outlierBot.value.value,
-      shimmerIntensity: this.formattingSettings.general.shimmerIntensity.value,
-      maxAnimatedCells: this.formattingSettings.general.maxAnimatedCells.value,
-      animationRandomness: Number(this.formattingSettings.general.animationRandomness.value) || 0,
-      cellColor: this.formattingSettings.colors.cellColor.value.value,
-      sortMode: ts.sortMode as any,
-      severityPresets: this.getSeverityPresets(),
-      defaultAnim: (this.formattingSettings.general.defaultAnimation.value.value as any),
-      defaultSpeed: Number(this.formattingSettings.general.defaultAnimationSpeed.value) || 50,
-      searchFilter: this._searchFilter,
-      focusedRow: _sessionState.focusedRow ?? null,
-      focusedCol: _sessionState.focusedCol ?? null,
-      selectedKey: _sessionState.selectedKey ?? null,
-      highlightMode: this.parsedData.hasHighlights
-    });
+    // Grid \u2014 reuse the same settings builder as renderGridOnly to avoid drift.
+    this.grid.render(this.parsedData, this.buildGridSettings(ts));
 
     // Alerts panel
     this.alertPanel.render(this.parsedData);
     this.alertPanel.setVisible(ts.showAlertPanel);
 
-    // Zoom
-    this.grid.getRoot().style.transform = `scale(${ts.zoomLevel})`;
+  }
+
+  /** Apply the container scale to the visual root (for toolbar + grid via CSS cascade),
+   *  then apply zoom as the CSS `zoom` property on the grid wrapper only. CSS `zoom` is
+   *  the browser's native "make everything smaller/larger" control (what Ctrl +/- does):
+   *  layout is preserved 1:1, components + text untouched, the rendered output is simply
+   *  scaled so more/less fits in the viewport. Toolbar sits outside the grid wrapper so
+   *  it is not affected. */
+  private applyScales(base: number, zoomLevel: number){
+    const z = Math.max(0.05, Math.min(5, Number(zoomLevel) || 1));
+    this.root.style.setProperty("--hm-scale", String(base));
+    const gridRoot = this.grid.getRoot();
+    // Clear stale properties from earlier implementations.
+    gridRoot.style.transform = "";
+    gridRoot.style.transformOrigin = "";
+    gridRoot.style.removeProperty("--hm-scale");
+    // Native CSS zoom (supported in Chromium/WebView2 that PBI uses).
+    (gridRoot.style as any).zoom = z === 1 ? "" : String(z);
   }
 
   // ========= Interaction =========
@@ -352,19 +438,135 @@ export class HeatmapVisual implements IVisual {
     _sessionState.focusedRow = null;
     this.render();
   }
+  /** Focus a cell visually (scroll + flash) without "selecting" it. Selection state
+   *  (`.selected` ring) is reserved for user click \u2014 search finding a cell should NOT
+   *  pre-select it, otherwise the user's click toggles selection OFF instead of ON. */
   private focusCell(c: Cell){
     const key = c.rowKey + "\u0001" + c.colKey;
-    _sessionState.selectedKey = key;
-    this.render();
-    setTimeout(()=>{
-      const el = this.grid.findCellElement(key);
-      if(el){
-        el.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
-        el.classList.remove("flash"); void el.offsetWidth;
-        el.classList.add("flash");
-        setTimeout(()=> el.classList.remove("flash"), 1600);
-      }
-    }, 0);
+    // NOTE: intentionally do NOT set _sessionState.selectedKey here \u2014 search is a
+    // viewport-focus operation, not a selection. Click handlers own selection.
+    if(this._flashTimer){ clearTimeout(this._flashTimer); this._flashTimer = 0; }
+    const el = this.grid.findCellElement(key);
+    if(!el) return;
+    this.scrollCellIntoView(el);
+    el.classList.remove("flash"); void el.offsetWidth;
+    el.classList.add("flash");
+    this._flashTimer = window.setTimeout(() => {
+      el.classList.remove("flash");
+      this._flashTimer = 0;
+    }, 1600);
+  }
+
+  /** Scroll to center a group of matched cells in the viewport (multi-match search,
+   *  multi-cell external filter). Flashes the first cell as a visual anchor. Does NOT
+   *  mutate selection \u2014 search is a viewport-focus operation. */
+  private focusGroup(cells: Cell[]){
+    if(cells.length === 0) return;
+    if(cells.length === 1){ this.focusCell(cells[0]); return; }
+    if(this._flashTimer){ clearTimeout(this._flashTimer); this._flashTimer = 0; }
+    const keys = cells.map(c => c.rowKey + "\u0001" + c.colKey);
+    const elements = keys.map(k => this.grid.findCellElement(k)).filter((e): e is HTMLElement => !!e);
+    if(elements.length === 0) return;
+    const wrap = this.grid.getRoot().querySelector(".hm-grid-wrap") as HTMLElement | null
+              ?? this.grid.getRoot();
+    const wrapRect = wrap.getBoundingClientRect();
+    let minL = Infinity, minT = Infinity, maxR = -Infinity, maxB = -Infinity;
+    for(const el of elements){
+      const r = el.getBoundingClientRect();
+      minL = Math.min(minL, r.left); minT = Math.min(minT, r.top);
+      maxR = Math.max(maxR, r.right); maxB = Math.max(maxB, r.bottom);
+    }
+    const pad = this.getPadding();
+    const groupCx = (minL + maxR) / 2;
+    const groupCy = (minT + maxB) / 2;
+    const wrapCx  = (wrapRect.left + pad.left + wrapRect.right - pad.right) / 2;
+    const wrapCy  = (wrapRect.top  + pad.top  + wrapRect.bottom - pad.bottom) / 2;
+    wrap.scrollBy({ left: groupCx - wrapCx, top: groupCy - wrapCy, behavior: "smooth" });
+    // Flash the first matched cell as an anchor.
+    const first = elements[0];
+    first.classList.remove("flash"); void first.offsetWidth;
+    first.classList.add("flash");
+    this._flashTimer = window.setTimeout(() => {
+      first.classList.remove("flash");
+      this._flashTimer = 0;
+    }, 1600);
+  }
+
+  /** Chrome-aware scrollIntoView: accounts for alert panel on the right. The toolbar
+   *  sits outside the scroll wrapper so doesn't occlude. Column header (non-sticky)
+   *  also outside occlusion concern. */
+  private scrollCellIntoView(el: HTMLElement){
+    const wrap = this.grid.getRoot().querySelector(".hm-grid-wrap") as HTMLElement | null;
+    if(!wrap){
+      el.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+      return;
+    }
+    const wrapRect = wrap.getBoundingClientRect();
+    const cellRect = el.getBoundingClientRect();
+    const pad = this.getPadding();
+    const viewCx = (wrapRect.left + pad.left + wrapRect.right - pad.right) / 2;
+    const viewCy = (wrapRect.top  + pad.top  + wrapRect.bottom - pad.bottom) / 2;
+    const cellCx = (cellRect.left + cellRect.right) / 2;
+    const cellCy = (cellRect.top  + cellRect.bottom) / 2;
+    wrap.scrollBy({ left: cellCx - viewCx, top: cellCy - viewCy, behavior: "smooth" });
+  }
+
+  /** Chrome padding for focus framing. Alert panel occupies part of the right side
+   *  when open; toolbar + search are already outside the grid's scroll context. */
+  private getPadding(): { top: number; left: number; bottom: number; right: number }{
+    const panelOpen = _sessionState.alertPanelOpen === true;
+    const panelEl = this.panelHost.querySelector(".hm-panel") as HTMLElement | null;
+    const panelW = panelOpen && panelEl ? panelEl.getBoundingClientRect().width : 0;
+    return { top: 8, left: 8, bottom: 8, right: panelW + 8 };
+  }
+
+  /** Build the auto-focus lifecycle manager once. Adapts Cell \u2192 FocusableCell (id = key). */
+  private buildAutoFocus(): AutoFocusManager<FocusableCell> {
+    return new AutoFocusManager<FocusableCell>({
+      focusItemFn:  (f) => this.focusCell(f.cell),
+      focusItemsFn: (fs) => this.focusGroup(fs.map(f => f.cell)),
+      defocusFn:    () => { /* no-op \u2014 deselect is handled by setting _sessionState.selectedKey = null elsewhere */ },
+      getPaddingFn: () => this.getPadding(),
+      minWaitMs: 400
+    });
+  }
+
+  private cellToFocusable(c: Cell): FocusableCell {
+    return { id: c.rowKey + "\u0001" + c.colKey, cell: c };
+  }
+
+  /** Detect external cross-filter narrowing via the highlight set. PBI uses two modes
+   *  \u2014 "filter" (fewer rows sent, no highlights) and "highlight" (all rows + highlight
+   *  flag at ~3+ slicer values). We diff BOTH signals:
+   *   - highlight set grew by exactly 1 value \u2192 auto-focus that cell
+   *   - filter mode: total cell count dropped \u2192 auto-focus the single remaining or group */
+  private applyExternalFilterFocus(){
+    if(!this.parsedData) return;
+    const all = this.parsedData.cells;
+    const highlighted = all.filter(c => c.highlighted);
+    const currentKeys = new Set(highlighted.map(c => c.rowKey + "\u0001" + c.colKey));
+
+    // Diff vs previous
+    const added: string[] = [];
+    for(const k of currentKeys) if(!this._prevHighlightedKeys.has(k)) added.push(k);
+    this._prevHighlightedKeys = currentKeys;
+
+    // Highlight mode: a new single cell became highlighted \u2192 focus it
+    if(this.parsedData.hasHighlights && added.length === 1){
+      const cell = highlighted.find(c => c.rowKey + "\u0001" + c.colKey === added[0]);
+      if(cell) this.autoFocus.onExternalFilter([this.cellToFocusable(cell)], all.map(c => this.cellToFocusable(c)));
+      return;
+    }
+    // Highlight mode: multi-cell highlight \u2192 focus the group
+    if(this.parsedData.hasHighlights && highlighted.length > 1 && added.length > 0){
+      this.autoFocus.onExternalFilter(
+        highlighted.map(c => this.cellToFocusable(c)),
+        all.map(c => this.cellToFocusable(c))
+      );
+    }
+    // Filter mode (no highlights): data count itself narrowed \u2014 if a single cell
+    // arrived that wasn't there last time, focus it.
+    // (Filter-mode diff lives in the onDataUpdate hash comparison inside autoFocus.)
   }
 
   // ========= Toolbar state + persistence =========
@@ -391,6 +593,12 @@ export class HeatmapVisual implements IVisual {
       diverging:      pick("diverging",      s.colors.diverging.value),
       scaleName:      pick("scaleName",      s.colors.scaleName.value.value as string),
       sortMode:       pick("sortMode",       "none"),
+      // Default to "none" for both \u2014 deliberately do NOT inherit the legacy `sortMode`
+      // fallback: old reports that had `sortMode="asc"` persisted would silently re-sort
+      // rows by total and override the natural axis order. Users can click the arrow buttons
+      // explicitly if they want total-based sort.
+      rowSort:        pick("rowSort",        "none"),
+      colSort:        pick("colSort",        "none"),
       zoomLevel:      pick("zoomLevel",      1.0),
       themeMode:      pick("themeMode",      s.general.themeMode.value.value as string)
     };
@@ -443,6 +651,7 @@ export class HeatmapVisual implements IVisual {
     const s = this.formattingSettings;
     this.root.style.setProperty("--hm-cell-radius", s.grid.cellRadius.value+"px");
     this.root.style.setProperty("--hm-cell-gap",    s.grid.cellGap.value+"px");
+    this.root.style.setProperty("--hm-cell-gap-v",  s.grid.cellGapV.value+"px");
     this.root.style.setProperty("--hm-row-max-color", s.colors.rowMaxColor.value.value);
     this.root.style.setProperty("--hm-new-dot-color", s.colors.newDotColor.value.value);
     this.root.style.setProperty("--hm-outlier-top", s.colors.outlierTop.value.value);
@@ -487,6 +696,229 @@ export class HeatmapVisual implements IVisual {
     (this as any)._severityIndexMap = indexMap;
   }
 
+  /** Per-measure color config lifecycle. Steps:
+   *  1. Rebuild the "Apply settings to" picker items from currently bound Cell value + Cell text fields.
+   *  2. Load the persisted JSON blob (`colorsByMeasure.measureSettings`) into `_measureConfigs`.
+   *  3. Detect whether the live editor slices (bgColorMode/bgColorFx/...) differ from the loaded
+   *     config for the currently-selected measure \u2014 if so, user just edited, persist the delta.
+   *  4. Push the currently-selected measure's config back into the editor slices so switching
+   *     the picker shows that measure's settings. */
+  private configureColorsByMeasureCard(){
+    if(!this.parsedData) return;
+    const cmCard = this.formattingSettings.colorsByMeasure;
+    const dv = (this as any)._lastDv as DataView | undefined;
+
+    // 1. Build picker items from bound Values measures (unified role \u2014 no more val/txt split).
+    const valNames = this.parsedData.valueFieldNames ?? [];
+    const valTypes = this.parsedData.valueTypes ?? [];
+    const items: { value: string; displayName: string }[] = valNames.map((n, i) => ({
+      value: `val:${i}`, displayName: `Measure ${i+1} \u2014 ${n}`
+    }));
+    cmCard.measurePicker.items = items;
+
+    // Read the picker value DIRECTLY from metadata \u2014 populateFormattingSettingsModel does
+    // not reliably bind text-typed capabilities into ItemDropdown slices (it may leave
+    // .value as undefined), which would make the dropdown appear stuck on item[0].
+    // Metadata is the authoritative source of truth after user clicks.
+    const metaObjs = (dv?.metadata?.objects?.["colorsByMeasure"] as any) ?? {};
+    const metaPicker = typeof metaObjs["measurePicker"] === "string" ? metaObjs["measurePicker"] : "";
+
+    // 2. Load persisted JSON blob \u2014 purge legacy "txt:*" keys (pre-unification).
+    const rawMap = dv?.metadata?.objects?.["colorsByMeasure"]?.["measureSettings"];
+    let loaded: Record<string, { bgScale: string; bgFx: string; textScale: string; textFx: string; width: number }> = {};
+    try {
+      if(typeof rawMap === "string" && rawMap) {
+        const parsed = JSON.parse(rawMap);
+        for(const k of Object.keys(parsed)){
+          if(k.startsWith("txt:")) continue;  // legacy cellText-role key \u2014 drop
+          const e = parsed[k];
+          loaded[k] = {
+            bgScale:   e.bgScale   ?? "",
+            bgFx:      e.bgFx      ?? "#3b82f6",
+            textScale: e.textScale ?? "auto",
+            textFx:    e.textFx    ?? "#ffffff",
+            width:     Number(e.width) || 0
+          };
+        }
+      }
+    } catch(e){ loaded = {}; }
+
+    const defaultCfg = { bgScale: "", bgFx: "#3b82f6", textScale: "auto", textFx: "#ffffff", width: 0 };
+
+    // Pick / fix the currently-selected measure. Prefer metadata value (truthiest),
+    // then fall back to in-memory value (which is usually undefined for text-typed
+    // ItemDropdown per the populate bug), then to items[0].
+    let selected = metaPicker || (cmCard.measurePicker.value?.value as string) || "";
+    const matchedItem = items.find(it => it.value === selected);
+    if(matchedItem){
+      cmCard.measurePicker.value = matchedItem;
+    } else if(items.length > 0){
+      selected = items[0].value;
+      cmCard.measurePicker.value = items[0];
+    } else {
+      selected = "";
+      cmCard.measurePicker.value = { value: "", displayName: "" };
+    }
+    // 3. Persist ONLY the non-per-slot settings (bgScale, textScale) into the JSON blob.
+    //    FX colors and box widths live in their per-slot capabilities properties now \u2014
+    //    each m<i>_bgFx / m<i>_textFx / m<i>_boxWidth has independent storage, so no
+    //    switch-sync is needed. The legacy switch-persist branch (root cause of FX-rule
+    //    corruption) is GONE.
+    if(selected){
+      const loadedCfg = loaded[selected] ?? defaultCfg;
+      const liveCfg = {
+        bgScale:   cmCard.bgScale.value.value as string,
+        bgFx:      loadedCfg.bgFx,       // deprecated in JSON blob \u2014 per-slot owns it
+        textScale: cmCard.textScale.value.value as string,
+        textFx:    loadedCfg.textFx,     // deprecated in JSON blob \u2014 per-slot owns it
+        width:     loadedCfg.width       // deprecated in JSON blob \u2014 per-slot owns it
+      };
+      const changed =
+        liveCfg.bgScale   !== loadedCfg.bgScale   ||
+        liveCfg.textScale !== loadedCfg.textScale;
+      if(changed){
+        loaded[selected] = liveCfg;
+        this.host.persistProperties({
+          merge: [{
+            objectName: "colorsByMeasure",
+            properties: { measureSettings: JSON.stringify(loaded) } as any,
+            selector: null as any
+          }]
+        });
+      }
+    }
+    this._lastSelectedMeasure = selected || null;
+
+    this._measureConfigs = loaded;
+
+    // 4. Type-adaptive items: for a TEXT measure, the only scale option is "Conditional
+    //    formatting" (no presets apply). For numeric/date measures, the full list
+    //    (including "Use global scale" fallback) is shown.
+    if(selected){
+      const selIdx = Number(selected.replace(/^val:/, ""));
+      const selType = valTypes[selIdx] ?? "text";
+      const isText = selType === "text";
+      const CONDITIONAL = { value: "conditional", displayName: "Conditional formatting" };
+      const AUTO        = { value: "auto",        displayName: "Auto (contrast flip)"  };
+      const USE_GLOBAL  = { value: "",            displayName: "Use global scale"      };
+      // Rebuild items based on type. Numeric/date keeps the original full list from the
+      // card constructor. Text restricts to conditional-only.
+      if(isText){
+        cmCard.bgScale.items   = [CONDITIONAL];
+        cmCard.textScale.items = [AUTO, CONDITIONAL];
+      } else {
+        // Reset to full lists (constructor defaults).
+        const fullBg = cmCard.bgScale.items;
+        const fullTxt = cmCard.textScale.items;
+        // If the current items have been narrowed to just [CONDITIONAL], rebuild them
+        // using the constructor's full list. We pick from the loaded module-level items.
+        if(fullBg.length < 3) cmCard.bgScale.items   = [USE_GLOBAL, ...SCALE_ITEMS_REF, CONDITIONAL];
+        if(fullTxt.length < 3) cmCard.textScale.items = [AUTO,       ...SCALE_ITEMS_REF, CONDITIONAL];
+      }
+
+      // Push the selected measure's non-per-slot config back into editor slices so
+      // switching shows it. Per-slot slices (FX + box width) have their own persistence
+      // so populate binds them automatically \u2014 we just toggle visibility.
+      const cfg = loaded[selected] ?? defaultCfg;
+      const effectiveBgScale   = isText ? "conditional" : cfg.bgScale;
+      const effectiveTextScale = isText && cfg.textScale !== "auto" && cfg.textScale !== "conditional"
+        ? "auto" : cfg.textScale;
+      const bgItem   = cmCard.bgScale.items.find(it => it.value === effectiveBgScale)   ?? cmCard.bgScale.items[0];
+      const textItem = cmCard.textScale.items.find(it => it.value === effectiveTextScale) ?? cmCard.textScale.items[0];
+      cmCard.bgScale.value   = bgItem;
+      cmCard.textScale.value = textItem;
+
+      // Per-slot visibility: show ONLY the trio (bg + text + width) matching the current
+      // selection. Color pickers also respect the scale-dropdown gate.
+      const fieldName = valNames[selIdx] ?? "";
+      const showBg   = isText || bgItem.value   === "conditional";
+      const showText = textItem.value === "conditional";
+      for(let i = 0; i < 6; i++){
+        const bgSlot    = (cmCard as any).bgFxSlot(i);
+        const textSlot  = (cmCard as any).textFxSlot(i);
+        const widthSlot = (cmCard as any).boxWidthSlot(i);
+        if(bgSlot)    (bgSlot    as any).visible = (i === selIdx) && showBg;
+        if(textSlot)  (textSlot  as any).visible = (i === selIdx) && showText;
+        if(widthSlot) (widthSlot as any).visible = (i === selIdx);
+      }
+      // Legacy single-slot slices always hidden.
+      (cmCard.bgColorFx   as any).visible = false;
+      (cmCard.textColorFx as any).visible = false;
+      (cmCard.boxWidth    as any).visible = false;
+      // Rename visible slot labels to include the field name for clarity.
+      if(selIdx >= 0 && selIdx < 6 && fieldName){
+        const bgSlot    = (cmCard as any).bgFxSlot(selIdx);
+        const textSlot  = (cmCard as any).textFxSlot(selIdx);
+        const widthSlot = (cmCard as any).boxWidthSlot(selIdx);
+        if(bgSlot)    bgSlot.displayName    = "Background color \u2014 " + fieldName;
+        if(textSlot)  textSlot.displayName  = "Text color \u2014 " + fieldName;
+        if(widthSlot) widthSlot.displayName = "Box width (px, 0 = auto) \u2014 " + fieldName;
+      }
+    }
+  }
+
+  /** Get the per-measure config for a given axis key, with safe defaults. */
+  private getMeasureConfig(measureKey: string): { bgScale: string; bgFx: string; textScale: string; textFx: string; width: number } {
+    return this._measureConfigs[measureKey] ?? { bgScale: "", bgFx: "#3b82f6", textScale: "auto", textFx: "#ffffff", width: 0 };
+  }
+
+  /** Binding Fields card lifecycle:
+   *  1. Build dropdown items from bound NUMERIC/DATE measures only (scale-compatible).
+   *  2. For each feature dropdown, resolve the persisted value; if invalid (unbound, now
+   *     text, or never set) default to primaryNumericIdx.
+   *  3. Persist resolved values back so populate on next update reads them correctly.
+   *  4. Store resolved indexes in `_bindingFields` for the renderer to consume. */
+  private configureBindingFieldsCard(){
+    if(!this.parsedData) return;
+    const bfCard = this.formattingSettings.bindingFields;
+    const dv = (this as any)._lastDv as DataView | undefined;
+    const types  = this.parsedData.valueTypes ?? [];
+    const names  = this.parsedData.valueFieldNames ?? [];
+    const primary = this.parsedData.primaryNumericIdx;
+
+    // Numeric/date-only items. If no numeric measure bound, items is empty and all
+    // features auto-disable in the renderer.
+    const items: { value: string; displayName: string }[] = [];
+    for(let i = 0; i < types.length; i++){
+      if(types[i] === "number" || types[i] === "date"){
+        items.push({ value: `val:${i}`, displayName: `Measure ${i+1} \u2014 ${names[i]}` });
+      }
+    }
+    const defaultKey = primary >= 0 ? `val:${primary}` : "";
+
+    // Read picker values DIRECTLY from metadata \u2014 populateFormattingSettingsModel does
+    // not reliably bind text-typed capabilities into ItemDropdown slices (same bug as
+    // the Colors-by-measure picker). Metadata is the authoritative source of truth.
+    const metaObjs = (dv?.metadata?.objects?.["bindingFields"] as any) ?? {};
+    const readMeta = (propName: string): string => {
+      const v = metaObjs[propName];
+      return typeof v === "string" ? v : "";
+    };
+
+    const resolve = (slice: any, metaKey: string): number => {
+      const metaVal = readMeta(metaKey);
+      const sliceVal = slice?.value?.value as string | undefined;
+      const saved = metaVal || sliceVal || "";
+      const valid = saved && items.find(it => it.value === saved);
+      const useKey = valid ? saved : defaultKey;
+      const matched = items.find(it => it.value === useKey);
+      slice.items = items;
+      slice.value = matched ?? (items[0] ?? { value: "", displayName: "" });
+      // Hide slice entirely when nothing to choose from
+      slice.visible = items.length > 0;
+      if(!useKey) return -1;
+      return Number(useKey.replace(/^val:/, ""));
+    };
+
+    this._bindingFields = {
+      rowTotal: resolve(bfCard.rowTotalMeasure, "rowTotalMeasure"),
+      outlier:  resolve(bfCard.outlierMeasure,  "outlierMeasure"),
+      rowMax:   resolve(bfCard.rowMaxMeasure,   "rowMaxMeasure"),
+      compare:  resolve(bfCard.compareMeasure,  "compareMeasure"),
+      glow:     resolve(bfCard.glowMeasure,     "glowMeasure")
+    };
+  }
+
   private getSeverityPresets(): Map<string, SeverityPreset> {
     const out = new Map<string, SeverityPreset>();
     const map: Record<string, number> = (this as any)._severityIndexMap || {};
@@ -514,15 +946,20 @@ export class HeatmapVisual implements IVisual {
     if(!this.parsedData) return "";
     const s = this.formattingSettings;
     const tb = this.toolbarState();
-    const data = this.parsedData.cells.map(c => `${c.rowKey}|${c.colKey}|${c.value}|${c.cellText||""}|${c.severity||""}|${c.isNew?1:0}|${c.outlierFlag||""}|${c.priorValue??""}|${c.colorOverride||""}|${c.animStyle||""}|${c.animSpeed??""}|${c.highlighted?1:0}`).join(";");
+    const data = this.parsedData.cells.map(c => {
+      const vs = c.formatted ? c.formatted.join(",") : String(c.value);
+      return `${c.rowKey}|${c.colKey}|${vs}|${c.severity||""}|${c.isNew?1:0}|${c.outlierFlag||""}|${c.priorValue??""}|${c.colorOverride||""}|${c.animStyle||""}|${c.animSpeed??""}|${c.highlighted?1:0}`;
+    }).join(";");
     const settings = JSON.stringify({
       scale: tb.scaleName, div: tb.diverging,
       labels: tb.showLabels, totals: tb.showTotals, outliers: tb.showOutliers,
       rowMax: tb.showRowMax, newBadge: tb.showNewBadge, compare: tb.compare, pivot: tb.pivot,
       ld: s.features.labelDensity.value, sct: s.features.showCellText.value, ctd: s.features.cellTextDensity.value,
       srl: s.features.showRowLabels.value, scl: s.features.showColLabels.value,
-      sort: tb.sortMode, search: tb.showSearch, panel: tb.showAlertPanel, theme: tb.themeMode,
-      cr: s.grid.cellRadius.value, cg: s.grid.cellGap.value, ch: s.grid.cellHeightMax.value,
+      sort: tb.sortMode, rs: tb.rowSort, cs: tb.colSort,
+      search: tb.showSearch, panel: tb.showAlertPanel, theme: tb.themeMode,
+      cr: s.grid.cellRadius.value, cg: s.grid.cellGap.value, cgv: s.grid.cellGapV.value,
+      ch: s.grid.cellHeight.value, cw: s.grid.cellWidth.value,
       rlw: s.grid.rowLabelWidth.value, tcw: s.grid.totalColWidth.value,
       rmc: s.colors.rowMaxColor.value.value, ndc: s.colors.newDotColor.value.value,
       ot: s.colors.outlierTop.value.value, ob: s.colors.outlierBot.value.value,
@@ -530,6 +967,32 @@ export class HeatmapVisual implements IVisual {
       si: s.general.shimmerIntensity.value, mac: s.general.maxAnimatedCells.value, ar: s.general.animationRandomness.value,
       cc: s.colors.cellColor.value.value,
       slots: s.severity.slots.map(sl => `${sl.color.value.value}|${sl.anim.value.value}|${sl.speed.value}|${sl.rand.value}`).join(","),
+      mvL: s.grid.multiValueLayout.value.value, mvGB: s.grid.multiValueGroupBg.value,
+      mvBG: s.grid.multiValueBoxGap.value, mvCG: s.grid.multiValueColumnGap.value,
+      mvGP: s.grid.multiValueGroupPadding.value,
+      mcfg: JSON.stringify(this._measureConfigs), mpick: s.colorsByMeasure.measurePicker.value.value,
+      slotW: this.getSlotWidths().join(","),
+      slotBg: this.getSlotFxColors("bg").join(","), slotTx: this.getSlotFxColors("text").join(","),
+      // FX rule output signature \u2014 structural (which slots have rules, which synthetic
+      // col index is assigned) AND per-row values (so editing a rule in-place also
+      // invalidates the cache). Without this, editing an FX rule would take the fast
+      // path and the stale cells wouldn't repaint. Sampled every Nth row to stay O(N/S)
+      // on large heatmaps; N=8 balances signal vs cost.
+      fxSig: ((): string => {
+        const dv = (this as any)._lastDv as DataView | undefined;
+        const rows: any[] = dv?.table?.rows ?? [];
+        const step = Math.max(1, Math.floor(rows.length / 256) || 8);
+        return (this.parsedData?.fxColIndex ?? []).map((e, k) => {
+          const sample = (idx: number) => {
+            if(idx < 0) return "";
+            const out: string[] = [];
+            for(let i = 0; i < rows.length; i += step) out.push(String(rows[i]?.[idx] ?? ""));
+            return out.join("|");
+          };
+          return `${k}:${e.bgIdx}:${sample(e.bgIdx)}:${e.textIdx}:${sample(e.textIdx)}`;
+        }).join(";");
+      })(),
+      bind: JSON.stringify(this._bindingFields),
       scMode: s.scaling.scaleMode.value.value, scRef: s.scaling.referenceSize.value,
       scFx: s.scaling.fixedScale.value, scMin: s.scaling.minScale.value, scMax: s.scaling.maxScale.value,
       vpW: this._viewport.width, vpH: this._viewport.height,
@@ -540,21 +1003,31 @@ export class HeatmapVisual implements IVisual {
   }
 
   // ========= Landing =========
-  private renderLandingPage(){
-    if(this.landingEl) return;
+  private renderLandingPage(errorMsg?: string){
+    // If an error message is supplied, always rebuild so the message updates.
+    if(this.landingEl && !errorMsg) return;
+    if(this.landingEl){ this.landingEl.remove(); this.landingEl = null; }
     clear(this.stageEl);
     clear(this.panelHost);
-    this.landingEl = el("div", "hm-landing");
+    this.landingEl = el("div", "hm-landing" + (errorMsg ? " hm-landing-error" : ""));
     const inner = el("div", "hm-landing-inner");
-    inner.appendChild(el("div", "hm-landing-title", "Heatmap Visual"));
-    inner.appendChild(el("div", "hm-landing-sub", "Bind Row, Column, and Value fields to begin."));
-    const ul = document.createElement("ul");
-    ["Severity \u2014 per-cell blink/pulse animations",
-     "Alert reason \u2014 shown in side panel + tooltip",
-     "New flag, Prior value, Color override, Animation style, Tooltips",
-     "Search fields \u2014 map multiple columns for cross-field search"
-    ].forEach(t => ul.appendChild(el("li", "", t)));
-    inner.appendChild(ul);
+    if(errorMsg){
+      inner.appendChild(el("div", "hm-landing-title", "Field binding issue"));
+      inner.appendChild(el("div", "hm-landing-sub hm-landing-sub-error", errorMsg));
+      inner.appendChild(el("div", "hm-landing-hint", "Adjust your field bindings in the Visualizations pane to continue."));
+    } else {
+      inner.appendChild(el("div", "hm-landing-title", "Heatmap Visual"));
+      inner.appendChild(el("div", "hm-landing-sub", "Bind Row, Column, and Values to begin."));
+      const ul = document.createElement("ul");
+      ["Row accepts up to 2 fields (parent/child hierarchy)",
+       "Column accepts 1 field",
+       "Values accepts up to 6 measures of any type (text, number, %, date)",
+       "Format pane adapts color options per measure based on its detected type",
+       "Severity \u2014 per-cell blink/pulse animations",
+       "Alert reason, New flag, Prior value, Color override, Animation style, Tooltips"
+      ].forEach(t => ul.appendChild(el("li", "", t)));
+      inner.appendChild(ul);
+    }
     this.landingEl.appendChild(inner);
     this.stageEl.appendChild(this.landingEl);
   }
@@ -564,7 +1037,8 @@ export class HeatmapVisual implements IVisual {
       clear(this.stageEl);
       this.search = new SearchManager(null, {
         onFilter: (matches) => { this._searchFilter = matches; this.renderGridOnly(); },
-        onFocusItem: (c) => this.focusCell(c)
+        onFocusItem: (c) => this.focusCell(c),
+        onFocusGroup: (cells) => this.focusGroup(cells)
       });
       this.grid = new GridManager(this.stageEl, {
         onCellClick: (c, shift) => this.onCellClick(c, shift),

@@ -78,12 +78,38 @@ export class GeneralCard extends Card {
 
 export class GridCard extends Card {
   cellRadius    = new formattingSettings.NumUpDown({ name: "cellRadius",    displayName: "Cell radius (px)", value: 10 });
-  cellGap       = new formattingSettings.NumUpDown({ name: "cellGap",       displayName: "Cell gap (px)",    value: 4 });
-  cellHeightMax = new formattingSettings.NumUpDown({ name: "cellHeightMax", displayName: "Max cell height (0 = dynamic)", value: 0 });
+  cellGap       = new formattingSettings.NumUpDown({ name: "cellGap",       displayName: "Horizontal cell gap (px)", value: 4 });
+  cellGapV      = new formattingSettings.NumUpDown({ name: "cellGapV",      displayName: "Vertical cell gap (px)",   value: 4 });
+  cellHeight    = new formattingSettings.NumUpDown({ name: "cellHeightMax", displayName: "Cell height (0 = dynamic)", value: 0 });
+  cellWidth     = new formattingSettings.NumUpDown({ name: "cellWidth",     displayName: "Cell width (0 = dynamic)",  value: 0 });
   rowLabelWidth = new formattingSettings.NumUpDown({ name: "rowLabelWidth", displayName: "Row label width",  value: 192 });
   totalColWidth = new formattingSettings.NumUpDown({ name: "totalColWidth", displayName: "Total col width (0 = dynamic)", value: 0 });
+
+  // Multi-value layout controls \u2014 only meaningful when more than one "Cell value" is bound.
+  multiValueLayout = new formattingSettings.ItemDropdown({
+    name: "multiValueLayout",
+    displayName: "Multi-value layout",
+    items: [
+      { value: "split", displayName: "Split \u2014 one box per measure" },
+      { value: "stack", displayName: "Stack \u2014 all measures in one box" }
+    ],
+    value: { value: "split", displayName: "Split \u2014 one box per measure" }
+  });
+  multiValueGroupBg       = new formattingSettings.ToggleSwitch({ name: "multiValueGroupBg",       displayName: "Group background (multi-value)",                value: true });
+  multiValueBoxGap        = new formattingSettings.NumUpDown    ({ name: "multiValueBoxGap",        displayName: "Space between boxes (px)",                      value: 2   });
+  multiValueColumnGap     = new formattingSettings.NumUpDown    ({ name: "multiValueColumnGap",     displayName: "Extra space between columns (multi-value, px)", value: 0   });
+  multiValueGroupPadding  = new formattingSettings.NumUpDown    ({ name: "multiValueGroupPadding",  displayName: "Group background padding (px)",                 value: 2   });
+
   name = "grid"; displayName = "Grid";
-  slices = [this.cellRadius, this.cellGap, this.cellHeightMax, this.rowLabelWidth, this.totalColWidth];
+  slices = [
+    this.cellRadius, this.cellGap, this.cellGapV, this.cellHeight, this.cellWidth,
+    this.rowLabelWidth, this.totalColWidth,
+    this.multiValueLayout, this.multiValueGroupBg, this.multiValueGroupPadding,
+    this.multiValueBoxGap, this.multiValueColumnGap
+  ];
+
+  // Back-compat alias so existing `s.grid.cellHeightMax` references still resolve.
+  get cellHeightMax() { return this.cellHeight; }
 }
 
 const SCALE_LABELS: Record<string, string> = {
@@ -101,7 +127,7 @@ const SCALE_LABELS: Record<string, string> = {
   PiYG:"PiYG", PRGn:"PRGn", BrBG:"BrBG", SpectralRev:"Spectral (reversed)",
   Sapphire:"Sapphire", Amethyst:"Amethyst", Crimson:"Crimson"
 };
-const SCALE_ITEMS = Object.keys(SCALE_LABELS).map(k => ({ value: k, displayName: SCALE_LABELS[k] }));
+export const SCALE_ITEMS = Object.keys(SCALE_LABELS).map(k => ({ value: k, displayName: SCALE_LABELS[k] }));
 
 export class ColorsCard extends Card {
   scaleName = new formattingSettings.ItemDropdown({
@@ -117,6 +143,112 @@ export class ColorsCard extends Card {
   outlierBot = new formattingSettings.ColorPicker ({ name: "outlierBot", displayName: "Outlier bottom", value: { value: "#f87171" } });
   name = "colors"; displayName = "Colors";
   slices = [this.scaleName, this.cellColor, this.diverging, this.rowMaxColor, this.newDotColor, this.outlierTop, this.outlierBot];
+}
+
+/** Per-measure background + text color configuration.
+ *
+ *  The "Apply settings to" dropdown lists every bound Cell value + Cell text field.
+ *  Switching the picker loads that measure's config into the editor slices below.
+ *  Each measure's background scale (and optional conditional formatting constant)
+ *  + text scale are persisted as a JSON blob under
+ *  `colorsByMeasure.measureSettings` (pattern: \u00a73.5 slot/indexMap).
+ *
+ *  Scale dropdowns include a "Conditional formatting" entry. When selected, the
+ *  matching color picker below becomes visible \u2014 the FX lightning-bolt is enabled
+ *  via `instanceKind: ConstantOrRule` so authors can plug in DAX rules per cell. */
+// "Use global" is the default for per-measure bg scale \u2014 falls back to the Colors card.
+const BG_SCALE_ITEMS = [
+  { value: "", displayName: "Use global scale" },
+  ...SCALE_ITEMS,
+  { value: "conditional", displayName: "Conditional formatting" }
+];
+const TEXT_SCALE_ITEMS = [
+  { value: "auto", displayName: "Auto (contrast flip)" },
+  ...SCALE_ITEMS,
+  { value: "conditional", displayName: "Conditional formatting" }
+];
+
+export class ColorsByMeasureCard extends Card {
+  measurePicker = new formattingSettings.ItemDropdown({
+    name: "measurePicker", displayName: "Apply settings to",
+    items: [], value: { value: "", displayName: "" }
+  });
+  bgScale = new formattingSettings.ItemDropdown({
+    name: "bgScale", displayName: "Background color scale",
+    items: BG_SCALE_ITEMS,
+    value: { value: "", displayName: "Use global scale" }
+  });
+  // Legacy single bg/text FX pickers \u2014 kept declared for back-compat but no longer in
+  // `slices` (not added) so they don't render. The per-slot m0\u2026m5 pickers below replace
+  // them. Each slot has INDEPENDENT FX state so rules set on one measure never overwrite
+  // another. This is the §3.5 slot pattern applied to FX colors.
+  bgColorFx = new formattingSettings.ColorPicker({
+    name: "bgColorFx", displayName: "Background color",
+    value: { value: "#3b82f6" },
+    instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule
+  });
+  textScale = new formattingSettings.ItemDropdown({
+    name: "textScale", displayName: "Text color scale",
+    items: TEXT_SCALE_ITEMS,
+    value: { value: "auto", displayName: "Auto (contrast flip)" }
+  });
+  textColorFx = new formattingSettings.ColorPicker({
+    name: "textColorFx", displayName: "Text color",
+    value: { value: "#ffffff" },
+    instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule
+  });
+
+  // Per-slot FX ColorPickers \u2014 one pair (bg + text) per potential measure slot.
+  // Visibility is toggled in configureColorsByMeasureCard so only the currently-selected
+  // measure's pair is shown in the format pane.
+  m0_bgFx = new formattingSettings.ColorPicker({ name: "m0_bgFx", displayName: "Background color", value: { value: "#3b82f6" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m0_textFx = new formattingSettings.ColorPicker({ name: "m0_textFx", displayName: "Text color", value: { value: "#ffffff" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m1_bgFx = new formattingSettings.ColorPicker({ name: "m1_bgFx", displayName: "Background color", value: { value: "#3b82f6" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m1_textFx = new formattingSettings.ColorPicker({ name: "m1_textFx", displayName: "Text color", value: { value: "#ffffff" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m2_bgFx = new formattingSettings.ColorPicker({ name: "m2_bgFx", displayName: "Background color", value: { value: "#3b82f6" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m2_textFx = new formattingSettings.ColorPicker({ name: "m2_textFx", displayName: "Text color", value: { value: "#ffffff" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m3_bgFx = new formattingSettings.ColorPicker({ name: "m3_bgFx", displayName: "Background color", value: { value: "#3b82f6" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m3_textFx = new formattingSettings.ColorPicker({ name: "m3_textFx", displayName: "Text color", value: { value: "#ffffff" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m4_bgFx = new formattingSettings.ColorPicker({ name: "m4_bgFx", displayName: "Background color", value: { value: "#3b82f6" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m4_textFx = new formattingSettings.ColorPicker({ name: "m4_textFx", displayName: "Text color", value: { value: "#ffffff" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m5_bgFx = new formattingSettings.ColorPicker({ name: "m5_bgFx", displayName: "Background color", value: { value: "#3b82f6" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m5_textFx = new formattingSettings.ColorPicker({ name: "m5_textFx", displayName: "Text color", value: { value: "#ffffff" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+
+  // Legacy global box width \u2014 kept declared for back-compat but no longer added to the
+  // `slices` array. The per-slot m<i>_boxWidth properties below replace it.
+  boxWidth = new formattingSettings.NumUpDown({
+    name: "boxWidth", displayName: "Box width (px, 0 = auto)", value: 0
+  });
+  // Per-slot box widths \u2014 one NumUpDown per potential measure slot. Each has INDEPENDENT
+  // persistence so setting width=70 for Measure 1 doesn't leak into other measures.
+  m0_boxWidth = new formattingSettings.NumUpDown({ name: "m0_boxWidth", displayName: "Box width (px, 0 = auto)", value: 0 });
+  m1_boxWidth = new formattingSettings.NumUpDown({ name: "m1_boxWidth", displayName: "Box width (px, 0 = auto)", value: 0 });
+  m2_boxWidth = new formattingSettings.NumUpDown({ name: "m2_boxWidth", displayName: "Box width (px, 0 = auto)", value: 0 });
+  m3_boxWidth = new formattingSettings.NumUpDown({ name: "m3_boxWidth", displayName: "Box width (px, 0 = auto)", value: 0 });
+  m4_boxWidth = new formattingSettings.NumUpDown({ name: "m4_boxWidth", displayName: "Box width (px, 0 = auto)", value: 0 });
+  m5_boxWidth = new formattingSettings.NumUpDown({ name: "m5_boxWidth", displayName: "Box width (px, 0 = auto)", value: 0 });
+  // Note: the "measureSettings" property is declared in capabilities.json and persisted
+  // directly via host.persistProperties \u2014 not bound to a slice here, so it stays invisible
+  // in the format pane and doesn't interfere with slice binding.
+  name = "colorsByMeasure"; displayName = "Colors by measure";
+  slices = [
+    this.measurePicker, this.bgScale,
+    this.m0_bgFx, this.m1_bgFx, this.m2_bgFx, this.m3_bgFx, this.m4_bgFx, this.m5_bgFx,
+    this.textScale,
+    this.m0_textFx, this.m1_textFx, this.m2_textFx, this.m3_textFx, this.m4_textFx, this.m5_textFx,
+    this.m0_boxWidth, this.m1_boxWidth, this.m2_boxWidth, this.m3_boxWidth, this.m4_boxWidth, this.m5_boxWidth
+  ];
+
+  /** Helper: typed access to m<i>_bgFx / m<i>_textFx / m<i>_boxWidth by index. */
+  public bgFxSlot(i: number): formattingSettings.ColorPicker | undefined {
+    return [this.m0_bgFx, this.m1_bgFx, this.m2_bgFx, this.m3_bgFx, this.m4_bgFx, this.m5_bgFx][i];
+  }
+  public textFxSlot(i: number): formattingSettings.ColorPicker | undefined {
+    return [this.m0_textFx, this.m1_textFx, this.m2_textFx, this.m3_textFx, this.m4_textFx, this.m5_textFx][i];
+  }
+  public boxWidthSlot(i: number): formattingSettings.NumUpDown | undefined {
+    return [this.m0_boxWidth, this.m1_boxWidth, this.m2_boxWidth, this.m3_boxWidth, this.m4_boxWidth, this.m5_boxWidth][i];
+  }
 }
 
 export class FeaturesCard extends Card {
@@ -227,12 +359,42 @@ export class ScalingCard extends Card {
   slices = [this.scaleMode, this.referenceSize, this.fixedScale, this.minScale, this.maxScale];
 }
 
+/** Binding fields \u2014 picks which bound NUMERIC Values-role measure drives each feature.
+ *  Items are rebuilt in visual.ts update() from the parsed data's numeric measures.
+ *  Default for every dropdown is the first numeric/date measure (primaryNumericIdx). */
+export class BindingFieldsCard extends Card {
+  rowTotalMeasure = new formattingSettings.ItemDropdown({
+    name: "rowTotalMeasure", displayName: "Row total measure",
+    items: [], value: { value: "", displayName: "" }
+  });
+  outlierMeasure = new formattingSettings.ItemDropdown({
+    name: "outlierMeasure", displayName: "Outlier measure",
+    items: [], value: { value: "", displayName: "" }
+  });
+  rowMaxMeasure = new formattingSettings.ItemDropdown({
+    name: "rowMaxMeasure", displayName: "Row-max measure",
+    items: [], value: { value: "", displayName: "" }
+  });
+  compareMeasure = new formattingSettings.ItemDropdown({
+    name: "compareMeasure", displayName: "Compare delta measure",
+    items: [], value: { value: "", displayName: "" }
+  });
+  glowMeasure = new formattingSettings.ItemDropdown({
+    name: "glowMeasure", displayName: "Animation glow measure",
+    items: [], value: { value: "", displayName: "" }
+  });
+  name = "bindingFields"; displayName = "Binding fields";
+  slices = [this.rowTotalMeasure, this.outlierMeasure, this.rowMaxMeasure, this.compareMeasure, this.glowMeasure];
+}
+
 export class HeatmapModel extends Model {
-  general  = new GeneralCard();
-  grid     = new GridCard();
-  colors   = new ColorsCard();
-  features = new FeaturesCard();
-  severity = new SeverityCard();
-  scaling  = new ScalingCard();
-  cards: any[] = [this.general, this.grid, this.colors, this.features, this.severity, this.scaling];
+  general          = new GeneralCard();
+  grid             = new GridCard();
+  colors           = new ColorsCard();
+  colorsByMeasure  = new ColorsByMeasureCard();
+  bindingFields    = new BindingFieldsCard();
+  features         = new FeaturesCard();
+  severity         = new SeverityCard();
+  scaling          = new ScalingCard();
+  cards: any[] = [this.general, this.grid, this.colors, this.colorsByMeasure, this.bindingFields, this.features, this.severity, this.scaling];
 }

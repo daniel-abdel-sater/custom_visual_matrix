@@ -1,5 +1,7 @@
 // Smart search bar (MAP:PBI-Smart-Search-Bar pattern) \u2014 fires callbacks only on state transitions.
-// Fallback: if searchFields role unbound, searchable string is built from row + col + value.
+// Search corpus is auto-built in dataParser from: row label, column label, cell value,
+// cell text, severity, alert reason, and tooltip values. No dedicated search-field role
+// (which would expand the table-dataview grain and trigger "Too many values").
 
 import { ICONS } from "../icons";
 import { Cell } from "../types";
@@ -8,6 +10,7 @@ import { parseSvg, el } from "../dom";
 export interface SearchCallbacks {
   onFilter: (matches: Set<string> | null) => void;   // null = cleared
   onFocusItem?: (cell: Cell) => void;
+  onFocusGroup?: (cells: Cell[]) => void;
   onDefocus?: () => void;
 }
 
@@ -15,7 +18,7 @@ export class SearchManager {
   private root: HTMLElement;
   private input: HTMLInputElement | null = null;
   private cells: Cell[] = [];
-  private prevState: { mode: "empty" | "one" | "many" | "none"; cellKey?: string } = { mode: "empty" };
+  private prevState: { mode: "empty" | "one" | "many" | "none"; cellKey?: string; matchHash?: string } = { mode: "empty" };
   private currentValue = "";
 
   constructor(container: HTMLElement | null, private callbacks: SearchCallbacks){
@@ -78,7 +81,18 @@ export class SearchManager {
         this.callbacks.onFocusItem?.(only);
       }
       this.prevState = { mode, cellKey: key };
+    } else if(mode === "many"){
+      // Fire when the match SET changes (not just when mode transitions). As the user
+      // narrows the query, the group of matched cells shrinks and the viewport should
+      // reframe onto the smaller group. Hash only the keys (order-independent) so
+      // cosmetic changes (e.g., re-parse with same matches) don't re-scroll.
+      const hash = [...keys].sort().join("|");
+      if(this.prevState.mode !== "many" || this.prevState.matchHash !== hash){
+        this.callbacks.onFocusGroup?.(matches);
+      }
+      this.prevState = { mode, matchHash: hash };
     } else {
+      // mode === "none" \u2014 defocus if we were previously focused on a single item
       if(this.prevState.mode === "one") this.callbacks.onDefocus?.();
       this.prevState = { mode };
     }

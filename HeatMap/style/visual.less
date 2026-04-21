@@ -61,6 +61,8 @@
     padding: calc(var(--hm-s) * 6px) calc(var(--hm-s) * 10px);
     font-size: calc(var(--hm-s) * 12px); cursor: pointer;
   }
+  .hm-sort-axis { display: flex; align-items: center; gap: calc(var(--hm-s) * 4px); }
+  .hm-sort-axis + .hm-sort-axis { margin-left: calc(var(--hm-s) * 6px); }
   .hm-sort-seg { display: flex; border: 1px solid var(--hm-border); border-radius: calc(var(--hm-s) * 6px); overflow: hidden; }
   .hm-sort-seg button { background: var(--hm-bg); color: var(--hm-muted); border: 0; padding: calc(var(--hm-s) * 6px) calc(var(--hm-s) * 10px); font-size: calc(var(--hm-s) * 11px); cursor: pointer; }
   .hm-sort-seg button.active { background: rgba(59,130,246,.14); color: #93c5fd; }
@@ -125,8 +127,8 @@
   .hm-grid-wrap.hm-dragging .hm-cell   { cursor: grabbing; }
   .hm-grid-wrap.hm-dragging            { user-select: none; }
   .hm-grid-wrap.hm-dragging *          { pointer-events: none; }
-  .hm-row { display: grid; align-items: center; position: relative; margin-bottom: 4px; }
-  .hm-col-header { margin-bottom: 6px; }
+  .hm-row { display: grid; align-items: center; position: relative; margin-bottom: var(--hm-cell-gap-v, 4px); }
+  .hm-col-header { margin-bottom: calc(var(--hm-cell-gap-v, 4px) + 2px); }
   .hm-col-label {
     font-size: calc(var(--hm-s) * 11px); font-weight: 600; color: var(--hm-muted);
     text-transform: uppercase; letter-spacing: .08em; text-align: center;
@@ -157,16 +159,56 @@
   }
   .hm-cell:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.2) inset; animation-play-state: paused; filter: brightness(1.2); }
   .hm-cell.empty { background: transparent; cursor: default; }
+  .hm-cell.transparent { background: transparent !important; box-shadow: none; }
+  .hm-cell.transparent:hover { transform: none; box-shadow: none; filter: none; }
   .hm-cell.dim { opacity: .2; }
   .hm-cell.faded { opacity: .15; }
-  .hm-cell.selected { box-shadow: 0 0 0 2px #fff inset, 0 6px 18px rgba(0,0,0,.5); }
+  // Selection ring: must win over row-max (below) and animation classes that also set
+  // box-shadow (anim-flicker, anim-stripes, etc. declared further down). Use !important
+  // so selection state is always visible regardless of what else the cell has on it.
+  .hm-cell.selected {
+    box-shadow: 0 0 0 2px #fff inset, 0 6px 18px rgba(0,0,0,.5) !important;
+    z-index: 2;
+  }
   .hm-cell.row-max { box-shadow: 0 0 0 1.5px var(--hm-row-max-color) inset, 0 0 10px rgba(252,211,77,.3); }
   .hm-v { pointer-events: none; line-height: 1.1; }
   .hm-t { pointer-events: none; line-height: 1.1; opacity: .85; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .hm-cell-stack {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: calc(var(--hm-s) * 2px); pointer-events: none; max-width: 90%;
+    display: flex; flex-direction: column; align-items: stretch; justify-content: center;
+    gap: calc(var(--hm-s) * 2px); pointer-events: none; width: 100%; max-width: 92%;
   }
+  // Multi-value SPLIT layout \u2014 outer cell becomes a horizontal flex container;
+  // each .hm-subbox inside carries its own color + value + text.
+  // align-items: stretch overrides the .hm-cell default (center) so sub-boxes take
+  // the full height of the outer cell (= full height of the group background when on).
+  .hm-cell.multi-split {
+    display: flex; flex-direction: row; align-items: stretch; padding: 0;
+    background: transparent;
+    overflow: hidden;
+    gap: var(--hm-mv-box-gap, 0px);
+  }
+  .hm-cell.multi-split.group-bg {
+    background: rgba(255,255,255,.04);
+    padding: var(--hm-mv-group-padding, 2px);
+  }
+  &.hm-light .hm-cell.multi-split.group-bg { background: rgba(15,23,42,.06); }
+  .hm-cell.multi-split:hover { filter: brightness(1.12); }
+  .hm-subbox {
+    flex: 1 1 0; min-width: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border-radius: calc(var(--hm-cell-radius) * .7);
+    pointer-events: none;
+    overflow: hidden;
+    transition: background-color .15s ease;
+  }
+  .hm-subbox .hm-v, .hm-subbox .hm-t {
+    line-height: 1.05; max-width: 92%;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    padding: 0 calc(var(--hm-s) * 2px);
+  }
+  .hm-cell-pair { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
+  .hm-cell-pair.multi { padding: calc(var(--hm-s) * 2px) 0; }
+  .hm-cell-pair.multi + .hm-cell-pair.multi { border-top: 1px solid rgba(255,255,255,.18); }
   .hm-new-dot { position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--hm-new-dot-color); box-shadow: 0 0 0 2px rgba(52,211,153,.25); pointer-events: none; }
   .hm-marker { position: absolute; top: 0; right: 0; width: 0; height: 0; pointer-events: none; }
   .hm-delta {
@@ -237,6 +279,9 @@
   .hm-landing-sub { color: var(--hm-muted); font-size: 13px; margin-bottom: 14px; }
   .hm-landing ul { color: var(--hm-muted); font-size: 12px; line-height: 1.8; padding-left: 20px; }
   .hm-landing ul b { color: var(--hm-text); }
+  .hm-landing-error .hm-landing-title { color: #f87171; }
+  .hm-landing-sub-error { color: var(--hm-text); font-size: 14px; line-height: 1.5; }
+  .hm-landing-hint { color: var(--hm-muted); font-size: 12px; margin-top: 12px; font-style: italic; }
 
   /* ========= Animations (shared library) ========= */
   @keyframes cellShimmer {
