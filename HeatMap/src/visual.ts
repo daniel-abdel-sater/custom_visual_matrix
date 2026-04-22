@@ -71,6 +71,14 @@ export class HeatmapVisual implements IVisual {
 
   private lastHash = "";
   private lastHashForSettings = "";
+  /** Signature of the fields that reorder the grid: row sort dir, col sort dir,
+   *  sort-by-measure index, pivot. When this changes between renders AND at least
+   *  one render has already run, gridManager plays the erase+redraw animation.
+   *  Cross-filter / data refresh / color / zoom / selection never touch these
+   *  fields, so the animation fires only on genuine user reorder actions. */
+  private _lastOrderSig = "";
+  /** Guard to skip the animation on the very first render after data binds. */
+  private _renderedOnce = false;
   private _viewport = { width: 0, height: 0 };
 
   private persistPending = false;
@@ -139,8 +147,8 @@ export class HeatmapVisual implements IVisual {
       onCellContext: (c, e, subIdx) => this.onCellContext(c, e, subIdx),
       onRowHeaderClick: (r) => this.onRowHeaderClick(r),
       onColHeaderClick: (c) => this.onColHeaderClick(c),
-      onAttachHover: (el, cell) => {
-        if(this.parsedData) this.tooltip.attach(el, cell, this.parsedData, ()=>[]);
+      onAttachHover: (el, cell, subIdx) => {
+        if(this.parsedData) this.tooltip.attach(el, cell, this.parsedData, ()=>[], subIdx);
       }
     });
 
@@ -338,7 +346,13 @@ export class HeatmapVisual implements IVisual {
     const base = this.computeScale();
     const toolbarScale = this.computeToolbarScale(base);
     this.applyScales(base, ts.zoomLevel, toolbarScale);
-    this.grid.render(this.parsedData, this.buildGridSettings(ts));
+    // Same reorder-detection logic as render() so grid-only paths (search, focus)
+    // don't miss or over-fire the animation.
+    const newSig = this.orderSig(ts);
+    const animateReorder = this._renderedOnce && newSig !== this._lastOrderSig;
+    this._lastOrderSig = newSig;
+    this._renderedOnce = true;
+    this.grid.render(this.parsedData, this.buildGridSettings(ts), animateReorder);
   }
 
   private buildGridSettings(ts: ReturnType<HeatmapVisual["toolbarState"]>): any {
@@ -466,6 +480,15 @@ export class HeatmapVisual implements IVisual {
     return out;
   }
 
+  /** Build the signature of grid-order-affecting state. Only these four fields
+   *  change the row/col order: sortMode (legacy), rowSort, colSort,
+   *  sortByMeasure, pivot. They are never touched by data refresh, cross-filter,
+   *  selection, zoom, or color changes \u2014 so a diff of this string uniquely
+   *  identifies "user modified the order" intent. */
+  private orderSig(ts: ReturnType<HeatmapVisual["toolbarState"]>): string {
+    return `${ts.sortMode}|${ts.rowSort}|${ts.colSort}|${ts.sortByMeasure}|${ts.pivot ? 1 : 0}`;
+  }
+
   private render(){
     if(!this.hasData || !this.parsedData) return;
 
@@ -489,13 +512,26 @@ export class HeatmapVisual implements IVisual {
     this.search.setCells(this.parsedData.cells);
     this.search.setVisible(true);
 
+    // Detect "user reordered" since the last render so gridManager can play the
+    // erase+redraw animation. First render after bind never animates.
+    const newSig = this.orderSig(ts);
+    const animateReorder = this._renderedOnce && newSig !== this._lastOrderSig;
+    this._lastOrderSig = newSig;
+    this._renderedOnce = true;
+
     // Grid \u2014 reuse the same settings builder as renderGridOnly to avoid drift.
-    this.grid.render(this.parsedData, this.buildGridSettings(ts));
+    this.grid.render(this.parsedData, this.buildGridSettings(ts), animateReorder);
 
     // Alerts panel
     this.alertPanel.render(this.parsedData);
     this.alertPanel.setVisible(ts.showAlertPanel);
 
+    // Refresh hash gate so the persist-round-trip update() that follows a
+    // toolbar click hits the fast path instead of firing a second render that
+    // would cancel the reorder animation mid-flight. onToolbarChange clears
+    // lastHash to force this direct render() to run; after running we rebaseline
+    // to the current data hash so the subsequent update() settles on fast path.
+    this.lastHash = this.dataHash();
   }
 
   /** Apply BOTH scales to the visual root: body scale drives the grid layout (--hm-scale);
@@ -1390,8 +1426,8 @@ export class HeatmapVisual implements IVisual {
         onCellContext: (c, e, subIdx) => this.onCellContext(c, e, subIdx),
         onRowHeaderClick: (r) => this.onRowHeaderClick(r),
         onColHeaderClick: (c) => this.onColHeaderClick(c),
-        onAttachHover: (elHost, cell) => {
-          if(this.parsedData) this.tooltip.attach(elHost, cell, this.parsedData, ()=>[]);
+        onAttachHover: (elHost, cell, subIdx) => {
+          if(this.parsedData) this.tooltip.attach(elHost, cell, this.parsedData, ()=>[], subIdx);
         }
       });
       clear(this.panelHost);

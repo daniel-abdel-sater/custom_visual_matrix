@@ -232,6 +232,61 @@
   &.compact-toolbar .hm-sortby-trigger { max-width: calc(var(--hm-toolbar-s, 1) * 140px); }
   &.compact-toolbar .hm-sortby-value   { max-width: calc(var(--hm-toolbar-s, 1) * 90px); }
 
+  /* ========= Light-mode toolbar =========
+     Toolbar defaults to the dark Variant-C palette; when the visual is in light
+     mode (`.hm-root.hm-light`) we swap every hard-coded dark token for its light
+     counterpart. Layout, scaling, icons, typography, and behaviour are untouched
+     \u2014 only colours change. Keep in sync with the dark rules above. */
+  &.hm-light {
+    .hm-toolbar {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      color: #0f172a;
+    }
+    .hm-tb-divider { background: #e2e8f0; }
+    .hm-tb-label   { color: #64748b; }
+    .hm-btn, .hm-sort-seg button { color: #475569; }
+    .hm-btn:hover, .hm-sort-seg button:hover {
+      background: rgba(15, 23, 42, 0.05);
+      color: #0f172a;
+    }
+    .hm-sort-seg button.active,
+    .hm-btn.active {
+      background: rgba(15, 23, 42, 0.08);
+      color: #0f172a;
+    }
+    .hm-btn:focus-visible,
+    .hm-sort-seg button:focus-visible,
+    .hm-tb-sortby:focus-visible,
+    .hm-tb-zoom-val:focus-visible {
+      outline-color: #2563eb;
+    }
+    .hm-sortby-trigger        { color: #0f172a; }
+    .hm-sortby-trigger:hover  { background: rgba(15, 23, 42, 0.05); }
+    .hm-sortby-panel {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    }
+    .hm-sortby-item          { color: #0f172a; }
+    .hm-sortby-item:hover    { background: rgba(15, 23, 42, 0.05); }
+    .hm-sortby-item.active   { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
+    .hm-tb-zoom-val          { color: #0f172a; }
+    .hm-searchbar {
+      background: #f1f5f9;
+      border-color: #e2e8f0;
+      color: #0f172a;
+    }
+    .hm-searchbar input      { color: #0f172a; }
+    .hm-searchbar input::placeholder { color: #94a3b8; }
+    .hm-searchbar-icon       { color: #64748b; }
+    .hm-searchbar-clear      { color: #64748b; }
+    /* Alerts red dot: keep the red fill (universal "unread" signal) but flip the
+       ring that separates it from the toolbar to the light surface so it doesn't
+       look punched-out-of-dark on a white bar. */
+    .hm-alerts-dot           { box-shadow: 0 0 0 2px #ffffff; }
+  }
+
   /* ========= Main split ========= */
   .hm-main { flex: 1; display: flex; min-height: 0; min-width: 0; }
   .hm-stage {
@@ -423,6 +478,41 @@
      pane, but the focused/dim state must still read consistently across panes. */
   .hm-row-label.dim   { opacity: .2; }
   .hm-row-label.faded { opacity: .15; }
+
+  /* Diagonal reorder animation \u2014 single keyframe per cell.
+     0%   : scale(1)   opacity(1)   \u2014 cell fully visible
+     40%  : scale(0.2) opacity(0)   \u2014 erase complete (shrunk + invisible)
+     60%  : scale(0.2) opacity(0)   \u2014 hold invisible (DOM swap window)
+     100% : scale(1)   opacity(1)   \u2014 redraw complete
+     Transform + opacity only (GPU-composited). One class on the wrapper,
+     one animation per element. Per-cell diagonal delay is set inline by
+     gridManager: delay = (rowIdx + colIdx) * baseDelay.
+
+     IMPORTANT: DO NOT use the `animation` shorthand with `!important` here.
+     The shorthand expands to `animation-delay: 0s !important`, which beats
+     the per-cell inline `animationDelay` JS sets \u2192 every cell would fire at
+     t=0 simultaneously (no diagonal cascade). Explicit sub-properties only,
+     with `animation-delay` deliberately OMITTED so the inline style wins. */
+  .hm-grid-wrap.hm-reordering .hm-cell,
+  .hm-grid-wrap.hm-reordering .hm-row-label,
+  .hm-grid-wrap.hm-reordering .hm-col-label {
+    animation-name:            hm-erase-redraw !important;
+    /* Dynamic duration: JS writes --hm-reorder-duration on the wrapper so
+       wide grids get a longer window (keeps the diagonal cascade visible
+       without the negative-delay math breaking). Capped at 2000ms in JS
+       so very wide grids never feel sluggish. Falls back to 1200ms if
+       the var hasn't been set yet. */
+    animation-duration:        var(--hm-reorder-duration, 1200ms) !important;
+    animation-timing-function: ease-in-out !important;
+    animation-fill-mode:       both !important;
+    /* animation-delay is intentionally absent \u2014 JS sets it inline per cell. */
+  }
+  @keyframes hm-erase-redraw {
+    0%   { transform: scale(1);   opacity: 1; }
+    40%  { transform: scale(0.2); opacity: 0; }
+    60%  { transform: scale(0.2); opacity: 0; }
+    100% { transform: scale(1);   opacity: 1; }
+  }
   // Selection ring: must win over row-max (below) and animation classes that also set
   // box-shadow (anim-flicker, anim-stripes, etc. declared further down). Use !important
   // so selection state is always visible regardless of what else the cell has on it.

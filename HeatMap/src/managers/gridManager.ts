@@ -99,7 +99,12 @@ export interface GridCallbacks {
   onCellContext: (c: Cell, e: MouseEvent, subIdx?: number) => void;
   onRowHeaderClick: (row: string) => void;
   onColHeaderClick: (col: string) => void;
-  onAttachHover: (el: HTMLElement, c: Cell) => void;
+  /** Attach hover/tooltip handlers to an element. `subIdx` is set when the element
+   *  is a single sub-box in split mode \u2014 the tooltip then shows only that measure's
+   *  value. Undefined for outer cells, row headers, col headers (stack mode and
+   *  single-measure cells). Mirrors native matrix visual behaviour: each per-measure
+   *  cell has its own per-measure tooltip. */
+  onAttachHover: (el: HTMLElement, c: Cell, subIdx?: number) => void;
 }
 
 export class GridManager {
@@ -237,7 +242,132 @@ export class GridManager {
     return this.root.querySelector(`.hm-cell[data-key="${CSS.escape(key)}"]`);
   }
 
-  render(data: ParsedData, s: GridSettings){
+  /** Timer ids for the mid-animation DOM rebuild and the post-animation
+   *  class cleanup. Cancelled if a new render arrives mid-flight. */
+  private _reorderTimer:  number | null = null;
+  private _reorderTimer2: number | null = null;
+  /** Full per-cell keyframe duration. Must match `hm-erase-redraw` in
+   *  visual.less. The keyframe spends 0\u201340% erasing (scale 1 \u2192 0.2, opacity
+   *  1 \u2192 0), 40\u201360% invisible (DOM-swap window), 60\u2013100% redrawing
+   *  (scale 0.2 \u2192 1, opacity 0 \u2192 1). */
+  private static readonly CELL_ANIM_MS = 1200;
+  /** Cap for the diagonal stagger. Actual per-render delay is clamped down for
+   *  large grids so `lastDelay \u2264 900ms` (see render()), keeping every cell's
+   *  post-swap delay within \u00b1D of zero so no cell snaps or double-erases. */
+  private static readonly BASE_DELAY   = 120;
+  /** Effective stagger for the current animation cycle \u2014 set by render() when
+   *  `animateReorder=true`, read by `_doRender` so freshly-created cells are
+   *  written with the SAME delay scale the old cells were reset to. */
+  private _effectiveBaseDelay: number = GridManager.BASE_DELAY;
+
+  /** Top-level render entry. When `animateReorder` is true, plays a SINGLE
+   *  per-cell keyframe (`hm-erase-redraw`) on every cell / row-label /
+   *  col-label with a diagonal cascade via inline `animationDelay`. The DOM
+   *  is rebuilt in the middle of the cascade \u2014 when the maximum number of
+   *  cells are inside the 40\u201360% invisible hold \u2014 and freshly-created
+   *  cells continue the animation via negative delays that shift their
+   *  keyframe start backward by `tRebuild`. No separate erase/redraw
+   *  classes; no pseudo-elements; only transform + opacity. */
+  render(data: ParsedData, s: GridSettings, animateReorder = false){
+    // Cancel any pending timers and strip stale class.
+    if(this._reorderTimer  !== null){ clearTimeout(this._reorderTimer);  this._reorderTimer  = null; }
+    if(this._reorderTimer2 !== null){ clearTimeout(this._reorderTimer2); this._reorderTimer2 = null; }
+    this.root.classList.remove("hm-reordering");
+
+    if(!animateReorder){
+      this._doRender(data, s);
+      return;
+    }
+
+    // Diagonal stagger \u2014 per-cell delay = (rowIdx + colIdx) * baseDelay.
+    // Floor 50ms so adjacent cells along any axis are visibly apart (20ms
+    // wasn't perceivable on wide grids \u2014 wave looked "all at once"). Cap
+    // 120ms for snappy small grids. Budget 1200ms for the cascade tail.
+    const rowsLen    = s.pivot ? data.cols.length : data.rows.length;
+    const colsLen    = s.pivot ? data.rows.length : data.cols.length;
+    const maxDiagIdx = Math.max(0, (rowsLen - 1) + (colsLen - 1));
+    const effectiveBaseDelay = Math.max(
+      50,
+      Math.min(GridManager.BASE_DELAY, Math.floor(1200 / Math.max(1, maxDiagIdx)))
+    );
+    // Stash for _doRender so fresh cells are written with the SAME delay scale
+    // the old cells were reset to \u2014 the `-tRebuild` shift math depends on it.
+    this._effectiveBaseDelay = effectiveBaseDelay;
+
+    // Dynamic animation duration D:
+    //   \u2022 Floor 1200ms \u2014 matches the default keyframe window on small grids.
+    //   \u2022 Scaled up as ceil(lastDelay * 4/3) so `lastDelay \u2264 0.75 * D`, which
+    //     keeps every cell's post-swap delay inside \u00b1D (no snap, no
+    //     double-erase) on all but the very widest grids.
+    //   \u2022 Cap 2000ms so very wide grids don't feel sluggish \u2014 past that cap,
+    //     a handful of edge cells may flash but the overall animation stays
+    //     snappy.
+    const lastDelay = maxDiagIdx * effectiveBaseDelay;
+    const D         = Math.min(2000, Math.max(GridManager.CELL_ANIM_MS, Math.ceil(lastDelay * 4 / 3)));
+    this.root.style.setProperty("--hm-reorder-duration", D + "ms");
+
+    // Old cells may carry stale (possibly negative) delays from a previous
+    // animation cycle \u2014 reset to (row+col) * effectiveBaseDelay based on
+    // current DOM position so the keyframe plays correctly on each one.
+    this._resetInlineAnimationDelays(effectiveBaseDelay);
+    // Trigger the animation on old cells now.
+    this.root.classList.add("hm-reordering");
+
+    // Mid-cascade rebuild time \u2014 midpoint of the last cell's keyframe, i.e.
+    // the moment the cascade is, on average, inside the 40\u201360% invisible hold.
+    const tRebuild = Math.floor(lastDelay / 2 + D / 2);
+    const tEnd     = lastDelay + D;
+
+    this._reorderTimer = window.setTimeout(() => {
+      this._reorderTimer = null;
+      // Rebuild DOM. _doRender's per-cell loop writes inline animationDelay
+      // = (r+c)*BASE_DELAY (positive) on every fresh cell/label.
+      this._doRender(data, s);
+      // Shift every fresh delay by -tRebuild so the animation resumes exactly
+      // at the virtual-clock position the old cell had when it was destroyed.
+      // Negative delays \u2192 the CSS animation starts as if |delay|ms already
+      // elapsed, so each fresh cell enters at its correct keyframe percent.
+      this._shiftInlineAnimationDelays(-tRebuild);
+      // Cleanup once the last cell finishes its keyframe.
+      this._reorderTimer2 = window.setTimeout(() => {
+        this._reorderTimer2 = null;
+        this.root.classList.remove("hm-reordering");
+      }, tEnd - tRebuild);
+    }, tRebuild);
+  }
+
+  /** Reset inline animationDelay on every cell / row-label / col-label to its
+   *  natural positive `(row+col) * B` based on current DOM order. Called
+   *  before starting an animation cycle to clear stale negative delays left
+   *  behind by the previous cycle's shift. `B` is the adaptive per-grid step. */
+  private _resetInlineAnimationDelays(B: number): void {
+    this.data.querySelectorAll<HTMLElement>(".hm-data-row").forEach((row, ri) => {
+      row.querySelectorAll<HTMLElement>(".hm-cell").forEach((el, ci) => {
+        el.style.animationDelay = ((ri + ci) * B) + "ms";
+      });
+    });
+    this.rowlbl.querySelectorAll<HTMLElement>(".hm-row-label").forEach((el, ri) => {
+      el.style.animationDelay = (ri * B) + "ms";
+    });
+    this.colhdr.querySelectorAll<HTMLElement>(".hm-col-label").forEach((el, ci) => {
+      el.style.animationDelay = (ci * B) + "ms";
+    });
+  }
+
+  /** Add `shiftMs` (typically negative) to every element's current inline
+   *  animationDelay so the animation continues from the virtual-clock point
+   *  the old cells were at when destroyed. */
+  private _shiftInlineAnimationDelays(shiftMs: number): void {
+    this.root.querySelectorAll<HTMLElement>(".hm-cell, .hm-row-label, .hm-col-label").forEach(el => {
+      const current = parseFloat(el.style.animationDelay) || 0;
+      el.style.animationDelay = (current + shiftMs) + "ms";
+    });
+  }
+
+  /** Synchronous render body. Extracted from `render()` so the reorder animation
+   *  can wrap it without duplicating 600+ lines of layout logic. No behaviour
+   *  change \u2014 this is the original render() contents verbatim. */
+  private _doRender(data: ParsedData, s: GridSettings){
     // Save MASTER scroll position so the viewport doesn't snap to (0,0) during the
     // rebuild. Slave panes (colhdr, rowlbl) sync automatically on scroll-event dispatch
     // when we restore `this.data.scrollLeft`/`scrollTop` at the end of render.
@@ -414,6 +544,12 @@ export class GridManager {
     const colExtra = anyCellSplit ? Math.max(0, Number(s.multiValueColumnGap) || 0) * sc : 0;
     const effectiveGap = gap + colExtra;
 
+    // Per-cell `animation-delay = (rowIdx + colIdx) * baseDelay`. Reads the
+    // effective step set by render() for the current animation cycle (clamped
+    // down for large grids so tRebuild stays < D). At rest the inline delay
+    // is inert \u2014 CSS only consumes it when `.hm-reordering` is on the wrapper.
+    const baseDelay = this._effectiveBaseDelay;
+
     // Column header row \u2014 built and appended into the .hm-colhdr pane (col-header
     // is always in its own pane, no longer interleaved with data rows). The position
     // class (`col-hdr-top` / `col-hdr-bottom`) is on the PANE itself for drop-shadow
@@ -423,9 +559,12 @@ export class GridManager {
       hdr.className = "hm-row hm-col-header";
       hdr.style.gridTemplateColumns = gridTemplate;
       hdr.style.gap = effectiveGap + "px";
-      cols.forEach(c => {
+      cols.forEach((c, ci) => {
         const el = this.elDiv(colLabels[c] ?? c, "hm-col-label" + (s.focusedCol===c ? " focused" : ""));
         el.addEventListener("click", ()=> this.callbacks.onColHeaderClick(c));
+        // Col labels cascade left\u2192right on diagonal 0+ci; sits on the wave
+        // front that sweeps across the top of the grid.
+        el.style.animationDelay = (ci * baseDelay) + "ms";
         hdr.appendChild(el);
       });
       if(s.showTotals) hdr.appendChild(this.elDiv("\u03a3", "hm-col-total-spacer"));
@@ -439,7 +578,7 @@ export class GridManager {
     // drift. This replaces the prior pattern where the row-label was a grid-child of
     // the data row \u2014 now they live in separate panes but still reflect the same state.
     let shimmerBudget = Math.max(0, s.maxAnimatedCells);
-    rows.forEach(r => {
+    rows.forEach((r, ri) => {
       const dimmed   = !!(s.focusedRow && s.focusedRow !== r);
       const focused  = s.focusedRow === r;
 
@@ -452,6 +591,9 @@ export class GridManager {
             + (dimmed  ? " dim"     : "")
         );
         rowLabel.addEventListener("click", () => this.callbacks.onRowHeaderClick(r));
+        // Row labels cascade top\u2192bottom on diagonal ri+0; sits on the same
+        // diagonal wavefront as the leftmost column of cells.
+        rowLabel.style.animationDelay = (ri * baseDelay) + "ms";
         this.rowlbl.appendChild(rowLabel);
       }
 
@@ -483,6 +625,11 @@ export class GridManager {
         el.setAttribute("data-r", r);
         el.setAttribute("data-c", c);
         el.setAttribute("data-key", (s.pivot? c+"\u0001"+r : r+"\u0001"+c));
+        // Diagonal stagger: cells on the same anti-diagonal (ri+ci const)
+        // fire at the same moment \u2014 top-left cell first, bottom-right cell
+        // last. CSS only reads this when the wrapper has `.hm-reordering`;
+        // dormant at rest.
+        el.style.animationDelay = ((ri + ci) * baseDelay) + "ms";
 
         if(!cell){
           el.classList.add("empty");
@@ -768,6 +915,11 @@ export class GridManager {
               const subs = el.querySelectorAll<HTMLElement>(".hm-subbox.hm-subbox-hover");
               subs.forEach(sib => sib.classList.remove("hm-subbox-hover"));
             });
+            // Per-sub-box tooltip \u2014 shows ONLY this measure's value, mirroring
+            // native matrix. The outer `el` tooltip is skipped in split mode
+            // (below) so hovering moves cleanly from one sub-box to the next with
+            // no "all measures" tooltip leaking through.
+            this.callbacks.onAttachHover(sub, cell, subSlotIdx);
             sub.style.cursor = "pointer";
             el.appendChild(sub);
           }
@@ -853,7 +1005,14 @@ export class GridManager {
           el.addEventListener("click", (e) => this.callbacks.onCellClick(cell, e.shiftKey));
         }
         el.addEventListener("contextmenu", (e) => this.callbacks.onCellContext(cell, e));
-        this.callbacks.onAttachHover(el, cell);
+        // Outer-cell tooltip only for single-box renderings (single measure /
+        // stack mode). In split mode each sub-box has its own per-measure tooltip
+        // wired up above; an outer tooltip here would leak "all-measures" into
+        // sub-box hovers and contradict the native-matrix-style single-measure
+        // contract the user asked for.
+        if(!isSplit){
+          this.callbacks.onAttachHover(el, cell);
+        }
 
         row.appendChild(el);
       });
