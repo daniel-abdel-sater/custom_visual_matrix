@@ -380,13 +380,17 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
       + `dataReductionAlgorithm.top.count in capabilities.json (currently 60000).`);
   }
 
+  // When rowCategory or colCategory isn't bound, synthesize a single-value axis
+  // keyed "_all" / labelled "Total" so the parser still produces cells. The user
+  // can bind just one dimension (or only values) and see data.
+  const SYNTH_KEY = "_all";
+  const SYNTH_LABEL = "Total";
   rowsRaw.forEach((r, ri)=>{
-    if(iRow < 0 || iCol < 0) return;
-    const rowKey = keyOf(r[iRow]);
-    const colKey = keyOf(r[iCol]);
+    const rowKey = iRow >= 0 ? keyOf(r[iRow]) : SYNTH_KEY;
+    const colKey = iCol >= 0 ? keyOf(r[iCol]) : SYNTH_KEY;
     if(!rowKey || !colKey) return;
-    const rowDisplay = fmts[iRow](r[iRow]);
-    const colDisplay = fmts[iCol](r[iCol]);
+    const rowDisplay = iRow >= 0 ? fmts[iRow](r[iRow]) : SYNTH_LABEL;
+    const colDisplay = iCol >= 0 ? fmts[iCol](r[iCol]) : SYNTH_LABEL;
 
     if(!(rowKey in rowLabels)){
       rowLabels[rowKey] = rowDisplay; rowsOrder.push(rowKey);
@@ -521,23 +525,43 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
   }
 
   // Type-detect each axis from its column metadata and raw values, then sort accordingly.
-  const rowAxisType = detectAxisType(cols[iRow], [...rowRawByKey.values()]);
-  const colAxisType = detectAxisType(cols[iCol], [...colRawByKey.values()]);
+  // Axis type detection skips when the axis is synthetic (no bound col to introspect).
+  const rowAxisType = iRow >= 0 ? detectAxisType(cols[iRow], [...rowRawByKey.values()]) : "text";
+  const colAxisType = iCol >= 0 ? detectAxisType(cols[iCol], [...colRawByKey.values()]) : "text";
   const rowsOrdered = sortByAxisType(rowsOrder, rowRawByKey, rowAxisType);
   const colsOrdered = sortByAxisType(colsOrder, colRawByKey, colAxisType);
 
   // Omit rows/columns that have no meaningful data across any cell.
   // "Meaningful" = any bound Values measure has data (numeric OR text), OR any
   // non-value signal is present (severity / alertReason / outlierFlag / animStyle).
+  //
+  // Special case: if the user has bound ONLY axis fields (row and/or col) with no
+  // values / severity / alerts / outliers / animations at all, we keep every axis
+  // value unconditionally. Otherwise the filter drops everything (no cell has data
+  // because nothing was bound to produce data) and the user sees an empty grid
+  // despite having bound a 1-to-30 row field. PBI native visuals render the axis
+  // values in this scenario \u2014 we match that behaviour.
+  const hasAnySignal = iVals.length > 0
+    || iSev >= 0 || iRes >= 0 || iNew >= 0 || iOut >= 0 || iAnm >= 0 || iAsp >= 0;
   const isMeaningful = (c: Cell): boolean => {
     if(c.hasValues && c.hasValues.some(Boolean)) return true;
     return !!c.severity || !!c.alertReason || !!c.outlierFlag || !!c.animStyle;
   };
   const rowHas = new Set<string>();
   const colHas = new Set<string>();
-  for(const c of aggregate.values()){
-    if(isMeaningful(c)){ rowHas.add(c.rowKey); colHas.add(c.colKey); }
+  if(hasAnySignal){
+    for(const c of aggregate.values()){
+      if(isMeaningful(c)){ rowHas.add(c.rowKey); colHas.add(c.colKey); }
+    }
+  } else {
+    // No signals at all \u2014 keep every axis value the user bound.
+    rowsOrder.forEach(k => rowHas.add(k));
+    colsOrder.forEach(k => colHas.add(k));
   }
+  // Synthetic axis fallback: when iRow < 0 or iCol < 0 we substituted "_all" keys
+  // above. Always keep the synthetic key so the grid has a valid axis.
+  if(iRow < 0){ rowsOrder.forEach(k => rowHas.add(k)); }
+  if(iCol < 0){ colsOrder.forEach(k => colHas.add(k)); }
   const keptRows = rowsOrdered.filter(k => rowHas.has(k));
   const keptCols = colsOrdered.filter(k => colHas.has(k));
   // Rebuild label maps scoped to kept keys (drops orphan entries)

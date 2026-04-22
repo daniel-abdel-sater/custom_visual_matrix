@@ -36,50 +36,201 @@
     --hm-muted: #64748b;
   }
 
-  /* ========= Toolbar ========= */
-  /* All toolbar chrome scales on --hm-toolbar-s (independent of body --hm-s). */
-  .hm-toolbar-wrap { flex-shrink: 0; background: var(--hm-surface); border-bottom: 1px solid var(--hm-border); }
+  /* ========= Toolbar \u2014 Variant C: Split Ends ========= */
+  /* Single dark bar with hairline border + soft radius, inline uppercase section
+     labels, stroke-only icons, neutral active state, accent only on focus. All
+     spec px wrapped in calc(var(--hm-toolbar-s, 1) * Npx) so user-driven toolbar
+     scaling keeps working. */
+  .hm-toolbar-wrap { flex-shrink: 0; }
   .hm-toolbar {
-    display: flex; flex-wrap: wrap; gap: calc(var(--hm-toolbar-s) * 10px); align-items: center;
-    padding: calc(var(--hm-toolbar-s) * 10px) calc(var(--hm-toolbar-s) * 14px);
-    font-size: calc(var(--hm-toolbar-s) * 12px);
+    display: flex; align-items: center;
+    height: calc(var(--hm-toolbar-s, 1) * 44px);
+    background: #151a22;
+    border: 1px solid #222a36;
+    border-radius: calc(var(--hm-toolbar-s, 1) * 8px);
+    padding: 0 calc(var(--hm-toolbar-s, 1) * 6px);
+    gap: calc(var(--hm-toolbar-s, 1) * 6px);
+    font-family: Inter, system-ui, sans-serif;
+    color: #e6e9ef;
+    font-size: calc(var(--hm-toolbar-s, 1) * 12px);
   }
+  /* Groups \u2014 no border / no panel fill. Controls are visually united by their
+     parent bar + hairline dividers between semantic groups. Tight internal gap. */
   .hm-tb-group {
-    display: flex; gap: calc(var(--hm-toolbar-s) * 6px); align-items: center;
-    padding: calc(var(--hm-toolbar-s) * 4px) calc(var(--hm-toolbar-s) * 8px);
-    border: 1px solid var(--hm-border); border-radius: calc(var(--hm-toolbar-s) * 8px); background: var(--hm-bg);
+    display: flex; align-items: center;
+    gap: calc(var(--hm-toolbar-s, 1) * 2px);
+    padding: 0 calc(var(--hm-toolbar-s, 1) * 2px);
   }
-  .hm-tb-label { font-size: calc(var(--hm-toolbar-s) * 10px); color: var(--hm-muted); text-transform: uppercase; letter-spacing: .08em; }
-  .hm-btn {
-    background: var(--hm-bg); color: var(--hm-text); border: 1px solid var(--hm-border);
-    border-radius: calc(var(--hm-toolbar-s) * 6px);
-    padding: calc(var(--hm-toolbar-s) * 6px) calc(var(--hm-toolbar-s) * 10px);
-    font-size: calc(var(--hm-toolbar-s) * 12px); cursor: pointer;
-    display: inline-flex; align-items: center; gap: calc(var(--hm-toolbar-s) * 6px); transition: all .15s;
+  .hm-tb-divider {
+    width: 1px;
+    height: calc(var(--hm-toolbar-s, 1) * 18px);
+    background: #2a3441;
+    margin: 0 calc(var(--hm-toolbar-s, 1) * 8px);
+    flex-shrink: 0;
   }
-  .hm-btn svg { width: calc(var(--hm-toolbar-s) * 14px); height: calc(var(--hm-toolbar-s) * 14px); }
-  .hm-btn:hover { border-color: #3b4252; background: var(--hm-surface); }
-  .hm-btn.active { background: rgba(59,130,246,.14); border-color: rgba(59,130,246,.5); color: #93c5fd; }
-  .hm-select {
-    background: var(--hm-bg); color: var(--hm-text); border: 1px solid var(--hm-border);
-    border-radius: calc(var(--hm-toolbar-s) * 6px);
-    padding: calc(var(--hm-toolbar-s) * 6px) calc(var(--hm-toolbar-s) * 10px);
-    font-size: calc(var(--hm-toolbar-s) * 12px); cursor: pointer;
+  .hm-tb-spacer { flex: 1 1 0; min-width: 0; }
+  .hm-tb-label {
+    font-size: calc(var(--hm-toolbar-s, 1) * 10px);
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: #6b7689;
+    margin-right: calc(var(--hm-toolbar-s, 1) * 8px);
+    white-space: nowrap;
   }
-  .hm-sort-axis { display: flex; align-items: center; gap: calc(var(--hm-toolbar-s) * 4px); }
-  .hm-sort-axis + .hm-sort-axis { margin-left: calc(var(--hm-toolbar-s) * 6px); }
-  .hm-sort-seg { display: flex; border: 1px solid var(--hm-border); border-radius: calc(var(--hm-toolbar-s) * 6px); overflow: hidden; }
-  .hm-sort-seg button { background: var(--hm-bg); color: var(--hm-muted); border: 0; padding: calc(var(--hm-toolbar-s) * 6px) calc(var(--hm-toolbar-s) * 10px); font-size: calc(var(--hm-toolbar-s) * 11px); cursor: pointer; }
-  .hm-sort-seg button.active { background: rgba(59,130,246,.14); color: #93c5fd; }
-  .hm-tb-zoom-val { font-size: calc(var(--hm-toolbar-s) * 11px); color: var(--hm-muted); min-width: calc(var(--hm-toolbar-s) * 38px); text-align: center; }
-  .hm-jump-btn { background: #ef4444; color: #fff; border-color: rgba(239,68,68,.6); }
+  /* Shared button reset \u2014 transparent, stroke icon in dim colour. */
+  .hm-btn, .hm-sort-seg button {
+    height: calc(var(--hm-toolbar-s, 1) * 28px);
+    padding: 0 calc(var(--hm-toolbar-s, 1) * 8px);
+    border-radius: calc(var(--hm-toolbar-s, 1) * 5px);
+    background: transparent;
+    color: #9aa4b6;
+    border: 0;
+    cursor: pointer;
+    display: inline-flex; align-items: center; gap: calc(var(--hm-toolbar-s, 1) * 6px);
+    font-size: calc(var(--hm-toolbar-s, 1) * 12px);
+    font-family: inherit;
+    transition: background 120ms, color 120ms;
+  }
+  .hm-btn svg, .hm-sort-seg button svg {
+    width: calc(var(--hm-toolbar-s, 1) * 14px);
+    height: calc(var(--hm-toolbar-s, 1) * 14px);
+    flex-shrink: 0;
+    display: block;
+  }
+  .hm-btn-icon {
+    min-width: calc(var(--hm-toolbar-s, 1) * 28px);
+    justify-content: center;
+  }
+  .hm-btn:hover, .hm-sort-seg button:hover {
+    background: rgba(255,255,255,0.04);
+    color: #e6e9ef;
+  }
+  .hm-sort-seg button.active,
+  .hm-btn.active {
+    /* NEUTRAL active state \u2014 chart reserves blue; toolbar must not compete. */
+    background: rgba(255,255,255,0.06);
+    color: #e6e9ef;
+  }
+  .hm-btn:focus-visible,
+  .hm-sort-seg button:focus-visible,
+  .hm-tb-sortby:focus-visible,
+  .hm-tb-zoom-val:focus-visible {
+    outline: 2px solid #7da2ff;
+    outline-offset: 1px;
+  }
+  /* Sort segment \u2014 no panel, no border. Buttons sit side-by-side with tight gap. */
+  .hm-sort-seg {
+    display: flex;
+    gap: calc(var(--hm-toolbar-s, 1) * 2px);
+  }
+  .hm-sort-seg button {
+    min-width: calc(var(--hm-toolbar-s, 1) * 28px);
+    justify-content: center;
+    font-size: calc(var(--hm-toolbar-s, 1) * 12px);
+  }
+  /* Sort-by custom dropdown (replaces native <select>). Trigger = button with
+     chevron; panel = absolutely-positioned list that animates in. */
+  .hm-sortby-wrap {
+    position: relative;
+    display: inline-flex; align-items: center;
+  }
+  .hm-sortby-trigger {
+    display: inline-flex; align-items: center; gap: calc(var(--hm-toolbar-s, 1) * 6px);
+    height: calc(var(--hm-toolbar-s, 1) * 28px);
+    padding: 0 calc(var(--hm-toolbar-s, 1) * 10px);
+    border: 0;
+    border-radius: calc(var(--hm-toolbar-s, 1) * 5px);
+    background: transparent;
+    color: #e6e9ef;
+    font-size: calc(var(--hm-toolbar-s, 1) * 12px);
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    max-width: calc(var(--hm-toolbar-s, 1) * 220px);
+    transition: background 120ms;
+  }
+  .hm-sortby-trigger:hover { background: rgba(255,255,255,0.04); }
+  .hm-sortby-trigger svg {
+    width: calc(var(--hm-toolbar-s, 1) * 12px);
+    height: calc(var(--hm-toolbar-s, 1) * 12px);
+    opacity: 0.6;
+    flex-shrink: 0;
+  }
+  .hm-sortby-value {
+    max-width: calc(var(--hm-toolbar-s, 1) * 160px);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .hm-sortby-panel {
+    position: absolute; top: calc(100% + 4px); left: 0;
+    min-width: calc(var(--hm-toolbar-s, 1) * 180px);
+    background: #1b222c;
+    border: 1px solid #2a3441;
+    border-radius: calc(var(--hm-toolbar-s, 1) * 6px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    z-index: 1000;
+    padding: calc(var(--hm-toolbar-s, 1) * 4px) 0;
+    max-height: 0; overflow: hidden; opacity: 0; pointer-events: none;
+    transform: translateY(-4px);
+    transition: max-height 280ms cubic-bezier(0.4, 0, 0.2, 1),
+                opacity 180ms ease,
+                transform 240ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .hm-sortby-panel.open {
+    max-height: calc(var(--hm-toolbar-s, 1) * 340px); overflow-y: auto;
+    opacity: 1; pointer-events: auto; transform: translateY(0);
+  }
+  .hm-sortby-item {
+    padding: calc(var(--hm-toolbar-s, 1) * 8px) calc(var(--hm-toolbar-s, 1) * 14px);
+    font-size: calc(var(--hm-toolbar-s, 1) * 12px);
+    font-family: inherit;
+    color: #e6e9ef;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 120ms, color 120ms;
+  }
+  .hm-sortby-item:hover { background: rgba(255,255,255,0.05); }
+  .hm-sortby-item.active { background: rgba(125,162,255,0.14); color: #7da2ff; font-weight: 600; }
+  /* Zoom readout \u2014 monospace, centred. Stays non-interactive (per plan). */
+  .hm-tb-zoom-val {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    min-width: calc(var(--hm-toolbar-s, 1) * 40px);
+    font-size: calc(var(--hm-toolbar-s, 1) * 11px);
+    text-align: center;
+    color: #e6e9ef;
+    user-select: none;
+    padding: 0 calc(var(--hm-toolbar-s, 1) * 4px);
+  }
+  .hm-jump-btn { background: #ef4444; color: #fff; }
   .hm-jump-btn:hover { background: #dc2626; }
 
-  /* Compact mode is split: toolbar chrome responds to its own scale (compact-toolbar),
-     grid/body rules continue to use .compact for back-compat. */
+  /* Collapsible search wrapper \u2014 switches between icon-only and expanded inline. */
+  .hm-tb-search {
+    display: flex; align-items: center; flex-shrink: 0;
+    transition: width 180ms ease;
+  }
+  .hm-tb-search.collapsed { width: calc(var(--hm-toolbar-s, 1) * 32px); }
+  .hm-tb-search.expanded  { width: calc(var(--hm-toolbar-s, 1) * 240px); }
+
+  /* Alerts red-dot \u2014 absolute on the Alerts button, 2px ring matching toolbar surface. */
+  .hm-btn { position: relative; }
+  .hm-alerts-dot {
+    position: absolute;
+    top: calc(var(--hm-toolbar-s, 1) * 4px);
+    left: calc(var(--hm-toolbar-s, 1) * 20px);
+    width: calc(var(--hm-toolbar-s, 1) * 6px);
+    height: calc(var(--hm-toolbar-s, 1) * 6px);
+    border-radius: 50%;
+    background: #ff6b6b;
+    box-shadow: 0 0 0 2px #151a22;
+    pointer-events: none;
+  }
+
+  /* Compact mode \u2014 hides inline text labels, keeps icons. */
   &.compact-toolbar .hm-btn span { display: none; }
   &.compact-toolbar .hm-tb-label { display: none; }
-  &.compact-toolbar .hm-toolbar { padding: calc(var(--hm-toolbar-s) * 8px); gap: calc(var(--hm-toolbar-s) * 6px); }
+  &.compact-toolbar .hm-tb-divider { margin: 0 calc(var(--hm-toolbar-s, 1) * 4px); }
+  &.compact-toolbar .hm-sortby-trigger { max-width: calc(var(--hm-toolbar-s, 1) * 140px); }
+  &.compact-toolbar .hm-sortby-value   { max-width: calc(var(--hm-toolbar-s, 1) * 90px); }
 
   /* ========= Main split ========= */
   .hm-main { flex: 1; display: flex; min-height: 0; min-width: 0; }
@@ -94,27 +245,38 @@
   /* Lives inside the toolbar; uses --hm-toolbar-s (not --hm-s) so it scales with the
      toolbar's independent scale setting, not the body. */
   .hm-searchbar {
-    display: flex; align-items: center; gap: calc(var(--hm-toolbar-s) * 6px); flex-shrink: 0;
-    background: var(--hm-bg); border: 1px solid var(--hm-border);
-    border-radius: calc(var(--hm-toolbar-s) * 6px);
-    padding: calc(var(--hm-toolbar-s) * 4px) calc(var(--hm-toolbar-s) * 8px);
-    font-size: calc(var(--hm-toolbar-s) * 12px);
-    width: calc(var(--hm-toolbar-s) * 200px);
+    display: flex; align-items: center; gap: calc(var(--hm-toolbar-s, 1) * 6px); flex-shrink: 0;
+    background: #1b222c;
+    border: 1px solid #2a3441;
+    border-radius: calc(var(--hm-toolbar-s, 1) * 6px);
+    padding: 0 calc(var(--hm-toolbar-s, 1) * 6px) 0 calc(var(--hm-toolbar-s, 1) * 10px);
+    height: calc(var(--hm-toolbar-s, 1) * 28px);
+    font-size: calc(var(--hm-toolbar-s, 1) * 12px);
+    width: calc(var(--hm-toolbar-s, 1) * 240px);
+    color: #e6e9ef;
   }
   .hm-searchbar input {
-    font-size: calc(var(--hm-toolbar-s) * 12px);
+    font-size: calc(var(--hm-toolbar-s, 1) * 12px);
     background: transparent; border: 0; color: var(--hm-text); outline: none;
     flex: 1; min-width: 0;
     font-family: inherit;
   }
   .hm-searchbar-inline { /* when mounted inside toolbar */ }
   .hm-searchbar-icon {
-    color: var(--hm-muted); display: flex;
-    width: calc(var(--hm-toolbar-s) * 14px); height: calc(var(--hm-toolbar-s) * 14px);
+    color: var(--hm-muted);
+    display: inline-flex; align-items: center; justify-content: center;
+    width: calc(var(--hm-toolbar-s, 1) * 28px);
+    height: calc(var(--hm-toolbar-s, 1) * 28px);
+    flex-shrink: 0;
+  }
+  .hm-searchbar-icon svg {
+    width: calc(var(--hm-toolbar-s, 1) * 14px);
+    height: calc(var(--hm-toolbar-s, 1) * 14px);
+    display: block;
   }
   .hm-searchbar-clear {
     background: transparent; border: 0; color: var(--hm-muted); cursor: pointer;
-    font-size: calc(var(--hm-toolbar-s) * 16px);
+    font-size: calc(var(--hm-toolbar-s, 1) * 16px);
   }
 
   /* ========= Grid (4-region split scroll containers) =========
@@ -194,13 +356,17 @@
      the single-scroller era) is no longer meaningful and is removed. */
   .hm-col-header { margin-bottom: 0; }
   .hm-col-label {
-    font-size: calc(var(--hm-s) * 11px); font-weight: 600; color: var(--hm-muted);
+    /* Font size honours Typography card; falls back to the default 11px * scale when
+       the user hasn't set it. The `var(--hm-col-label-fs)` pulls the authored value
+       (set on root by applyCssVars). Applying as an unscaled px matches Typography
+       authoring semantics: "I want 14px, show me 14px", not 14 * scale. */
+    font-size: var(--hm-col-label-fs, calc(var(--hm-s) * 11px));
+    font-weight: 600;
+    color: var(--hm-col-label-fg, var(--hm-muted));
+    background: var(--hm-col-label-bg, transparent);
     text-transform: uppercase; letter-spacing: .08em; text-align: center;
     padding: calc(var(--hm-s) * 6px) calc(var(--hm-s) * 2px);
     border-radius: calc(var(--hm-s) * 6px); cursor: pointer; transition: all .15s;
-    /* Clip strictly to the grid cell. Without this, centred labels like "OCTOBER 2025"
-       overflow horizontally beyond their cell bounds and bleed into adjacent columns
-       \u2014 visible as ghost text when the sticky header scrolls horizontally. */
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
   }
   .hm-col-label:hover { background: rgba(255,255,255,.04); color: var(--hm-text); }
@@ -209,11 +375,11 @@
   .hm-row-label {
     display: flex; align-items: center; gap: calc(var(--hm-s) * 10px); justify-content: flex-end;
     padding-right: calc(var(--hm-s) * 10px); font-weight: 600;
-    font-size: calc(var(--hm-s) * 13px);
+    font-size: var(--hm-row-label-fs, calc(var(--hm-s) * 13px));
+    color:      var(--hm-row-label-fg, inherit);
+    background: var(--hm-row-label-bg, transparent);
     cursor: pointer; border-radius: calc(var(--hm-s) * 6px);
     height: var(--hm-cell-h); transition: all .15s;
-    /* Clip row-label text strictly to the label column. Prevents overflow into
-       the frozen-extender strip or into the first data cell. */
     overflow: hidden; min-width: 0; white-space: nowrap;
   }
   .hm-row-label:hover { background: rgba(255,255,255,.03); }

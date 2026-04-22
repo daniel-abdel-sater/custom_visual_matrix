@@ -29,6 +29,13 @@ export interface GridSettings {
   labelDensity: number;
   compare: boolean; pivot: boolean;
   cellRadius: number; cellGap: number; cellGapV: number; cellHeightMax: number; cellWidth: number;
+  /** Explicit column-header pane height in px (0 = dynamic). Mirrors cellHeightMax
+   *  semantics but scoped to the .hm-colhdr pane only. Non-zero overrides the
+   *  auto-sized value (which adapts to the col-label font size + padding). */
+  colHeaderHeight?: number;
+  /** Col-label font size (px) from the Typography card. Used by the dynamic
+   *  headerH calculation so taller fonts automatically get more header space. */
+  colLabelFontSize?: number;
   zoom: number;
   // Multi-value layout
   multiValueLayout: "split" | "stack";
@@ -49,6 +56,9 @@ export interface GridSettings {
   slotTextFx: string[];
   /** Per-slot box widths (0 = auto, flex equal share; >0 = fixed px * scale). */
   slotWidths: number[];
+  /** Per-measure font-size override in px. 0 = auto (width-aware cap in renderer).
+   *  Non-zero values override both the height-based and width-based caps. */
+  slotFontSizes: number[];
   /** Binding Fields: which measure index drives each numeric-only feature. -1 = no
    *  numeric measure bound \u2192 feature disabled. */
   bindingFields: { rowTotal: number; outlier: number; rowMax: number; compare: number; glow: number };
@@ -59,6 +69,11 @@ export interface GridSettings {
   sortMode: "none"|"asc"|"desc"; // legacy (unused; kept for back-compat)
   rowSort: "none"|"asc"|"desc";
   colSort: "none"|"asc"|"desc";
+  /** Index of measure to sort rows by, or -1 for "by axis field". When >= 0 it
+   *  overrides the axis-field ordering for ROWS only (cols untouched). Direction
+   *  honours rowSort: "asc" = ascending, "desc" or "none" = descending (the
+   *  practical default when the user picks a measure is "highest first"). */
+  sortByMeasure?: number;
   severityPresets: Map<string, SeverityPreset>;
   defaultAnim: any; defaultSpeed: number;
   searchFilter: Set<string> | null;
@@ -257,8 +272,30 @@ export class GridManager {
       }
       return a + (cell.value || 0);
     }, 0)));
-    if(s.rowSort === "desc") rows.reverse();
-    // rowSort === "asc" or "none" \u2192 leave natural ascending order
+    // "Sort by measure" overrides the axis-field order for ROWS when set. Aggregates
+    // each row's cell values (SUM) for the chosen measure, then sorts rows by that
+    // aggregate. Direction honours rowSort: "asc" = low\u2192high; otherwise high\u2192low
+    // (the natural default when picking a measure). Cols are never affected by this
+    // control \u2014 they keep axis-field ordering.
+    const smIdx = s.sortByMeasure ?? -1;
+    if(smIdx >= 0){
+      const rowMeasureAgg = new Map<string, number>();
+      for(const r of rows){
+        let sum = 0;
+        for(const c of cols){
+          const cell = at(r, c);
+          if(!cell || !cell.values) continue;
+          const n = valAsNumber(cell.values[smIdx]);
+          if(isFinite(n)) sum += n;
+        }
+        rowMeasureAgg.set(r, sum);
+      }
+      const dir = s.rowSort === "asc" ? 1 : -1;
+      rows.sort((a, b) => (((rowMeasureAgg.get(a) ?? 0) - (rowMeasureAgg.get(b) ?? 0)) * dir));
+    } else if(s.rowSort === "desc"){
+      rows.reverse();
+    }
+    // rowSort === "asc" or "none" with no measure sort \u2192 leave natural axis order
 
     if(s.colSort === "desc") cols.reverse();
     // colSort === "asc" or "none" \u2192 leave natural ascending order
@@ -285,7 +322,17 @@ export class GridManager {
     }
     const gap  = s.cellGap  * sc;                                    // horizontal (between columns)
     const gapV = (Number(s.cellGapV) >= 0 ? Number(s.cellGapV) : s.cellGap) * sc; // vertical (between rows)
-    const headerH = s.showColLabels ? 30 * sc : 0; // col header row
+    // Col-header pane height:
+    //   0 (default / "dynamic") \u2192 auto-fit the col-label font size + padding,
+    //     with a floor of 30*sc so the old visual default is preserved.
+    //   >0 \u2192 explicit px override (scaled by body `sc` like other size props).
+    const colFs = Math.max(1, Number(s.colLabelFontSize ?? 11));
+    const autoHeader = Math.max(30, Math.ceil(colFs * 1.4) + 12) * sc;
+    const headerH = !s.showColLabels
+      ? 0
+      : (s.colHeaderHeight && s.colHeaderHeight > 0
+          ? s.colHeaderHeight * sc
+          : autoHeader);
     const totalRowH = s.showTotals ? 50 * sc : 0; // col totals row
     // Min cell width derived from widest column header so headers don't wrap/truncate.
     const headerLabels = cols.map(c => colLabels[c] ?? c);
@@ -675,7 +722,12 @@ export class GridManager {
               const subWGuess = slotW > 0 ? slotW * sc : Math.max(1, cellW / count);
               const textLen = Math.max(1, txt.length);
               const widthCap = Math.floor((subWGuess - 8) / (textLen * 0.58));
-              const valFs = Math.max(10 * sc, Math.min(heightCap, widthCap));
+              // Per-measure font override: user-set value (px) bypasses auto caps.
+              // Scaled by body `sc` so the override tracks zoom. 0 = auto.
+              const slotFs = (s.slotFontSizes?.[vi] ?? 0);
+              const valFs = slotFs > 0
+                ? Math.max(1, Math.floor(slotFs * sc))
+                : Math.max(10 * sc, Math.min(heightCap, widthCap));
               v.style.fontSize = valFs + "px";
               sub.appendChild(v);
             }
@@ -732,14 +784,16 @@ export class GridManager {
           // Longest string across all measures drives the width cap (uniform font in stack).
           const maxLen = Math.max(1, ...allFormatted.map(f => (f ?? "").length));
           const widthCap = Math.floor((cellW - 8) / (maxLen * 0.58));
-          const valFs = Math.max(10 * sc, Math.min(heightCap, widthCap));
+          const autoFs = Math.max(10 * sc, Math.min(heightCap, widthCap));
           for(let vi = 0; vi < count; vi++){
             const pair = document.createElement("div");
             pair.className = "hm-cell-pair" + (count > 1 ? " multi" : "");
             const v = document.createElement("span");
             v.className = "hm-v";
             v.textContent = allFormatted[vi] ?? "";
-            v.style.fontSize = valFs + "px";
+            // Per-measure override wins over the shared auto cap. Scaled by body zoom.
+            const slotFs = (s.slotFontSizes?.[vi] ?? 0);
+            v.style.fontSize = (slotFs > 0 ? Math.max(1, Math.floor(slotFs * sc)) : autoFs) + "px";
             pair.appendChild(v);
             stack.appendChild(pair);
           }

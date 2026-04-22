@@ -1,6 +1,11 @@
 export function parseSvg(svg: string): Node {
-  const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
-  return doc.documentElement;
+  // innerHTML approach is more reliable across WebView2 builds than DOMParser with
+  // "image/svg+xml" \u2014 some chromium contexts strip the svg namespace when you
+  // insert a document-parsed element into the HTML tree, leaving a blank box.
+  const wrap = document.createElement("span");
+  wrap.style.display = "inline-flex";
+  wrap.innerHTML = svg;
+  return wrap.firstElementChild ?? wrap;
 }
 
 export function el(tag: string, cls?: string, text?: string): HTMLElement {

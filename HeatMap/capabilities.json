@@ -437,6 +437,12 @@
             "numeric": true
           }
         },
+        "colHeaderHeight": {
+          "displayName": "Column header height (0 = dynamic)",
+          "type": {
+            "numeric": true
+          }
+        },
         "multiValueLayout": {
           "displayName": "Multi-value layout",
           "type": {
@@ -512,7 +518,24 @@
         "m2_boxWidth": { "displayName": "Box width (M3)", "type": { "numeric": true } },
         "m3_boxWidth": { "displayName": "Box width (M4)", "type": { "numeric": true } },
         "m4_boxWidth": { "displayName": "Box width (M5)", "type": { "numeric": true } },
-        "m5_boxWidth": { "displayName": "Box width (M6)", "type": { "numeric": true } }
+        "m5_boxWidth": { "displayName": "Box width (M6)", "type": { "numeric": true } },
+        "m0_fontSize": { "displayName": "Font size (M1)", "type": { "numeric": true } },
+        "m1_fontSize": { "displayName": "Font size (M2)", "type": { "numeric": true } },
+        "m2_fontSize": { "displayName": "Font size (M3)", "type": { "numeric": true } },
+        "m3_fontSize": { "displayName": "Font size (M4)", "type": { "numeric": true } },
+        "m4_fontSize": { "displayName": "Font size (M5)", "type": { "numeric": true } },
+        "m5_fontSize": { "displayName": "Font size (M6)", "type": { "numeric": true } }
+      }
+    },
+    "typography": {
+      "displayName": "Typography",
+      "properties": {
+        "rowLabelFontSize":   { "displayName": "Row label font size (px)",        "type": { "numeric": true } },
+        "rowLabelFontColor":  { "displayName": "Row label font color",            "type": { "fill": { "solid": { "color": true } } } },
+        "rowLabelBgColor":    { "displayName": "Row label background",            "type": { "fill": { "solid": { "color": true } } } },
+        "colLabelFontSize":   { "displayName": "Column label font size (px)",     "type": { "numeric": true } },
+        "colLabelFontColor":  { "displayName": "Column label font color",         "type": { "fill": { "solid": { "color": true } } } },
+        "colLabelBgColor":    { "displayName": "Column label background",         "type": { "fill": { "solid": { "color": true } } } }
       }
     },
     "bindingFields": {

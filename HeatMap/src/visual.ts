@@ -185,10 +185,14 @@ export class HeatmapVisual implements IVisual {
         this.formattingSettings = this.formattingService.populateFormattingSettingsModel(HeatmapModel, dv);
       }
 
-      // No-data landing
-      const hasRowsBound = this.mappedFields.rowCategory && this.mappedFields.colCategory && this.mappedFields.values;
+      // No-data landing: show the visual as soon as ANY of rowCategory, colCategory,
+      // or values is bound (instead of requiring all three). Parser creates synthetic
+      // "_all" keys for missing row/col so sparse bindings still produce cells.
+      const hasAnyBound = this.mappedFields.rowCategory
+                       || this.mappedFields.colCategory
+                       || this.mappedFields.values;
       const rowCount = dv?.table?.rows?.length ?? 0;
-      this.hasData = !!dv && hasRowsBound && rowCount > 0;
+      this.hasData = !!dv && hasAnyBound && rowCount > 0;
 
       if(!this.hasData){
         this.renderLandingPage();
@@ -359,6 +363,8 @@ export class HeatmapVisual implements IVisual {
       zoom: Number(ts.zoomLevel) || 1,
       rowLabelWidth: this.formattingSettings.grid.rowLabelWidth.value,
       totalColWidth: Number(this.formattingSettings.grid.totalColWidth.value) || 0,
+      colHeaderHeight: Number(this.formattingSettings.grid.colHeaderHeight.value) || 0,
+      colLabelFontSize: Number(this.formattingSettings.typography.colLabelFontSize.value) || 11,
       rowMaxColor: this.formattingSettings.colors.rowMaxColor.value.value,
       newDotColor: this.formattingSettings.colors.newDotColor.value.value,
       outlierTop: this.formattingSettings.colors.outlierTop.value.value,
@@ -370,6 +376,7 @@ export class HeatmapVisual implements IVisual {
       sortMode: ts.sortMode as any,
       rowSort: ts.rowSort as any,
       colSort: ts.colSort as any,
+      sortByMeasure: ts.sortByMeasure,
       severityPresets: this.getSeverityPresets(),
       defaultAnim: (this.formattingSettings.general.defaultAnimation.value.value as any),
       defaultSpeed: Number(this.formattingSettings.general.defaultAnimationSpeed.value) || 50,
@@ -418,6 +425,7 @@ export class HeatmapVisual implements IVisual {
       slotBgFx:   this.getSlotFxColors("bg"),
       slotTextFx: this.getSlotFxColors("text"),
       slotWidths: this.getSlotWidths(),
+      slotFontSizes: this.getSlotFontSizes(),
       // Binding fields: which bound measure index drives each numeric-only feature.
       // -1 means "no numeric measure bound" \u2192 feature disabled.
       bindingFields: this._bindingFields
@@ -443,6 +451,16 @@ export class HeatmapVisual implements IVisual {
     const out: number[] = [];
     for(let i = 0; i < 6; i++){
       const slot = cm.boxWidthSlot(i);
+      out.push(Number(slot?.value) || 0);
+    }
+    return out;
+  }
+
+  private getSlotFontSizes(): number[] {
+    const cm = this.formattingSettings.colorsByMeasure as any;
+    const out: number[] = [];
+    for(let i = 0; i < 6; i++){
+      const slot = cm.fontSizeSlot(i);
       out.push(Number(slot?.value) || 0);
     }
     return out;
@@ -860,7 +878,10 @@ export class HeatmapVisual implements IVisual {
       rowSort:        pick("rowSort",        "none"),
       colSort:        pick("colSort",        "none"),
       zoomLevel:      pick("zoomLevel",      1.0),
-      themeMode:      pick("themeMode",      s.general.themeMode.value.value as string)
+      themeMode:      pick("themeMode",      s.general.themeMode.value.value as string),
+      sortByMeasure:  pick("sortByMeasure",  -1),
+      measureNames:   (this.parsedData?.valueFieldNames ?? []).slice(),
+      alertCount:     this.parsedData?.cells.filter(c => !!c.severity).length ?? 0
     };
   }
 
@@ -919,6 +940,17 @@ export class HeatmapVisual implements IVisual {
     this.root.style.setProperty("--hm-shimmer-amp", String(s.general.shimmerIntensity.value/100));
     // Freezing is now STRUCTURAL (4-region CSS grid owns it) \u2014 no class toggles here.
     // Row labels and col header live in independent scroll containers; see gridManager.
+    // Typography CSS vars \u2014 read by .hm-row-label / .hm-col-label in visual.less.
+    // Empty string values leave the existing default CSS rule in effect.
+    const tp = s.typography;
+    const rSize = Number(tp.rowLabelFontSize.value) || 13;
+    const cSize = Number(tp.colLabelFontSize.value) || 11;
+    this.root.style.setProperty("--hm-row-label-fs", rSize + "px");
+    this.root.style.setProperty("--hm-col-label-fs", cSize + "px");
+    this.root.style.setProperty("--hm-row-label-fg", (tp.rowLabelFontColor.value?.value as string) || "");
+    this.root.style.setProperty("--hm-col-label-fg", (tp.colLabelFontColor.value?.value as string) || "");
+    this.root.style.setProperty("--hm-row-label-bg", (tp.rowLabelBgColor.value?.value as string) || "");
+    this.root.style.setProperty("--hm-col-label-bg", (tp.colLabelBgColor.value?.value as string) || "");
   }
 
   // ========= Severity slot pattern (\u00a73.5) =========
@@ -1099,9 +1131,11 @@ export class HeatmapVisual implements IVisual {
         const bgSlot    = (cmCard as any).bgFxSlot(i);
         const textSlot  = (cmCard as any).textFxSlot(i);
         const widthSlot = (cmCard as any).boxWidthSlot(i);
+        const fontSlot  = (cmCard as any).fontSizeSlot(i);
         if(bgSlot)    (bgSlot    as any).visible = (i === selIdx) && showBg;
         if(textSlot)  (textSlot  as any).visible = (i === selIdx) && showText;
         if(widthSlot) (widthSlot as any).visible = (i === selIdx);
+        if(fontSlot)  (fontSlot  as any).visible = (i === selIdx);
       }
       // Legacy single-slot slices always hidden.
       (cmCard.bgColorFx   as any).visible = false;
@@ -1112,9 +1146,11 @@ export class HeatmapVisual implements IVisual {
         const bgSlot    = (cmCard as any).bgFxSlot(selIdx);
         const textSlot  = (cmCard as any).textFxSlot(selIdx);
         const widthSlot = (cmCard as any).boxWidthSlot(selIdx);
+        const fontSlot  = (cmCard as any).fontSizeSlot(selIdx);
         if(bgSlot)    bgSlot.displayName    = "Background color \u2014 " + fieldName;
         if(textSlot)  textSlot.displayName  = "Text color \u2014 " + fieldName;
         if(widthSlot) widthSlot.displayName = "Box width (px, 0 = auto) \u2014 " + fieldName;
+        if(fontSlot)  fontSlot.displayName  = "Font size (px, 0 = auto) \u2014 " + fieldName;
       }
     }
   }
@@ -1249,11 +1285,12 @@ export class HeatmapVisual implements IVisual {
       ld: s.features.labelDensity.value,
       srl: s.features.showRowLabels.value, scl: s.features.showColLabels.value,
       chp: s.features.colHeaderPos.value.value,
-      sort: tb.sortMode, rs: tb.rowSort, cs: tb.colSort,
+      sort: tb.sortMode, rs: tb.rowSort, cs: tb.colSort, sbm: tb.sortByMeasure,
       search: tb.showSearch, panel: tb.showAlertPanel, theme: tb.themeMode,
       cr: s.grid.cellRadius.value, cg: s.grid.cellGap.value, cgv: s.grid.cellGapV.value,
       ch: s.grid.cellHeight.value, cw: s.grid.cellWidth.value,
       rlw: s.grid.rowLabelWidth.value, tcw: s.grid.totalColWidth.value,
+      chh: s.grid.colHeaderHeight.value,
       rmc: s.colors.rowMaxColor.value.value, ndc: s.colors.newDotColor.value.value,
       ot: s.colors.outlierTop.value.value, ob: s.colors.outlierBot.value.value,
       defA: s.general.defaultAnimation.value.value, defS: s.general.defaultAnimationSpeed.value,
@@ -1261,10 +1298,14 @@ export class HeatmapVisual implements IVisual {
       cc: s.colors.cellColor.value.value,
       slots: s.severity.slots.map(sl => `${sl.color.value.value}|${sl.anim.value.value}|${sl.speed.value}|${sl.rand.value}`).join(","),
       mvL: s.grid.multiValueLayout.value.value, mvGB: s.grid.multiValueGroupBg.value,
+      tpRfs: s.typography.rowLabelFontSize.value, tpCfs: s.typography.colLabelFontSize.value,
+      tpRfg: s.typography.rowLabelFontColor.value.value, tpCfg: s.typography.colLabelFontColor.value.value,
+      tpRbg: s.typography.rowLabelBgColor.value.value,   tpCbg: s.typography.colLabelBgColor.value.value,
       mvBG: s.grid.multiValueBoxGap.value, mvCG: s.grid.multiValueColumnGap.value,
       mvGP: s.grid.multiValueGroupPadding.value,
       mcfg: JSON.stringify(this._measureConfigs), mpick: s.colorsByMeasure.measurePicker.value.value,
       slotW: this.getSlotWidths().join(","),
+      slotFS: this.getSlotFontSizes().join(","),
       slotBg: this.getSlotFxColors("bg").join(","), slotTx: this.getSlotFxColors("text").join(","),
       // FX rule output signature \u2014 structural (which slots have rules, which synthetic
       // col index is assigned) AND per-row values (so editing a rule in-place also
@@ -1369,12 +1410,19 @@ export class HeatmapVisual implements IVisual {
     (s.features as any).visible = this.hasData;
     (s.severity as any).visible = this.hasData && !!this.parsedData?.severityValues.length;
     (s.scaling as any).visible  = this.hasData;
+    (s.typography as any).visible = this.hasData;
     // Filter behavior card: appears as soon as any Values measure is bound, so the
     // user can pre-configure include toggles and mode before binding filterTargets
     // (same UX as the Alerts card, which shows when severity is bound regardless of
     // whether each slot has been configured). The toggles are no-ops until
     // filterTargets is also bound \u2014 click handler gracefully falls back.
     (s.filterBehavior as any).visible = this.hasData && !!this.parsedData && this.parsedData.valueFieldNames.length > 0;
+
+    // Per Measure Settings: show only when at least one Values measure is bound.
+    // Without this gate the card renders its 6 static slots (Background color pickers
+    // etc.) as a stacked mess even when there's nothing to configure them against.
+    (s.colorsByMeasure as any).visible = this.hasData && !!this.parsedData && this.parsedData.valueFieldNames.length > 0;
+    (s.bindingFields as any).visible   = this.hasData && !!this.parsedData && this.parsedData.valueFieldNames.length > 0;
 
     // Scaling card \u2014 view-aware conditional visibility. The ScalingCard holds slices
     // for BOTH body (5 slices) and toolbar (5 slices) plus a view dropdown. Which

@@ -49,7 +49,11 @@ export class GridCard extends Card {
   cellGap       = new formattingSettings.NumUpDown({ name: "cellGap",       displayName: "Horizontal cell gap (px)", value: 4 });
   cellGapV      = new formattingSettings.NumUpDown({ name: "cellGapV",      displayName: "Vertical cell gap (px)",   value: 4 });
   cellHeight    = new formattingSettings.NumUpDown({ name: "cellHeightMax", displayName: "Cell height (0 = dynamic)", value: 0 });
-  cellWidth     = new formattingSettings.NumUpDown({ name: "cellWidth",     displayName: "Cell width (0 = dynamic)",  value: 0 });
+  cellWidth     = new formattingSettings.NumUpDown({ name: "cellWidth",     displayName: "Cell width (0 = dynamic)",  value: 200 });
+  /** Explicit column-header pane height (the row that holds col-labels). 0 = dynamic
+   *  (auto-fits the label font size with padding). Non-zero = explicit px override.
+   *  Mirrors `cellHeight` semantics but for the .hm-colhdr pane only. */
+  colHeaderHeight = new formattingSettings.NumUpDown({ name: "colHeaderHeight", displayName: "Column header height (0 = dynamic)", value: 0 });
   rowLabelWidth = new formattingSettings.NumUpDown({ name: "rowLabelWidth", displayName: "Row label width",  value: 192 });
   totalColWidth = new formattingSettings.NumUpDown({ name: "totalColWidth", displayName: "Total col width (0 = dynamic)", value: 0 });
 
@@ -64,14 +68,14 @@ export class GridCard extends Card {
     value: { value: "split", displayName: "Split \u2014 one box per measure" }
   });
   multiValueGroupBg       = new formattingSettings.ToggleSwitch({ name: "multiValueGroupBg",       displayName: "Group background (multi-value)",                value: true });
-  multiValueBoxGap        = new formattingSettings.NumUpDown    ({ name: "multiValueBoxGap",        displayName: "Space between boxes (px)",                      value: 2   });
-  multiValueColumnGap     = new formattingSettings.NumUpDown    ({ name: "multiValueColumnGap",     displayName: "Extra space between columns (multi-value, px)", value: 0   });
+  multiValueBoxGap        = new formattingSettings.NumUpDown    ({ name: "multiValueBoxGap",        displayName: "Space between boxes (px)",                      value: 5   });
+  multiValueColumnGap     = new formattingSettings.NumUpDown    ({ name: "multiValueColumnGap",     displayName: "Extra space between columns (multi-value, px)", value: 20  });
   multiValueGroupPadding  = new formattingSettings.NumUpDown    ({ name: "multiValueGroupPadding",  displayName: "Group background padding (px)",                 value: 2   });
 
   name = "grid"; displayName = "Grid";
   slices = [
     this.cellRadius, this.cellGap, this.cellGapV, this.cellHeight, this.cellWidth,
-    this.rowLabelWidth, this.totalColWidth,
+    this.rowLabelWidth, this.totalColWidth, this.colHeaderHeight,
     this.multiValueLayout, this.multiValueGroupBg, this.multiValueGroupPadding,
     this.multiValueBoxGap, this.multiValueColumnGap
   ];
@@ -195,6 +199,13 @@ export class ColorsByMeasureCard extends Card {
   m3_boxWidth = new formattingSettings.NumUpDown({ name: "m3_boxWidth", displayName: "Box width (px, 0 = auto)", value: 0 });
   m4_boxWidth = new formattingSettings.NumUpDown({ name: "m4_boxWidth", displayName: "Box width (px, 0 = auto)", value: 0 });
   m5_boxWidth = new formattingSettings.NumUpDown({ name: "m5_boxWidth", displayName: "Box width (px, 0 = auto)", value: 0 });
+  // Per-measure font size for cell values. 0 = auto (width-aware cap in renderer).
+  m0_fontSize = new formattingSettings.NumUpDown({ name: "m0_fontSize", displayName: "Font size (px, 0 = auto)", value: 0 });
+  m1_fontSize = new formattingSettings.NumUpDown({ name: "m1_fontSize", displayName: "Font size (px, 0 = auto)", value: 0 });
+  m2_fontSize = new formattingSettings.NumUpDown({ name: "m2_fontSize", displayName: "Font size (px, 0 = auto)", value: 0 });
+  m3_fontSize = new formattingSettings.NumUpDown({ name: "m3_fontSize", displayName: "Font size (px, 0 = auto)", value: 0 });
+  m4_fontSize = new formattingSettings.NumUpDown({ name: "m4_fontSize", displayName: "Font size (px, 0 = auto)", value: 0 });
+  m5_fontSize = new formattingSettings.NumUpDown({ name: "m5_fontSize", displayName: "Font size (px, 0 = auto)", value: 0 });
   // Note: the "measureSettings" property is declared in capabilities.json and persisted
   // directly via host.persistProperties \u2014 not bound to a slice here, so it stays invisible
   // in the format pane and doesn't interfere with slice binding.
@@ -204,10 +215,11 @@ export class ColorsByMeasureCard extends Card {
     this.m0_bgFx, this.m1_bgFx, this.m2_bgFx, this.m3_bgFx, this.m4_bgFx, this.m5_bgFx,
     this.textScale,
     this.m0_textFx, this.m1_textFx, this.m2_textFx, this.m3_textFx, this.m4_textFx, this.m5_textFx,
-    this.m0_boxWidth, this.m1_boxWidth, this.m2_boxWidth, this.m3_boxWidth, this.m4_boxWidth, this.m5_boxWidth
+    this.m0_boxWidth, this.m1_boxWidth, this.m2_boxWidth, this.m3_boxWidth, this.m4_boxWidth, this.m5_boxWidth,
+    this.m0_fontSize, this.m1_fontSize, this.m2_fontSize, this.m3_fontSize, this.m4_fontSize, this.m5_fontSize
   ];
 
-  /** Helper: typed access to m<i>_bgFx / m<i>_textFx / m<i>_boxWidth by index. */
+  /** Helper: typed access to m<i>_bgFx / m<i>_textFx / m<i>_boxWidth / m<i>_fontSize by index. */
   public bgFxSlot(i: number): formattingSettings.ColorPicker | undefined {
     return [this.m0_bgFx, this.m1_bgFx, this.m2_bgFx, this.m3_bgFx, this.m4_bgFx, this.m5_bgFx][i];
   }
@@ -216,6 +228,9 @@ export class ColorsByMeasureCard extends Card {
   }
   public boxWidthSlot(i: number): formattingSettings.NumUpDown | undefined {
     return [this.m0_boxWidth, this.m1_boxWidth, this.m2_boxWidth, this.m3_boxWidth, this.m4_boxWidth, this.m5_boxWidth][i];
+  }
+  public fontSizeSlot(i: number): formattingSettings.NumUpDown | undefined {
+    return [this.m0_fontSize, this.m1_fontSize, this.m2_fontSize, this.m3_fontSize, this.m4_fontSize, this.m5_fontSize][i];
   }
 }
 
@@ -229,12 +244,12 @@ export class FeaturesCard extends Card {
       { value: "top",    displayName: "Top" },
       { value: "bottom", displayName: "Bottom" }
     ],
-    value: { value: "top", displayName: "Top" }
+    value: { value: "bottom", displayName: "Bottom" }
   });
   // Freeze-row / Freeze-col toggles removed: frozen panes are now structural
   // (4-region CSS-grid). `showRowLabels` and `showColLabels` still govern visibility.
   showLabels     = new formattingSettings.ToggleSwitch({ name: "showLabels",     displayName: "Cell value",     value: true });
-  showTotals     = new formattingSettings.ToggleSwitch({ name: "showTotals",     displayName: "Row/Col totals", value: true });
+  showTotals     = new formattingSettings.ToggleSwitch({ name: "showTotals",     displayName: "Row/Col totals", value: false });
   showOutliers   = new formattingSettings.ToggleSwitch({ name: "showOutliers",   displayName: "Outlier markers",value: false });
   showRowMax     = new formattingSettings.ToggleSwitch({ name: "showRowMax",     displayName: "Row-max outline",value: false });
   showNewBadge   = new formattingSettings.ToggleSwitch({ name: "showNewBadge",   displayName: "New dot",        value: false });
@@ -446,9 +461,29 @@ export class FilterBehaviorCard extends Card {
   includeSlot(i: number): formattingSettings.ToggleSwitch { return (this as any)[`m${i}_includeInFilter`]; }
 }
 
+/** Typography card \u2014 row-label + column-label font size / colour + background.
+ *  Values flow through CSS variables on the grid-wrap (applyCssVars), so changes
+ *  reflect live without a render rebuild. Defaults preserve the prior look. */
+export class TypographyCard extends Card {
+  // Row labels
+  rowLabelFontSize   = new formattingSettings.NumUpDown({ name: "rowLabelFontSize",   displayName: "Row label font size (px)",        value: 13 });
+  rowLabelFontColor  = new formattingSettings.ColorPicker({ name: "rowLabelFontColor",  displayName: "Row label font color",    value: { value: "" } });
+  rowLabelBgColor    = new formattingSettings.ColorPicker({ name: "rowLabelBgColor",    displayName: "Row label background",     value: { value: "" } });
+  // Column labels
+  colLabelFontSize   = new formattingSettings.NumUpDown({ name: "colLabelFontSize",   displayName: "Column label font size (px)",     value: 11 });
+  colLabelFontColor  = new formattingSettings.ColorPicker({ name: "colLabelFontColor",  displayName: "Column label font color", value: { value: "" } });
+  colLabelBgColor    = new formattingSettings.ColorPicker({ name: "colLabelBgColor",    displayName: "Column label background",  value: { value: "" } });
+  name = "typography"; displayName = "Typography";
+  slices = [
+    this.rowLabelFontSize, this.rowLabelFontColor, this.rowLabelBgColor,
+    this.colLabelFontSize, this.colLabelFontColor, this.colLabelBgColor
+  ];
+}
+
 export class HeatmapModel extends Model {
   general          = new GeneralCard();
   grid             = new GridCard();
+  typography       = new TypographyCard();
   colors           = new ColorsCard();
   colorsByMeasure  = new ColorsByMeasureCard();
   bindingFields    = new BindingFieldsCard();
@@ -456,5 +491,5 @@ export class HeatmapModel extends Model {
   features         = new FeaturesCard();
   severity         = new SeverityCard();
   scaling          = new ScalingCard();
-  cards: any[] = [this.general, this.grid, this.colors, this.colorsByMeasure, this.bindingFields, this.filterBehavior, this.features, this.severity, this.scaling];
+  cards: any[] = [this.general, this.grid, this.typography, this.colors, this.colorsByMeasure, this.bindingFields, this.filterBehavior, this.features, this.severity, this.scaling];
 }
