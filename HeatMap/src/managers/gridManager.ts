@@ -88,12 +88,57 @@ export interface GridCallbacks {
 }
 
 export class GridManager {
+  /** Outer CSS-grid wrapper containing the 4 panes. Exposed via getRoot() for
+   *  legacy callers that need an anchor element. NOT a scroll container itself. */
   private root: HTMLElement;
+  /** Top-left pane \u2014 static, typically empty. Above/beside frozen labels. */
+  private corner: HTMLElement;
+  /** Col-header pane. overflow:hidden + programmatic scrollLeft sync from data. */
+  private colhdr: HTMLElement;
+  /** Row-labels pane. overflow:hidden + programmatic scrollTop sync from data. */
+  private rowlbl: HTMLElement;
+  /** Master data scroll container. Owns scrollLeft + scrollTop; drives the sync. */
+  private data: HTMLElement;
+
   constructor(parent: HTMLElement, private callbacks: GridCallbacks){
     this.root = document.createElement("div");
     this.root.className = "hm-grid-wrap";
+    this.corner = this.elDiv("", "hm-corner");
+    this.colhdr = this.elDiv("", "hm-colhdr");
+    this.rowlbl = this.elDiv("", "hm-rowlbl");
+    this.data   = this.elDiv("", "hm-data");
+    // Append in grid-area order \u2014 CSS `grid-row` / `grid-column` on each pane puts
+    // them in the right slot regardless of DOM order, but keeping DOM order stable
+    // helps with browser hit-testing / a11y traversal.
+    this.root.appendChild(this.corner);
+    this.root.appendChild(this.colhdr);
+    this.root.appendChild(this.rowlbl);
+    this.root.appendChild(this.data);
     parent.appendChild(this.root);
+    this.attachScrollSync();
     this.attachDragToPan();
+  }
+
+  /** Direct-assignment scroll sync between the master data pane and the two slave
+   *  panes (colhdr, rowlbl). No rAF batching \u2014 research-confirmed, Chromium 120+
+   *  commits scroll events synchronously; rAF adds a frame of lag. */
+  private attachScrollSync(): void {
+    this.data.addEventListener("scroll", () => {
+      this.colhdr.scrollLeft = this.data.scrollLeft;
+      this.rowlbl.scrollTop  = this.data.scrollTop;
+    }, { passive: true });
+
+    // Wheel forwarding \u2014 wheel over col-header or row-label regions should scroll
+    // the data region (both axes). Otherwise these panes look interactive but don't
+    // respond to wheel, which is jarring. preventDefault so the event doesn't bubble
+    // to the PBI report host and accidentally scroll the whole report page.
+    const forwardWheel = (e: WheelEvent) => {
+      if(e.deltaX) this.data.scrollLeft += e.deltaX;
+      if(e.deltaY) this.data.scrollTop  += e.deltaY;
+      e.preventDefault();
+    };
+    this.colhdr.addEventListener("wheel", forwardWheel, { passive: false });
+    this.rowlbl.addEventListener("wheel", forwardWheel, { passive: false });
   }
 
   private attachDragToPan(): void {
@@ -109,7 +154,6 @@ export class GridManager {
           spaceHeld = true;
           this.root.classList.add("hm-pan-ready");
         }
-        // Prevent page from scrolling when space is held over the grid
         if((e.target as HTMLElement)?.tagName !== "INPUT" &&
            (e.target as HTMLElement)?.tagName !== "TEXTAREA"){
           e.preventDefault();
@@ -123,16 +167,17 @@ export class GridManager {
       }
     });
 
-    this.root.addEventListener("pointerdown", (e: PointerEvent) => {
+    // Drag targets the data pane (only scrollable pane). Sync propagates to slaves.
+    this.data.addEventListener("pointerdown", (e: PointerEvent) => {
       if(e.button !== 0) return;
-      if(!spaceHeld) return; // Drag only when space is held
+      if(!spaceHeld) return;
       dragging = true; moved = false;
       startX = e.clientX; startY = e.clientY;
-      startSL = this.root.scrollLeft; startST = this.root.scrollTop;
-      this.root.setPointerCapture(e.pointerId);
+      startSL = this.data.scrollLeft; startST = this.data.scrollTop;
+      this.data.setPointerCapture(e.pointerId);
       e.preventDefault();
     });
-    this.root.addEventListener("pointermove", (e: PointerEvent) => {
+    this.data.addEventListener("pointermove", (e: PointerEvent) => {
       if(!dragging) return;
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
@@ -141,90 +186,52 @@ export class GridManager {
         this.root.classList.add("hm-dragging");
       }
       if(moved){
-        this.root.scrollLeft = startSL - dx;
-        this.root.scrollTop  = startST - dy;
+        this.data.scrollLeft = startSL - dx;
+        this.data.scrollTop  = startST - dy;
       }
     });
     const end = (e: PointerEvent) => {
       if(!dragging) return;
       dragging = false;
-      this.root.releasePointerCapture(e.pointerId);
+      this.data.releasePointerCapture(e.pointerId);
       this.root.classList.remove("hm-dragging");
       if(moved){
-        // Suppress the click that follows pointerup (P6)
+        // Suppress the click that follows pointerup (P6). Attach block listener to
+        // data pane (where drag happened), not root, so it doesn't consume clicks
+        // on col-header or row-label afterwards.
         const blockClick = (ev: MouseEvent) => {
           ev.stopPropagation(); ev.preventDefault();
-          this.root.removeEventListener("click", blockClick, true);
+          this.data.removeEventListener("click", blockClick, true);
         };
-        this.root.addEventListener("click", blockClick, true);
+        this.data.addEventListener("click", blockClick, true);
       }
     };
-    this.root.addEventListener("pointerup",     end);
-    this.root.addEventListener("pointercancel", end);
-
-    // Horizontal scroll via vertical wheel (trackpad deltaX too)
-    this.root.addEventListener("wheel", (e: WheelEvent) => {
-      if(e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // native horizontal scroll
-      // Let vertical wheel keep vertical scroll as primary; shift+wheel for horizontal stays standard.
-    }, { passive: true });
-
-    // JS-driven sticky \u2014 set CSS variables on every scroll so the transform-based
-    // freeze rules (in visual.less) follow the scroll position precisely. This
-    // replaces `position: sticky` which had a Chromium paint-cache bug where the
-    // sticky element's background stopped repainting on cross-axis scroll.
-    //
-    // rAF-throttled to coalesce multiple scroll events per frame. The diagnostic
-    // log is folded into the same listener \u2014 toggle with globalThis._hmScrollLog.
-    let scrollRaf = 0;
-    const onScroll = () => {
-      if(scrollRaf) return;
-      scrollRaf = requestAnimationFrame(() => {
-        scrollRaf = 0;
-        const sL = this.root.scrollLeft;
-        const sT = this.root.scrollTop;
-        const scrollMaxY = Math.max(0, this.root.scrollHeight - this.root.clientHeight);
-        this.root.style.setProperty("--hm-scroll-x", sL + "px");
-        this.root.style.setProperty("--hm-scroll-y-top", sT + "px");
-        this.root.style.setProperty("--hm-scroll-y-bottom", (sT - scrollMaxY) + "px");
-
-        if((globalThis as any)._hmScrollLog !== false){
-          const wrapRect = this.root.getBoundingClientRect();
-          const hdr = this.root.querySelector<HTMLElement>(".hm-col-header");
-          const firstLbl = this.root.querySelector<HTMLElement>(".hm-data-row .hm-row-label");
-          const hdrRect = hdr?.getBoundingClientRect();
-          const lblRect = firstLbl?.getBoundingClientRect();
-          console.log(
-            `[HeatMap/scroll] sL=${sL} sT=${sT} maxY=${scrollMaxY} ` +
-            `| wrap=${Math.round(wrapRect.left)},${Math.round(wrapRect.top)} ${Math.round(wrapRect.width)}x${Math.round(wrapRect.height)} ` +
-            (hdrRect
-              ? `| hdr=${Math.round(hdrRect.left - wrapRect.left)},${Math.round(hdrRect.top - wrapRect.top)} ${Math.round(hdrRect.width)}x${Math.round(hdrRect.height)} `
-              : "| hdr=<missing> ") +
-            (lblRect
-              ? `| lbl=${Math.round(lblRect.left - wrapRect.left)},${Math.round(lblRect.top - wrapRect.top)} ${Math.round(lblRect.width)}x${Math.round(lblRect.height)}`
-              : "| lbl=<missing>")
-          );
-        }
-      });
-    };
-    this.root.addEventListener("scroll", onScroll, { passive: true });
-    // Run once immediately so initial vars are set before the user scrolls.
-    onScroll();
+    this.data.addEventListener("pointerup",     end);
+    this.data.addEventListener("pointercancel", end);
   }
 
+  /** Outer CSS-grid element. Used by visual.ts for class toggles, CSS vars,
+   *  zoom, ResizeObserver registration, and heartbeat DOM-presence checks. */
   getRoot(): HTMLElement { return this.root; }
+
+  /** The master scroll container. Use for programmatic scrollTo / scrollBy /
+   *  scrollLeft / scrollTop writes (drag-to-pan, auto-focus, search scroll). */
+  getDataScroller(): HTMLElement { return this.data; }
 
   findCellElement(key: string): HTMLElement | null {
     return this.root.querySelector(`.hm-cell[data-key="${CSS.escape(key)}"]`);
   }
 
   render(data: ParsedData, s: GridSettings){
-    // Save scroll position so the viewport doesn't snap to (0,0) during the rebuild
-    // transition. Without this, every keystroke in the search box re-runs renderGridOnly,
-    // which clears children \u2192 scrollTop clamps to 0 \u2192 user sees the grid jumping to top
-    // before the focus scroll re-runs.
-    const prevScrollLeft = this.root.scrollLeft;
-    const prevScrollTop  = this.root.scrollTop;
-    clear(this.root);
+    // Save MASTER scroll position so the viewport doesn't snap to (0,0) during the
+    // rebuild. Slave panes (colhdr, rowlbl) sync automatically on scroll-event dispatch
+    // when we restore `this.data.scrollLeft`/`scrollTop` at the end of render.
+    const prevScrollLeft = this.data.scrollLeft;
+    const prevScrollTop  = this.data.scrollTop;
+    clear(this.corner);
+    clear(this.colhdr);
+    clear(this.rowlbl);
+    clear(this.data);
     // pivot
     const rows = s.pivot ? data.cols.slice() : data.rows.slice();
     const cols = s.pivot ? data.rows.slice() : data.cols.slice();
@@ -306,7 +313,44 @@ export class GridManager {
       const cellHFromAvail = Math.floor((availH - headerH - totalRowH - (rows.length+1)*gapV) / Math.max(1, rows.length));
       cellH = Math.max(minCell, cellHFromAvail);
     }
-    const gridTemplate = (s.showRowLabels ? `${labelW}px ` : "") + `repeat(${cols.length}, ${cellW}px)${s.showTotals ? ` ${totalW}px` : ""}`;
+    // gridTemplate is for the INNER rows (col-header row + data rows + col-total row).
+    // It does NOT include labelW anymore \u2014 row labels live in their own pane (.hm-rowlbl)
+    // as a vertical stack, not as the first grid-child of each row. This is what
+    // enables independent scroll axes: data rows never contain a row-label element, so
+    // scrolling horizontally doesn't drag the label along.
+    const gridTemplate = `repeat(${cols.length}, ${cellW}px)${s.showTotals ? ` ${totalW}px` : ""}`;
+
+    // Outer 4-pane CSS grid tracks. At top position:
+    //   row 1 = headerH (col-header)   row 2 = 1fr (data)
+    // At bottom position (swap):
+    //   row 1 = 1fr (data)             row 2 = headerH (col-header)
+    // Column 1 = labelW (or 0 when hidden)   Column 2 = 1fr (data)
+    const rowLabelsVisible = s.showRowLabels;
+    const colHeaderVisible = s.showColLabels;
+    const colTrackA = rowLabelsVisible ? `${labelW}px` : "0";
+    const colTrackB = "1fr";
+    const headerTrack = colHeaderVisible ? `${headerH}px` : "0";
+    const atBottom = s.colHeaderPos === "bottom";
+    if(atBottom){
+      this.root.style.gridTemplateColumns = `${colTrackA} ${colTrackB}`;
+      this.root.style.gridTemplateRows    = `1fr ${headerTrack}`;
+      // Corner follows the header to its row (row 2 when bottom).
+      this.corner.style.gridRow = "2"; this.corner.style.gridColumn = "1";
+      this.colhdr.style.gridRow = "2"; this.colhdr.style.gridColumn = "2";
+      this.rowlbl.style.gridRow = "1"; this.rowlbl.style.gridColumn = "1";
+      this.data.style.gridRow   = "1"; this.data.style.gridColumn   = "2";
+      this.colhdr.classList.remove("col-hdr-top");
+      this.colhdr.classList.add("col-hdr-bottom");
+    } else {
+      this.root.style.gridTemplateColumns = `${colTrackA} ${colTrackB}`;
+      this.root.style.gridTemplateRows    = `${headerTrack} 1fr`;
+      this.corner.style.gridRow = "1"; this.corner.style.gridColumn = "1";
+      this.colhdr.style.gridRow = "1"; this.colhdr.style.gridColumn = "2";
+      this.rowlbl.style.gridRow = "2"; this.rowlbl.style.gridColumn = "1";
+      this.data.style.gridRow   = "2"; this.data.style.gridColumn   = "2";
+      this.colhdr.classList.remove("col-hdr-bottom");
+      this.colhdr.classList.add("col-hdr-top");
+    }
 
     this.root.style.setProperty("--hm-cell-h", cellH+"px");
     this.root.style.setProperty("--hm-cell-radius", s.cellRadius+"px");
@@ -323,44 +367,53 @@ export class GridManager {
     const colExtra = anyCellSplit ? Math.max(0, Number(s.multiValueColumnGap) || 0) * sc : 0;
     const effectiveGap = gap + colExtra;
 
-    // Build (but don't append) the column header row \u2014 it may go at the top OR the
-    // bottom of the grid depending on `s.colHeaderPos`. The position class stamped
-    // here (`col-hdr-top` / `col-hdr-bottom`) drives the sticky rule in CSS so the
-    // freeze pins to the correct edge.
-    const buildColHeader = (): HTMLElement => {
+    // Column header row \u2014 built and appended into the .hm-colhdr pane (col-header
+    // is always in its own pane, no longer interleaved with data rows). The position
+    // class (`col-hdr-top` / `col-hdr-bottom`) is on the PANE itself for drop-shadow
+    // direction; the row inside just carries visual styling.
+    if(s.showColLabels){
       const hdr = document.createElement("div");
-      hdr.className = "hm-row hm-col-header "
-        + (s.colHeaderPos === "bottom" ? "col-hdr-bottom" : "col-hdr-top");
+      hdr.className = "hm-row hm-col-header";
       hdr.style.gridTemplateColumns = gridTemplate;
       hdr.style.gap = effectiveGap + "px";
-      if(s.showRowLabels) hdr.appendChild(this.elDiv("", "hm-row-label-spacer"));
-      cols.forEach(c=>{
+      cols.forEach(c => {
         const el = this.elDiv(colLabels[c] ?? c, "hm-col-label" + (s.focusedCol===c ? " focused" : ""));
         el.addEventListener("click", ()=> this.callbacks.onColHeaderClick(c));
         hdr.appendChild(el);
       });
       if(s.showTotals) hdr.appendChild(this.elDiv("\u03a3", "hm-col-total-spacer"));
-      return hdr;
-    };
-
-    // Append column header at top if requested (bottom placement is handled after
-    // the data rows are appended below).
-    if(s.showColLabels && s.colHeaderPos !== "bottom"){
-      this.root.appendChild(buildColHeader());
+      this.colhdr.appendChild(hdr);
     }
 
-    // data rows
+    // data rows (+ parallel row-label per data row; labels go into .hm-rowlbl pane).
+    //
+    // The dim / focused class is applied IN PARALLEL to the data row AND its matching
+    // row-label element, keyed by row index. Single predicate used for both to avoid
+    // drift. This replaces the prior pattern where the row-label was a grid-child of
+    // the data row \u2014 now they live in separate panes but still reflect the same state.
     let shimmerBudget = Math.max(0, s.maxAnimatedCells);
-    rows.forEach(r=>{
+    rows.forEach(r => {
+      const dimmed   = !!(s.focusedRow && s.focusedRow !== r);
+      const focused  = s.focusedRow === r;
+
+      // Row label \u2014 goes into the .hm-rowlbl pane.
+      if(s.showRowLabels){
+        const rowLabel = this.elDiv(
+          rowLabels[r] ?? r,
+          "hm-row-label"
+            + (focused ? " focused" : "")
+            + (dimmed  ? " dim"     : "")
+        );
+        rowLabel.addEventListener("click", () => this.callbacks.onRowHeaderClick(r));
+        this.rowlbl.appendChild(rowLabel);
+      }
+
+      // Data row \u2014 cells only (no row-label child), goes into .hm-data pane.
       const row = document.createElement("div");
       row.className = "hm-row hm-data-row";
       row.style.gridTemplateColumns = gridTemplate;
       row.style.gap = effectiveGap + "px";
-      if(s.focusedRow && s.focusedRow !== r) row.classList.add("dim");
-
-      const rowLabel = this.elDiv(rowLabels[r] ?? r, "hm-row-label" + (s.focusedRow===r ? " focused" : ""));
-      rowLabel.addEventListener("click", ()=> this.callbacks.onRowHeaderClick(r));
-      if(s.showRowLabels) row.appendChild(rowLabel);
+      if(dimmed) row.classList.add("dim");
 
       // Row-max detection: use the user-picked binding measure (Binding Fields card).
       // Falls back to primary numeric value (cell.value). If no numeric bound (all text),
@@ -755,27 +808,21 @@ export class GridManager {
         const t = this.elDiv(this.fmt(rowTotals.get(r) ?? 0), "hm-total-chip");
         row.appendChild(t);
       } else if(s.showTotals){
-        // No numeric measure \u2192 empty placeholder to preserve grid layout.
         row.appendChild(this.elDiv("", "hm-total-chip"));
       }
-      this.root.appendChild(row);
+      this.data.appendChild(row);
     });
 
-    // Column header at BOTTOM \u2014 appended after data rows, before the col-total row
-    // (so totals, if shown, still sit at the visual bottom).
-    if(s.showColLabels && s.colHeaderPos === "bottom"){
-      this.root.appendChild(buildColHeader());
-    }
-
-    // col totals row
+    // Col totals row \u2014 inside .hm-data (scrolls vertically with cells). If later
+    // requested, this could be promoted to a 5th always-visible pane pinned at
+    // bottom; for now it matches current behaviour.
     if(s.showTotals){
       const ctr = document.createElement("div");
       ctr.className = "hm-row hm-col-total-row";
       ctr.style.gridTemplateColumns = gridTemplate;
       ctr.style.gap = gap+"px";
-      if(s.showRowLabels) ctr.appendChild(this.elDiv("\u03a3", "hm-row-label muted"));
       let grand = 0;
-      cols.forEach(c=>{
+      cols.forEach(c => {
         const tot = rows.reduce((a,r)=>{
           const cell = at(r, c);
           if(!cell) return a;
@@ -789,21 +836,28 @@ export class GridManager {
         ctr.appendChild(this.elDiv(this.fmt(tot), "hm-total-chip col"));
       });
       ctr.appendChild(this.elDiv(this.fmt(grand), "hm-total-chip grand"));
-      this.root.appendChild(ctr);
+      this.data.appendChild(ctr);
+
+      // Matching sigma label in .hm-rowlbl so vertical alignment reads right when
+      // row labels are visible. If row labels are hidden, we skip this too.
+      if(s.showRowLabels){
+        const totalLabel = this.elDiv("\u03a3", "hm-row-label muted");
+        this.rowlbl.appendChild(totalLabel);
+      }
     }
 
-    // Restore scroll position AFTER children are back in the DOM so scrollTop/scrollLeft
-    // don't get clamped to 0 during the empty interval.
-    this.root.scrollLeft = prevScrollLeft;
-    this.root.scrollTop  = prevScrollTop;
-
-    // Sync scroll-driven CSS vars (JS-sticky variables) for the freshly-rebuilt DOM.
-    // Programmatic scroll assignments above may or may not fire a scroll event; setting
-    // vars directly guarantees the freeze-element transforms match the current offset.
-    const scrollMaxY = Math.max(0, this.root.scrollHeight - this.root.clientHeight);
-    this.root.style.setProperty("--hm-scroll-x", prevScrollLeft + "px");
-    this.root.style.setProperty("--hm-scroll-y-top", prevScrollTop + "px");
-    this.root.style.setProperty("--hm-scroll-y-bottom", (prevScrollTop - scrollMaxY) + "px");
+    // Restore scroll on the MASTER pane. The sync listener fires and propagates to
+    // colhdr + rowlbl automatically. If there's no overflow (content smaller than
+    // viewport), reset slave scroll to 0 so stale positions from a prior larger
+    // dataset don't leave the slaves mis-aligned.
+    this.data.scrollLeft = prevScrollLeft;
+    this.data.scrollTop  = prevScrollTop;
+    if(this.data.scrollWidth  <= this.data.clientWidth)  this.colhdr.scrollLeft = 0;
+    if(this.data.scrollHeight <= this.data.clientHeight) this.rowlbl.scrollTop  = 0;
+    // Explicit sync once \u2014 programmatic scroll writes may or may not dispatch
+    // a scroll event synchronously; this guarantees slaves are aligned post-render.
+    this.colhdr.scrollLeft = this.data.scrollLeft;
+    this.rowlbl.scrollTop  = this.data.scrollTop;
   }
 
   private elDiv(text: string, cls: string): HTMLElement {

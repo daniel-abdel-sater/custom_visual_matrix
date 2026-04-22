@@ -221,11 +221,6 @@ export class ColorsByMeasureCard extends Card {
 
 export class FeaturesCard extends Card {
   showRowLabels  = new formattingSettings.ToggleSwitch({ name: "showRowLabels",  displayName: "Row labels",     value: true });
-  freezeRowHeaders = new formattingSettings.ToggleSwitch({
-    name: "freezeRowHeaders", displayName: "Freeze row labels",
-    description: "Pin row labels to the left edge while the grid scrolls horizontally.",
-    value: true
-  });
   showColLabels  = new formattingSettings.ToggleSwitch({ name: "showColLabels",  displayName: "Column labels",  value: true });
   colHeaderPos = new formattingSettings.ItemDropdown({
     name: "colHeaderPos", displayName: "Column header position",
@@ -236,11 +231,8 @@ export class FeaturesCard extends Card {
     ],
     value: { value: "top", displayName: "Top" }
   });
-  freezeColHeaders = new formattingSettings.ToggleSwitch({
-    name: "freezeColHeaders", displayName: "Freeze column header",
-    description: "Pin the column header row while the grid scrolls vertically (sticks to top OR bottom to match its render position).",
-    value: true
-  });
+  // Freeze-row / Freeze-col toggles removed: frozen panes are now structural
+  // (4-region CSS-grid). `showRowLabels` and `showColLabels` still govern visibility.
   showLabels     = new formattingSettings.ToggleSwitch({ name: "showLabels",     displayName: "Cell value",     value: true });
   showTotals     = new formattingSettings.ToggleSwitch({ name: "showTotals",     displayName: "Row/Col totals", value: true });
   showOutliers   = new formattingSettings.ToggleSwitch({ name: "showOutliers",   displayName: "Outlier markers",value: false });
@@ -256,8 +248,8 @@ export class FeaturesCard extends Card {
   });
   name = "features"; displayName = "Features (defaults)";
   slices = [
-    this.showRowLabels, this.freezeRowHeaders,
-    this.showColLabels, this.colHeaderPos, this.freezeColHeaders,
+    this.showRowLabels,
+    this.showColLabels, this.colHeaderPos,
     this.showLabels, this.labelDensity,
     this.showTotals, this.showOutliers, this.showRowMax, this.showNewBadge,
     this.showAlertPanel, this.showSearch, this.pivot

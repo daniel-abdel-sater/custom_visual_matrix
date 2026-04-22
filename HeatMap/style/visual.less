@@ -117,37 +117,82 @@
     font-size: calc(var(--hm-toolbar-s) * 16px);
   }
 
-  /* ========= Grid ========= */
+  /* ========= Grid (4-region split scroll containers) =========
+   * Architecture (industry-standard, used by AG Grid / Handsontable):
+   *   .hm-grid-wrap  = outer CSS grid, 2x2 panes, overflow:hidden (no scroll itself)
+   *     \u251c\u2500 .hm-corner   (row 1, col 1) \u2014 static, empty-ish, no scroll
+   *     \u251c\u2500 .hm-colhdr   (row 1, col 2) \u2014 overflow:hidden, slave scroll-x
+   *     \u251c\u2500 .hm-rowlbl   (row 2, col 1) \u2014 overflow:hidden, slave scroll-y
+   *     \u2514\u2500 .hm-data     (row 2, col 2) \u2014 overflow:auto, MASTER scroll (both axes)
+   *
+   * Scroll sync (JS): data.scrollLeft \u2192 colhdr.scrollLeft; data.scrollTop \u2192 rowlbl.scrollTop.
+   * Slave panes have overflow:hidden (no visible scrollbar) but Chromium accepts
+   * programmatic scrollLeft/Top writes on overflow:hidden elements since M92.
+   * Replaces the prior single-scroller + JS-sticky-translate approach, which had
+   * Chromium compositor paint-cache bugs on cross-axis scroll. */
   .hm-grid-wrap {
     background: var(--hm-surface); border: 1px solid var(--hm-border);
     border-radius: 0;
-    /* No padding: sticky children anchor directly at the border edge, so there's no
-       transparent strip between the border and the sticky element. This removes the
-       need for `::before` extenders inside sticky parents \u2014 which were themselves
-       triggering the Chromium compositor paint-cache bug (absolute pseudo inside
-       sticky parent gets composited once and doesn't redraw on cross-axis scroll).
-       Breathing room, if desired, can be added via a parent margin / outer wrapper. */
     padding: 0;
     position: relative;
-    /* No `contain` \u2014 even `contain: layout` has been observed to interact with sticky
-       compositor layers when both axes scroll. Subtree layout isolation isn't needed
-       at the grid-wrap level; the grid is already the root of its own layout subtree. */
+    display: grid;
+    /* grid-template-columns / -rows are set inline by gridManager based on
+       showRowLabels, showColLabels, colHeaderPos. Defaults here match
+       "show row labels + show col header at top". */
+    grid-template-columns: 0 1fr;
+    grid-template-rows: 0 1fr;
     flex: 1 1 0; min-height: 0; min-width: 0;
-    overflow: auto;
+    overflow: hidden;
     font-size: calc(var(--hm-s) * 13px);
-    /* hide scrollbars, keep scroll behavior */
-    scrollbar-width: none;
-    -ms-overflow-style: none;
   }
-  .hm-grid-wrap::-webkit-scrollbar { display: none; width: 0; height: 0; }
   .hm-grid-wrap.hm-pan-ready           { cursor: grab; }
   .hm-grid-wrap.hm-pan-ready .hm-cell  { cursor: grab; }
   .hm-grid-wrap.hm-dragging,
   .hm-grid-wrap.hm-dragging .hm-cell   { cursor: grabbing; }
   .hm-grid-wrap.hm-dragging            { user-select: none; }
   .hm-grid-wrap.hm-dragging *          { pointer-events: none; }
+
+  /* 4-pane children. Scrollbars hidden on slaves; master shows default scrollbar
+     styling (hidden via scrollbar-width:none below for consistency with prior UX). */
+  .hm-corner {
+    grid-row: 1; grid-column: 1;
+    background: var(--hm-surface);
+  }
+  .hm-colhdr {
+    grid-row: 1; grid-column: 2;
+    overflow: hidden;
+    background: var(--hm-surface);
+    /* Edge-facing drop shadow when the header is at top (default). Swapped by
+       .hm-colhdr.col-hdr-bottom below. */
+    box-shadow: 0 2px 4px rgba(0,0,0,.18);
+    scrollbar-width: none; -ms-overflow-style: none;
+  }
+  .hm-colhdr.col-hdr-bottom { box-shadow: 0 -2px 4px rgba(0,0,0,.18); }
+  .hm-colhdr::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  .hm-rowlbl {
+    grid-row: 2; grid-column: 1;
+    overflow: hidden;
+    background: var(--hm-surface);
+    box-shadow: 2px 0 4px rgba(0,0,0,.18);
+    scrollbar-width: none; -ms-overflow-style: none;
+  }
+  .hm-rowlbl::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  .hm-data {
+    grid-row: 2; grid-column: 2;
+    overflow: auto;
+    background: var(--hm-surface);
+    scrollbar-width: none; -ms-overflow-style: none;
+  }
+  .hm-data::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+  /* When col header is at BOTTOM (colHeaderPos=bottom), the grid-template-rows is
+     swapped by gridManager so .hm-colhdr lives in row 2 and .hm-data lives in row 1.
+     Corner follows the col-header to stay at its corner-of-same-side. */
   .hm-row { display: grid; align-items: center; position: relative; margin-bottom: var(--hm-cell-gap-v, 4px); }
-  .hm-col-header { margin-bottom: calc(var(--hm-cell-gap-v, 4px) + 2px); }
+  /* Col header is now the sole child of .hm-colhdr pane \u2014 the old margin-bottom
+     (which created a visual strip between col-header and the first data row in
+     the single-scroller era) is no longer meaningful and is removed. */
+  .hm-col-header { margin-bottom: 0; }
   .hm-col-label {
     font-size: calc(var(--hm-s) * 11px); font-weight: 600; color: var(--hm-muted);
     text-transform: uppercase; letter-spacing: .08em; text-align: center;
@@ -175,60 +220,17 @@
   .hm-row-label.focused { color: var(--hm-primary); background: rgba(59,130,246,.12); box-shadow: 0 0 0 1px rgba(59,130,246,.45) inset; }
   .hm-row-label.muted { color: var(--hm-muted); font-size: calc(var(--hm-s) * 11px); text-transform: uppercase; letter-spacing: .08em; }
 
-  /* \u2500\u2500 Frozen column header (top OR bottom, driven by col-hdr-* class in gridManager) \u2500\u2500
-   * `.hm-grid-wrap` already has `overflow: auto` so it is the sticky scroll ancestor \u2014
-   * no wrapper chain refactor needed. The col-header row itself is a grid-display row
-   * but grid-children layout only applies to ITS OWN children; the row itself is a
-   * block-level sticky target relative to .hm-grid-wrap, which works. */
-  /* JS-DRIVEN STICKY (replaces `position: sticky`). Chromium's implicit sticky layer
-     caches the element's background at first-engagement extent and fails to repaint
-     it on cross-axis scroll \u2014 even `will-change: transform` didn't reliably fix
-     it in WebView2. Instead, we keep the element in natural flow at the top (or
-     bottom) of the grid, and on every scroll tick set the CSS variables
-     `--hm-scroll-y-top` and `--hm-scroll-y-bottom` on `.hm-grid-wrap`. The
-     translate-based positioning forces a compositor invalidation every scroll,
-     so the background always repaints correctly across the full element width. */
-  .hm-grid-wrap.freeze-cols .hm-col-header.col-hdr-top {
-    position: relative; z-index: 10;
-    background: var(--hm-surface);
-    margin-bottom: 0;
-    box-shadow: 0 2px 4px rgba(0,0,0,.18);
-    transform: translateY(var(--hm-scroll-y-top, 0px));
-    will-change: transform;
-  }
-  .hm-grid-wrap.freeze-cols .hm-col-header.col-hdr-bottom {
-    position: relative; z-index: 10;
-    background: var(--hm-surface);
-    margin-top: 0; margin-bottom: 0;
-    box-shadow: 0 -2px 4px rgba(0,0,0,.18);
-    transform: translateY(var(--hm-scroll-y-bottom, 0px));
-    will-change: transform;
-  }
+  /* Row labels in the .hm-rowlbl pane are siblings stacked vertically, so they
+     need a matching between-rows gap to stay aligned with the data rows (which
+     use margin-bottom on .hm-row). Without this, label N drifts out of alignment
+     with data row N as the stack grows. */
+  .hm-rowlbl .hm-row-label { margin-bottom: var(--hm-cell-gap-v, 4px); }
 
-  /* \u2500\u2500 Frozen row labels \u2500\u2500 sticky-left on each data row's first grid child.
-   * Also applies to the .hm-row-label-spacer inside the header row so the corner
-   * cell stays pinned when both freezes are active. background is solid so cells
-   * scrolling under it are visually hidden. */
-  /* JS-DRIVEN STICKY for row labels (same reason as col-header above).
-     `--hm-scroll-x` is set on .hm-grid-wrap by the scroll handler; all row labels
-     in every data row + the spacer inside the col-header track it via translateX.
-     The spacer inherits the col-header's translateY AND adds its own translateX
-     \u2014 transforms compose, so the corner ends up at (0, 0) in the viewport. */
-  .hm-grid-wrap.freeze-rows .hm-row-label,
-  .hm-grid-wrap.freeze-rows .hm-row-label-spacer {
-    position: relative; z-index: 5;
-    background: var(--hm-surface);
-    box-shadow: 2px 0 4px rgba(0,0,0,.18);
-    transform: translateX(var(--hm-scroll-x, 0px));
-    will-change: transform;
-  }
-  /* Corner intersection: row-label-spacer lives INSIDE the sticky col-header row,
-   * so the parent owns top/bottom positioning and the child rule above owns left.
-   * Bump z-index so the corner paints above adjacent col-labels (z:10) and above
-   * sibling data-row row-labels (z:5). */
-  .hm-grid-wrap.freeze-cols.freeze-rows .hm-col-header .hm-row-label-spacer {
-    z-index: 15;
-  }
+  /* Frozen-layout rules from the prior sticky/transform era have been removed.
+     Freezing is now a STRUCTURAL property of the 4-region CSS grid above \u2014
+     row-labels and col-header live in independent scroll containers, no
+     `position: sticky`, no `transform: translate()`, no JS CSS-var shuffling
+     per scroll tick. Excel-style static frozen panes. */
 
   .hm-cell {
     position: relative; border-radius: var(--hm-cell-radius); height: var(--hm-cell-h);
@@ -251,6 +253,10 @@
   .hm-cell.transparent:hover { transform: none; box-shadow: none; filter: none; }
   .hm-cell.dim { opacity: .2; }
   .hm-cell.faded { opacity: .15; }
+  /* Row label dim/faded parallel to the data row. Row labels now live in a separate
+     pane, but the focused/dim state must still read consistently across panes. */
+  .hm-row-label.dim   { opacity: .2; }
+  .hm-row-label.faded { opacity: .15; }
   // Selection ring: must win over row-max (below) and animation classes that also set
   // box-shadow (anim-flicker, anim-stripes, etc. declared further down). Use !important
   // so selection state is always visible regardless of what else the cell has on it.

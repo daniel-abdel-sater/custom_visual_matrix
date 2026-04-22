@@ -873,18 +873,6 @@
             ]
           }
         },
-        "freezeRowHeaders": {
-          "displayName": "Freeze row labels",
-          "type": {
-            "bool": true
-          }
-        },
-        "freezeColHeaders": {
-          "displayName": "Freeze column header",
-          "type": {
-            "bool": true
-          }
-        },
         "showLabels": {
           "displayName": "Cell value",
           "type": {

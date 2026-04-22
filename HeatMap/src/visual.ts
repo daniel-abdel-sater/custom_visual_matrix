@@ -732,8 +732,8 @@ export class HeatmapVisual implements IVisual {
     const keys = cells.map(c => c.rowKey + "\u0001" + c.colKey);
     const elements = keys.map(k => this.grid.findCellElement(k)).filter((e): e is HTMLElement => !!e);
     if(elements.length === 0) return;
-    const wrap = this.grid.getRoot().querySelector(".hm-grid-wrap") as HTMLElement | null
-              ?? this.grid.getRoot();
+    // Scroll target is the master data pane \u2014 slave panes sync automatically.
+    const wrap = this.grid.getDataScroller();
     const wrapRect = wrap.getBoundingClientRect();
     let minL = Infinity, minT = Infinity, maxR = -Infinity, maxB = -Infinity;
     for(const el of elements){
@@ -761,11 +761,7 @@ export class HeatmapVisual implements IVisual {
    *  sits outside the scroll wrapper so doesn't occlude. Column header (non-sticky)
    *  also outside occlusion concern. */
   private scrollCellIntoView(el: HTMLElement){
-    const wrap = this.grid.getRoot().querySelector(".hm-grid-wrap") as HTMLElement | null;
-    if(!wrap){
-      el.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
-      return;
-    }
+    const wrap = this.grid.getDataScroller();
     const wrapRect = wrap.getBoundingClientRect();
     const cellRect = el.getBoundingClientRect();
     const pad = this.getPadding();
@@ -921,13 +917,8 @@ export class HeatmapVisual implements IVisual {
     this.root.style.setProperty("--hm-outlier-top", s.colors.outlierTop.value.value);
     this.root.style.setProperty("--hm-outlier-bot", s.colors.outlierBot.value.value);
     this.root.style.setProperty("--hm-shimmer-amp", String(s.general.shimmerIntensity.value/100));
-    // Freeze toggles are applied as classes on the grid scroll container. CSS rules
-    // `.hm-grid-wrap.freeze-rows .hm-row-label` / `.freeze-cols .hm-col-header.col-hdr-*`
-    // activate `position: sticky`. Applied here (not in gridManager.render) so fast-path
-    // format-pane edits flip freeze without rebuilding the grid DOM.
-    const gridRoot = this.grid.getRoot();
-    gridRoot.classList.toggle("freeze-rows", s.features.freezeRowHeaders.value === true);
-    gridRoot.classList.toggle("freeze-cols", s.features.freezeColHeaders.value === true);
+    // Freezing is now STRUCTURAL (4-region CSS grid owns it) \u2014 no class toggles here.
+    // Row labels and col header live in independent scroll containers; see gridManager.
   }
 
   // ========= Severity slot pattern (\u00a73.5) =========
@@ -1258,8 +1249,6 @@ export class HeatmapVisual implements IVisual {
       ld: s.features.labelDensity.value,
       srl: s.features.showRowLabels.value, scl: s.features.showColLabels.value,
       chp: s.features.colHeaderPos.value.value,
-      frR: s.features.freezeRowHeaders.value ? 1 : 0,
-      frC: s.features.freezeColHeaders.value ? 1 : 0,
       sort: tb.sortMode, rs: tb.rowSort, cs: tb.colSort,
       search: tb.showSearch, panel: tb.showAlertPanel, theme: tb.themeMode,
       cr: s.grid.cellRadius.value, cg: s.grid.cellGap.value, cgv: s.grid.cellGapV.value,
