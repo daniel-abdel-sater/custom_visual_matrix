@@ -38,9 +38,39 @@ class GeneralCard extends FormattingSettingsCard {
             { value: "light", displayName: "Light" },
         ]
     });
+    borderRadius      = new formattingSettings.NumUpDown({ name: "borderRadius",      displayName: "Border Radius",         value: 10 });
+    borderWidth       = new formattingSettings.NumUpDown({ name: "borderWidth",       displayName: "Border Width (Rest)",   value: 1 });
+    borderWidthHover  = new formattingSettings.NumUpDown({ name: "borderWidthHover",  displayName: "Border Width (Hover)",  value: 2 });
     name: string = "general";
     displayName: string = "General";
-    slices: formattingSettings.Slice[] = [this.colorMode];
+    slices: formattingSettings.Slice[] = [this.colorMode, this.borderRadius, this.borderWidth, this.borderWidthHover];
+}
+
+class CardGradientCard extends FormattingSettingsCard {
+    position = new formattingSettings.ItemDropdown({
+        name: "position", displayName: "Position",
+        value: { value: "top", displayName: "Top" },
+        items: [
+            { value: "top",         displayName: "Top" },
+            { value: "bottom",      displayName: "Bottom" },
+            { value: "left",        displayName: "Left" },
+            { value: "right",       displayName: "Right" },
+            { value: "topLeft",     displayName: "Top Left" },
+            { value: "topRight",    displayName: "Top Right" },
+            { value: "bottomLeft",  displayName: "Bottom Left" },
+            { value: "bottomRight", displayName: "Bottom Right" }
+        ]
+    });
+    color = new formattingSettings.ColorPicker({
+        name: "color", displayName: "Color",
+        value: { value: "#f5b849" }, instanceKind: FX
+    });
+    gradientIntensity      = new formattingSettings.NumUpDown({ name: "gradientIntensity",      displayName: "Gradient Intensity (Rest)",  value: 40 });
+    gradientIntensityHover = new formattingSettings.NumUpDown({ name: "gradientIntensityHover", displayName: "Gradient Intensity (Hover)", value: 100 });
+    glowIntensityHover     = new formattingSettings.NumUpDown({ name: "glowIntensityHover",     displayName: "Glow Intensity (Hover)",     value: 70 });
+    name: string = "cardGradient";
+    displayName: string = "Card Gradient";
+    slices: formattingSettings.Slice[] = [this.position, this.color, this.gradientIntensity, this.gradientIntensityHover, this.glowIntensityHover];
 }
 
 class MainTitleCard extends TextColorCard {
@@ -362,6 +392,7 @@ class ScrollCard extends FormattingSettingsCard {
 
 export class SoloCardFormattingModel extends FormattingSettingsModel {
     general = new GeneralCard();
+    cardGradient = new CardGradientCard();
     mainTitle = new MainTitleCard();
     kpiHero = new KpiHeroCard();
     label1 = new Label1Card();
@@ -394,7 +425,7 @@ export class SoloCardFormattingModel extends FormattingSettingsModel {
     scaling = new ScalingCard();
 
     cards = [
-        this.general, this.mainTitle, this.kpiHero,
+        this.general, this.cardGradient, this.mainTitle, this.kpiHero,
         this.label1, this.label2, this.descriptionCard,
         this.alertCard, this.warningCard,
         this.targetLabel, this.targetValue, this.targetGoal,

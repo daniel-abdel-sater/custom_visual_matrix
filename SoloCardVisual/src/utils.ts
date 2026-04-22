@@ -35,3 +35,15 @@ export function svgEl(tag: string, attrs: Record<string, string>): SVGElement {
     for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
     return e;
 }
+
+// Convert a hex color like "#f5b849" or "#abc" to "r, g, b" for CSS rgba() composition.
+export function hexToRgb(hex: string): string {
+    if (!hex) return "245, 184, 73";
+    let h = hex.trim().replace(/^#/, "");
+    if (h.length === 3) h = h.split("").map(c => c + c).join("");
+    if (h.length !== 6 || !/^[0-9a-fA-F]{6}$/.test(h)) return "245, 184, 73";
+    const r = parseInt(h.slice(0, 2), 16);
+    const g = parseInt(h.slice(2, 4), 16);
+    const b = parseInt(h.slice(4, 6), 16);
+    return `${r}, ${g}, ${b}`;
+}

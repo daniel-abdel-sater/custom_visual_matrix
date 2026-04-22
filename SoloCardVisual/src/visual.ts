@@ -19,7 +19,7 @@ import { SoloCardFormattingModel, clrVal, dropVal } from "./settings";
 import { SoloCardData, MappedFields, emptyMappedFields, emptyCardData, parseData } from "./dataParser";
 import { Theme, DARK, resolveTheme } from "./themeTokens";
 import { ICONS } from "./icons";
-import { escapeHtml, formatNumber, clamp, el, svgEl } from "./utils";
+import { escapeHtml, formatNumber, clamp, el, svgEl, hexToRgb } from "./utils";
 
 type DetailPanel = "none" | "alert" | "warning";
 
@@ -137,6 +137,10 @@ export class Visual implements IVisual {
             }
 
             this.applySettings();
+
+            // Compact chart layout — stack line chart below indicators when viewport is narrow.
+            // Threshold: 560px (below this, side-by-side chart becomes unreadable).
+            this.root.classList.toggle("sc-compact-chart", w < 560);
 
             // Data hash gate: skip full rebuild on settings-only changes
             const hash = this.computeDataHash();
@@ -422,6 +426,43 @@ export class Visual implements IVisual {
         r.style.setProperty("--sc-th-font", (thFontSize * s) + "px");
         r.style.setProperty("--sc-th-color", thTextColor || t.text3);
         r.style.setProperty("--sc-th-bg", thBgColor || "transparent");
+
+        // ── Card Gradient: pipe color + position + intensities to CSS vars ──
+        const cg = f.cardGradient;
+        const cgHex = clrVal(cg.color) || "#f5b849";
+        const rgb = hexToRgb(cgHex);
+        const clamp01 = (n: number) => Math.max(0, Math.min(100, n ?? 0)) / 100;
+        const POS: Record<string, { ox: string; oy: string; la: number; h: { t: string; b: string; l: string; r: string; w: string; ht: string; ga: number } }> = {
+            top:         { ox: "50%",  oy: "0%",   la: 180, h: { t: "0",    b: "auto", l: "0",    r: "0",    w: "100%", ht: "1px",  ga: 90  } },
+            bottom:      { ox: "50%",  oy: "100%", la: 0,   h: { t: "auto", b: "0",    l: "0",    r: "0",    w: "100%", ht: "1px",  ga: 90  } },
+            left:        { ox: "0%",   oy: "50%",  la: 90,  h: { t: "0",    b: "0",    l: "0",    r: "auto", w: "1px",  ht: "100%", ga: 180 } },
+            right:       { ox: "100%", oy: "50%",  la: 270, h: { t: "0",    b: "0",    l: "auto", r: "0",    w: "1px",  ht: "100%", ga: 180 } },
+            topLeft:     { ox: "0%",   oy: "0%",   la: 135, h: { t: "0",    b: "auto", l: "0",    r: "0",    w: "100%", ht: "1px",  ga: 90  } },
+            topRight:    { ox: "100%", oy: "0%",   la: 225, h: { t: "0",    b: "auto", l: "0",    r: "0",    w: "100%", ht: "1px",  ga: 90  } },
+            bottomLeft:  { ox: "0%",   oy: "100%", la: 45,  h: { t: "auto", b: "0",    l: "0",    r: "0",    w: "100%", ht: "1px",  ga: 90  } },
+            bottomRight: { ox: "100%", oy: "100%", la: 315, h: { t: "auto", b: "0",    l: "0",    r: "0",    w: "100%", ht: "1px",  ga: 90  } },
+        };
+        const posKey = dropVal(cg.position) || "top";
+        const p = POS[posKey] || POS.top;
+        r.style.setProperty("--sc-cg-rgb", rgb);
+        r.style.setProperty("--sc-cg-rest-alpha",  String(clamp01(cg.gradientIntensity.value)));
+        r.style.setProperty("--sc-cg-hover-alpha", String(clamp01(cg.gradientIntensityHover.value)));
+        r.style.setProperty("--sc-cg-hover-glow",  String(clamp01(cg.glowIntensityHover.value)));
+        r.style.setProperty("--sc-cg-origin-x", p.ox);
+        r.style.setProperty("--sc-cg-origin-y", p.oy);
+        r.style.setProperty("--sc-cg-linear-angle", p.la + "deg");
+        r.style.setProperty("--sc-cg-hairline-top", p.h.t);
+        r.style.setProperty("--sc-cg-hairline-bottom", p.h.b);
+        r.style.setProperty("--sc-cg-hairline-left", p.h.l);
+        r.style.setProperty("--sc-cg-hairline-right", p.h.r);
+        r.style.setProperty("--sc-cg-hairline-w", p.h.w);
+        r.style.setProperty("--sc-cg-hairline-h", p.h.ht);
+        r.style.setProperty("--sc-cg-hairline-grad-angle", p.h.ga + "deg");
+
+        // Card border radius + width rest/hover (general card)
+        fv("--sc-card-radius", f.general.borderRadius);
+        fv("--sc-card-bw", f.general.borderWidth);
+        fv("--sc-card-bw-hover", f.general.borderWidthHover);
     }
 
     private computeDataHash(): string {
@@ -447,7 +488,10 @@ export class Visual implements IVisual {
             `${f.tableHeader.fontSize.value}|${clrVal(f.tableHeader.textColor)}|${clrVal(f.tableHeader.bgColor)}|` +
             `${f.tableHeader.fontSize1.value}|${clrVal(f.tableHeader.textColor1)}|${clrVal(f.tableHeader.bgColor1)}|` +
             `${f.tableHeader.fontSize2.value}|${clrVal(f.tableHeader.textColor2)}|${clrVal(f.tableHeader.bgColor2)}|` +
-            `${f.tableHeader.fontSize3.value}|${clrVal(f.tableHeader.textColor3)}|${clrVal(f.tableHeader.bgColor3)}`;
+            `${f.tableHeader.fontSize3.value}|${clrVal(f.tableHeader.textColor3)}|${clrVal(f.tableHeader.bgColor3)}|` +
+            `${dropVal(f.cardGradient.position)}|${clrVal(f.cardGradient.color)}|` +
+            `${f.cardGradient.gradientIntensity.value}|${f.cardGradient.gradientIntensityHover.value}|${f.cardGradient.glowIntensityHover.value}|` +
+            `${f.general.borderRadius.value}|${f.general.borderWidth.value}|${f.general.borderWidthHover.value}`;
         return `${d.mainTitle}|${d.kpiValue}|${d.alertCount}|${d.warningCount}|` +
             `${d.indicators.map(i => i.value).join(",")}|` +
             `${this.computeTrendHash()}|${d.tableRows.length}|` +
@@ -459,10 +503,20 @@ export class Visual implements IVisual {
         this.saveChartSvg();
         this.root.innerHTML = "";
         const card = el("div", "sc-card", this.root);
-        card.style.borderLeftColor = this.theme.blue;
 
         this.renderHeader(card);
         this.renderBody(card);
+
+        // Compact layout: move the chart element so it sits AFTER the progress bar
+        // (user preference — "below the target is better"). Falls back to its natural
+        // position (below top-left column) when there's no progress bar.
+        if (this.root.classList.contains("sc-compact-chart")) {
+            const chart = card.querySelector(".sc-top-right") as HTMLElement | null;
+            const progress = card.querySelector(".sc-progress") as HTMLElement | null;
+            if (chart && progress && progress.parentElement) {
+                progress.parentElement.insertBefore(chart, progress.nextSibling);
+            }
+        }
     }
 
     // ─── HEADER BAR ───

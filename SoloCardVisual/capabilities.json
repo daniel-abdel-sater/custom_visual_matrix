@@ -103,7 +103,29 @@
           { "value": "dark", "displayName": "Dark" },
           { "value": "light", "displayName": "Light" }
         ]}},
+        "borderRadius": { "displayName": "Border Radius", "type": { "numeric": true } },
+        "borderWidth":      { "displayName": "Border Width (Rest)",  "type": { "numeric": true } },
+        "borderWidthHover": { "displayName": "Border Width (Hover)", "type": { "numeric": true } },
         "filter": { "type": { "filter": true } }
+      }
+    },
+    "cardGradient": {
+      "displayName": "Card Gradient",
+      "properties": {
+        "position": { "displayName": "Position", "type": { "enumeration": [
+          { "value": "top",         "displayName": "Top" },
+          { "value": "bottom",      "displayName": "Bottom" },
+          { "value": "left",        "displayName": "Left" },
+          { "value": "right",       "displayName": "Right" },
+          { "value": "topLeft",     "displayName": "Top Left" },
+          { "value": "topRight",    "displayName": "Top Right" },
+          { "value": "bottomLeft",  "displayName": "Bottom Left" },
+          { "value": "bottomRight", "displayName": "Bottom Right" }
+        ]}},
+        "color":                  { "displayName": "Color",                      "type": { "fill": { "solid": { "color": true } } } },
+        "gradientIntensity":      { "displayName": "Gradient Intensity (Rest)",  "type": { "numeric": true } },
+        "gradientIntensityHover": { "displayName": "Gradient Intensity (Hover)", "type": { "numeric": true } },
+        "glowIntensityHover":     { "displayName": "Glow Intensity (Hover)",     "type": { "numeric": true } }
       }
     },
     "mainTitle": {
