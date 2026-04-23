@@ -46,10 +46,21 @@ class GeneralCard extends FormattingSettingsCard {
     slices: formattingSettings.Slice[] = [this.colorMode, this.borderRadius, this.borderWidth, this.borderWidthHover];
 }
 
+// Native Effects > Background — declared so we can default `show: false`
+class BackgroundCard extends FormattingSettingsCard {
+    show = new formattingSettings.ToggleSwitch({ name: "show", displayName: "Show", value: false });
+    color = new formattingSettings.ColorPicker({ name: "color", displayName: "Color", value: { value: "#FFFFFF" } });
+    transparency = new formattingSettings.NumUpDown({ name: "transparency", displayName: "Transparency", value: 0 });
+    name = "background";
+    displayName = "Background";
+    slices = [this.show, this.color, this.transparency];
+}
+
+
 class CardGradientCard extends FormattingSettingsCard {
     position = new formattingSettings.ItemDropdown({
         name: "position", displayName: "Position",
-        value: { value: "top", displayName: "Top" },
+        value: { value: "topRight", displayName: "Top Right" },
         items: [
             { value: "top",         displayName: "Top" },
             { value: "bottom",      displayName: "Bottom" },
@@ -63,14 +74,22 @@ class CardGradientCard extends FormattingSettingsCard {
     });
     color = new formattingSettings.ColorPicker({
         name: "color", displayName: "Color",
-        value: { value: "#f5b849" }, instanceKind: FX
+        value: { value: "#2dd4bf" }, instanceKind: FX
     });
-    gradientIntensity      = new formattingSettings.NumUpDown({ name: "gradientIntensity",      displayName: "Gradient Intensity (Rest)",  value: 40 });
-    gradientIntensityHover = new formattingSettings.NumUpDown({ name: "gradientIntensityHover", displayName: "Gradient Intensity (Hover)", value: 100 });
-    glowIntensityHover     = new formattingSettings.NumUpDown({ name: "glowIntensityHover",     displayName: "Glow Intensity (Hover)",     value: 70 });
+    gradientIntensity      = new formattingSettings.NumUpDown({ name: "gradientIntensity",      displayName: "Border Intensity (Rest)",    value: 70 });
+    gradientIntensityRest  = new formattingSettings.NumUpDown({ name: "gradientIntensityRest",  displayName: "Gradient Intensity (Rest)",  value: 40 });
+    gradientIntensityHover = new formattingSettings.NumUpDown({ name: "gradientIntensityHover", displayName: "Gradient Intensity (Hover)", value: 40 });
+    gradientDistance       = new formattingSettings.NumUpDown({ name: "gradientDistance",       displayName: "Gradient Width (Rest)",      value: 50 });
+    gradientDistanceHover  = new formattingSettings.NumUpDown({ name: "gradientDistanceHover",  displayName: "Gradient Width (Hover)",     value: 50 });
+    glowIntensityHover     = new formattingSettings.NumUpDown({ name: "glowIntensityHover",     displayName: "Glow Intensity (Hover)",     value: 100 });
     name: string = "cardGradient";
     displayName: string = "Card Gradient";
-    slices: formattingSettings.Slice[] = [this.position, this.color, this.gradientIntensity, this.gradientIntensityHover, this.glowIntensityHover];
+    slices: formattingSettings.Slice[] = [
+        this.position, this.color,
+        this.gradientIntensity, this.gradientIntensityRest, this.gradientIntensityHover,
+        this.gradientDistance, this.gradientDistanceHover,
+        this.glowIntensityHover,
+    ];
 }
 
 class MainTitleCard extends TextColorCard {
@@ -81,7 +100,7 @@ class MainTitleCard extends TextColorCard {
 }
 
 class KpiHeroCard extends TextColorCard {
-    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 16.8 });
+    fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Font Size", value: 31 });
     textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "#f1f5f9" }, instanceKind: FX });
     name = "kpiHero"; displayName = "KPI Value";
     slices = [this.fontSize, this.textColor];
@@ -166,6 +185,13 @@ class BarLabelCard extends FormattingSettingsCard {
     slices = [this.fontSize, this.targetColor];
 }
 
+// Global indicators card — settings that apply to all 4 chips
+class IndicatorsCard extends FormattingSettingsCard {
+    width = new formattingSettings.NumUpDown({ name: "width", displayName: "Width (All)", value: 0 });
+    name = "indicators"; displayName = "Indicators (Global)";
+    slices = [this.width];
+}
+
 class Indicator1Card extends FormattingSettingsCard {
     fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Value Font Size", value: 10.5 });
     textColor = new formattingSettings.ColorPicker({ name: "textColor", displayName: "Text Color", value: { value: "" }, instanceKind: FX });
@@ -173,8 +199,9 @@ class Indicator1Card extends FormattingSettingsCard {
     labelColor = new formattingSettings.ColorPicker({ name: "labelColor", displayName: "Label Text Color", value: { value: "#94a3b8" }, instanceKind: FX });
     bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "" }, instanceKind: FX });
     invertDir = new formattingSettings.ToggleSwitch({ name: "invertDir", displayName: "Invert Direction", value: false });
+    width = new formattingSettings.NumUpDown({ name: "width", displayName: "Width", value: 0 });
     name = "indicator1"; displayName = "Indicator 1";
-    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor, this.invertDir];
+    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor, this.invertDir, this.width];
 }
 class Indicator2Card extends FormattingSettingsCard {
     fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Value Font Size", value: 10.5 });
@@ -183,8 +210,9 @@ class Indicator2Card extends FormattingSettingsCard {
     labelColor = new formattingSettings.ColorPicker({ name: "labelColor", displayName: "Label Text Color", value: { value: "#94a3b8" }, instanceKind: FX });
     bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "" }, instanceKind: FX });
     invertDir = new formattingSettings.ToggleSwitch({ name: "invertDir", displayName: "Invert Direction", value: false });
+    width = new formattingSettings.NumUpDown({ name: "width", displayName: "Width", value: 0 });
     name = "indicator2"; displayName = "Indicator 2";
-    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor, this.invertDir];
+    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor, this.invertDir, this.width];
 }
 class Indicator3Card extends FormattingSettingsCard {
     fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Value Font Size", value: 10.5 });
@@ -193,8 +221,9 @@ class Indicator3Card extends FormattingSettingsCard {
     labelColor = new formattingSettings.ColorPicker({ name: "labelColor", displayName: "Label Text Color", value: { value: "#94a3b8" }, instanceKind: FX });
     bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "" }, instanceKind: FX });
     invertDir = new formattingSettings.ToggleSwitch({ name: "invertDir", displayName: "Invert Direction", value: false });
+    width = new formattingSettings.NumUpDown({ name: "width", displayName: "Width", value: 0 });
     name = "indicator3"; displayName = "Indicator 3";
-    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor, this.invertDir];
+    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor, this.invertDir, this.width];
 }
 class Indicator4Card extends FormattingSettingsCard {
     fontSize = new formattingSettings.NumUpDown({ name: "fontSize", displayName: "Value Font Size", value: 10.5 });
@@ -203,8 +232,9 @@ class Indicator4Card extends FormattingSettingsCard {
     labelColor = new formattingSettings.ColorPicker({ name: "labelColor", displayName: "Label Text Color", value: { value: "#94a3b8" }, instanceKind: FX });
     bgColor = new formattingSettings.ColorPicker({ name: "bgColor", displayName: "Background", value: { value: "" }, instanceKind: FX });
     invertDir = new formattingSettings.ToggleSwitch({ name: "invertDir", displayName: "Invert Direction", value: false });
+    width = new formattingSettings.NumUpDown({ name: "width", displayName: "Width", value: 0 });
     name = "indicator4"; displayName = "Indicator 4";
-    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor, this.invertDir];
+    slices = [this.fontSize, this.textColor, this.labelFontSize, this.labelColor, this.bgColor, this.invertDir, this.width];
 }
 
 class IdentifierCard extends TextColorCard {
@@ -278,6 +308,16 @@ class LineChartCard extends FormattingSettingsCard {
     // General
     chartHeight = new formattingSettings.NumUpDown({ name: "chartHeight", displayName: "Chart Height", value: 96 });
     enableDrill = new formattingSettings.ToggleSwitch({ name: "enableDrill", displayName: "Enable Drill", value: true });
+    // Placement: "side" = to the right of the gauge/indicators column (default);
+    //            "below" = below the progress/target bar (before the table if one is bound).
+    placement = new formattingSettings.ItemDropdown({
+        name: "placement", displayName: "Placement",
+        value: { value: "side", displayName: "Side (right of gauge)" },
+        items: [
+            { value: "side",  displayName: "Side (right of gauge)" },
+            { value: "below", displayName: "Below target bar" }
+        ]
+    });
 
     name = "lineChart"; displayName = "Line Chart";
     slices: formattingSettings.Slice[] = [
@@ -287,7 +327,7 @@ class LineChartCard extends FormattingSettingsCard {
         this.lineColor3, this.lineStyle3, this.areaOpacity3,
         this.showXAxis, this.showYAxis, this.showXLabels, this.showYLabels,
         this.showDataPoints, this.dataPointRadius,
-        this.chartHeight, this.enableDrill,
+        this.chartHeight, this.placement, this.enableDrill,
     ];
 }
 
@@ -405,6 +445,7 @@ export class SoloCardFormattingModel extends FormattingSettingsModel {
     targetGoal = new TargetGoalCard();
     targetBar = new TargetBarCard();
     barLabel = new BarLabelCard();
+    indicators = new IndicatorsCard();
     indicator1 = new Indicator1Card();
     indicator2 = new Indicator2Card();
     indicator3 = new Indicator3Card();
@@ -423,6 +464,7 @@ export class SoloCardFormattingModel extends FormattingSettingsModel {
     tableIcons = new TableIconsCard();
     scroll = new ScrollCard();
     scaling = new ScalingCard();
+    background = new BackgroundCard();
 
     cards = [
         this.general, this.cardGradient, this.mainTitle, this.kpiHero,
@@ -430,12 +472,14 @@ export class SoloCardFormattingModel extends FormattingSettingsModel {
         this.alertCard, this.warningCard,
         this.targetLabel, this.targetValue, this.targetGoal,
         this.targetBar, this.barLabel,
+        this.indicators,
         this.indicator1, this.indicator2, this.indicator3, this.indicator4,
         this.identifierCard, this.headerTitle,
         this.forecastCard, this.statusCard,
         this.lineChartTitle, this.lineChart, this.chartAnimation,
         this.tableCategory, this.tableValues, this.tableHeader, this.tableSpacing, this.tableIcons,
         this.scroll, this.scaling,
+        this.background,
     ];
 }
 

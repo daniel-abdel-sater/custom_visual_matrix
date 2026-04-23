@@ -4,6 +4,7 @@ import powerbi from "powerbi-visuals-api";
 import IVisualHost = powerbi.extensibility.visual.IVisualHost;
 import ISelectionId = powerbi.visuals.ISelectionId;
 import DataView = powerbi.DataView;
+import { AxisType, detectAxisType, buildFormatter } from "./fieldTypes";
 
 export interface IndicatorSlot {
     value: number;
@@ -81,6 +82,31 @@ export interface MappedFields {
     tooltipData: boolean;
 }
 
+// Per-role display formatters — resolved from each column's PBI format string
+// at parse time and invoked by render code. Fallbacks preserve existing look
+// when no format string is set (formatNumber K/M/B abbreviation).
+export interface FieldFormats {
+    kpiValue:           (v: any) => string;
+    targetValue:        (v: any) => string;
+    targetGoal:         (v: any) => string;
+    indicators:         ((v: any) => string)[];
+    lineChartYSeries:   ((v: any) => string)[];
+    lineChartXAxisType: AxisType;
+    lineChartXAxisFmt:  (v: any) => string;
+    tableValueCols:     ((v: any) => string)[];
+    tooltipData:        ((v: any) => string)[];
+}
+
+export function emptyFormats(): FieldFormats {
+    const fallback = (v: any): string => (v == null ? "" : String(v));
+    return {
+        kpiValue: fallback, targetValue: fallback, targetGoal: fallback,
+        indicators: [], lineChartYSeries: [],
+        lineChartXAxisType: "text", lineChartXAxisFmt: fallback,
+        tableValueCols: [], tooltipData: [],
+    };
+}
+
 export function emptyMappedFields(): MappedFields {
     return {
         mainTitle: false, kpiValue: false, label1: false, label2: false,
@@ -106,6 +132,64 @@ export function emptyCardData(): SoloCardData {
         trendSeries: [], tableRows: [],
         selectionId: null, hasHighlights: false,
     };
+}
+
+// Dummy preview — text = role display name, numerics = sensible defaults.
+// Shown when NO fields are bound so the user sees the full layout immediately
+// and understands which field goes where. All `mapped.*` flags are true so
+// every section renders.
+export function previewCardData(): SoloCardData {
+    const monthMs = 30 * 24 * 3600 * 1000;
+    const now = Date.now();
+    const dates: Date[] = [];
+    for (let i = 7; i >= 0; i--) dates.push(new Date(now - i * monthMs));
+    const yVals = [120, 145, 170, 160, 195, 220, 260, 340].map(v => v * 1000);
+    return {
+        mainTitle: "Main Title",
+        kpiValue: 62,
+        label1: "Label 1",
+        label2: "Label 2",
+        description: "Description — a short sentence describing this card. Bind a Description measure to replace.",
+        alertText: "Alert line 1\nAlert line 2",
+        alertLines: ["Alert line 1", "Alert line 2"],
+        alertCount: 2,
+        warningText: "Warning line 1",
+        warningLines: ["Warning line 1"],
+        warningCount: 1,
+        targetLabel: "Target Label",
+        targetValue: 72,
+        targetGoal: 100,
+        barLabel: "80 target",
+        indicators: [
+            { value: 5,   label: "Indicator 1", displayName: "Indicator 1" },
+            { value: 12,  label: "Indicator 2", displayName: "Indicator 2" },
+            { value: -3,  label: "Indicator 3", displayName: "Indicator 3" },
+            { value: 8,   label: "Indicator 4", displayName: "Indicator 4" },
+        ],
+        identifier: "IDENTIFIER",
+        headerTitle: "Header Title",
+        forecastConfidence: "Medium",
+        status: "On Track",
+        lineChartTitle: "Line Chart Title",
+        trendSeries: [{
+            name: "Line Chart Y-Axis",
+            points: dates.map((d, i) => ({ x: d, y: yVals[i], selectionId: null })),
+        }],
+        tableRows: [
+            { category: "Row 1", icon: "TAG",  subText: "Sub text", values: [{ label: "Values 1", value: 128, color: "" }, { label: "Values 2", value: "72%", color: "" }, { label: "Values 3", value: "+5",  color: "" }], bgColor: "", textColor: "", selectionId: null as any },
+            { category: "Row 2", icon: "DONE", subText: "Sub text", values: [{ label: "Values 1", value: 94,  color: "" }, { label: "Values 2", value: "61%", color: "" }, { label: "Values 3", value: "-2",  color: "" }], bgColor: "", textColor: "", selectionId: null as any },
+            { category: "Row 3", icon: "RISK", subText: "Sub text", values: [{ label: "Values 1", value: 57,  color: "" }, { label: "Values 2", value: "43%", color: "" }, { label: "Values 3", value: "+8",  color: "" }], bgColor: "", textColor: "", selectionId: null as any },
+        ],
+        selectionId: null,
+        hasHighlights: false,
+    };
+}
+
+// All mapped flags set to true — so every section renders in preview mode
+export function previewMappedFields(): MappedFields {
+    const m = emptyMappedFields();
+    for (const k of Object.keys(m)) (m as any)[k] = true;
+    return m;
 }
 
 // Build role→index maps
@@ -201,12 +285,13 @@ function catStr(cats: powerbi.DataViewCategoryColumn[], idxArr: number[] | undef
     return normalizeRolledUpText(v);
 }
 
-export function parseData(dv: DataView, host: IVisualHost): { data: SoloCardData; mapped: MappedFields } {
+export function parseData(dv: DataView, host: IVisualHost): { data: SoloCardData; mapped: MappedFields; formats: FieldFormats } {
     const mapped = emptyMappedFields();
     const data = emptyCardData();
+    const formats = emptyFormats();
 
     const cat = dv.categorical;
-    if (!cat) return { data, mapped };
+    if (!cat) return { data, mapped, formats };
 
     const cats = cat.categories || [];
     const vals = cat.values || [];
@@ -222,7 +307,7 @@ export function parseData(dv: DataView, host: IVisualHost): { data: SoloCardData
         if (role in mapped) (mapped as any)[role] = true;
     }
 
-    if (rowCount === 0) return { data, mapped };
+    if (rowCount === 0) return { data, mapped, formats };
 
     // Selection ID from first row
     if (cats.length > 0) {
@@ -317,6 +402,23 @@ export function parseData(dv: DataView, host: IVisualHost): { data: SoloCardData
     const rowBgIdxs = catMap.get("tableRowBgColor");
     const rowTxtIdxs = catMap.get("tableRowTextColor");
 
+    // ── Field format detection — resolve each bound measure's PBI format string
+    // into a display formatter; detect x-axis type (date/number/text) via 3-tier cascade.
+    const pickSrc = (idxArr: number[] | undefined): powerbi.DataViewMetadataColumn | undefined =>
+        (idxArr && idxArr.length > 0) ? vArr[idxArr[0]].source : undefined;
+    formats.kpiValue       = buildFormatter(pickSrc(valMap.get("kpiValue")));
+    formats.targetValue    = buildFormatter(pickSrc(valMap.get("targetValue")));
+    formats.targetGoal     = buildFormatter(pickSrc(valMap.get("targetGoal")));
+    formats.indicators     = (valMap.get("indicatorValue") || []).map(i => buildFormatter(vArr[i].source));
+    formats.lineChartYSeries = (valMap.get("lineChartYAxis") || []).map(i => buildFormatter(vArr[i].source));
+    formats.tableValueCols = tableValIdxs.map(i => buildFormatter(vArr[i].source));
+    formats.tooltipData    = (valMap.get("tooltipData") || []).map(i => buildFormatter(vArr[i].source));
+
+    const xColMeta = (xIdxs && xIdxs.length > 0) ? cats[xIdxs[0]].source : undefined;
+    const xSamples = (xIdxs && xIdxs.length > 0) ? (cats[xIdxs[0]].values as any[]).slice(0, 20) : [];
+    formats.lineChartXAxisType = detectAxisType(xColMeta, xSamples);
+    formats.lineChartXAxisFmt  = buildFormatter(xColMeta);
+
     if (tableCatIdxs && tableCatIdxs.length > 0) {
         // Grouped mode: aggregate measures per distinct tableCategory value
         // Handles cross-join when lineChartXAxis is also bound (CLAUDE.md §2.3)
@@ -385,5 +487,5 @@ export function parseData(dv: DataView, host: IVisualHost): { data: SoloCardData
     // Highlights
     data.hasHighlights = vArr.some(v => v.highlights != null);
 
-    return { data, mapped };
+    return { data, mapped, formats };
 }

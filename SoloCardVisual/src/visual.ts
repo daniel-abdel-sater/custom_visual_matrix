@@ -16,7 +16,8 @@ import VisualTooltipDataItem = powerbi.extensibility.VisualTooltipDataItem;
 
 import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
 import { SoloCardFormattingModel, clrVal, dropVal } from "./settings";
-import { SoloCardData, MappedFields, emptyMappedFields, emptyCardData, parseData } from "./dataParser";
+import { SoloCardData, MappedFields, FieldFormats, emptyMappedFields, emptyCardData, emptyFormats, previewCardData, previewMappedFields, parseData } from "./dataParser";
+import { parseDateLikeString } from "./fieldTypes";
 import { Theme, DARK, resolveTheme } from "./themeTokens";
 import { ICONS } from "./icons";
 import { escapeHtml, formatNumber, clamp, el, svgEl, hexToRgb } from "./utils";
@@ -33,6 +34,7 @@ export class Visual implements IVisual {
 
     private data: SoloCardData = emptyCardData();
     private mapped: MappedFields = emptyMappedFields();
+    private formats: FieldFormats = emptyFormats();
     private theme: Theme = DARK;
     private scale: number = 1;
 
@@ -51,6 +53,7 @@ export class Visual implements IVisual {
     private _skipChartAnimation: boolean = false;
     private _playBackFade: boolean = false;
     private _pendingLegendToggle: { name: string; action: "hide" | "show" } | null = null;
+    private _isPreview: boolean = false;
     private _tableCatTarget: { table: string; column: string } | null = null;
     private _xAxisTarget: { table: string; column: string } | null = null;
     private _selectedFilter: "table" | "xaxis" | "none" = "none";
@@ -97,8 +100,13 @@ export class Visual implements IVisual {
             }
             const s = this.fmtSettings;
 
-            // Resolve theme
-            const colorMode = dropVal(s.general.colorMode) || "auto";
+            // Detect preview (nothing bound) early — preview forces dark theme for polished look
+            const _catsCount  = dv?.categorical?.categories?.length || 0;
+            const _valsCount  = dv?.categorical?.values?.length || 0;
+            const _willPreview = !dv || (_catsCount === 0 && _valsCount === 0);
+
+            // Resolve theme (dark forced in preview mode)
+            const colorMode = _willPreview ? "dark" : (dropVal(s.general.colorMode) || "auto");
             const hostBg = this.host.colorPalette
                 ? (this.host.colorPalette as any).background?.value
                 : undefined;
@@ -125,22 +133,41 @@ export class Visual implements IVisual {
             // Snapshot trend hash BEFORE parsing new data (for erase→redraw detection)
             this._preParseTrendHash = this.computeTrendHash();
 
-            if (dv) {
+            // Detect "nothing bound" — no categories, no values. Show dummy preview
+            // so the user sees the full layout instead of an empty canvas.
+            this._isPreview = false;
+            const cats = dv?.categorical?.categories || [];
+            const valsArr = dv?.categorical?.values || [];
+            const anyBound = cats.length > 0 || valsArr.length > 0;
+
+            if (dv && anyBound) {
                 try {
                     const result = parseData(dv, this.host);
                     this.data = result.data;
                     this.mapped = result.mapped;
+                    this.formats = result.formats;
                     this.refreshFilterTargets();
                 } catch (e) {
                     console.error("Solo Card data parse error:", e);
                 }
+            } else {
+                // Preview mode — populated dummy data, all sections visible
+                this.data = previewCardData();
+                this.mapped = previewMappedFields();
+                this.formats = emptyFormats();
+                this._isPreview = true;
+                this._tableCatTarget = null;
+                this._xAxisTarget = null;
             }
 
             this.applySettings();
 
-            // Compact chart layout — stack line chart below indicators when viewport is narrow.
-            // Threshold: 560px (below this, side-by-side chart becomes unreadable).
-            this.root.classList.toggle("sc-compact-chart", w < 560);
+            // Compact chart layout — chart stacks below the target bar when:
+            //   - viewport is narrow (< 560px → auto), OR
+            //   - user sets Line Chart → Placement = "Below target bar" (explicit override).
+            const placement = dropVal(s.lineChart.placement) || "side";
+            const wantsBelow = (w < 560) || (placement === "below");
+            this.root.classList.toggle("sc-compact-chart", wantsBelow);
 
             // Data hash gate: skip full rebuild on settings-only changes
             const hash = this.computeDataHash();
@@ -427,37 +454,47 @@ export class Visual implements IVisual {
         r.style.setProperty("--sc-th-color", thTextColor || t.text3);
         r.style.setProperty("--sc-th-bg", thBgColor || "transparent");
 
-        // ── Card Gradient: pipe color + position + intensities to CSS vars ──
+        // ── Card Gradient (v2 design) — pipe color + intensities + distances + position to CSS vars ──
         const cg = f.cardGradient;
-        const cgHex = clrVal(cg.color) || "#f5b849";
+        const cgHex = clrVal(cg.color) || "#4ade80";
         const rgb = hexToRgb(cgHex);
         const clamp01 = (n: number) => Math.max(0, Math.min(100, n ?? 0)) / 100;
-        const POS: Record<string, { ox: string; oy: string; la: number; h: { t: string; b: string; l: string; r: string; w: string; ht: string; ga: number } }> = {
-            top:         { ox: "50%",  oy: "0%",   la: 180, h: { t: "0",    b: "auto", l: "0",    r: "0",    w: "100%", ht: "1px",  ga: 90  } },
-            bottom:      { ox: "50%",  oy: "100%", la: 0,   h: { t: "auto", b: "0",    l: "0",    r: "0",    w: "100%", ht: "1px",  ga: 90  } },
-            left:        { ox: "0%",   oy: "50%",  la: 90,  h: { t: "0",    b: "0",    l: "0",    r: "auto", w: "1px",  ht: "100%", ga: 180 } },
-            right:       { ox: "100%", oy: "50%",  la: 270, h: { t: "0",    b: "0",    l: "auto", r: "0",    w: "1px",  ht: "100%", ga: 180 } },
-            topLeft:     { ox: "0%",   oy: "0%",   la: 135, h: { t: "0",    b: "auto", l: "0",    r: "0",    w: "100%", ht: "1px",  ga: 90  } },
-            topRight:    { ox: "100%", oy: "0%",   la: 225, h: { t: "0",    b: "auto", l: "0",    r: "0",    w: "100%", ht: "1px",  ga: 90  } },
-            bottomLeft:  { ox: "0%",   oy: "100%", la: 45,  h: { t: "auto", b: "0",    l: "0",    r: "0",    w: "100%", ht: "1px",  ga: 90  } },
-            bottomRight: { ox: "100%", oy: "100%", la: 315, h: { t: "auto", b: "0",    l: "0",    r: "0",    w: "100%", ht: "1px",  ga: 90  } },
+
+        // Position → surface-gradient origin (lighter corner), hairline edge, hover-wash origin.
+        // Edge values (top/bottom/left/right) anchor to that edge; corners anchor to the corner.
+        // hairAxis: "h" = horizontal (top/bottom edge); "v" = vertical (left/right edge).
+        interface PosConf { sx: string; sy: string; wx: string; wy: string;
+            hTop: string; hBottom: string; hLeft: string; hRight: string; hW: string; hH: string; hAngle: number; }
+        const POS: Record<string, PosConf> = {
+            top:         { sx: "50%",  sy: "0%",   wx: "50%",  wy: "0%",   hTop: "0",    hBottom: "auto", hLeft: "0",    hRight: "0",    hW: "100%", hH: "1px",  hAngle: 90  },
+            bottom:      { sx: "50%",  sy: "100%", wx: "50%",  wy: "100%", hTop: "auto", hBottom: "0",    hLeft: "0",    hRight: "0",    hW: "100%", hH: "1px",  hAngle: 90  },
+            left:        { sx: "0%",   sy: "50%",  wx: "0%",   wy: "50%",  hTop: "0",    hBottom: "0",    hLeft: "0",    hRight: "auto", hW: "1px",  hH: "100%", hAngle: 180 },
+            right:       { sx: "100%", sy: "50%",  wx: "100%", wy: "50%",  hTop: "0",    hBottom: "0",    hLeft: "auto", hRight: "0",    hW: "1px",  hH: "100%", hAngle: 180 },
+            topLeft:     { sx: "0%",   sy: "0%",   wx: "0%",   wy: "0%",   hTop: "0",    hBottom: "auto", hLeft: "0",    hRight: "0",    hW: "100%", hH: "1px",  hAngle: 90  },
+            topRight:    { sx: "100%", sy: "0%",   wx: "100%", wy: "0%",   hTop: "0",    hBottom: "auto", hLeft: "0",    hRight: "0",    hW: "100%", hH: "1px",  hAngle: 90  },
+            bottomLeft:  { sx: "0%",   sy: "100%", wx: "0%",   wy: "100%", hTop: "auto", hBottom: "0",    hLeft: "0",    hRight: "0",    hW: "100%", hH: "1px",  hAngle: 90  },
+            bottomRight: { sx: "100%", sy: "100%", wx: "100%", wy: "100%", hTop: "auto", hBottom: "0",    hLeft: "0",    hRight: "0",    hW: "100%", hH: "1px",  hAngle: 90  },
         };
-        const posKey = dropVal(cg.position) || "top";
-        const p = POS[posKey] || POS.top;
-        r.style.setProperty("--sc-cg-rgb", rgb);
-        r.style.setProperty("--sc-cg-rest-alpha",  String(clamp01(cg.gradientIntensity.value)));
-        r.style.setProperty("--sc-cg-hover-alpha", String(clamp01(cg.gradientIntensityHover.value)));
-        r.style.setProperty("--sc-cg-hover-glow",  String(clamp01(cg.glowIntensityHover.value)));
-        r.style.setProperty("--sc-cg-origin-x", p.ox);
-        r.style.setProperty("--sc-cg-origin-y", p.oy);
-        r.style.setProperty("--sc-cg-linear-angle", p.la + "deg");
-        r.style.setProperty("--sc-cg-hairline-top", p.h.t);
-        r.style.setProperty("--sc-cg-hairline-bottom", p.h.b);
-        r.style.setProperty("--sc-cg-hairline-left", p.h.l);
-        r.style.setProperty("--sc-cg-hairline-right", p.h.r);
-        r.style.setProperty("--sc-cg-hairline-w", p.h.w);
-        r.style.setProperty("--sc-cg-hairline-h", p.h.ht);
-        r.style.setProperty("--sc-cg-hairline-grad-angle", p.h.ga + "deg");
+        const p = POS[dropVal(cg.position) || "topLeft"] || POS.topLeft;
+
+        r.style.setProperty("--sc-cg-rgb",          rgb);
+        r.style.setProperty("--sc-cg-rest-alpha",       String(clamp01(cg.gradientIntensity.value)));
+        r.style.setProperty("--sc-cg-rest-wash-alpha",  String(clamp01(cg.gradientIntensityRest.value)));
+        r.style.setProperty("--sc-cg-hover-alpha",      String(clamp01(cg.gradientIntensityHover.value)));
+        r.style.setProperty("--sc-cg-dist-rest",    String(clamp01(cg.gradientDistance.value)));
+        r.style.setProperty("--sc-cg-dist-hover",   String(clamp01(cg.gradientDistanceHover.value)));
+        r.style.setProperty("--sc-cg-hover-glow",   String(clamp01(cg.glowIntensityHover.value)));
+        r.style.setProperty("--sc-cg-surface-x",    p.sx);
+        r.style.setProperty("--sc-cg-surface-y",    p.sy);
+        r.style.setProperty("--sc-cg-wash-x",       p.wx);
+        r.style.setProperty("--sc-cg-wash-y",       p.wy);
+        r.style.setProperty("--sc-cg-hair-top",     p.hTop);
+        r.style.setProperty("--sc-cg-hair-bottom",  p.hBottom);
+        r.style.setProperty("--sc-cg-hair-left",    p.hLeft);
+        r.style.setProperty("--sc-cg-hair-right",   p.hRight);
+        r.style.setProperty("--sc-cg-hair-w",       p.hW);
+        r.style.setProperty("--sc-cg-hair-h",       p.hH);
+        r.style.setProperty("--sc-cg-hair-angle",   p.hAngle + "deg");
 
         // Card border radius + width rest/hover (general card)
         fv("--sc-card-radius", f.general.borderRadius);
@@ -479,7 +516,7 @@ export class Visual implements IVisual {
             `${dropVal(lc.lineStyle1)}|${dropVal(lc.lineStyle2)}|${dropVal(lc.lineStyle3)}|` +
             `${lc.areaOpacity1.value}|${lc.areaOpacity2.value}|${lc.areaOpacity3.value}|` +
             `${lc.showXAxis.value}|${lc.showYAxis.value}|${lc.showXLabels.value}|${lc.showYLabels.value}|` +
-            `${lc.showDataPoints.value}|${lc.dataPointRadius.value}|${lc.chartHeight.value}|` +
+            `${lc.showDataPoints.value}|${lc.dataPointRadius.value}|${lc.chartHeight.value}|${dropVal(lc.placement)}|` +
             `${f.kpiHero.fontSize.value}|${clrVal(f.targetBar.barColor)}|${clrVal(f.barLabel.targetColor)}|` +
             `${clrVal(f.indicator1.textColor)}|${clrVal(f.indicator2.textColor)}|` +
             `${clrVal(f.indicator3.textColor)}|${clrVal(f.indicator4.textColor)}|` +
@@ -490,7 +527,8 @@ export class Visual implements IVisual {
             `${f.tableHeader.fontSize2.value}|${clrVal(f.tableHeader.textColor2)}|${clrVal(f.tableHeader.bgColor2)}|` +
             `${f.tableHeader.fontSize3.value}|${clrVal(f.tableHeader.textColor3)}|${clrVal(f.tableHeader.bgColor3)}|` +
             `${dropVal(f.cardGradient.position)}|${clrVal(f.cardGradient.color)}|` +
-            `${f.cardGradient.gradientIntensity.value}|${f.cardGradient.gradientIntensityHover.value}|${f.cardGradient.glowIntensityHover.value}|` +
+            `${f.cardGradient.gradientIntensity.value}|${f.cardGradient.gradientIntensityRest.value}|${f.cardGradient.gradientIntensityHover.value}|` +
+            `${f.cardGradient.gradientDistance.value}|${f.cardGradient.gradientDistanceHover.value}|${f.cardGradient.glowIntensityHover.value}|` +
             `${f.general.borderRadius.value}|${f.general.borderWidth.value}|${f.general.borderWidthHover.value}`;
         return `${d.mainTitle}|${d.kpiValue}|${d.alertCount}|${d.warningCount}|` +
             `${d.indicators.map(i => i.value).join(",")}|` +
@@ -503,6 +541,12 @@ export class Visual implements IVisual {
         this.saveChartSvg();
         this.root.innerHTML = "";
         const card = el("div", "sc-card", this.root);
+
+        // Preview chip — small muted badge so the user doesn't mistake dummy data for real data
+        if (this._isPreview) {
+            const chip = el("span", "sc-preview-chip", card);
+            chip.textContent = "◌ Preview";
+        }
 
         this.renderHeader(card);
         this.renderBody(card);
@@ -799,8 +843,28 @@ export class Visual implements IVisual {
                 const valStyle = (valColor ? `color:${valColor};` : "") + (valFs ? `font-size:${valFs};` : "");
 
                 chip.innerHTML = `<span class="sc-chip-label" style="${lblStyle}">${escapeHtml(ind.label)}</span>` +
-                    `<span class="${isUp ? "sc-chip-val-up" : isDown ? "sc-chip-val-down" : "sc-chip-val-up"}" style="${valStyle}">${arrow} ${escapeHtml(formatNumber(Math.abs(ind.value)))}</span>`;
+                    `<span class="${isUp ? "sc-chip-val-up" : isDown ? "sc-chip-val-down" : "sc-chip-val-up"}" style="${valStyle}">${arrow} ${escapeHtml(this.fmtIndicator(idx, Math.abs(ind.value)))}</span>`;
                 if (bg) chip.style.background = bg;
+
+                // Width precedence: per-indicator.width > global indicators.width > auto (equalize).
+                const perWidth = fc?.width?.value ?? 0;
+                const globalWidth = this.fmtSettings.indicators.width.value ?? 0;
+                const effWidth = perWidth > 0 ? perWidth : (globalWidth > 0 ? globalWidth : 0);
+                if (effWidth > 0) {
+                    chip.style.width = (effWidth * this.scale) + "px";
+                    chip.setAttribute("data-width-set", "1");
+                }
+            });
+
+            // Equalize chip widths — only chips that DIDN'T get an explicit width override.
+            // Auto-matched chips take the widest auto chip's intrinsic width.
+            requestAnimationFrame(() => {
+                const autoChips = Array.from(chips.querySelectorAll<HTMLElement>(".sc-chip"))
+                    .filter(el => !el.hasAttribute("data-width-set"));
+                if (autoChips.length === 0) return;
+                let max = 0;
+                autoChips.forEach(el => { if (el.offsetWidth > max) max = el.offsetWidth; });
+                if (max > 0) autoChips.forEach(el => { el.style.width = max + "px"; });
             });
         }
 
@@ -816,68 +880,17 @@ export class Visual implements IVisual {
         const t = this.theme;
         const fmtColor = clrVal(this.fmtSettings.kpiHero.textColor);
         const wrap = el("div", "sc-gauge", parent);
-        const size = Math.round(102 * this.scale);
-        const cx = size / 2, cy = size / 2;
-        const r = size * 0.4;
-        const sw = size * 0.078;
-        const circ = 2 * Math.PI * r;
-        const arcSweep = 270;
-        const arcLen = (arcSweep / 360) * circ;
-        const gapLen = circ - arcLen;
-        const offset = -(circ * (225 / 360));
 
-        // Determine color: format pane override > threshold-based default
+        // Determine color: format pane override > threshold-based default (kept for status tint)
         const autoColor = value >= 75 ? t.green : value >= 50 ? t.yellow : t.red;
         const color = fmtColor || autoColor;
-        const fillLen = arcLen * (clamp(value, 0, 100) / 100);
 
-        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
-        svg.setAttribute("width", String(size));
-        svg.setAttribute("height", String(size));
-
-        // Track
-        const track = svgEl("circle", {
-            cx: String(cx), cy: String(cy), r: String(r),
-            fill: "none", stroke: t.widget, "stroke-width": String(sw),
-            "stroke-dasharray": `${arcLen} ${gapLen}`,
-            "stroke-dashoffset": String(offset), "stroke-linecap": "round",
-        });
-        svg.appendChild(track);
-
-        // Fill
-        const fill = svgEl("circle", {
-            cx: String(cx), cy: String(cy), r: String(r),
-            fill: "none", stroke: color, "stroke-width": String(sw),
-            "stroke-dasharray": `${fillLen} ${circ - fillLen}`,
-            "stroke-dashoffset": String(offset), "stroke-linecap": "round",
-        });
-        svg.appendChild(fill);
-
-        // Threshold marker at 80%
-        const threshLen = arcLen * 0.8;
-        const marker = svgEl("circle", {
-            cx: String(cx), cy: String(cy), r: String(r),
-            fill: "none", stroke: t.orange, "stroke-width": "2.5",
-            "stroke-dasharray": `3 ${circ - 3}`,
-            "stroke-dashoffset": String(offset - threshLen), "stroke-linecap": "round",
-        });
-        svg.appendChild(marker);
-
-        wrap.style.width = size + "px";
-        wrap.style.height = size + "px";
-        wrap.appendChild(svg);
-
-        // Value text
-        const valEl = el("div", "sc-gauge-val", wrap);
-        valEl.textContent = String(Math.round(value));
+        // Value text only — no ring, no label. Uses formatter so PBI format strings apply.
+        const valEl = el("div", "sc-gauge-val sc-gauge-val-solo", wrap);
+        valEl.textContent = this.formats.kpiValue(value);
         valEl.style.color = color;
-        valEl.style.fontSize = (size * 0.175) + "px";
-
-        // Label
-        const lbl = el("div", "sc-gauge-lbl", wrap);
-        lbl.textContent = this.resolveLabel("kpiValue", "Attainment");
-        lbl.style.fontSize = (size * 0.082) + "px";
+        const fs = (this.fmtSettings.kpiHero.fontSize.value || 31) * this.scale;
+        valEl.style.fontSize = fs + "px";
     }
 
     // ─── CHART ENGINE ───
@@ -918,7 +931,7 @@ export class Visual implements IVisual {
             const lastVal = lastSeries.points[lastSeries.points.length - 1]?.y;
             if (lastVal != null) {
                 const valEl = el("span", "sc-mini-chart-value", header);
-                valEl.textContent = formatNumber(lastVal);
+                valEl.textContent = this.fmtY(0, lastVal);
             }
         }
 
@@ -1035,8 +1048,24 @@ export class Visual implements IVisual {
         if (d.trendSeries.length === 0) return;
 
         const fc = this.fmtSettings.lineChart;
-        const chartH = fc.chartHeight.value || 96;
-        if (chartH !== 96) chartWrap.style.height = (chartH * this.scale) + "px";
+        // chartHeight = 0 → dynamic: fill all available space inside the chart column.
+        //                  Measure parent.clientHeight − header so we get the real slot,
+        //                  not chartWrap's collapsed intrinsic height.
+        // chartHeight > 0 → explicit: pin both chartWrap height and viewBox H to the user value.
+        const userH = fc.chartHeight.value ?? 0;
+        let chartH: number;
+        if (userH > 0) {
+            chartWrap.style.height = (userH * this.scale) + "px";
+            chartH = userH;
+        } else {
+            chartWrap.style.height = "100%";
+            const parent = chartWrap.parentElement;
+            const header = parent?.querySelector(".sc-mini-chart-header") as HTMLElement | null;
+            const parentH = parent ? parent.clientHeight : 0;
+            const headerH = header ? header.offsetHeight : 0;
+            const avail = parentH - headerH;
+            chartH = avail > 60 ? avail : Math.max(60, chartWrap.clientHeight || 96);
+        }
 
         const xType = this.detectXAxisType();
         const useBars = xType === "string" && d.trendSeries[0].points.length <= 20;
@@ -1094,7 +1123,9 @@ export class Visual implements IVisual {
         const showDots = fc.showDataPoints.value;
         const dotR = fc.dataPointRadius.value || 3;
 
-        const W = 200, H = chartH;
+        // viewBox width = real container width so paths/circles/text render 1:1
+        // (defaults to 200 on first render before layout settles)
+        const W = Math.max(200, Math.round(chartWrap.clientWidth || 200)), H = chartH;
         const padL = showYLabels ? 24 : 2;
         const padR = 4;
         const padT = 6;
@@ -1145,7 +1176,7 @@ export class Visual implements IVisual {
                     x: String(padL - 3), y: String(yScale(tick) + 3),
                     "text-anchor": "end", "font-size": "7", fill: t.text5, "font-family": "Segoe UI",
                 });
-                txt.textContent = formatNumber(tick);
+                txt.textContent = this.fmtY(0, tick);
                 svg.appendChild(txt);
             }
         }
@@ -1426,15 +1457,13 @@ export class Visual implements IVisual {
                     hoverGuides[si].setAttribute("y2", String(pt.y));
                     hoverGuides[si].setAttribute("stroke", pt.color);
                     hoverGuides[si].setAttribute("opacity", "0.5");
-                    tooltipItems.push({ displayName: pt.name, value: formatNumber(pt.value) });
+                    tooltipItems.push({ displayName: pt.name, value: this.fmtY(si, pt.value) });
                 }
             });
 
-            // Add x-label to tooltip
+            // Add x-label to tooltip using PBI-aware axis formatting
             const xPt = refPts[nearestIdx];
-            const xLabel = xPt.x instanceof Date
-                ? ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][xPt.x.getMonth()] + " " + xPt.x.getFullYear()
-                : String(xPt.x);
+            const xLabel = this.fmtX(xPt.x);
             tooltipItems.unshift({ displayName: "Date", value: xLabel });
 
             // Throttle tooltip
@@ -1468,9 +1497,7 @@ export class Visual implements IVisual {
             const step = Math.max(1, Math.ceil(refPts.length / maxLabels));
             for (let i = 0; i < refPts.length; i += step) {
                 const p = refPts[i];
-                const xStr = p.x instanceof Date
-                    ? ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][p.x.getMonth()]
-                    : String(p.x);
+                const xStr = this.fmtX(p.x);
                 svg.appendChild(svgEl("text", {
                     x: String(xScale(i)), y: String(H - 3),
                     "text-anchor": "middle", "font-size": "7", fill: t.text5, "font-family": "Segoe UI",
@@ -1528,7 +1555,9 @@ export class Visual implements IVisual {
         const showXLabels = fc.showXLabels.value;
         const showYLabels = fc.showYLabels.value;
 
-        const W = 200, H = chartH;
+        // viewBox width = real container width so paths/circles/text render 1:1
+        // (defaults to 200 on first render before layout settles)
+        const W = Math.max(200, Math.round(chartWrap.clientWidth || 200)), H = chartH;
         const padL = showYLabels ? 30 : 4;
         const padR = 6;
         const padT = 8;
@@ -1584,7 +1613,7 @@ export class Visual implements IVisual {
                     x: String(padL - 3), y: String(yScale(tick) + 3),
                     "text-anchor": "end", "font-size": "7", fill: t.text5, "font-family": "Segoe UI",
                 });
-                txt.textContent = formatNumber(tick);
+                txt.textContent = this.fmtY(0, tick);
                 barContent.appendChild(txt);
             }
         }
@@ -1608,7 +1637,7 @@ export class Visual implements IVisual {
                     const me = e as MouseEvent;
                     rect.setAttribute("opacity", "0.8");
                     this.tooltipService.show({
-                        dataItems: [{ displayName: series.name, value: formatNumber(p.y) }],
+                        dataItems: [{ displayName: series.name, value: this.fmtY(si, p.y) }],
                         identities: [],
                         coordinates: [me.clientX, me.clientY],
                         isTouchEvent: false,
@@ -1648,9 +1677,7 @@ export class Visual implements IVisual {
             const step = Math.max(1, Math.ceil(numGroups / maxLabels));
             refPts.forEach((p, i) => {
                 if (i % step !== 0) return;
-                const label = p.x instanceof Date
-                    ? ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][p.x.getMonth()]
-                    : String(p.x);
+                const label = this.fmtX(p.x);
                 const txt = svgEl("text", {
                     x: String(padL + i * groupW + groupW / 2), y: String(H - 3),
                     "text-anchor": "middle", "font-size": "6.5", fill: t.text5, "font-family": "Segoe UI",
@@ -1841,7 +1868,7 @@ export class Visual implements IVisual {
         const pct = d.targetGoal && d.targetGoal > 0
             ? Math.round(((d.targetValue || 0) / d.targetGoal) * 100)
             : 0;
-        pctSpan.innerHTML = `<span class="val">${pct}%</span> <span class="of">of ${formatNumber(d.targetGoal || 0)}</span>`;
+        pctSpan.innerHTML = `<span class="val">${pct}%</span> <span class="of">of ${escapeHtml(this.formats.targetGoal(d.targetGoal ?? 0))}</span>`;
 
         const track = el("div", "sc-prog-track", wrap);
         const fillEl = el("div", "sc-prog-fill", track);
@@ -1928,10 +1955,10 @@ export class Visual implements IVisual {
             }
 
             // All value columns
-            for (const v of row.values) {
+            row.values.forEach((v, colIdx) => {
                 const valEl = el("span", "sc-tval", tr);
-                valEl.textContent = typeof v.value === "number" ? formatNumber(v.value) : String(v.value);
-            }
+                valEl.textContent = this.fmtTableVal(colIdx, v.value);
+            });
 
             // ── Click: Ctrl+click toggle, plain click replace (MultiGauge pattern) ──
             tr.style.cursor = "pointer";
@@ -1981,10 +2008,10 @@ export class Visual implements IVisual {
                 const items: VisualTooltipDataItem[] = [
                     { displayName: row.category, value: "" },
                 ];
-                row.values.forEach(v => {
+                row.values.forEach((v, colIdx) => {
                     items.push({
                         displayName: v.label,
-                        value: typeof v.value === "number" ? formatNumber(v.value) : String(v.value),
+                        value: this.fmtTableVal(colIdx, v.value),
                     });
                 });
                 this.tooltipService.show({
@@ -2079,6 +2106,43 @@ export class Visual implements IVisual {
         return x as any;
     }
 
+    // ─── FORMAT HELPERS (thread PBI column formats to display sites) ───
+    // All helpers fall back to the legacy formatNumber()/String() path when no
+    // formatter was resolved at parse time (e.g., preview mode, no bound measures).
+    private fmtY(seriesIdx: number, v: any): string {
+        const f = this.formats.lineChartYSeries[seriesIdx];
+        if (f) return f(v);
+        return v == null ? "" : (typeof v === "number" ? formatNumber(v) : String(v));
+    }
+    private fmtIndicator(idx: number, v: any): string {
+        const f = this.formats.indicators[idx];
+        if (f) return f(v);
+        return v == null ? "" : (typeof v === "number" ? formatNumber(v) : String(v));
+    }
+    private fmtTableVal(colIdx: number, v: any): string {
+        const f = this.formats.tableValueCols[colIdx];
+        if (f) return f(v);
+        return v == null ? "" : (typeof v === "number" ? formatNumber(v) : String(v));
+    }
+    // fmtX — axis-type-aware: dates (real or parsed-from-string) use the x-axis format,
+    // else raw text. Handles the "November-2025" measure-string case.
+    private fmtX(x: any): string {
+        if (x == null) return "";
+        if (this.formats.lineChartXAxisType === "date") {
+            if (x instanceof Date) return this.formats.lineChartXAxisFmt(x);
+            if (typeof x === "string") {
+                const t = parseDateLikeString(x);
+                if (t !== undefined) return this.formats.lineChartXAxisFmt(new Date(t));
+            }
+        }
+        if (x instanceof Date) {
+            // No format string detected but it IS a date — keep legacy "MMM yyyy" look
+            const M = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+            return M[x.getMonth()] + " " + x.getFullYear();
+        }
+        return String(x);
+    }
+
     // Apply per-column header style: per-column override > global > CSS default
     private applyHeaderColStyle(
         element: HTMLElement, headerRow: HTMLElement,
@@ -2151,6 +2215,8 @@ export class Visual implements IVisual {
 
     // ─── GESTURE DOTS ───
     private renderGestureDots(card: HTMLElement): void {
+        // Snap-scroll indicator only makes sense when there's a table to snap to.
+        if (!(this.mapped.tableValues || this.mapped.tableCategory)) return;
         const bar = el("div", "sc-gesture", card);
         const dot1 = el("div", "sc-g-pill active", bar);
         dot1.setAttribute("data-dot", "0");

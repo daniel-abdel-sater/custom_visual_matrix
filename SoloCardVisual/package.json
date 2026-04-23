@@ -12,7 +12,8 @@
   "dependencies": {
     "core-js": "^3.31.0",
     "powerbi-visuals-api": "5.11.0",
-    "powerbi-visuals-utils-formattingmodel": "^6.0.4"
+    "powerbi-visuals-utils-formattingmodel": "^6.0.4",
+    "powerbi-visuals-utils-formattingutils": "^6.1.2"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^5.62.0",

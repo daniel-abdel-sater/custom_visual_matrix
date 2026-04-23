@@ -122,10 +122,13 @@
           { "value": "bottomLeft",  "displayName": "Bottom Left" },
           { "value": "bottomRight", "displayName": "Bottom Right" }
         ]}},
-        "color":                  { "displayName": "Color",                      "type": { "fill": { "solid": { "color": true } } } },
-        "gradientIntensity":      { "displayName": "Gradient Intensity (Rest)",  "type": { "numeric": true } },
-        "gradientIntensityHover": { "displayName": "Gradient Intensity (Hover)", "type": { "numeric": true } },
-        "glowIntensityHover":     { "displayName": "Glow Intensity (Hover)",     "type": { "numeric": true } }
+        "color":                  { "displayName": "Color",                       "type": { "fill": { "solid": { "color": true } } } },
+        "gradientIntensity":      { "displayName": "Border Intensity (Rest)",     "type": { "numeric": true } },
+        "gradientIntensityRest":  { "displayName": "Gradient Intensity (Rest)",   "type": { "numeric": true } },
+        "gradientIntensityHover": { "displayName": "Gradient Intensity (Hover)",  "type": { "numeric": true } },
+        "gradientDistance":       { "displayName": "Gradient Width (Rest)",       "type": { "numeric": true } },
+        "gradientDistanceHover":  { "displayName": "Gradient Width (Hover)",      "type": { "numeric": true } },
+        "glowIntensityHover":     { "displayName": "Glow Intensity (Hover)",      "type": { "numeric": true } }
       }
     },
     "mainTitle": {
@@ -221,6 +224,12 @@
         "targetColor": { "displayName": "Target Marker", "type": { "fill": { "solid": { "color": true } } } }
       }
     },
+    "indicators": {
+      "displayName": "Indicators (Global)",
+      "properties": {
+        "width": { "displayName": "Width (All)", "type": { "numeric": true } }
+      }
+    },
     "indicator1": {
       "displayName": "Indicator 1",
       "properties": {
@@ -229,7 +238,8 @@
         "labelFontSize": { "displayName": "Label Font Size",  "type": { "numeric": true } },
         "labelColor":    { "displayName": "Label Text Color", "type": { "fill": { "solid": { "color": true } } } },
         "bgColor":       { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } },
-        "invertDir":     { "displayName": "Invert Direction",  "type": { "bool": true } }
+        "invertDir":     { "displayName": "Invert Direction",  "type": { "bool": true } },
+        "width":         { "displayName": "Width",             "type": { "numeric": true } }
       }
     },
     "indicator2": {
@@ -240,7 +250,8 @@
         "labelFontSize": { "displayName": "Label Font Size",  "type": { "numeric": true } },
         "labelColor":    { "displayName": "Label Text Color", "type": { "fill": { "solid": { "color": true } } } },
         "bgColor":       { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } },
-        "invertDir":     { "displayName": "Invert Direction",  "type": { "bool": true } }
+        "invertDir":     { "displayName": "Invert Direction",  "type": { "bool": true } },
+        "width":         { "displayName": "Width",             "type": { "numeric": true } }
       }
     },
     "indicator3": {
@@ -251,7 +262,8 @@
         "labelFontSize": { "displayName": "Label Font Size",  "type": { "numeric": true } },
         "labelColor":    { "displayName": "Label Text Color", "type": { "fill": { "solid": { "color": true } } } },
         "bgColor":       { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } },
-        "invertDir":     { "displayName": "Invert Direction",  "type": { "bool": true } }
+        "invertDir":     { "displayName": "Invert Direction",  "type": { "bool": true } },
+        "width":         { "displayName": "Width",             "type": { "numeric": true } }
       }
     },
     "indicator4": {
@@ -262,7 +274,8 @@
         "labelFontSize": { "displayName": "Label Font Size",  "type": { "numeric": true } },
         "labelColor":    { "displayName": "Label Text Color", "type": { "fill": { "solid": { "color": true } } } },
         "bgColor":       { "displayName": "Background",       "type": { "fill": { "solid": { "color": true } } } },
-        "invertDir":     { "displayName": "Invert Direction",  "type": { "bool": true } }
+        "invertDir":     { "displayName": "Invert Direction",  "type": { "bool": true } },
+        "width":         { "displayName": "Width",             "type": { "numeric": true } }
       }
     },
     "identifierCard": {
@@ -322,6 +335,10 @@
         "showDataPoints": { "displayName": "Show Data Points","type": { "bool": true } },
         "dataPointRadius":{ "displayName": "Point Radius",  "type": { "numeric": true } },
         "chartHeight":    { "displayName": "Chart Height",   "type": { "numeric": true } },
+        "placement":      { "displayName": "Placement",      "type": { "enumeration": [
+          { "value": "side",  "displayName": "Side (right of gauge)" },
+          { "value": "below", "displayName": "Below target bar" }
+        ]}},
         "enableDrill":    { "displayName": "Enable Drill",   "type": { "bool": true } }
       }
     },
@@ -402,6 +419,14 @@
         "fixedScale":    { "displayName": "Fixed Scale",     "type": { "numeric": true } },
         "minScale":      { "displayName": "Min Scale",       "type": { "numeric": true } },
         "maxScale":      { "displayName": "Max Scale",       "type": { "numeric": true } }
+      }
+    },
+    "background": {
+      "displayName": "Background",
+      "properties": {
+        "show":         { "displayName": "Show",         "type": { "bool": true } },
+        "color":        { "displayName": "Color",        "type": { "fill": { "solid": { "color": true } } } },
+        "transparency": { "displayName": "Transparency", "type": { "numeric": true } }
       }
     }
   },
