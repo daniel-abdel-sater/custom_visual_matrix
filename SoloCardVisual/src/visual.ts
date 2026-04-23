@@ -54,6 +54,9 @@ export class Visual implements IVisual {
     private _playBackFade: boolean = false;
     private _pendingLegendToggle: { name: string; action: "hide" | "show" } | null = null;
     private _isPreview: boolean = false;
+    private _lastViewportW: number = 0;
+    private _lastViewportH: number = 0;
+    private _forceChartRerender: boolean = false;
     private _tableCatTarget: { table: string; column: string } | null = null;
     private _xAxisTarget: { table: string; column: string } | null = null;
     private _selectedFilter: "table" | "xaxis" | "none" = "none";
@@ -116,18 +119,25 @@ export class Visual implements IVisual {
             const w = options.viewport.width;
             const h = options.viewport.height;
             const scaleMode = dropVal(s.scaling.scaleMode) || "auto";
+
+            // ─── Scale computation ────────────────────────────────────────────────
+            // Two modes, both deterministic (pure function of viewport — NO measurement,
+            // NO iteration, NO ResizeObserver). Matches how PBI native visuals behave:
+            // same viewport → same scale, every time. Survives Edit↔View, report zoom,
+            // DOM reflows. The flex layout (space-between + flex:1 0 auto) fills the
+            // container regardless of scale, so a single continuous-ratio formula is enough.
+            //
+            //  • "auto"  → continuous viewport-ratio (fit inside), clamped to [min, max].
+            //  • "fixed" → user-set value.
             if (scaleMode === "fixed") {
                 this.scale = clamp(s.scaling.fixedScale.value, 0.5, 4.0);
             } else {
                 const ref = Math.max(100, s.scaling.referenceSize.value || 958);
-                const aspect = 490 / 958; // height/width ratio of reference
+                const aspect = 490 / 958;
                 const minS = Math.max(0.1, s.scaling.minScale.value);
                 const maxS = Math.max(minS, s.scaling.maxScale.value);
-                this.scale = clamp(
-                    Math.min(w / ref, h / (ref * aspect)),
-                    minS,
-                    maxS
-                );
+                const baseScale = Math.min(w / ref, h / (ref * aspect));
+                this.scale = clamp(baseScale, minS, maxS);
             }
 
             // Snapshot trend hash BEFORE parsing new data (for erase→redraw detection)
@@ -168,27 +178,28 @@ export class Visual implements IVisual {
             const placement = dropVal(s.lineChart.placement) || "side";
             const wantsBelow = (w < 560) || (placement === "below");
             this.root.classList.toggle("sc-compact-chart", wantsBelow);
+            // Flag root when a trend chart is bound — CSS uses this to let the chart
+            // absorb remaining vertical space (flex: 1) like native PBI visuals do.
+            this.root.classList.toggle("sc-has-chart", this.data.trendSeries.length > 0);
 
-            // Data hash gate: skip full rebuild on settings-only changes
+            // Data hash gate: skip full rebuild on settings-only changes.
+            // Viewport width/height are included in the hash via computeDataHash(),
+            // so resize naturally triggers re-render.
             const hash = this.computeDataHash();
-            const trendHash = this.computeTrendHash();
             const hashChanged = hash !== this._lastDataHash;
-            const needsRender = hashChanged || !this.root.querySelector(".sc-card");
-
-            console.log("[SC] update() type=" + options.type +
-                " trendSeries=" + this.data.trendSeries.length +
-                " trendPts=" + (this.data.trendSeries[0]?.points.length || 0) +
-                " hashChanged=" + hashChanged +
-                " needsRender=" + needsRender +
-                " trendHash=" + trendHash.slice(0, 60) + "..." +
-                " savedSvg=" + !!this._savedChartSvg);
+            const viewportChanged =
+                w !== this._lastViewportW || h !== this._lastViewportH;
+            const needsRender = hashChanged || viewportChanged || !this.root.querySelector(".sc-card");
+            if (viewportChanged) {
+                this._lastViewportW = w;
+                this._lastViewportH = h;
+                // Chart SVG dims are scale-dependent; force fresh on any viewport change.
+                this._forceChartRerender = true;
+            }
 
             if (needsRender) {
                 this._lastDataHash = hash;
-                console.log("[SC] → renderCard() triggered");
                 this.renderCard();
-            } else {
-                console.log("[SC] → SKIPPED renderCard (hash unchanged)");
             }
         } finally {
             this.host.eventService.renderingFinished(options);
@@ -516,7 +527,7 @@ export class Visual implements IVisual {
             `${dropVal(lc.lineStyle1)}|${dropVal(lc.lineStyle2)}|${dropVal(lc.lineStyle3)}|` +
             `${lc.areaOpacity1.value}|${lc.areaOpacity2.value}|${lc.areaOpacity3.value}|` +
             `${lc.showXAxis.value}|${lc.showYAxis.value}|${lc.showXLabels.value}|${lc.showYLabels.value}|` +
-            `${lc.showDataPoints.value}|${lc.dataPointRadius.value}|${lc.chartHeight.value}|${dropVal(lc.placement)}|` +
+            `${lc.showDataPoints.value}|${lc.dataPointRadius.value}|${dropVal(lc.placement)}|` +
             `${f.kpiHero.fontSize.value}|${clrVal(f.targetBar.barColor)}|${clrVal(f.barLabel.targetColor)}|` +
             `${clrVal(f.indicator1.textColor)}|${clrVal(f.indicator2.textColor)}|` +
             `${clrVal(f.indicator3.textColor)}|${clrVal(f.indicator4.textColor)}|` +
@@ -561,6 +572,10 @@ export class Visual implements IVisual {
                 progress.parentElement.insertBefore(chart, progress.nextSibling);
             }
         }
+
+        // Safety: clear the chart-rerender flag if no chart path consumed it
+        // (e.g. no trendSeries bound). Prevents stale flag leaking to next update.
+        this._forceChartRerender = false;
     }
 
     // ─── HEADER BAR ───
@@ -951,6 +966,17 @@ export class Visual implements IVisual {
         const skipAnim = this._skipChartAnimation;
         this._skipChartAnimation = false;
 
+        // On viewport change (Fit to Container): force full re-render so the chart
+        // recomputes its dimensions instead of restoring stale ones from the cached SVG.
+        if (this._forceChartRerender) {
+            this._forceChartRerender = false;
+            this._savedChartSvg = null;
+            this._savedTrendHash = "";
+            this.renderChart(chartWrap);
+            this.attachResizeObserver(chartWrap);
+            return;
+        }
+
         // Per-series legend toggle — animate only the toggled series
         if (this._pendingLegendToggle) {
             const toggle = this._pendingLegendToggle;
@@ -1047,25 +1073,16 @@ export class Visual implements IVisual {
         const d = this.data;
         if (d.trendSeries.length === 0) return;
 
-        const fc = this.fmtSettings.lineChart;
-        // chartHeight = 0 → dynamic: fill all available space inside the chart column.
-        //                  Measure parent.clientHeight − header so we get the real slot,
-        //                  not chartWrap's collapsed intrinsic height.
-        // chartHeight > 0 → explicit: pin both chartWrap height and viewBox H to the user value.
-        const userH = fc.chartHeight.value ?? 0;
-        let chartH: number;
-        if (userH > 0) {
-            chartWrap.style.height = (userH * this.scale) + "px";
-            chartH = userH;
-        } else {
-            chartWrap.style.height = "100%";
-            const parent = chartWrap.parentElement;
-            const header = parent?.querySelector(".sc-mini-chart-header") as HTMLElement | null;
-            const parentH = parent ? parent.clientHeight : 0;
-            const headerH = header ? header.offsetHeight : 0;
-            const avail = parentH - headerH;
-            chartH = avail > 60 ? avail : Math.max(60, chartWrap.clientHeight || 96);
-        }
+        // Chart always fills its available column — no user Chart Height control.
+        // Measure parent.clientHeight − header so we get the real slot regardless of
+        // whether chartWrap has settled to its flex-allocated size yet.
+        chartWrap.style.height = "100%";
+        const parent = chartWrap.parentElement;
+        const header = parent?.querySelector(".sc-mini-chart-header") as HTMLElement | null;
+        const parentH = parent ? parent.clientHeight : 0;
+        const headerH = header ? header.offsetHeight : 0;
+        const avail = parentH - headerH;
+        const chartH: number = avail > 60 ? avail : Math.max(60, chartWrap.clientHeight || 96);
 
         const xType = this.detectXAxisType();
         const useBars = xType === "string" && d.trendSeries[0].points.length <= 20;
@@ -1535,9 +1552,10 @@ export class Visual implements IVisual {
             const tick = (now: number) => {
                 if (this._chartGeneration !== gen) return;
                 const p = Math.min((now - start) / dur, 1);
-                clipRect.setAttribute("width", String(W * (1 - Math.pow(1 - p, 3))));
+                const w = Math.max(0, W * (1 - Math.pow(1 - p, 3)));
+                clipRect.setAttribute("width", String(w));
                 if (p < 1) requestAnimationFrame(tick);
-                else clipRect.setAttribute("width", String(W)); // keep clip-path for erase to reuse
+                else clipRect.setAttribute("width", String(Math.max(0, W))); // keep clip-path for erase to reuse
             };
             requestAnimationFrame(tick);
         }
@@ -1737,10 +1755,10 @@ export class Visual implements IVisual {
         const ease = (t: number) => 1 - Math.pow(1 - t, 3);
         const tick = (now: number) => {
             const p = Math.min((now - start) / dur, 1);
-            const w = from + (to - from) * ease(p);
+            const w = Math.max(0, from + (to - from) * ease(p));
             rect.setAttribute("width", w.toFixed(1));
             if (p < 1) requestAnimationFrame(tick);
-            else { rect.setAttribute("width", String(to)); onDone(); }
+            else { rect.setAttribute("width", String(Math.max(0, to))); onDone(); }
         };
         requestAnimationFrame(tick);
     }

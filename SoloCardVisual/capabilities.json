@@ -334,7 +334,6 @@
         "showYLabels":    { "displayName": "Show Y Labels",  "type": { "bool": true } },
         "showDataPoints": { "displayName": "Show Data Points","type": { "bool": true } },
         "dataPointRadius":{ "displayName": "Point Radius",  "type": { "numeric": true } },
-        "chartHeight":    { "displayName": "Chart Height",   "type": { "numeric": true } },
         "placement":      { "displayName": "Placement",      "type": { "enumeration": [
           { "value": "side",  "displayName": "Side (right of gauge)" },
           { "value": "below", "displayName": "Below target bar" }
@@ -412,7 +411,7 @@
       "displayName": "Scaling",
       "properties": {
         "scaleMode":     { "displayName": "Scale Mode",      "type": { "enumeration": [
-          { "value": "auto", "displayName": "Auto" },
+          { "value": "auto",  "displayName": "Auto" },
           { "value": "fixed", "displayName": "Fixed" }
         ]}},
         "referenceSize": { "displayName": "Reference Size",  "type": { "numeric": true } },

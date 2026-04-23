@@ -178,7 +178,11 @@
 .sc-h-territory {
     font-size: var(--sc-headerTitle-fs, calc(var(--s) * 11.5px)); font-weight: 400;
     color: var(--sc-headerTitle-color, var(--sc-text4, #94a3b8));
-    flex-shrink: 0;
+    flex: 1 1 auto;                   // takes remaining space, truncates rather than pushing
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .sc-h-chip {
@@ -220,6 +224,8 @@
     display: flex;
     align-items: center;
     gap: calc(var(--s) * 6px);
+    flex-shrink: 0;                   // lock right-side chips; header title ellipsizes instead
+    > * { flex-shrink: 0; }
 }
 
 .sc-h-forecast {
@@ -266,9 +272,26 @@
 .sc-snap-inner {
     display: flex;
     flex-direction: column;
+    justify-content: space-between;   // spread sections vertically when no flex:1 child
     gap: calc(var(--s) * 21px);
     padding: calc(var(--s) * 14px) calc(var(--s) * 14px) calc(var(--s) * 16px) calc(var(--s) * 22px);
+    min-height: 100%;                 // fill body so flex:1 children / space-between have room
     // NO will-change: transform — breaks overflow:hidden clipping in WebView2
+}
+
+// When chart is bound in compact (stacked) mode, make the top group absorb remaining
+// vertical space so the chart fills to the bottom — matches native visuals.
+// IMPORTANT: flex-shrink = 0 (never shrink below natural content height). This prevents
+// the KPI/chart stack from collapsing into the progress bar when the container is short.
+// If the container is too small, the body's overflow-y:auto kicks in and content scrolls
+// rather than overlapping siblings.
+.sc-root.sc-compact-chart.sc-has-chart {
+    .sc-snap-inner > .sc-top-group,
+    .sc-content    > .sc-top-group {
+        flex: 1 0 auto;               // grow yes, shrink no, basis = natural size
+    }
+    // Chart's right column stretches to fill the top-group, same no-shrink rule.
+    .sc-top-right { flex: 1 0 auto; }
 }
 .sc-snap-table-anchor {
     flex-shrink: 0;
@@ -287,7 +310,9 @@
     padding: calc(var(--s) * 14px) calc(var(--s) * 14px) calc(var(--s) * 16px) calc(var(--s) * 22px);
     display: flex;
     flex-direction: column;
+    justify-content: space-between;   // spread sections vertically when no flex:1 child
     gap: calc(var(--s) * 21px);
+    min-height: 100%;                 // fill body so distribution has room
 }
 
 /* ══════════ SECTION 1: Two-column top ══════════ */
@@ -336,6 +361,8 @@
     line-height: 1.25;
     letter-spacing: -0.01em;
     margin: 0 0 calc(var(--s) * 5px);
+    overflow-wrap: anywhere;          // break absurdly long single tokens rather than overflow
+    min-width: 0;
 }
 .sc-title-meta {
     display: flex;
@@ -426,6 +453,7 @@
     display: flex;
     justify-content: space-between;
     align-items: baseline;
+    gap: calc(var(--s) * 8px);
     margin-bottom: calc(var(--s) * 14px);
 }
 .sc-mini-chart-title {
@@ -433,10 +461,15 @@
     color: var(--sc-chartTitle-color, var(--sc-text5, #6b7a99));
     text-transform: uppercase;
     letter-spacing: 0.06em;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .sc-mini-chart-value {
     font-size: calc(var(--s) * 10.5px); font-weight: 700;
     color: var(--sc-blue-light, #60a5fa);
+    flex-shrink: 0;                   // value locked; title ellipsizes when tight
 }
 .sc-mini-chart {
     flex: 1; min-height: 0;
@@ -474,14 +507,21 @@
 .sc-prog-header {
     display: flex;
     justify-content: space-between;
+    align-items: baseline;
+    gap: calc(var(--s) * 8px);
     margin-bottom: calc(var(--s) * 5px);
 }
 .sc-prog-label {
     font-size: var(--sc-targetLabel-fs, calc(var(--s) * 11px));
     color: var(--sc-targetLabel-color, var(--sc-text4, #94a3b8));
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .sc-prog-pct {
     font-weight: 700;
+    flex-shrink: 0;                   // percentage + "of N" stays intact; label ellipsizes
     .val { font-size: var(--sc-targetValue-fs, calc(var(--s) * 11px)); color: var(--sc-targetValue-color, var(--sc-blue-light, #60a5fa)); }
     .of { font-size: var(--sc-targetGoal-fs, calc(var(--s) * 11px)); color: var(--sc-targetGoal-color, var(--sc-text5, #6b7a99)); font-weight: 400; }
 }
@@ -668,10 +708,18 @@
     border: none;
     padding: 0;
     font-family: inherit;
+    flex-shrink: 0;                   // back button locks; title ellipsizes
     svg { width: calc(var(--s) * 12px); height: calc(var(--s) * 12px); stroke-width: 2.5; }
     &:hover { color: var(--sc-text2, #e2e8f0); }
 }
-.sc-ap-title { font-size: calc(var(--s) * 12px); font-weight: 700; }
+.sc-ap-title {
+    font-size: calc(var(--s) * 12px); font-weight: 700;
+    flex: 1 1 auto;                   // title takes remaining space
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 .sc-ap-title-red { color: var(--sc-alert-panelHeader, var(--sc-red, #ef4444)); }
 .sc-ap-title-yellow { color: var(--sc-warn-panelHeader, var(--sc-yellow, #eab308)); }
 
@@ -680,6 +728,7 @@
     border-radius: calc(var(--s) * 3px);
     padding: 0 calc(var(--s) * 5px);
     line-height: calc(var(--s) * 16px);
+    flex-shrink: 0;                   // count badge stays intact
 }
 .sc-ap-count-red { background: var(--sc-alert-countColor, var(--sc-red, #ef4444)); color: #fff; }
 .sc-ap-count-yellow { background: var(--sc-warn-text, var(--sc-yellow, #eab308)); color: #0f1117; }

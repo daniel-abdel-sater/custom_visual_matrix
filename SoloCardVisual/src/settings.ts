@@ -306,7 +306,6 @@ class LineChartCard extends FormattingSettingsCard {
     showDataPoints = new formattingSettings.ToggleSwitch({ name: "showDataPoints", displayName: "Show Data Points", value: false });
     dataPointRadius = new formattingSettings.NumUpDown({ name: "dataPointRadius", displayName: "Point Radius", value: 3 });
     // General
-    chartHeight = new formattingSettings.NumUpDown({ name: "chartHeight", displayName: "Chart Height", value: 96 });
     enableDrill = new formattingSettings.ToggleSwitch({ name: "enableDrill", displayName: "Enable Drill", value: true });
     // Placement: "side" = to the right of the gauge/indicators column (default);
     //            "below" = below the progress/target bar (before the table if one is bound).
@@ -327,7 +326,7 @@ class LineChartCard extends FormattingSettingsCard {
         this.lineColor3, this.lineStyle3, this.areaOpacity3,
         this.showXAxis, this.showYAxis, this.showXLabels, this.showYLabels,
         this.showDataPoints, this.dataPointRadius,
-        this.chartHeight, this.placement, this.enableDrill,
+        this.placement, this.enableDrill,
     ];
 }
 
@@ -369,7 +368,7 @@ class ScalingCard extends FormattingSettingsCard {
         name: "scaleMode", displayName: "Scale Mode",
         value: { value: "auto", displayName: "Auto" },
         items: [
-            { value: "auto", displayName: "Auto" },
+            { value: "auto",  displayName: "Auto" },
             { value: "fixed", displayName: "Fixed" },
         ]
     });
