@@ -37,6 +37,7 @@ export class Visual implements IVisual {
     private formats: FieldFormats = emptyFormats();
     private theme: Theme = DARK;
     private scale: number = 1;
+    private textScale: number = 1;   // blended scale for fonts (textScaling 0..100 between 1 and scale)
 
     private activeDetailPanel: DetailPanel = "none";
     private _lastDataHash: string = "";
@@ -366,8 +367,14 @@ export class Visual implements IVisual {
         const t = this.theme;
         const f = this.fmtSettings;
 
-        // Scale
+        // Scale — chrome (padding/gap/icons/radius) uses --s; text uses --text-s,
+        // a blend between "text fixed at user's px" (textScaling=0) and "text fully
+        // scales with container" (textScaling=100). Default 100 = current behaviour.
         r.style.setProperty("--s", String(s));
+        const textScalingPct = clamp(Number(f.behavior.textScaling.value ?? 100), 0, 100) / 100;
+        const textScale = 1 + (s - 1) * textScalingPct;
+        this.textScale = textScale;
+        r.style.setProperty("--text-s", String(textScale));
 
         // Theme base tokens
         r.style.setProperty("--sc-bg", t.bg);
@@ -399,46 +406,52 @@ export class Visual implements IVisual {
             const v = num?.value;
             if (v != null) r.style.setProperty(varName, (v * s) + "px");
         };
+        // tv = font-size pipe — multiplies by textScale (which blends 1 ↔ s based on
+        // the textScaling setting), so font sizes can be decoupled from chrome scale.
+        const tv = (varName: string, num: any) => {
+            const v = num?.value;
+            if (v != null) r.style.setProperty(varName, (v * textScale) + "px");
+        };
 
         // Main Title
         cv("--sc-mainTitle-color", f.hero.mainTitleColor);
-        fv("--sc-mainTitle-fs", f.hero.mainTitleFontSize);
+        tv("--sc-mainTitle-fs", f.hero.mainTitleFontSize);
 
         // KPI Hero
         cv("--sc-kpiHero-color", f.hero.kpiColor);
-        fv("--sc-kpiHero-fs", f.hero.kpiFontSize);
+        tv("--sc-kpiHero-fs", f.hero.kpiFontSize);
 
         // Label 1 & 2
         cv("--sc-label1-color", f.hero.label1Color);
-        fv("--sc-label1-fs", f.hero.label1FontSize);
+        tv("--sc-label1-fs", f.hero.label1FontSize);
         cv("--sc-label2-color", f.hero.label2Color);
-        fv("--sc-label2-fs", f.hero.label2FontSize);
+        tv("--sc-label2-fs", f.hero.label2FontSize);
 
         // Description
         cv("--sc-desc-color", f.hero.descColor);
-        fv("--sc-desc-fs", f.hero.descFontSize);
+        tv("--sc-desc-fs", f.hero.descFontSize);
 
         // Identifier
         cv("--sc-id-color", f.header.identifierColor);
-        fv("--sc-id-fs", f.header.identifierFontSize);
+        tv("--sc-id-fs", f.header.identifierFontSize);
 
         // Header Title
         cv("--sc-headerTitle-color", f.header.titleColor);
-        fv("--sc-headerTitle-fs", f.header.titleFontSize);
+        tv("--sc-headerTitle-fs", f.header.titleFontSize);
 
         // Forecast
         cv("--sc-forecast-color", f.header.forecastColor);
         cv("--sc-forecast-bg", f.header.forecastBgColor);
-        fv("--sc-forecast-fs", f.header.forecastFontSize);
+        tv("--sc-forecast-fs", f.header.forecastFontSize);
 
         // Status
         cv("--sc-status-color", f.header.statusColor);
         cv("--sc-status-indicator", f.header.statusIndicatorColor);
-        fv("--sc-status-fs", f.header.statusFontSize);
+        tv("--sc-status-fs", f.header.statusFontSize);
 
         // Alert chip + panel
         // Indicator font size: the whole chip — count number AND label "Alert"
-        fv("--sc-alert-indFs",      f.notifications.alertIndicatorFontSize);
+        tv("--sc-alert-indFs",      f.notifications.alertIndicatorFontSize);
         // Count color: the number "1" in the header chip + panel count badge bg + item accent border
         cv("--sc-alert-countColor", f.notifications.alertCountColor);
         // Text: the label "Alert" / "Alerts" in the header chip
@@ -449,7 +462,7 @@ export class Visual implements IVisual {
         cv("--sc-alert-rowLabel",   f.notifications.alertRowLabelColor);
 
         // Warning chip + panel — same wiring as Alert
-        fv("--sc-warn-indFs",      f.notifications.warningIndicatorFontSize);
+        tv("--sc-warn-indFs",      f.notifications.warningIndicatorFontSize);
         cv("--sc-warn-countColor", f.notifications.warningCountColor);
         cv("--sc-warn-text",       f.notifications.warningTextColor);
         cv("--sc-warn-bg",         f.notifications.warningBgColor);
@@ -459,9 +472,9 @@ export class Visual implements IVisual {
 
         // Target / Progress
         cv("--sc-targetLabel-color", f.progress.labelColor);
-        fv("--sc-targetLabel-fs", f.progress.labelFontSize);
+        tv("--sc-targetLabel-fs", f.progress.labelFontSize);
         cv("--sc-targetValue-color", f.progress.valueColor);
-        fv("--sc-targetValue-fs", f.progress.valueFontSize);
+        tv("--sc-targetValue-fs", f.progress.valueFontSize);
         cv("--sc-targetGoal-color", f.progress.goalColor);
         cv("--sc-bar-color", f.progress.barColor);
         cv("--sc-bar-target", f.progress.markerColor);
@@ -475,9 +488,9 @@ export class Visual implements IVisual {
             r.style.removeProperty("--sc-bar-border");
         }
         // Target goal separate font size
-        fv("--sc-targetGoal-fs", f.progress.goalFontSize);
+        tv("--sc-targetGoal-fs", f.progress.goalFontSize);
         // Bar label (target marker label)
-        fv("--sc-barLabel-fs", f.progress.markerFontSize);
+        tv("--sc-barLabel-fs", f.progress.markerFontSize);
 
         // Indicators 1-4 (per-slot props on the unified Indicators card)
         const ind = f.indicators;
@@ -491,8 +504,8 @@ export class Visual implements IVisual {
             cv(`--sc-ind${i}-color`, s.color);
             cv(`--sc-ind${i}-labelColor`, s.labelColor);
             cv(`--sc-ind${i}-bg`, s.bg);
-            fv(`--sc-ind${i}-fs`, s.fs);
-            fv(`--sc-ind${i}-labelFs`, s.labelFs);
+            tv(`--sc-ind${i}-fs`, s.fs);
+            tv(`--sc-ind${i}-labelFs`, s.labelFs);
         });
 
         // Line Chart per-series colors (for legend CSS)
@@ -500,18 +513,18 @@ export class Visual implements IVisual {
         cv("--sc-chart-color2", f.chart.lineColor2);
         cv("--sc-chart-color3", f.chart.lineColor3);
         cv("--sc-chartTitle-color", f.chart.titleColor);
-        fv("--sc-chartTitle-fs", f.chart.titleFontSize);
+        tv("--sc-chartTitle-fs", f.chart.titleFontSize);
 
         // Table
         cv("--sc-tblCat-color", f.table.categoryColor);
         cv("--sc-tblCat-bg", f.table.categoryBgColor);
-        fv("--sc-tblCat-fs", f.table.categoryFontSize);
+        tv("--sc-tblCat-fs", f.table.categoryFontSize);
         cv("--sc-tblVal-color", f.table.valuesColor);
         cv("--sc-tblVal-bg", f.table.valuesBgColor);
-        fv("--sc-tblVal-fs", f.table.valuesFontSize);
+        tv("--sc-tblVal-fs", f.table.valuesFontSize);
         cv("--sc-tblIcon-color", f.table.iconsColor);
         cv("--sc-tblIcon-bg", f.table.iconsBgColor);
-        fv("--sc-tblIcon-fs", f.table.iconsFontSize);
+        tv("--sc-tblIcon-fs", f.table.iconsFontSize);
 
         // Table spacing
         const rowGap = f.table.rowGap.value ?? 2;
@@ -940,8 +953,8 @@ export class Visual implements IVisual {
                 const slotLblFs = fc?.labelFontSize?.value || 0;
                 const effFs    = slotFs    > 0 ? slotFs    : gFs;
                 const effLblFs = slotLblFs > 0 ? slotLblFs : gLblFs;
-                const valFs = effFs    ? (effFs    * this.scale) + "px" : "";
-                const lblFs = effLblFs ? (effLblFs * this.scale) + "px" : "";
+                const valFs = effFs    ? (effFs    * this.textScale) + "px" : "";
+                const lblFs = effLblFs ? (effLblFs * this.textScale) + "px" : "";
                 const bg = (fc ? clrVal(fc.bgColor) : "") || gBg;
 
                 const lblStyle = (lblColor ? `color:${lblColor};` : "") + (lblFs ? `font-size:${lblFs};` : "");
@@ -994,7 +1007,7 @@ export class Visual implements IVisual {
         const valEl = el("div", "sc-gauge-val sc-gauge-val-solo", wrap);
         valEl.textContent = this.formats.kpiValue(value);
         valEl.style.color = color;
-        const fs = (this.fmtSettings.hero.kpiFontSize.value || 31) * this.scale;
+        const fs = (this.fmtSettings.hero.kpiFontSize.value || 31) * this.textScale;
         valEl.style.fontSize = fs + "px";
     }
 
@@ -1955,7 +1968,7 @@ export class Visual implements IVisual {
             dot.style.backgroundColor = color;
             const lbl = el("span", "", item);
             lbl.textContent = series.name;
-            lbl.style.fontSize = (8.5 * this.scale) + "px";
+            lbl.style.fontSize = (8.5 * this.textScale) + "px";
             item.style.cursor = "pointer";
             item.addEventListener("click", () => {
                 const visible = d.trendSeries.filter(s => !this._hiddenMeasures.has(s.name)).length;
@@ -2298,7 +2311,7 @@ export class Visual implements IVisual {
         const slot = colIdx < slots.length ? slots[colIdx] : null;
         // Font size: per-column (if > 0) > global
         const fs = (slot?.fs.value && slot.fs.value > 0) ? slot.fs.value : globalFs;
-        element.style.fontSize = (fs * this.scale) + "px";
+        element.style.fontSize = (fs * this.textScale) + "px";
         // Text color: per-column (if set) > global > CSS default
         const color = (slot ? clrVal(slot.color) : "") || globalColor;
         if (color) element.style.color = color;

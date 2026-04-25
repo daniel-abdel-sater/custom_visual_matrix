@@ -368,12 +368,13 @@ class BehaviorCard extends FormattingSettingsCompositeCard {
     fixedScale          = num("fixedScale",          "Fixed Scale",         1.0);
     minScale            = num("minScale",            "Min Scale",           0.3);
     maxScale            = num("maxScale",            "Max Scale",           5.0);
+    textScaling         = num("textScaling",         "Text Scaling %",     100);
     enableScrollSnap    = bool("enableScrollSnap",    "Enable Scroll Snap",    false);
     enableSnapTolerance = bool("enableSnapTolerance", "Enable Snap Tolerance", false);
     snapTolerance       = num("snapTolerance",       "Snap Tolerance (px)", 20);
     name = "behavior"; displayName = "Behavior";
     groups: formattingSettings.Group[] = [
-        group("scaling", "Scaling", [this.scaleMode, this.referenceSize, this.fixedScale, this.minScale, this.maxScale]),
+        group("scaling", "Scaling", [this.scaleMode, this.referenceSize, this.fixedScale, this.minScale, this.maxScale, this.textScaling]),
         group("scroll",  "Scroll",  [this.enableScrollSnap, this.enableSnapTolerance, this.snapTolerance]),
     ];
 }

@@ -306,6 +306,7 @@
         "fixedScale":          { "displayName": "Fixed Scale",         "type": { "numeric": true } },
         "minScale":            { "displayName": "Min Scale",           "type": { "numeric": true } },
         "maxScale":            { "displayName": "Max Scale",           "type": { "numeric": true } },
+        "textScaling":         { "displayName": "Text Scaling %",      "type": { "numeric": true } },
         "enableScrollSnap":    { "displayName": "Enable Scroll Snap",  "type": { "bool": true } },
         "enableSnapTolerance": { "displayName": "Enable Snap Tolerance","type": { "bool": true } },
         "snapTolerance":       { "displayName": "Snap Tolerance (px)", "type": { "numeric": true } }
