@@ -170,12 +170,13 @@ class ProgressCard extends FormattingSettingsCard {
     markerFontSize = num("markerFontSize", "Marker Font Size",       11);
     markerColor    = clr("markerColor",    "Marker Color",           "#f97316");
     name = "progress"; displayName = "Progress Bar";
+    // Order: bar (top), marker (on bar), labels (below) — matches visual hierarchy
     slices: formattingSettings.Slice[] = [
+        this.barColor, this.barBgColor,
+        this.markerFontSize, this.markerColor,
         this.labelFontSize, this.labelColor,
         this.valueFontSize, this.valueColor,
         this.goalFontSize, this.goalColor,
-        this.barColor, this.barBgColor,
-        this.markerFontSize, this.markerColor,
     ];
 }
 
