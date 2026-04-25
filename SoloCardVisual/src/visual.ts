@@ -937,17 +937,14 @@ export class Visual implements IVisual {
 
     private restoreOrRenderChart(container: HTMLElement): void {
         const d = this.data;
-        // Header
-        const header = el("div", "sc-mini-chart-header", container);
-        const title = el("span", "sc-mini-chart-title", header);
-        title.textContent = d.lineChartTitle || this.resolveLabel("lineChartTitle", "Value Over Time");
-        if (d.trendSeries.length > 0) {
-            const lastSeries = d.trendSeries[0];
-            const lastVal = lastSeries.points[lastSeries.points.length - 1]?.y;
-            if (lastVal != null) {
-                const valEl = el("span", "sc-mini-chart-value", header);
-                valEl.textContent = this.fmtY(0, lastVal);
-            }
+        // Header — title only (last-value number removed; space given back to the chart).
+        // Skip the header block entirely when there's no meaningful title so the chart
+        // claims the full vertical slot.
+        const titleText = d.lineChartTitle || this.resolveLabel("lineChartTitle", "");
+        if (titleText) {
+            const header = el("div", "sc-mini-chart-header", container);
+            const title = el("span", "sc-mini-chart-title", header);
+            title.textContent = titleText;
         }
 
         // Legend (if multi-series)
@@ -966,13 +963,14 @@ export class Visual implements IVisual {
         const skipAnim = this._skipChartAnimation;
         this._skipChartAnimation = false;
 
-        // On viewport change (Fit to Container): force full re-render so the chart
-        // recomputes its dimensions instead of restoring stale ones from the cached SVG.
+        // On viewport change (resize): force full re-render so the chart recomputes
+        // its dimensions. Skip the draw animation — rapid resize events replace the
+        // chart faster than it can animate, leaving a partial line stuck mid-draw.
         if (this._forceChartRerender) {
             this._forceChartRerender = false;
             this._savedChartSvg = null;
             this._savedTrendHash = "";
-            this.renderChart(chartWrap);
+            this.renderChart(chartWrap, true);      // skipAnimation = true
             this.attachResizeObserver(chartWrap);
             return;
         }
@@ -1861,7 +1859,7 @@ export class Visual implements IVisual {
                 if (Math.abs(newW - lastW) > 10) {
                     lastW = newW;
                     chartWrap.innerHTML = "";
-                    this.renderChart(chartWrap);
+                    this.renderChart(chartWrap, true);   // skipAnimation on resize settle
                 }
             }, 200) as any;
         });
