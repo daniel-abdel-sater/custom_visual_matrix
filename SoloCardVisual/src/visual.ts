@@ -109,7 +109,7 @@ export class Visual implements IVisual {
             const _willPreview = !dv || (_catsCount === 0 && _valsCount === 0);
 
             // Resolve theme (dark forced in preview mode)
-            const colorMode = _willPreview ? "dark" : (dropVal(s.general.colorMode) || "auto");
+            const colorMode = _willPreview ? "dark" : (dropVal(s.cardStyle.colorMode) || "auto");
             const hostBg = this.host.colorPalette
                 ? (this.host.colorPalette as any).background?.value
                 : undefined;
@@ -118,7 +118,7 @@ export class Visual implements IVisual {
             // Compute scale (input clamping prevents broken states)
             const w = options.viewport.width;
             const h = options.viewport.height;
-            const scaleMode = dropVal(s.scaling.scaleMode) || "auto";
+            const scaleMode = dropVal(s.behavior.scaleMode) || "auto";
 
             // ─── Scale computation ────────────────────────────────────────────────
             // Two modes, both deterministic (pure function of viewport — NO measurement,
@@ -130,12 +130,12 @@ export class Visual implements IVisual {
             //  • "auto"  → continuous viewport-ratio (fit inside), clamped to [min, max].
             //  • "fixed" → user-set value.
             if (scaleMode === "fixed") {
-                this.scale = clamp(s.scaling.fixedScale.value, 0.5, 4.0);
+                this.scale = clamp(s.behavior.fixedScale.value, 0.5, 4.0);
             } else {
-                const ref = Math.max(100, s.scaling.referenceSize.value || 958);
+                const ref = Math.max(100, s.behavior.referenceSize.value || 958);
                 const aspect = 490 / 958;
-                const minS = Math.max(0.1, s.scaling.minScale.value);
-                const maxS = Math.max(minS, s.scaling.maxScale.value);
+                const minS = Math.max(0.1, s.behavior.minScale.value);
+                const maxS = Math.max(minS, s.behavior.maxScale.value);
                 const baseScale = Math.min(w / ref, h / (ref * aspect));
                 this.scale = clamp(baseScale, minS, maxS);
             }
@@ -175,7 +175,7 @@ export class Visual implements IVisual {
             // Compact chart layout — chart stacks below the target bar when:
             //   - viewport is narrow (< 560px → auto), OR
             //   - user sets Line Chart → Placement = "Below target bar" (explicit override).
-            const placement = dropVal(s.lineChart.placement) || "side";
+            const placement = dropVal(s.chart.placement) || "side";
             const wantsBelow = (w < 560) || (placement === "below");
             this.root.classList.toggle("sc-compact-chart", wantsBelow);
             // Flag root when a trend chart is bound — CSS uses this to let the chart
@@ -210,11 +210,11 @@ export class Visual implements IVisual {
         const s = this.fmtSettings;
 
         // Scaling: conditional visibility
-        const isAuto = (dropVal(s.scaling.scaleMode) || "auto") === "auto";
-        (s.scaling.referenceSize as any).visible = isAuto;
-        (s.scaling.fixedScale as any).visible = !isAuto;
-        (s.scaling.minScale as any).visible = isAuto;
-        (s.scaling.maxScale as any).visible = isAuto;
+        const isAuto = (dropVal(s.behavior.scaleMode) || "auto") === "auto";
+        (s.behavior.referenceSize as any).visible = isAuto;
+        (s.behavior.fixedScale as any).visible = !isAuto;
+        (s.behavior.minScale as any).visible = isAuto;
+        (s.behavior.maxScale as any).visible = isAuto;
 
         // Line Chart: dynamic dropdown with real measure names
         const dv = this._currentDataView;
@@ -229,13 +229,13 @@ export class Visual implements IVisual {
         // Populate dropdown items with real names
         const ddItems: any[] = [{ value: "all", displayName: "All Series" }];
         boundMeasures.forEach((m, i) => ddItems.push({ value: String(i), displayName: m.name }));
-        s.lineChart.selectedSeries.items = ddItems;
+        s.chart.selectedSeries.items = ddItems;
 
         // Per-series visibility based on dropdown selection
-        const sel = dropVal(s.lineChart.selectedSeries) || "all";
+        const sel = dropVal(s.chart.selectedSeries) || "all";
         const selIdx = parseInt(sel, 10);
         const isAll = isNaN(selIdx);
-        const lc = s.lineChart;
+        const lc = s.chart;
 
         // Series 1 slices
         (lc.lineColor1 as any).visible = isAll || selIdx === 0;
@@ -253,13 +253,48 @@ export class Visual implements IVisual {
         (lc.dataPointRadius as any).visible = lc.showDataPoints.value;
 
         // Animation: conditional visibility
-        const animOn = s.chartAnimation.enableAnimation.value;
-        (s.chartAnimation.lineDrawSpeed as any).visible = animOn;
-        (s.chartAnimation.lineEraseSpeed as any).visible = animOn;
-        (s.chartAnimation.barResizeSpeed as any).visible = animOn;
+        const animOn = s.chart.enableAnimation.value;
+        (s.chart.lineDrawSpeed as any).visible = animOn;
+        (s.chart.lineEraseSpeed as any).visible = animOn;
+        (s.chart.barResizeSpeed as any).visible = animOn;
+
+        // Indicators: per-indicator visibility based on selectedIndicator dropdown
+        const ic = s.indicators;
+        const indSel = dropVal(ic.selectedIndicator) || "all";
+        const indIdx = ({ i1: 0, i2: 1, i3: 2, i4: 3 } as any)[indSel];
+        const indAll = indSel === "all";
+        const showInd = (slot: number) => indAll || indIdx === slot;
+        (ic.fontSize1 as any).visible      = showInd(0);
+        (ic.textColor1 as any).visible     = showInd(0);
+        (ic.labelFontSize1 as any).visible = showInd(0);
+        (ic.labelColor1 as any).visible    = showInd(0);
+        (ic.bgColor1 as any).visible       = showInd(0);
+        (ic.invertDir1 as any).visible     = showInd(0);
+        (ic.width1 as any).visible         = showInd(0);
+        (ic.fontSize2 as any).visible      = showInd(1);
+        (ic.textColor2 as any).visible     = showInd(1);
+        (ic.labelFontSize2 as any).visible = showInd(1);
+        (ic.labelColor2 as any).visible    = showInd(1);
+        (ic.bgColor2 as any).visible       = showInd(1);
+        (ic.invertDir2 as any).visible     = showInd(1);
+        (ic.width2 as any).visible         = showInd(1);
+        (ic.fontSize3 as any).visible      = showInd(2);
+        (ic.textColor3 as any).visible     = showInd(2);
+        (ic.labelFontSize3 as any).visible = showInd(2);
+        (ic.labelColor3 as any).visible    = showInd(2);
+        (ic.bgColor3 as any).visible       = showInd(2);
+        (ic.invertDir3 as any).visible     = showInd(2);
+        (ic.width3 as any).visible         = showInd(2);
+        (ic.fontSize4 as any).visible      = showInd(3);
+        (ic.textColor4 as any).visible     = showInd(3);
+        (ic.labelFontSize4 as any).visible = showInd(3);
+        (ic.labelColor4 as any).visible    = showInd(3);
+        (ic.bgColor4 as any).visible       = showInd(3);
+        (ic.invertDir4 as any).visible     = showInd(3);
+        (ic.width4 as any).visible         = showInd(3);
 
         // Table Header: dynamic dropdown with real column names + per-column visibility
-        const th = s.tableHeader;
+        const th = s.table;
         const headerColumns: string[] = [];
         // Category column name
         if (dv?.categorical?.categories) {
@@ -283,24 +318,24 @@ export class Visual implements IVisual {
         const thIsGlobal = isNaN(thIdx);
 
         // Global slices visible only when "Global" selected
-        (th.fontSize as any).visible = thIsGlobal;
-        (th.textColor as any).visible = thIsGlobal;
-        (th.bgColor as any).visible = thIsGlobal;
+        (th.headerFontSize as any).visible = thIsGlobal;
+        (th.headerTextColor as any).visible = thIsGlobal;
+        (th.headerBgColor as any).visible = thIsGlobal;
         // Per-column slices visible only when that column selected
-        (th.fontSize1 as any).visible = !thIsGlobal && thIdx === 0;
-        (th.textColor1 as any).visible = !thIsGlobal && thIdx === 0;
-        (th.bgColor1 as any).visible = !thIsGlobal && thIdx === 0;
-        (th.fontSize2 as any).visible = !thIsGlobal && thIdx === 1 && headerColumns.length >= 2;
-        (th.textColor2 as any).visible = !thIsGlobal && thIdx === 1 && headerColumns.length >= 2;
-        (th.bgColor2 as any).visible = !thIsGlobal && thIdx === 1 && headerColumns.length >= 2;
-        (th.fontSize3 as any).visible = !thIsGlobal && thIdx === 2 && headerColumns.length >= 3;
-        (th.textColor3 as any).visible = !thIsGlobal && thIdx === 2 && headerColumns.length >= 3;
-        (th.bgColor3 as any).visible = !thIsGlobal && thIdx === 2 && headerColumns.length >= 3;
+        (th.headerFontSize1 as any).visible = !thIsGlobal && thIdx === 0;
+        (th.headerTextColor1 as any).visible = !thIsGlobal && thIdx === 0;
+        (th.headerBgColor1 as any).visible = !thIsGlobal && thIdx === 0;
+        (th.headerFontSize2 as any).visible = !thIsGlobal && thIdx === 1 && headerColumns.length >= 2;
+        (th.headerTextColor2 as any).visible = !thIsGlobal && thIdx === 1 && headerColumns.length >= 2;
+        (th.headerBgColor2 as any).visible = !thIsGlobal && thIdx === 1 && headerColumns.length >= 2;
+        (th.headerFontSize3 as any).visible = !thIsGlobal && thIdx === 2 && headerColumns.length >= 3;
+        (th.headerTextColor3 as any).visible = !thIsGlobal && thIdx === 2 && headerColumns.length >= 3;
+        (th.headerBgColor3 as any).visible = !thIsGlobal && thIdx === 2 && headerColumns.length >= 3;
 
         // Scroll: conditional visibility
-        const snapOn = s.scroll.enableScrollSnap.value;
-        (s.scroll.enableSnapTolerance as any).visible = snapOn;
-        (s.scroll.snapTolerance as any).visible = snapOn && s.scroll.enableSnapTolerance.value;
+        const snapOn = s.behavior.enableScrollSnap.value;
+        (s.behavior.enableSnapTolerance as any).visible = snapOn;
+        (s.behavior.snapTolerance as any).visible = snapOn && s.behavior.enableSnapTolerance.value;
 
         return this.fmtService.buildFormattingModel(s);
     }
@@ -347,66 +382,66 @@ export class Visual implements IVisual {
         };
 
         // Main Title
-        cv("--sc-mainTitle-color", f.mainTitle.textColor);
-        fv("--sc-mainTitle-fs", f.mainTitle.fontSize);
+        cv("--sc-mainTitle-color", f.hero.mainTitleColor);
+        fv("--sc-mainTitle-fs", f.hero.mainTitleFontSize);
 
         // KPI Hero
-        cv("--sc-kpiHero-color", f.kpiHero.textColor);
-        fv("--sc-kpiHero-fs", f.kpiHero.fontSize);
+        cv("--sc-kpiHero-color", f.hero.kpiColor);
+        fv("--sc-kpiHero-fs", f.hero.kpiFontSize);
 
         // Label 1 & 2
-        cv("--sc-label1-color", f.label1.textColor);
-        fv("--sc-label1-fs", f.label1.fontSize);
-        cv("--sc-label2-color", f.label2.textColor);
-        fv("--sc-label2-fs", f.label2.fontSize);
+        cv("--sc-label1-color", f.hero.label1Color);
+        fv("--sc-label1-fs", f.hero.label1FontSize);
+        cv("--sc-label2-color", f.hero.label2Color);
+        fv("--sc-label2-fs", f.hero.label2FontSize);
 
         // Description
-        cv("--sc-desc-color", f.descriptionCard.textColor);
-        fv("--sc-desc-fs", f.descriptionCard.fontSize);
+        cv("--sc-desc-color", f.hero.descColor);
+        fv("--sc-desc-fs", f.hero.descFontSize);
 
         // Identifier
-        cv("--sc-id-color", f.identifierCard.textColor);
-        fv("--sc-id-fs", f.identifierCard.fontSize);
+        cv("--sc-id-color", f.header.identifierColor);
+        fv("--sc-id-fs", f.header.identifierFontSize);
 
         // Header Title
-        cv("--sc-headerTitle-color", f.headerTitle.textColor);
-        fv("--sc-headerTitle-fs", f.headerTitle.fontSize);
+        cv("--sc-headerTitle-color", f.header.titleColor);
+        fv("--sc-headerTitle-fs", f.header.titleFontSize);
 
         // Forecast
-        cv("--sc-forecast-color", f.forecastCard.textColor);
-        cv("--sc-forecast-bg", f.forecastCard.bgColor);
-        fv("--sc-forecast-fs", f.forecastCard.fontSize);
+        cv("--sc-forecast-color", f.header.forecastColor);
+        cv("--sc-forecast-bg", f.header.forecastBgColor);
+        fv("--sc-forecast-fs", f.header.forecastFontSize);
 
         // Status
-        cv("--sc-status-color", f.statusCard.textColor);
-        cv("--sc-status-indicator", f.statusCard.indicatorColor);
-        fv("--sc-status-fs", f.statusCard.fontSize);
+        cv("--sc-status-color", f.header.statusColor);
+        cv("--sc-status-indicator", f.header.statusIndicatorColor);
+        fv("--sc-status-fs", f.header.statusFontSize);
 
         // Alert chip/panel
-        cv("--sc-alert-countColor", f.alertCard.countColor);
-        cv("--sc-alert-bg", f.alertCard.bgColor);
-        cv("--sc-alert-text", f.alertCard.textColor);
-        cv("--sc-alert-panelBg", f.alertCard.panelBgColor);
-        cv("--sc-alert-panelHeader", f.alertCard.panelHeaderColor);
-        cv("--sc-alert-rowLabel", f.alertCard.rowLabelColor);
+        cv("--sc-alert-countColor", f.notifications.alertCountColor);
+        cv("--sc-alert-bg", f.notifications.alertBgColor);
+        cv("--sc-alert-text", f.notifications.alertTextColor);
+        cv("--sc-alert-panelBg", f.notifications.alertPanelBgColor);
+        cv("--sc-alert-panelHeader", f.notifications.alertPanelHeaderColor);
+        cv("--sc-alert-rowLabel", f.notifications.alertRowLabelColor);
 
         // Warning chip/panel
-        cv("--sc-warn-text", f.warningCard.textColor);
-        cv("--sc-warn-bg", f.warningCard.bgColor);
-        cv("--sc-warn-panelBg", f.warningCard.panelBgColor);
-        cv("--sc-warn-panelHeader", f.warningCard.panelHeaderColor);
-        cv("--sc-warn-rowLabel", f.warningCard.rowLabelColor);
+        cv("--sc-warn-text", f.notifications.warningTextColor);
+        cv("--sc-warn-bg", f.notifications.warningBgColor);
+        cv("--sc-warn-panelBg", f.notifications.warningPanelBgColor);
+        cv("--sc-warn-panelHeader", f.notifications.warningPanelHeaderColor);
+        cv("--sc-warn-rowLabel", f.notifications.warningRowLabelColor);
 
         // Target / Progress
-        cv("--sc-targetLabel-color", f.targetLabel.textColor);
-        fv("--sc-targetLabel-fs", f.targetLabel.fontSize);
-        cv("--sc-targetValue-color", f.targetValue.textColor);
-        fv("--sc-targetValue-fs", f.targetValue.fontSize);
-        cv("--sc-targetGoal-color", f.targetGoal.textColor);
-        cv("--sc-bar-color", f.targetBar.barColor);
-        cv("--sc-bar-target", f.barLabel.targetColor);
+        cv("--sc-targetLabel-color", f.progress.labelColor);
+        fv("--sc-targetLabel-fs", f.progress.labelFontSize);
+        cv("--sc-targetValue-color", f.progress.valueColor);
+        fv("--sc-targetValue-fs", f.progress.valueFontSize);
+        cv("--sc-targetGoal-color", f.progress.goalColor);
+        cv("--sc-bar-color", f.progress.barColor);
+        cv("--sc-bar-target", f.progress.markerColor);
         // Target bar background + auto border (same color, higher opacity)
-        const barBg = clrVal(f.targetBar.bgColor);
+        const barBg = clrVal(f.progress.barBgColor);
         if (barBg) {
             r.style.setProperty("--sc-bar-bg", barBg);
             r.style.setProperty("--sc-bar-border", barBg.startsWith("rgba") ? barBg : barBg + "40");
@@ -415,58 +450,64 @@ export class Visual implements IVisual {
             r.style.removeProperty("--sc-bar-border");
         }
         // Target goal separate font size
-        fv("--sc-targetGoal-fs", f.targetGoal.fontSize);
+        fv("--sc-targetGoal-fs", f.progress.goalFontSize);
         // Bar label (target marker label)
-        fv("--sc-barLabel-fs", f.barLabel.fontSize);
+        fv("--sc-barLabel-fs", f.progress.markerFontSize);
 
-        // Indicators 1-4
-        const inds = [f.indicator1, f.indicator2, f.indicator3, f.indicator4];
-        inds.forEach((ind, i) => {
-            cv(`--sc-ind${i}-color`, ind.textColor);
-            cv(`--sc-ind${i}-labelColor`, (ind as any).labelColor);
-            cv(`--sc-ind${i}-bg`, ind.bgColor);
-            fv(`--sc-ind${i}-fs`, ind.fontSize);
-            fv(`--sc-ind${i}-labelFs`, (ind as any).labelFontSize);
+        // Indicators 1-4 (per-slot props on the unified Indicators card)
+        const ind = f.indicators;
+        const indSlots = [
+            { color: ind.textColor1, labelColor: ind.labelColor1, bg: ind.bgColor1, fs: ind.fontSize1, labelFs: ind.labelFontSize1 },
+            { color: ind.textColor2, labelColor: ind.labelColor2, bg: ind.bgColor2, fs: ind.fontSize2, labelFs: ind.labelFontSize2 },
+            { color: ind.textColor3, labelColor: ind.labelColor3, bg: ind.bgColor3, fs: ind.fontSize3, labelFs: ind.labelFontSize3 },
+            { color: ind.textColor4, labelColor: ind.labelColor4, bg: ind.bgColor4, fs: ind.fontSize4, labelFs: ind.labelFontSize4 },
+        ];
+        indSlots.forEach((s, i) => {
+            cv(`--sc-ind${i}-color`, s.color);
+            cv(`--sc-ind${i}-labelColor`, s.labelColor);
+            cv(`--sc-ind${i}-bg`, s.bg);
+            fv(`--sc-ind${i}-fs`, s.fs);
+            fv(`--sc-ind${i}-labelFs`, s.labelFs);
         });
 
         // Line Chart per-series colors (for legend CSS)
-        cv("--sc-chart-color1", f.lineChart.lineColor1);
-        cv("--sc-chart-color2", f.lineChart.lineColor2);
-        cv("--sc-chart-color3", f.lineChart.lineColor3);
-        cv("--sc-chartTitle-color", f.lineChartTitle.textColor);
-        fv("--sc-chartTitle-fs", f.lineChartTitle.fontSize);
+        cv("--sc-chart-color1", f.chart.lineColor1);
+        cv("--sc-chart-color2", f.chart.lineColor2);
+        cv("--sc-chart-color3", f.chart.lineColor3);
+        cv("--sc-chartTitle-color", f.chart.titleColor);
+        fv("--sc-chartTitle-fs", f.chart.titleFontSize);
 
         // Table
-        cv("--sc-tblCat-color", f.tableCategory.textColor);
-        cv("--sc-tblCat-bg", f.tableCategory.bgColor);
-        fv("--sc-tblCat-fs", f.tableCategory.fontSize);
-        cv("--sc-tblVal-color", f.tableValues.textColor);
-        cv("--sc-tblVal-bg", f.tableValues.bgColor);
-        fv("--sc-tblVal-fs", f.tableValues.fontSize);
-        cv("--sc-tblIcon-color", f.tableIcons.textColor);
-        cv("--sc-tblIcon-bg", f.tableIcons.bgColor);
-        fv("--sc-tblIcon-fs", f.tableIcons.fontSize);
+        cv("--sc-tblCat-color", f.table.categoryColor);
+        cv("--sc-tblCat-bg", f.table.categoryBgColor);
+        fv("--sc-tblCat-fs", f.table.categoryFontSize);
+        cv("--sc-tblVal-color", f.table.valuesColor);
+        cv("--sc-tblVal-bg", f.table.valuesBgColor);
+        fv("--sc-tblVal-fs", f.table.valuesFontSize);
+        cv("--sc-tblIcon-color", f.table.iconsColor);
+        cv("--sc-tblIcon-bg", f.table.iconsBgColor);
+        fv("--sc-tblIcon-fs", f.table.iconsFontSize);
 
         // Table spacing
-        const rowGap = f.tableSpacing.rowGap.value ?? 2;
-        const rowPad = f.tableSpacing.rowPadding.value ?? 8;
+        const rowGap = f.table.rowGap.value ?? 2;
+        const rowPad = f.table.rowPadding.value ?? 8;
         r.style.setProperty("--sc-tbl-rowGap", (rowGap * s) + "px");
         r.style.setProperty("--sc-tbl-rowPad", (rowPad * s) + "px");
 
         // Table header (global vs per-column)
-        const th = f.tableHeader;
+        const th = f.table;
         const thSel = dropVal(th.selectedColumn) || "global";
         const thIdx = parseInt(thSel, 10);
         const thIsGlobal = isNaN(thIdx);
-        const thFontSize = thIsGlobal ? th.fontSize.value : ([th.fontSize1, th.fontSize2, th.fontSize3][thIdx] ?? th.fontSize).value;
-        const thTextColor = thIsGlobal ? clrVal(th.textColor) : clrVal([th.textColor1, th.textColor2, th.textColor3][thIdx] ?? th.textColor);
-        const thBgColor = thIsGlobal ? clrVal(th.bgColor) : clrVal([th.bgColor1, th.bgColor2, th.bgColor3][thIdx] ?? th.bgColor);
+        const thFontSize = thIsGlobal ? th.headerFontSize.value : ([th.headerFontSize1, th.headerFontSize2, th.headerFontSize3][thIdx] ?? th.headerFontSize).value;
+        const thTextColor = thIsGlobal ? clrVal(th.headerTextColor) : clrVal([th.headerTextColor1, th.headerTextColor2, th.headerTextColor3][thIdx] ?? th.headerTextColor);
+        const thBgColor = thIsGlobal ? clrVal(th.headerBgColor) : clrVal([th.headerBgColor1, th.headerBgColor2, th.headerBgColor3][thIdx] ?? th.headerBgColor);
         r.style.setProperty("--sc-th-font", (thFontSize * s) + "px");
         r.style.setProperty("--sc-th-color", thTextColor || t.text3);
         r.style.setProperty("--sc-th-bg", thBgColor || "transparent");
 
         // ── Card Gradient (v2 design) — pipe color + intensities + distances + position to CSS vars ──
-        const cg = f.cardGradient;
+        const cg = f.cardStyle;
         const cgHex = clrVal(cg.color) || "#4ade80";
         const rgb = hexToRgb(cgHex);
         const clamp01 = (n: number) => Math.max(0, Math.min(100, n ?? 0)) / 100;
@@ -508,9 +549,9 @@ export class Visual implements IVisual {
         r.style.setProperty("--sc-cg-hair-angle",   p.hAngle + "deg");
 
         // Card border radius + width rest/hover (general card)
-        fv("--sc-card-radius", f.general.borderRadius);
-        fv("--sc-card-bw", f.general.borderWidth);
-        fv("--sc-card-bw-hover", f.general.borderWidthHover);
+        fv("--sc-card-radius", f.cardStyle.borderRadius);
+        fv("--sc-card-bw", f.cardStyle.borderWidth);
+        fv("--sc-card-bw-hover", f.cardStyle.borderWidthHover);
     }
 
     private computeDataHash(): string {
@@ -521,26 +562,26 @@ export class Visual implements IVisual {
             Object.keys(c.source.roles || {}).join(",") + "=" + (c.source.displayName || "")
         ).join("|") || "";
         // Include key settings that affect JS-rendered elements (gauge, chart SVG)
-        const lc = f.lineChart;
-        const settingsHash = `${clrVal(f.kpiHero.textColor)}|` +
+        const lc = f.chart;
+        const settingsHash = `${clrVal(f.hero.kpiColor)}|` +
             `${clrVal(lc.lineColor1)}|${clrVal(lc.lineColor2)}|${clrVal(lc.lineColor3)}|` +
             `${dropVal(lc.lineStyle1)}|${dropVal(lc.lineStyle2)}|${dropVal(lc.lineStyle3)}|` +
             `${lc.areaOpacity1.value}|${lc.areaOpacity2.value}|${lc.areaOpacity3.value}|` +
             `${lc.showXAxis.value}|${lc.showYAxis.value}|${lc.showXLabels.value}|${lc.showYLabels.value}|` +
             `${lc.showDataPoints.value}|${lc.dataPointRadius.value}|${dropVal(lc.placement)}|` +
-            `${f.kpiHero.fontSize.value}|${clrVal(f.targetBar.barColor)}|${clrVal(f.barLabel.targetColor)}|` +
-            `${clrVal(f.indicator1.textColor)}|${clrVal(f.indicator2.textColor)}|` +
-            `${clrVal(f.indicator3.textColor)}|${clrVal(f.indicator4.textColor)}|` +
-            `${clrVal(f.indicator1.bgColor)}|${clrVal(f.indicator2.bgColor)}|` +
-            `${f.indicator1.fontSize.value}|${dropVal(f.general.colorMode)}|` +
-            `${f.tableHeader.fontSize.value}|${clrVal(f.tableHeader.textColor)}|${clrVal(f.tableHeader.bgColor)}|` +
-            `${f.tableHeader.fontSize1.value}|${clrVal(f.tableHeader.textColor1)}|${clrVal(f.tableHeader.bgColor1)}|` +
-            `${f.tableHeader.fontSize2.value}|${clrVal(f.tableHeader.textColor2)}|${clrVal(f.tableHeader.bgColor2)}|` +
-            `${f.tableHeader.fontSize3.value}|${clrVal(f.tableHeader.textColor3)}|${clrVal(f.tableHeader.bgColor3)}|` +
-            `${dropVal(f.cardGradient.position)}|${clrVal(f.cardGradient.color)}|` +
-            `${f.cardGradient.gradientIntensity.value}|${f.cardGradient.gradientIntensityRest.value}|${f.cardGradient.gradientIntensityHover.value}|` +
-            `${f.cardGradient.gradientDistance.value}|${f.cardGradient.gradientDistanceHover.value}|${f.cardGradient.glowIntensityHover.value}|` +
-            `${f.general.borderRadius.value}|${f.general.borderWidth.value}|${f.general.borderWidthHover.value}`;
+            `${f.hero.kpiFontSize.value}|${clrVal(f.progress.barColor)}|${clrVal(f.progress.markerColor)}|` +
+            `${clrVal(f.indicators.textColor1)}|${clrVal(f.indicators.textColor2)}|` +
+            `${clrVal(f.indicators.textColor3)}|${clrVal(f.indicators.textColor4)}|` +
+            `${clrVal(f.indicators.bgColor1)}|${clrVal(f.indicators.bgColor2)}|` +
+            `${f.indicators.fontSize1.value}|${dropVal(f.cardStyle.colorMode)}|` +
+            `${f.table.headerFontSize.value}|${clrVal(f.table.headerTextColor)}|${clrVal(f.table.headerBgColor)}|` +
+            `${f.table.headerFontSize1.value}|${clrVal(f.table.headerTextColor1)}|${clrVal(f.table.headerBgColor1)}|` +
+            `${f.table.headerFontSize2.value}|${clrVal(f.table.headerTextColor2)}|${clrVal(f.table.headerBgColor2)}|` +
+            `${f.table.headerFontSize3.value}|${clrVal(f.table.headerTextColor3)}|${clrVal(f.table.headerBgColor3)}|` +
+            `${dropVal(f.cardStyle.position)}|${clrVal(f.cardStyle.color)}|` +
+            `${f.cardStyle.gradientIntensity.value}|${f.cardStyle.gradientIntensityRest.value}|${f.cardStyle.gradientIntensityHover.value}|` +
+            `${f.cardStyle.gradientDistance.value}|${f.cardStyle.gradientDistanceHover.value}|${f.cardStyle.glowIntensityHover.value}|` +
+            `${f.cardStyle.borderRadius.value}|${f.cardStyle.borderWidth.value}|${f.cardStyle.borderWidthHover.value}`;
         return `${d.mainTitle}|${d.kpiValue}|${d.alertCount}|${d.warningCount}|` +
             `${d.indicators.map(i => i.value).join(",")}|` +
             `${this.computeTrendHash()}|${d.tableRows.length}|` +
@@ -676,7 +717,7 @@ export class Visual implements IVisual {
             return;
         }
 
-        const snapEnabled = this.fmtSettings.scroll.enableScrollSnap.value === true;
+        const snapEnabled = this.fmtSettings.behavior.enableScrollSnap.value === true;
 
         if (snapEnabled && this.data.tableRows.length > 0) {
             // ── Snap-scroll mode: card clips, inner wrapper translates ──
@@ -744,10 +785,10 @@ export class Visual implements IVisual {
                 if (isSnapping) { e.preventDefault(); return; }
 
                 // Tolerance check
-                if (e.deltaY > 0 && !viewHidden && s.scroll.enableSnapTolerance.value === true) {
+                if (e.deltaY > 0 && !viewHidden && s.behavior.enableSnapTolerance.value === true) {
                     const cRect = body.getBoundingClientRect();
                     const tRect = tableContainer.getBoundingClientRect();
-                    const tolerance = s.scroll.snapTolerance.value ?? 20;
+                    const tolerance = s.behavior.snapTolerance.value ?? 20;
                     const visiblePx = Math.max(0, cRect.bottom - tRect.top);
                     if (visiblePx > tolerance && tRect.height > 0) return;
                 }
@@ -837,12 +878,18 @@ export class Visual implements IVisual {
             desc.textContent = d.description;
         }
 
-        // Indicator chips
+        // Indicator chips — per-slot props on the unified Indicators card
         if (d.indicators.length > 0) {
-            const indCards = [this.fmtSettings.indicator1, this.fmtSettings.indicator2, this.fmtSettings.indicator3, this.fmtSettings.indicator4] as any[];
+            const ic = this.fmtSettings.indicators;
+            const indSlots = [
+                { fontSize: ic.fontSize1, textColor: ic.textColor1, labelFontSize: ic.labelFontSize1, labelColor: ic.labelColor1, bgColor: ic.bgColor1, invertDir: ic.invertDir1, width: ic.width1 },
+                { fontSize: ic.fontSize2, textColor: ic.textColor2, labelFontSize: ic.labelFontSize2, labelColor: ic.labelColor2, bgColor: ic.bgColor2, invertDir: ic.invertDir2, width: ic.width2 },
+                { fontSize: ic.fontSize3, textColor: ic.textColor3, labelFontSize: ic.labelFontSize3, labelColor: ic.labelColor3, bgColor: ic.bgColor3, invertDir: ic.invertDir3, width: ic.width3 },
+                { fontSize: ic.fontSize4, textColor: ic.textColor4, labelFontSize: ic.labelFontSize4, labelColor: ic.labelColor4, bgColor: ic.bgColor4, invertDir: ic.invertDir4, width: ic.width4 },
+            ];
             const chips = el("div", "sc-chips", left);
             d.indicators.forEach((ind, idx) => {
-                const fc = idx < indCards.length ? indCards[idx] : null;
+                const fc = idx < indSlots.length ? indSlots[idx] : null;
                 const invertDir = fc?.invertDir?.value ?? false;
                 const isUp = invertDir ? ind.value < 0 : ind.value > 0;
                 const isDown = invertDir ? ind.value > 0 : ind.value < 0;
@@ -863,7 +910,7 @@ export class Visual implements IVisual {
 
                 // Width precedence: per-indicator.width > global indicators.width > auto (equalize).
                 const perWidth = fc?.width?.value ?? 0;
-                const globalWidth = this.fmtSettings.indicators.width.value ?? 0;
+                const globalWidth = this.fmtSettings.indicators.globalWidth.value ?? 0;
                 const effWidth = perWidth > 0 ? perWidth : (globalWidth > 0 ? globalWidth : 0);
                 if (effWidth > 0) {
                     chip.style.width = (effWidth * this.scale) + "px";
@@ -893,7 +940,7 @@ export class Visual implements IVisual {
     // ─── GAUGE ───
     private renderGauge(parent: HTMLElement, value: number): void {
         const t = this.theme;
-        const fmtColor = clrVal(this.fmtSettings.kpiHero.textColor);
+        const fmtColor = clrVal(this.fmtSettings.hero.kpiColor);
         const wrap = el("div", "sc-gauge", parent);
 
         // Determine color: format pane override > threshold-based default (kept for status tint)
@@ -904,7 +951,7 @@ export class Visual implements IVisual {
         const valEl = el("div", "sc-gauge-val sc-gauge-val-solo", wrap);
         valEl.textContent = this.formats.kpiValue(value);
         valEl.style.color = color;
-        const fs = (this.fmtSettings.kpiHero.fontSize.value || 31) * this.scale;
+        const fs = (this.fmtSettings.hero.kpiFontSize.value || 31) * this.scale;
         valEl.style.fontSize = fs + "px";
     }
 
@@ -979,7 +1026,7 @@ export class Visual implements IVisual {
         if (this._pendingLegendToggle) {
             const toggle = this._pendingLegendToggle;
             this._pendingLegendToggle = null;
-            const anim = this.fmtSettings.chartAnimation;
+            const anim = this.fmtSettings.chart;
             const eraseSpeed = anim.lineEraseSpeed.value || 300;
             const drawSpeed = anim.lineDrawSpeed.value || 600;
 
@@ -1033,7 +1080,7 @@ export class Visual implements IVisual {
             console.log("[SC] → Branch 2: erase → redraw");
             const oldSvg = this._savedChartSvg;
             this._savedChartSvg = null;
-            const anim = this.fmtSettings.chartAnimation;
+            const anim = this.fmtSettings.chart;
             const xType = this.detectXAxisType();
             const eraseSpeed = xType === "string"
                 ? (anim.barResizeSpeed.value || 400)
@@ -1093,19 +1140,19 @@ export class Visual implements IVisual {
     }
 
     private getSeriesColor(idx: number): string {
-        const fc = this.fmtSettings.lineChart;
+        const fc = this.fmtSettings.chart;
         const picker = [fc.lineColor1, fc.lineColor2, fc.lineColor3][idx];
         return (picker ? clrVal(picker) : "") || this.SERIES_COLORS[idx % 3];
     }
 
     private getSeriesStyle(idx: number): string {
-        const fc = this.fmtSettings.lineChart;
+        const fc = this.fmtSettings.chart;
         const dd = [fc.lineStyle1, fc.lineStyle2, fc.lineStyle3][idx];
         return dd ? dropVal(dd) || "solid" : "solid";
     }
 
     private getAreaOpacity(idx: number): number {
-        const fc = this.fmtSettings.lineChart;
+        const fc = this.fmtSettings.chart;
         const num = [fc.areaOpacity1, fc.areaOpacity2, fc.areaOpacity3][idx];
         return (num?.value ?? 20) / 100;
     }
@@ -1127,7 +1174,7 @@ export class Visual implements IVisual {
     private renderLineChart(chartWrap: HTMLElement, chartH: number, skipAnimation: boolean = false): void {
         const d = this.data;
         const t = this.theme;
-        const fc = this.fmtSettings.lineChart;
+        const fc = this.fmtSettings.chart;
         const visibleSeries = d.trendSeries.filter(s => !this._hiddenMeasures.has(s.name));
         if (visibleSeries.length === 0) return;
 
@@ -1522,7 +1569,7 @@ export class Visual implements IVisual {
         }
 
         // Draw animation clip-path
-        const anim = this.fmtSettings.chartAnimation;
+        const anim = this.fmtSettings.chart;
         if (anim.enableAnimation.value && !skipAnimation) {
             this._chartGeneration++;
             const gen = this._chartGeneration;
@@ -1564,7 +1611,7 @@ export class Visual implements IVisual {
     private renderBarChart(chartWrap: HTMLElement, chartH: number, skipAnimation: boolean = false): void {
         const d = this.data;
         const t = this.theme;
-        const fc = this.fmtSettings.lineChart;
+        const fc = this.fmtSettings.chart;
         const visibleSeries = d.trendSeries.filter(s => !this._hiddenMeasures.has(s.name));
         if (visibleSeries.length === 0) return;
 
@@ -1707,7 +1754,7 @@ export class Visual implements IVisual {
         chartWrap.appendChild(svg);
 
         // Bar grow animation
-        const anim = this.fmtSettings.chartAnimation;
+        const anim = this.fmtSettings.chart;
         if (anim.enableAnimation.value && !skipAnimation) {
             this._chartGeneration++;
             const gen = this._chartGeneration;
@@ -1871,8 +1918,8 @@ export class Visual implements IVisual {
         const d = this.data;
         const t = this.theme;
         const fmt = this.fmtSettings;
-        const barClr = clrVal(fmt.targetBar.barColor);
-        const tgtClr = clrVal(fmt.barLabel.targetColor);
+        const barClr = clrVal(fmt.progress.barColor);
+        const tgtClr = clrVal(fmt.progress.markerColor);
 
         const wrap = el("div", "sc-progress", content);
 
@@ -1915,10 +1962,10 @@ export class Visual implements IVisual {
 
         // Header row with real field names + per-column format settings
         const hasIcon = d.tableRows.some(r => r.icon);
-        const thFmt = this.fmtSettings.tableHeader;
-        const globalFs = thFmt.fontSize.value || 9;
-        const globalColor = clrVal(thFmt.textColor);
-        const globalBg = clrVal(thFmt.bgColor);
+        const thFmt = this.fmtSettings.table;
+        const globalFs = thFmt.headerFontSize.value || 9;
+        const globalColor = clrVal(thFmt.headerTextColor);
+        const globalBg = clrVal(thFmt.headerBgColor);
 
         const thead = el("div", "sc-trow sc-trow-header", table);
         if (globalBg) thead.style.background = globalBg;
@@ -2164,11 +2211,11 @@ export class Visual implements IVisual {
         element: HTMLElement, headerRow: HTMLElement,
         colIdx: number, globalFs: number, globalColor: string, globalBg: string
     ): void {
-        const th = this.fmtSettings.tableHeader;
+        const th = this.fmtSettings.table;
         const slots = [
-            { fs: th.fontSize1, color: th.textColor1, bg: th.bgColor1 },
-            { fs: th.fontSize2, color: th.textColor2, bg: th.bgColor2 },
-            { fs: th.fontSize3, color: th.textColor3, bg: th.bgColor3 },
+            { fs: th.headerFontSize1, color: th.headerTextColor1, bg: th.headerBgColor1 },
+            { fs: th.headerFontSize2, color: th.headerTextColor2, bg: th.headerBgColor2 },
+            { fs: th.headerFontSize3, color: th.headerTextColor3, bg: th.headerBgColor3 },
         ];
         const slot = colIdx < slots.length ? slots[colIdx] : null;
         // Font size: per-column (if > 0) > global
@@ -2258,7 +2305,7 @@ export class Visual implements IVisual {
         }
         const lcItems: any[] = [{ value: "all", displayName: "All Series" }];
         boundMeasures.forEach((name, i) => lcItems.push({ value: String(i), displayName: name }));
-        s.lineChart.selectedSeries.items = lcItems;
+        s.chart.selectedSeries.items = lcItems;
 
         // Table header column dropdown
         const headerColumns: string[] = [];
@@ -2274,21 +2321,21 @@ export class Visual implements IVisual {
         }
         const thItems: any[] = [{ value: "global", displayName: "Global (All Columns)" }];
         headerColumns.forEach((name, i) => thItems.push({ value: String(i), displayName: name }));
-        s.tableHeader.selectedColumn.items = thItems;
+        s.table.selectedColumn.items = thItems;
 
         // Reconcile value objects — populateFormattingSettingsModel restores value as
         // { value: "0" } without displayName. PBI renders from displayName → shows blank.
         // Match persisted value to the full IEnumMember from items.
-        const thRaw = (s.tableHeader.selectedColumn.value as any)?.value ?? "global";
+        const thRaw = (s.table.selectedColumn.value as any)?.value ?? "global";
         const thMatch = thItems.find((item: any) => item.value === thRaw);
         if (thMatch) {
-            s.tableHeader.selectedColumn.value = thMatch;
+            s.table.selectedColumn.value = thMatch;
         }
 
-        const lcRaw = (s.lineChart.selectedSeries.value as any)?.value ?? "all";
+        const lcRaw = (s.chart.selectedSeries.value as any)?.value ?? "all";
         const lcMatch = lcItems.find((item: any) => item.value === lcRaw);
         if (lcMatch) {
-            s.lineChart.selectedSeries.value = lcMatch;
+            s.chart.selectedSeries.value = lcMatch;
         }
     }
 
