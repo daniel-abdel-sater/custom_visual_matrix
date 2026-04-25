@@ -111,7 +111,6 @@ class HeroCard extends FormattingSettingsCompositeCard {
 
 // ── 4. INDICATORS ──
 class IndicatorsCard extends FormattingSettingsCompositeCard {
-    globalWidth       = num("globalWidth", "Width (All)", 0);
     selectedIndicator = new formattingSettings.ItemDropdown({
         name: "selectedIndicator", displayName: "Configure Indicator",
         value: { value: "all", displayName: "All Indicators" },
@@ -123,39 +122,54 @@ class IndicatorsCard extends FormattingSettingsCompositeCard {
             { value: "i4",  displayName: "Indicator 4" },
         ]
     });
-    fontSize1 = num("fontSize1", "Value Font Size", 10.5);
+    // Global defaults (applied to all indicators unless overridden per-slot below)
+    globalFontSize      = num("globalFontSize",      "Value Font Size", 10.5);
+    globalTextColor     = clr("globalTextColor",     "Text Color");
+    globalLabelFontSize = num("globalLabelFontSize", "Label Font Size", 9.5);
+    globalLabelColor    = clr("globalLabelColor",    "Label Color",     "#94a3b8");
+    globalBgColor       = clr("globalBgColor",       "Background");
+    globalInvertDir     = bool("globalInvertDir",    "Invert Direction", false);
+    globalWidth         = num("globalWidth",         "Width",            0);
+    // Per-slot overrides — defaults are sentinel ("unset") so they fall through to
+    // globalXxx. Numeric 0 = unset; color "" = unset; invertDir false = inherit
+    // global (set true only to override-flip a single indicator).
+    fontSize1 = num("fontSize1", "Value Font Size", 0);
     textColor1 = clr("textColor1", "Text Color");
-    labelFontSize1 = num("labelFontSize1", "Label Font Size", 9.5);
-    labelColor1 = clr("labelColor1", "Label Color", "#94a3b8");
+    labelFontSize1 = num("labelFontSize1", "Label Font Size", 0);
+    labelColor1 = clr("labelColor1", "Label Color");
     bgColor1 = clr("bgColor1", "Background");
     invertDir1 = bool("invertDir1", "Invert Direction", false);
     width1 = num("width1", "Width", 0);
-    fontSize2 = num("fontSize2", "Value Font Size", 10.5);
+    fontSize2 = num("fontSize2", "Value Font Size", 0);
     textColor2 = clr("textColor2", "Text Color");
-    labelFontSize2 = num("labelFontSize2", "Label Font Size", 9.5);
-    labelColor2 = clr("labelColor2", "Label Color", "#94a3b8");
+    labelFontSize2 = num("labelFontSize2", "Label Font Size", 0);
+    labelColor2 = clr("labelColor2", "Label Color");
     bgColor2 = clr("bgColor2", "Background");
     invertDir2 = bool("invertDir2", "Invert Direction", false);
     width2 = num("width2", "Width", 0);
-    fontSize3 = num("fontSize3", "Value Font Size", 10.5);
+    fontSize3 = num("fontSize3", "Value Font Size", 0);
     textColor3 = clr("textColor3", "Text Color");
-    labelFontSize3 = num("labelFontSize3", "Label Font Size", 9.5);
-    labelColor3 = clr("labelColor3", "Label Color", "#94a3b8");
+    labelFontSize3 = num("labelFontSize3", "Label Font Size", 0);
+    labelColor3 = clr("labelColor3", "Label Color");
     bgColor3 = clr("bgColor3", "Background");
     invertDir3 = bool("invertDir3", "Invert Direction", false);
     width3 = num("width3", "Width", 0);
-    fontSize4 = num("fontSize4", "Value Font Size", 10.5);
+    fontSize4 = num("fontSize4", "Value Font Size", 0);
     textColor4 = clr("textColor4", "Text Color");
-    labelFontSize4 = num("labelFontSize4", "Label Font Size", 9.5);
-    labelColor4 = clr("labelColor4", "Label Color", "#94a3b8");
+    labelFontSize4 = num("labelFontSize4", "Label Font Size", 0);
+    labelColor4 = clr("labelColor4", "Label Color");
     bgColor4 = clr("bgColor4", "Background");
     invertDir4 = bool("invertDir4", "Invert Direction", false);
     width4 = num("width4", "Width", 0);
     name = "indicators"; displayName = "Indicators";
+    // Single group containing the selector + ALL slices. Visibility is gated per-slice
+    // in getFormattingModel(): when "all" is picked, only the globalXxx slices show;
+    // when "i1"-"i4" is picked, only that slot's slices show. Priority at render time:
+    // per-slot value (if set) > global value (if set) > hardcoded default.
     groups: formattingSettings.Group[] = [
-        group("global", "Global", [this.globalWidth]),
-        group("perInd", "Per-Indicator", [
+        group("config", "Configuration", [
             this.selectedIndicator,
+            this.globalFontSize, this.globalTextColor, this.globalLabelFontSize, this.globalLabelColor, this.globalBgColor, this.globalInvertDir, this.globalWidth,
             this.fontSize1, this.textColor1, this.labelFontSize1, this.labelColor1, this.bgColor1, this.invertDir1, this.width1,
             this.fontSize2, this.textColor2, this.labelFontSize2, this.labelColor2, this.bgColor2, this.invertDir2, this.width2,
             this.fontSize3, this.textColor3, this.labelFontSize3, this.labelColor3, this.bgColor3, this.invertDir3, this.width3,
@@ -190,16 +204,15 @@ class ProgressCard extends FormattingSettingsCompositeCard {
 
 // ── 6. NOTIFICATIONS ──
 class NotificationsCard extends FormattingSettingsCompositeCard {
-    alertCountFontSize    = num("alertCountFontSize",    "Alert Count Font Size",   11);
-    alertCountColor       = clr("alertCountColor",       "Alert Count Color",       "#f87171");
+    alertIndicatorFontSize = num("alertIndicatorFontSize", "Alert Indicator Font Size", 11);
+    alertCountColor        = clr("alertCountColor",        "Alert Count Color",         "#f87171");
     alertBgColor          = clr("alertBgColor",          "Alert Background");
     alertTextColor        = clr("alertTextColor",        "Alert Text Color",        "#fca5a5");
     alertPanelBgColor     = clr("alertPanelBgColor",     "Alert Panel BG",          "#161b26");
     alertPanelHeaderColor = clr("alertPanelHeaderColor", "Alert Panel Header",      "#f1f5f9");
     alertRowLabelColor    = clr("alertRowLabelColor",    "Alert Row Label",         "#c8d3e8");
-    warningCountFontSize  = num("warningCountFontSize",  "Warning Count Font Size", 11);
+    warningIndicatorFontSize = num("warningIndicatorFontSize", "Warning Indicator Font Size", 11);
     warningCountColor     = clr("warningCountColor",     "Warning Count Color",     "#fbbf24");
-    warningFontSize       = num("warningFontSize",       "Warning Font Size",       11);
     warningTextColor      = clr("warningTextColor",      "Warning Text Color",      "#fbbf24");
     warningBgColor        = clr("warningBgColor",        "Warning Background");
     warningPanelBgColor   = clr("warningPanelBgColor",   "Warning Panel BG",        "#161b26");
@@ -208,12 +221,12 @@ class NotificationsCard extends FormattingSettingsCompositeCard {
     name = "notifications"; displayName = "Alerts & Warnings";
     groups: formattingSettings.Group[] = [
         group("alert",   "Alert",   [
-            this.alertCountFontSize, this.alertCountColor, this.alertBgColor, this.alertTextColor,
+            this.alertIndicatorFontSize, this.alertCountColor, this.alertBgColor, this.alertTextColor,
             this.alertPanelBgColor, this.alertPanelHeaderColor, this.alertRowLabelColor,
         ]),
         group("warning", "Warning", [
-            this.warningCountFontSize, this.warningCountColor,
-            this.warningFontSize, this.warningTextColor, this.warningBgColor,
+            this.warningIndicatorFontSize, this.warningCountColor,
+            this.warningTextColor, this.warningBgColor,
             this.warningPanelBgColor, this.warningPanelHeaderColor, this.warningRowLabelColor,
         ]),
     ];
@@ -221,6 +234,14 @@ class NotificationsCard extends FormattingSettingsCompositeCard {
 
 const LINE_STYLES = [
     { value: "solid", displayName: "Solid" },
+    { value: "dashed", displayName: "Dashed" },
+    { value: "dotted", displayName: "Dotted" },
+];
+// Per-slot list: includes "auto" sentinel = inherit from global. Default value
+// of each per-slot lineStyle is "auto" so changing globalLineStyle takes effect.
+const LINE_STYLES_PER_SLOT = [
+    { value: "auto",   displayName: "Auto (Inherit)" },
+    { value: "solid",  displayName: "Solid" },
     { value: "dashed", displayName: "Dashed" },
     { value: "dotted", displayName: "Dotted" },
 ];
@@ -234,15 +255,21 @@ class ChartCard extends FormattingSettingsCompositeCard {
         value: { value: "all", displayName: "All Series" },
         items: [{ value: "all", displayName: "All Series" }]
     });
-    lineColor1   = clr("lineColor1",   "Line Color", "#60a5fa");
-    lineStyle1   = new formattingSettings.ItemDropdown({ name: "lineStyle1", displayName: "Line Style", value: { value: "solid", displayName: "Solid" }, items: LINE_STYLES });
-    areaOpacity1 = num("areaOpacity1", "Area Opacity %", 20);
-    lineColor2   = clr("lineColor2",   "Line Color", "#4ade80");
-    lineStyle2   = new formattingSettings.ItemDropdown({ name: "lineStyle2", displayName: "Line Style", value: { value: "solid", displayName: "Solid" }, items: LINE_STYLES });
-    areaOpacity2 = num("areaOpacity2", "Area Opacity %", 20);
-    lineColor3   = clr("lineColor3",   "Line Color", "#a78bfa");
-    lineStyle3   = new formattingSettings.ItemDropdown({ name: "lineStyle3", displayName: "Line Style", value: { value: "solid", displayName: "Solid" }, items: LINE_STYLES });
-    areaOpacity3 = num("areaOpacity3", "Area Opacity %", 20);
+    // Global defaults — apply when "All Series" is selected; per-series overrides
+    // below win when their value is non-empty / non-zero (sentinel fallback).
+    globalLineColor   = clr("globalLineColor", "Line Color");
+    globalLineStyle   = new formattingSettings.ItemDropdown({ name: "globalLineStyle", displayName: "Line Style", value: { value: "solid", displayName: "Solid" }, items: LINE_STYLES });
+    globalAreaOpacity = num("globalAreaOpacity", "Area Opacity %", 20);
+    // Per-series overrides — empty/zero defaults so they fall through to globals.
+    lineColor1   = clr("lineColor1",   "Line Color");
+    lineStyle1   = new formattingSettings.ItemDropdown({ name: "lineStyle1", displayName: "Line Style", value: { value: "auto", displayName: "Auto (Inherit)" }, items: LINE_STYLES_PER_SLOT });
+    areaOpacity1 = num("areaOpacity1", "Area Opacity %", 0);
+    lineColor2   = clr("lineColor2",   "Line Color");
+    lineStyle2   = new formattingSettings.ItemDropdown({ name: "lineStyle2", displayName: "Line Style", value: { value: "auto", displayName: "Auto (Inherit)" }, items: LINE_STYLES_PER_SLOT });
+    areaOpacity2 = num("areaOpacity2", "Area Opacity %", 0);
+    lineColor3   = clr("lineColor3",   "Line Color");
+    lineStyle3   = new formattingSettings.ItemDropdown({ name: "lineStyle3", displayName: "Line Style", value: { value: "auto", displayName: "Auto (Inherit)" }, items: LINE_STYLES_PER_SLOT });
+    areaOpacity3 = num("areaOpacity3", "Area Opacity %", 0);
     showXAxis       = bool("showXAxis",       "Show X Axis",        true);
     showYAxis       = bool("showYAxis",       "Show Y Axis",        false);
     showXLabels     = bool("showXLabels",     "Show X Labels",      true);
@@ -267,6 +294,7 @@ class ChartCard extends FormattingSettingsCompositeCard {
         group("title",   "Title",       [this.titleFontSize, this.titleColor]),
         group("series",  "Series",      [
             this.selectedSeries,
+            this.globalLineColor, this.globalLineStyle, this.globalAreaOpacity,
             this.lineColor1, this.lineStyle1, this.areaOpacity1,
             this.lineColor2, this.lineStyle2, this.areaOpacity2,
             this.lineColor3, this.lineStyle3, this.areaOpacity3,
@@ -282,21 +310,23 @@ class ChartCard extends FormattingSettingsCompositeCard {
 class TableCard extends FormattingSettingsCompositeCard {
     selectedColumn = new formattingSettings.ItemDropdown({
         name: "selectedColumn", displayName: "Configure Column",
-        value: { value: "global", displayName: "Global (All Columns)" },
-        items: [{ value: "global", displayName: "Global (All Columns)" }]
+        value: { value: "all", displayName: "All Columns" },
+        items: [{ value: "all", displayName: "All Columns" }]
     });
-    headerFontSize    = num("headerFontSize",    "Header Font Size", 9);
-    headerTextColor   = clr("headerTextColor",   "Header Text Color","#6b7a99");
+    // "All" mode → globalXxx visible. "0".."N" → per-column overrides visible.
+    // Render priority: per-column (non-zero/non-empty) > global > CSS default.
+    headerFontSize    = num("headerFontSize",    "Header Font Size",  9);
+    headerTextColor   = clr("headerTextColor",   "Header Text Color", "#6b7a99");
     headerBgColor     = clr("headerBgColor",     "Header Background");
-    headerFontSize1   = num("headerFontSize1",   "Header Col 1 Font Size", 0);
-    headerTextColor1  = clr("headerTextColor1",  "Header Col 1 Text Color");
-    headerBgColor1    = clr("headerBgColor1",    "Header Col 1 Background");
-    headerFontSize2   = num("headerFontSize2",   "Header Col 2 Font Size", 0);
-    headerTextColor2  = clr("headerTextColor2",  "Header Col 2 Text Color");
-    headerBgColor2    = clr("headerBgColor2",    "Header Col 2 Background");
-    headerFontSize3   = num("headerFontSize3",   "Header Col 3 Font Size", 0);
-    headerTextColor3  = clr("headerTextColor3",  "Header Col 3 Text Color");
-    headerBgColor3    = clr("headerBgColor3",    "Header Col 3 Background");
+    headerFontSize1   = num("headerFontSize1",   "Font Size", 0);
+    headerTextColor1  = clr("headerTextColor1",  "Text Color");
+    headerBgColor1    = clr("headerBgColor1",    "Background");
+    headerFontSize2   = num("headerFontSize2",   "Font Size", 0);
+    headerTextColor2  = clr("headerTextColor2",  "Text Color");
+    headerBgColor2    = clr("headerBgColor2",    "Background");
+    headerFontSize3   = num("headerFontSize3",   "Font Size", 0);
+    headerTextColor3  = clr("headerTextColor3",  "Text Color");
+    headerBgColor3    = clr("headerBgColor3",    "Background");
     categoryFontSize  = num("categoryFontSize",  "Category Font Size", 11.5);
     categoryColor     = clr("categoryColor",     "Category Color",     "#c8d3e8");
     categoryBgColor   = clr("categoryBgColor",   "Category Background","#1c2333");

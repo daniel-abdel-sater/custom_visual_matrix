@@ -46,6 +46,7 @@ export class Visual implements IVisual {
     private _chartGeneration: number = 0;
     private _savedChartSvg: SVGSVGElement | null = null;
     private _savedTrendHash: string = "";
+    private _savedChartSettingsSig: string = "";
     private _resizeObserver: ResizeObserver | null = null;
     private _headerResizeObserver: ResizeObserver | null = null;
     private _hiddenMeasures: Set<string> = new Set();
@@ -231,24 +232,29 @@ export class Visual implements IVisual {
         boundMeasures.forEach((m, i) => ddItems.push({ value: String(i), displayName: m.name }));
         s.chart.selectedSeries.items = ddItems;
 
-        // Per-series visibility based on dropdown selection
+        // Per-series visibility based on dropdown selection.
+        // "All Series" → globalXxx visible (apply to every series unless per-series
+        // override is set). "0".."N" → only that series' overrides visible.
         const sel = dropVal(s.chart.selectedSeries) || "all";
         const selIdx = parseInt(sel, 10);
         const isAll = isNaN(selIdx);
         const lc = s.chart;
 
-        // Series 1 slices
-        (lc.lineColor1 as any).visible = isAll || selIdx === 0;
-        (lc.lineStyle1 as any).visible = !isAll && selIdx === 0;
-        (lc.areaOpacity1 as any).visible = !isAll && selIdx === 0;
-        // Series 2 slices
-        (lc.lineColor2 as any).visible = (isAll || selIdx === 1) && boundMeasures.length >= 2;
-        (lc.lineStyle2 as any).visible = !isAll && selIdx === 1 && boundMeasures.length >= 2;
-        (lc.areaOpacity2 as any).visible = !isAll && selIdx === 1 && boundMeasures.length >= 2;
-        // Series 3 slices
-        (lc.lineColor3 as any).visible = (isAll || selIdx === 2) && boundMeasures.length >= 3;
-        (lc.lineStyle3 as any).visible = !isAll && selIdx === 2 && boundMeasures.length >= 3;
-        (lc.areaOpacity3 as any).visible = !isAll && selIdx === 2 && boundMeasures.length >= 3;
+        // Globals visible only in All mode
+        (lc.globalLineColor as any).visible   = isAll;
+        (lc.globalLineStyle as any).visible   = isAll;
+        (lc.globalAreaOpacity as any).visible = isAll;
+        // Per-series slices visible only when their series is the selection
+        const showSeries = (slot: number) => !isAll && selIdx === slot && boundMeasures.length > slot;
+        (lc.lineColor1 as any).visible   = showSeries(0);
+        (lc.lineStyle1 as any).visible   = showSeries(0);
+        (lc.areaOpacity1 as any).visible = showSeries(0);
+        (lc.lineColor2 as any).visible   = showSeries(1);
+        (lc.lineStyle2 as any).visible   = showSeries(1);
+        (lc.areaOpacity2 as any).visible = showSeries(1);
+        (lc.lineColor3 as any).visible   = showSeries(2);
+        (lc.lineStyle3 as any).visible   = showSeries(2);
+        (lc.areaOpacity3 as any).visible = showSeries(2);
         // Data points only visible when a specific series is selected
         (lc.dataPointRadius as any).visible = lc.showDataPoints.value;
 
@@ -258,12 +264,24 @@ export class Visual implements IVisual {
         (s.chart.lineEraseSpeed as any).visible = animOn;
         (s.chart.barResizeSpeed as any).visible = animOn;
 
-        // Indicators: per-indicator visibility based on selectedIndicator dropdown
+        // Indicators: per-indicator visibility based on selectedIndicator dropdown.
+        // "All" mode → globalXxx slices visible (apply to every indicator unless
+        // a per-slot override is set). "i1".."i4" → only that slot's slices visible.
+        // Slots beyond the bound indicator count stay hidden in the dropdown items
+        // (handled in populateDropdownItems).
         const ic = s.indicators;
+        const boundIndCount = this.data.indicators.length;
         const indSel = dropVal(ic.selectedIndicator) || "all";
-        const indIdx = ({ i1: 0, i2: 1, i3: 2, i4: 3 } as any)[indSel];
-        const indAll = indSel === "all";
-        const showInd = (slot: number) => indAll || indIdx === slot;
+        const isAllInd = indSel === "all";
+        const indIdx = ({ i1: 0, i2: 1, i3: 2, i4: 3 } as any)[indSel] ?? -1;
+        const showInd = (slot: number) => !isAllInd && indIdx === slot && slot < boundIndCount;
+        (ic.globalFontSize as any).visible      = isAllInd;
+        (ic.globalTextColor as any).visible     = isAllInd;
+        (ic.globalLabelFontSize as any).visible = isAllInd;
+        (ic.globalLabelColor as any).visible    = isAllInd;
+        (ic.globalBgColor as any).visible       = isAllInd;
+        (ic.globalInvertDir as any).visible     = isAllInd;
+        (ic.globalWidth as any).visible         = isAllInd;
         (ic.fontSize1 as any).visible      = showInd(0);
         (ic.textColor1 as any).visible     = showInd(0);
         (ic.labelFontSize1 as any).visible = showInd(0);
@@ -308,29 +326,30 @@ export class Visual implements IVisual {
                 if (v.source?.roles?.["tableValues"]) headerColumns.push(v.source.displayName || "Value");
             });
         }
-        // Populate dropdown
-        const thItems: any[] = [{ value: "global", displayName: "Global (All Columns)" }];
+        // Populate dropdown — "All Columns" + one entry per bound header column
+        const thItems: any[] = [{ value: "all", displayName: "All Columns" }];
         headerColumns.forEach((name, i) => thItems.push({ value: String(i), displayName: name }));
         th.selectedColumn.items = thItems;
 
-        const thSel = dropVal(th.selectedColumn) || "global";
+        const thSel = dropVal(th.selectedColumn) || "all";
         const thIdx = parseInt(thSel, 10);
-        const thIsGlobal = isNaN(thIdx);
+        const thIsAll = isNaN(thIdx);
+        const showCol = (slot: number) => !thIsAll && thIdx === slot && headerColumns.length > slot;
 
-        // Global slices visible only when "Global" selected
-        (th.headerFontSize as any).visible = thIsGlobal;
-        (th.headerTextColor as any).visible = thIsGlobal;
-        (th.headerBgColor as any).visible = thIsGlobal;
-        // Per-column slices visible only when that column selected
-        (th.headerFontSize1 as any).visible = !thIsGlobal && thIdx === 0;
-        (th.headerTextColor1 as any).visible = !thIsGlobal && thIdx === 0;
-        (th.headerBgColor1 as any).visible = !thIsGlobal && thIdx === 0;
-        (th.headerFontSize2 as any).visible = !thIsGlobal && thIdx === 1 && headerColumns.length >= 2;
-        (th.headerTextColor2 as any).visible = !thIsGlobal && thIdx === 1 && headerColumns.length >= 2;
-        (th.headerBgColor2 as any).visible = !thIsGlobal && thIdx === 1 && headerColumns.length >= 2;
-        (th.headerFontSize3 as any).visible = !thIsGlobal && thIdx === 2 && headerColumns.length >= 3;
-        (th.headerTextColor3 as any).visible = !thIsGlobal && thIdx === 2 && headerColumns.length >= 3;
-        (th.headerBgColor3 as any).visible = !thIsGlobal && thIdx === 2 && headerColumns.length >= 3;
+        // Globals visible only in "All" mode
+        (th.headerFontSize as any).visible  = thIsAll;
+        (th.headerTextColor as any).visible = thIsAll;
+        (th.headerBgColor as any).visible   = thIsAll;
+        // Per-column slices visible only when that specific column is selected
+        (th.headerFontSize1 as any).visible  = showCol(0);
+        (th.headerTextColor1 as any).visible = showCol(0);
+        (th.headerBgColor1 as any).visible   = showCol(0);
+        (th.headerFontSize2 as any).visible  = showCol(1);
+        (th.headerTextColor2 as any).visible = showCol(1);
+        (th.headerBgColor2 as any).visible   = showCol(1);
+        (th.headerFontSize3 as any).visible  = showCol(2);
+        (th.headerTextColor3 as any).visible = showCol(2);
+        (th.headerBgColor3 as any).visible   = showCol(2);
 
         // Scroll: conditional visibility
         const snapOn = s.behavior.enableScrollSnap.value;
@@ -417,20 +436,26 @@ export class Visual implements IVisual {
         cv("--sc-status-indicator", f.header.statusIndicatorColor);
         fv("--sc-status-fs", f.header.statusFontSize);
 
-        // Alert chip/panel
+        // Alert chip + panel
+        // Indicator font size: the whole chip — count number AND label "Alert"
+        fv("--sc-alert-indFs",      f.notifications.alertIndicatorFontSize);
+        // Count color: the number "1" in the header chip + panel count badge bg + item accent border
         cv("--sc-alert-countColor", f.notifications.alertCountColor);
-        cv("--sc-alert-bg", f.notifications.alertBgColor);
-        cv("--sc-alert-text", f.notifications.alertTextColor);
-        cv("--sc-alert-panelBg", f.notifications.alertPanelBgColor);
-        cv("--sc-alert-panelHeader", f.notifications.alertPanelHeaderColor);
-        cv("--sc-alert-rowLabel", f.notifications.alertRowLabelColor);
+        // Text: the label "Alert" / "Alerts" in the header chip
+        cv("--sc-alert-text",       f.notifications.alertTextColor);
+        cv("--sc-alert-bg",         f.notifications.alertBgColor);
+        cv("--sc-alert-panelBg",    f.notifications.alertPanelBgColor);
+        cv("--sc-alert-panelHeader",f.notifications.alertPanelHeaderColor);
+        cv("--sc-alert-rowLabel",   f.notifications.alertRowLabelColor);
 
-        // Warning chip/panel
-        cv("--sc-warn-text", f.notifications.warningTextColor);
-        cv("--sc-warn-bg", f.notifications.warningBgColor);
-        cv("--sc-warn-panelBg", f.notifications.warningPanelBgColor);
-        cv("--sc-warn-panelHeader", f.notifications.warningPanelHeaderColor);
-        cv("--sc-warn-rowLabel", f.notifications.warningRowLabelColor);
+        // Warning chip + panel — same wiring as Alert
+        fv("--sc-warn-indFs",      f.notifications.warningIndicatorFontSize);
+        cv("--sc-warn-countColor", f.notifications.warningCountColor);
+        cv("--sc-warn-text",       f.notifications.warningTextColor);
+        cv("--sc-warn-bg",         f.notifications.warningBgColor);
+        cv("--sc-warn-panelBg",    f.notifications.warningPanelBgColor);
+        cv("--sc-warn-panelHeader",f.notifications.warningPanelHeaderColor);
+        cv("--sc-warn-rowLabel",   f.notifications.warningRowLabelColor);
 
         // Target / Progress
         cv("--sc-targetLabel-color", f.progress.labelColor);
@@ -496,7 +521,7 @@ export class Visual implements IVisual {
 
         // Table header (global vs per-column)
         const th = f.table;
-        const thSel = dropVal(th.selectedColumn) || "global";
+        const thSel = dropVal(th.selectedColumn) || "all";
         const thIdx = parseInt(thSel, 10);
         const thIsGlobal = isNaN(thIdx);
         const thFontSize = thIsGlobal ? th.headerFontSize.value : ([th.headerFontSize1, th.headerFontSize2, th.headerFontSize3][thIdx] ?? th.headerFontSize).value;
@@ -556,36 +581,37 @@ export class Visual implements IVisual {
 
     private computeDataHash(): string {
         const d = this.data;
-        const f = this.fmtSettings;
         const dv = this._currentDataView;
         const colSig = dv?.categorical?.categories?.map(c =>
             Object.keys(c.source.roles || {}).join(",") + "=" + (c.source.displayName || "")
         ).join("|") || "";
-        // Include key settings that affect JS-rendered elements (gauge, chart SVG)
-        const lc = f.chart;
-        const settingsHash = `${clrVal(f.hero.kpiColor)}|` +
-            `${clrVal(lc.lineColor1)}|${clrVal(lc.lineColor2)}|${clrVal(lc.lineColor3)}|` +
-            `${dropVal(lc.lineStyle1)}|${dropVal(lc.lineStyle2)}|${dropVal(lc.lineStyle3)}|` +
-            `${lc.areaOpacity1.value}|${lc.areaOpacity2.value}|${lc.areaOpacity3.value}|` +
-            `${lc.showXAxis.value}|${lc.showYAxis.value}|${lc.showXLabels.value}|${lc.showYLabels.value}|` +
-            `${lc.showDataPoints.value}|${lc.dataPointRadius.value}|${dropVal(lc.placement)}|` +
-            `${f.hero.kpiFontSize.value}|${clrVal(f.progress.barColor)}|${clrVal(f.progress.markerColor)}|` +
-            `${clrVal(f.indicators.textColor1)}|${clrVal(f.indicators.textColor2)}|` +
-            `${clrVal(f.indicators.textColor3)}|${clrVal(f.indicators.textColor4)}|` +
-            `${clrVal(f.indicators.bgColor1)}|${clrVal(f.indicators.bgColor2)}|` +
-            `${f.indicators.fontSize1.value}|${dropVal(f.cardStyle.colorMode)}|` +
-            `${f.table.headerFontSize.value}|${clrVal(f.table.headerTextColor)}|${clrVal(f.table.headerBgColor)}|` +
-            `${f.table.headerFontSize1.value}|${clrVal(f.table.headerTextColor1)}|${clrVal(f.table.headerBgColor1)}|` +
-            `${f.table.headerFontSize2.value}|${clrVal(f.table.headerTextColor2)}|${clrVal(f.table.headerBgColor2)}|` +
-            `${f.table.headerFontSize3.value}|${clrVal(f.table.headerTextColor3)}|${clrVal(f.table.headerBgColor3)}|` +
-            `${dropVal(f.cardStyle.position)}|${clrVal(f.cardStyle.color)}|` +
-            `${f.cardStyle.gradientIntensity.value}|${f.cardStyle.gradientIntensityRest.value}|${f.cardStyle.gradientIntensityHover.value}|` +
-            `${f.cardStyle.gradientDistance.value}|${f.cardStyle.gradientDistanceHover.value}|${f.cardStyle.glowIntensityHover.value}|` +
-            `${f.cardStyle.borderRadius.value}|${f.cardStyle.borderWidth.value}|${f.cardStyle.borderWidthHover.value}`;
+        // Exhaustive settings hash — walk every card's slices (SimpleCard) or groups
+        // (CompositeCard) and capture every slice's value. Ensures any format-pane
+        // change triggers a full re-render (three-tier pipeline §7: when no patch
+        // tier exists, the hash MUST cover every setting).
+        const settingsSig = this.computeSettingsSig();
         return `${d.mainTitle}|${d.kpiValue}|${d.alertCount}|${d.warningCount}|` +
-            `${d.indicators.map(i => i.value).join(",")}|` +
+            `${d.indicators.map(i => `${i.label}:${i.value}`).join(",")}|` +
             `${this.computeTrendHash()}|${d.tableRows.length}|` +
-            `${d.targetValue}|${d.targetGoal}|${d.status}|${colSig}|${settingsHash}`;
+            `${d.targetValue}|${d.targetGoal}|${d.status}|${colSig}|${settingsSig}`;
+    }
+
+    // Walk the formatting model and stringify every slice's value. Both SimpleCard
+    // (.slices) and CompositeCard (.groups[].slices) are handled.
+    private computeSettingsSig(): string {
+        const cards = (this.fmtSettings as any).cards as any[];
+        if (!cards) return "";
+        const parts: string[] = [];
+        for (const card of cards) {
+            const slices: any[] = card.slices ?? (card.groups ?? []).flatMap((g: any) => g.slices ?? []);
+            for (const sl of slices) {
+                const v = sl?.value;
+                if (v == null) parts.push("");
+                else if (typeof v === "object") parts.push(String(v.value ?? ""));
+                else parts.push(String(v));
+            }
+        }
+        return parts.join("|");
     }
 
     // ─── Main render ───
@@ -878,7 +904,9 @@ export class Visual implements IVisual {
             desc.textContent = d.description;
         }
 
-        // Indicator chips — per-slot props on the unified Indicators card
+        // Indicator chips — priority: per-slot value > global value > hardcoded default.
+        // Each indicator reads its own slot, falling back to globalXxx when the slot's
+        // override is empty/zero. globalXxx itself falls back to a hardcoded default.
         if (d.indicators.length > 0) {
             const ic = this.fmtSettings.indicators;
             const indSlots = [
@@ -887,19 +915,34 @@ export class Visual implements IVisual {
                 { fontSize: ic.fontSize3, textColor: ic.textColor3, labelFontSize: ic.labelFontSize3, labelColor: ic.labelColor3, bgColor: ic.bgColor3, invertDir: ic.invertDir3, width: ic.width3 },
                 { fontSize: ic.fontSize4, textColor: ic.textColor4, labelFontSize: ic.labelFontSize4, labelColor: ic.labelColor4, bgColor: ic.bgColor4, invertDir: ic.invertDir4, width: ic.width4 },
             ];
+            const gFs        = ic.globalFontSize.value;
+            const gTextColor = clrVal(ic.globalTextColor);
+            const gLblFs     = ic.globalLabelFontSize.value;
+            const gLblColor  = clrVal(ic.globalLabelColor);
+            const gBg        = clrVal(ic.globalBgColor);
+            const gInvert    = ic.globalInvertDir.value === true;
             const chips = el("div", "sc-chips", left);
             d.indicators.forEach((ind, idx) => {
                 const fc = idx < indSlots.length ? indSlots[idx] : null;
-                const invertDir = fc?.invertDir?.value ?? false;
+                // Priority: per-slot > global > default.
+                // For invertDir: slot=true overrides global; slot=false inherits global.
+                // (To force "not inverted when global is inverted", set global = false and
+                // toggle the desired slots to true individually.)
+                const slotInvert = fc?.invertDir?.value === true;
+                const invertDir  = slotInvert || gInvert;
                 const isUp = invertDir ? ind.value < 0 : ind.value > 0;
                 const isDown = invertDir ? ind.value > 0 : ind.value < 0;
                 const chip = el("div", `sc-chip ${isUp ? "sc-chip-up" : isDown ? "sc-chip-down" : "sc-chip-up"}`, chips);
                 const arrow = isUp ? "&#9650;" : isDown ? "&#9660;" : "&#8212;";
-                const valColor = fc ? clrVal(fc.textColor) : "";
-                const lblColor = fc ? clrVal(fc.labelColor) : "";
-                const valFs = fc?.fontSize?.value ? (fc.fontSize.value * this.scale) + "px" : "";
-                const lblFs = fc?.labelFontSize?.value ? (fc.labelFontSize.value * this.scale) + "px" : "";
-                const bg = fc ? clrVal(fc.bgColor) : "";
+                const valColor = (fc ? clrVal(fc.textColor) : "") || gTextColor;
+                const lblColor = (fc ? clrVal(fc.labelColor) : "") || gLblColor;
+                const slotFs    = fc?.fontSize?.value || 0;
+                const slotLblFs = fc?.labelFontSize?.value || 0;
+                const effFs    = slotFs    > 0 ? slotFs    : gFs;
+                const effLblFs = slotLblFs > 0 ? slotLblFs : gLblFs;
+                const valFs = effFs    ? (effFs    * this.scale) + "px" : "";
+                const lblFs = effLblFs ? (effLblFs * this.scale) + "px" : "";
+                const bg = (fc ? clrVal(fc.bgColor) : "") || gBg;
 
                 const lblStyle = (lblColor ? `color:${lblColor};` : "") + (lblFs ? `font-size:${lblFs};` : "");
                 const valStyle = (valColor ? `color:${valColor};` : "") + (valFs ? `font-size:${valFs};` : "");
@@ -968,6 +1011,19 @@ export class Visual implements IVisual {
         ).join("|");
     }
 
+    private computeChartSettingsSig(): string {
+        const c = this.fmtSettings.chart;
+        return JSON.stringify([
+            clrVal(c.globalLineColor), dropVal(c.globalLineStyle), c.globalAreaOpacity.value,
+            clrVal(c.lineColor1), dropVal(c.lineStyle1), c.areaOpacity1.value,
+            clrVal(c.lineColor2), dropVal(c.lineStyle2), c.areaOpacity2.value,
+            clrVal(c.lineColor3), dropVal(c.lineStyle3), c.areaOpacity3.value,
+            c.showXAxis.value, c.showYAxis.value, c.showXLabels.value, c.showYLabels.value,
+            c.showDataPoints.value, c.dataPointRadius.value,
+            clrVal(c.titleColor), c.titleFontSize.value,
+        ]);
+    }
+
     private saveChartSvg(): void {
         const wrap = this.root.querySelector(".sc-mini-chart");
         const svg = wrap?.querySelector("svg") as SVGSVGElement | null;
@@ -1001,6 +1057,19 @@ export class Visual implements IVisual {
 
         const chartWrap = el("div", "sc-mini-chart", container);
         const newHash = this.computeTrendHash();
+
+        // Chart-only settings (line color/style/opacity, axes, points, title) changed:
+        // cached SVG has stale visuals. Invalidate so we re-render without animation
+        // (data didn't change). Skip when a legend toggle / forced re-render is pending —
+        // those branches handle their own animation/state.
+        const newChartSettingsSig = this.computeChartSettingsSig();
+        if (newChartSettingsSig !== this._savedChartSettingsSig) {
+            if (this._savedChartSvg && !this._pendingLegendToggle && !this._forceChartRerender) {
+                this._savedChartSvg = null;
+                this._skipChartAnimation = true;
+            }
+            this._savedChartSettingsSig = newChartSettingsSig;
+        }
 
         console.log("[SC] restoreOrRenderChart: savedSvg=" + !!this._savedChartSvg +
             " hashMatch=" + (newHash === this._savedTrendHash) +
@@ -1139,22 +1208,31 @@ export class Visual implements IVisual {
         }
     }
 
+    // Priority for all three: per-series (if set) > global > hardcoded default
     private getSeriesColor(idx: number): string {
         const fc = this.fmtSettings.chart;
-        const picker = [fc.lineColor1, fc.lineColor2, fc.lineColor3][idx];
-        return (picker ? clrVal(picker) : "") || this.SERIES_COLORS[idx % 3];
+        const slotPicker = [fc.lineColor1, fc.lineColor2, fc.lineColor3][idx];
+        const slot = slotPicker ? clrVal(slotPicker) : "";
+        const global = clrVal(fc.globalLineColor);
+        return slot || global || this.SERIES_COLORS[idx % 3];
     }
 
     private getSeriesStyle(idx: number): string {
         const fc = this.fmtSettings.chart;
-        const dd = [fc.lineStyle1, fc.lineStyle2, fc.lineStyle3][idx];
-        return dd ? dropVal(dd) || "solid" : "solid";
+        const slotDD = [fc.lineStyle1, fc.lineStyle2, fc.lineStyle3][idx];
+        const slotRaw = slotDD ? dropVal(slotDD) : "";
+        // "auto" sentinel = inherit from global
+        const slot = slotRaw === "auto" ? "" : slotRaw;
+        const global = dropVal(fc.globalLineStyle);
+        return slot || global || "solid";
     }
 
     private getAreaOpacity(idx: number): number {
         const fc = this.fmtSettings.chart;
-        const num = [fc.areaOpacity1, fc.areaOpacity2, fc.areaOpacity3][idx];
-        return (num?.value ?? 20) / 100;
+        const slotNum = [fc.areaOpacity1, fc.areaOpacity2, fc.areaOpacity3][idx];
+        const slotVal = slotNum?.value ?? 0;
+        const globalVal = fc.globalAreaOpacity?.value ?? 20;
+        return (slotVal > 0 ? slotVal : globalVal) / 100;
     }
 
     private computeYTicks(yMin: number, yMax: number, maxTicks: number = 4): number[] {
@@ -2319,24 +2397,47 @@ export class Visual implements IVisual {
                 if (v.source?.roles?.["tableValues"]) headerColumns.push(v.source.displayName || "Value");
             });
         }
-        const thItems: any[] = [{ value: "global", displayName: "Global (All Columns)" }];
+        const thItems: any[] = [{ value: "all", displayName: "All Columns" }];
         headerColumns.forEach((name, i) => thItems.push({ value: String(i), displayName: name }));
         s.table.selectedColumn.items = thItems;
 
-        // Reconcile value objects — populateFormattingSettingsModel restores value as
-        // { value: "0" } without displayName. PBI renders from displayName → shows blank.
-        // Match persisted value to the full IEnumMember from items.
-        const thRaw = (s.table.selectedColumn.value as any)?.value ?? "global";
-        const thMatch = thItems.find((item: any) => item.value === thRaw);
-        if (thMatch) {
-            s.table.selectedColumn.value = thMatch;
-        }
+        // Column picker — §11.0c direct read from dv.metadata.objects
+        const metaCol = (dv?.metadata?.objects as any)?.table?.selectedColumn;
+        const thRaw = typeof metaCol === "string"
+            ? metaCol
+            : ((s.table.selectedColumn.value as any)?.value ?? "all");
+        const thMatch = thItems.find((item: any) => item.value === thRaw) ?? thItems[0];
+        s.table.selectedColumn.value = thMatch;
 
-        const lcRaw = (s.chart.selectedSeries.value as any)?.value ?? "all";
-        const lcMatch = lcItems.find((item: any) => item.value === lcRaw);
-        if (lcMatch) {
-            s.chart.selectedSeries.value = lcMatch;
+        // Series picker — §11.0c direct read from dv.metadata.objects
+        const metaSeries = (dv?.metadata?.objects as any)?.chart?.selectedSeries;
+        const lcRaw = typeof metaSeries === "string"
+            ? metaSeries
+            : ((s.chart.selectedSeries.value as any)?.value ?? "all");
+        const lcMatch = lcItems.find((item: any) => item.value === lcRaw) ?? lcItems[0];
+        s.chart.selectedSeries.value = lcMatch;
+
+        // Indicator picker — items reflect bound indicator measure names; persisted
+        // value read DIRECTLY from dv.metadata.objects per §11.0c (text-typed
+        // ItemDropdown isn't reliably bound by populateFormattingSettingsModel).
+        const indNames: string[] = [];
+        if (dv.categorical?.values) {
+            (dv.categorical.values as any[]).forEach((v: any) => {
+                if (v.source?.roles?.["indicatorValue"]) {
+                    indNames.push(v.source.displayName || `Indicator ${indNames.length + 1}`);
+                }
+            });
         }
+        const indItems: any[] = [{ value: "all", displayName: "All Indicators" }];
+        indNames.forEach((name, i) => indItems.push({ value: `i${i + 1}`, displayName: name }));
+        s.indicators.selectedIndicator.items = indItems;
+
+        const metaInd = (dv?.metadata?.objects as any)?.indicators?.selectedIndicator;
+        const indRaw = typeof metaInd === "string"
+            ? metaInd
+            : ((s.indicators.selectedIndicator.value as any)?.value ?? "all");
+        const indMatch = indItems.find((item: any) => item.value === indRaw) ?? indItems[0];
+        s.indicators.selectedIndicator.value = indMatch;
     }
 
     private resolveLabel(roleName: string, fallback: string): string {

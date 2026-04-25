@@ -197,18 +197,26 @@
     transition: background 0.12s;
 }
 
+// Header chip (Alert / Warning) — chip-level font size covers count + label.
+// IndicatorFontSize → whole chip. CountColor → count number. TextColor → label.
 .sc-h-chip-red {
-    color: #f87171;
+    font-size: var(--sc-alert-indFs, calc(var(--s) * 11px));
+    color: var(--sc-alert-text, #f87171);     // label "Alert" text
     border-color: rgba(239,68,68,0.20);
     background: transparent;
     &:hover { background: rgba(239,68,68,0.08); }
+    .sc-h-chip-count { color: var(--sc-alert-countColor, #f87171); font-weight: 700; }
+    .sc-h-chip-label { color: inherit; }
 }
 
 .sc-h-chip-yellow {
-    color: #fbbf24;
+    font-size: var(--sc-warn-indFs, calc(var(--s) * 11px));
+    color: var(--sc-warn-text, #fbbf24);     // label "Warning" text
     border-color: rgba(234,179,8,0.18);
     background: transparent;
     &:hover { background: rgba(234,179,8,0.06); }
+    .sc-h-chip-count { color: var(--sc-warn-countColor, #fbbf24); font-weight: 700; }
+    .sc-h-chip-label { color: inherit; }
 }
 
 .sc-h-dot {
@@ -216,8 +224,8 @@
     border-radius: 50%;
     flex-shrink: 0;
 }
-.sc-h-dot-red { background: #f87171; }
-.sc-h-dot-yellow { background: #fbbf24; }
+.sc-h-dot-red { background: var(--sc-alert-countColor, #f87171); }
+.sc-h-dot-yellow { background: var(--sc-warn-countColor, #fbbf24); }
 
 .sc-h-right {
     margin-left: auto;
@@ -731,7 +739,7 @@
     flex-shrink: 0;                   // count badge stays intact
 }
 .sc-ap-count-red { background: var(--sc-alert-countColor, var(--sc-red, #ef4444)); color: #fff; }
-.sc-ap-count-yellow { background: var(--sc-warn-text, var(--sc-yellow, #eab308)); color: #0f1117; }
+.sc-ap-count-yellow { background: var(--sc-warn-countColor, var(--sc-yellow, #eab308)); color: #0f1117; }
 
 .sc-ap-item {
     border-radius: calc(var(--s) * 5px);
@@ -747,7 +755,7 @@
 .sc-ap-item-yellow {
     background: var(--sc-warn-bg, rgba(234,179,8,0.07));
     border-color: rgba(234,179,8,0.18);
-    border-left-color: var(--sc-warn-text, var(--sc-yellow, #eab308));
+    border-left-color: var(--sc-warn-countColor, var(--sc-yellow, #eab308));
 }
 .sc-ap-item-title {
     font-size: calc(var(--s) * 12px); font-weight: 600;
