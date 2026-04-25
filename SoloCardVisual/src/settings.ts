@@ -2,7 +2,8 @@
 
 import powerbi from "powerbi-visuals-api";
 import { formattingSettings } from "powerbi-visuals-utils-formattingmodel";
-import FormattingSettingsCard = formattingSettings.SimpleCard;
+import FormattingSettingsCard = formattingSettings.SimpleCard;       // for BackgroundCard only
+import FormattingSettingsCompositeCard = formattingSettings.CompositeCard;
 import FormattingSettingsModel = formattingSettings.Model;
 
 const FX = powerbi.VisualEnumerationInstanceKinds.ConstantOrRule as number;
@@ -17,9 +18,12 @@ function clr(name: string, displayName: string, value: string = "") {
 function bool(name: string, displayName: string, value: boolean) {
     return new formattingSettings.ToggleSwitch({ name, displayName, value });
 }
+function group(name: string, displayName: string, slices: formattingSettings.Slice[]): formattingSettings.Group {
+    return new formattingSettings.Group({ name, displayName, slices });
+}
 
-// ── 1. CARD STYLE — chrome (border, gradient, glow, color mode) ──
-class CardStyleCard extends FormattingSettingsCard {
+// ── 1. CARD STYLE ──
+class CardStyleCard extends FormattingSettingsCompositeCard {
     colorMode = new formattingSettings.ItemDropdown({
         name: "colorMode", displayName: "Color Mode",
         value: { value: "auto", displayName: "Auto" },
@@ -54,16 +58,16 @@ class CardStyleCard extends FormattingSettingsCard {
     gradientDistanceHover  = num("gradientDistanceHover",  "Gradient Width (Hover)",    50);
     glowIntensityHover     = num("glowIntensityHover",     "Glow Intensity (Hover)",   100);
     name = "cardStyle"; displayName = "Card Style";
-    slices: formattingSettings.Slice[] = [
-        this.colorMode, this.borderRadius, this.borderWidth, this.borderWidthHover,
-        this.position, this.color,
-        this.gradientIntensity, this.gradientIntensityRest, this.gradientIntensityHover,
-        this.gradientDistance, this.gradientDistanceHover, this.glowIntensityHover,
+    groups: formattingSettings.Group[] = [
+        group("general", "General",         [this.colorMode, this.borderRadius, this.borderWidth, this.borderWidthHover]),
+        group("gradient","Gradient & Glow", [this.position, this.color,
+            this.gradientIntensity, this.gradientIntensityRest, this.gradientIntensityHover,
+            this.gradientDistance, this.gradientDistanceHover, this.glowIntensityHover]),
     ];
 }
 
-// ── 2. HEADER — top row (identifier, title, forecast, status) ──
-class HeaderCard extends FormattingSettingsCard {
+// ── 2. HEADER ──
+class HeaderCard extends FormattingSettingsCompositeCard {
     identifierFontSize   = num("identifierFontSize",   "Identifier Font Size", 10);
     identifierColor      = clr("identifierColor",      "Identifier Color",     "#6b7a99");
     titleFontSize        = num("titleFontSize",        "Title Font Size",      11.5);
@@ -75,16 +79,16 @@ class HeaderCard extends FormattingSettingsCard {
     statusColor          = clr("statusColor",          "Status Color",         "#4ade80");
     statusIndicatorColor = clr("statusIndicatorColor", "Status Indicator",     "#4ade80");
     name = "header"; displayName = "Header";
-    slices: formattingSettings.Slice[] = [
-        this.identifierFontSize, this.identifierColor,
-        this.titleFontSize, this.titleColor,
-        this.forecastFontSize, this.forecastColor, this.forecastBgColor,
-        this.statusFontSize, this.statusColor, this.statusIndicatorColor,
+    groups: formattingSettings.Group[] = [
+        group("identifier","Identifier", [this.identifierFontSize, this.identifierColor]),
+        group("title",     "Title",      [this.titleFontSize, this.titleColor]),
+        group("forecast",  "Forecast",   [this.forecastFontSize, this.forecastColor, this.forecastBgColor]),
+        group("status",    "Status",     [this.statusFontSize, this.statusColor, this.statusIndicatorColor]),
     ];
 }
 
-// ── 3. HERO CONTENT — main title, KPI, labels, description ──
-class HeroCard extends FormattingSettingsCard {
+// ── 3. HERO CONTENT ──
+class HeroCard extends FormattingSettingsCompositeCard {
     mainTitleFontSize = num("mainTitleFontSize", "Main Title Font Size", 16.5);
     mainTitleColor    = clr("mainTitleColor",    "Main Title Color",     "#f1f5f9");
     kpiFontSize       = num("kpiFontSize",       "KPI Font Size",        31);
@@ -96,17 +100,17 @@ class HeroCard extends FormattingSettingsCard {
     descFontSize      = num("descFontSize",      "Description Font Size",11.5);
     descColor         = clr("descColor",         "Description Color",    "#94a3b8");
     name = "hero"; displayName = "Hero Content";
-    slices: formattingSettings.Slice[] = [
-        this.mainTitleFontSize, this.mainTitleColor,
-        this.kpiFontSize, this.kpiColor,
-        this.label1FontSize, this.label1Color,
-        this.label2FontSize, this.label2Color,
-        this.descFontSize, this.descColor,
+    groups: formattingSettings.Group[] = [
+        group("mainTitle",  "Main Title",  [this.mainTitleFontSize, this.mainTitleColor]),
+        group("kpi",        "KPI Value",   [this.kpiFontSize, this.kpiColor]),
+        group("label1",     "Label 1",     [this.label1FontSize, this.label1Color]),
+        group("label2",     "Label 2",     [this.label2FontSize, this.label2Color]),
+        group("description","Description", [this.descFontSize, this.descColor]),
     ];
 }
 
-// ── 4. INDICATORS — global width + per-indicator (gated by selectedIndicator) ──
-class IndicatorsCard extends FormattingSettingsCard {
+// ── 4. INDICATORS ──
+class IndicatorsCard extends FormattingSettingsCompositeCard {
     globalWidth       = num("globalWidth", "Width (All)", 0);
     selectedIndicator = new formattingSettings.ItemDropdown({
         name: "selectedIndicator", displayName: "Configure Indicator",
@@ -148,17 +152,20 @@ class IndicatorsCard extends FormattingSettingsCard {
     invertDir4 = bool("invertDir4", "Invert Direction", false);
     width4 = num("width4", "Width", 0);
     name = "indicators"; displayName = "Indicators";
-    slices: formattingSettings.Slice[] = [
-        this.globalWidth, this.selectedIndicator,
-        this.fontSize1, this.textColor1, this.labelFontSize1, this.labelColor1, this.bgColor1, this.invertDir1, this.width1,
-        this.fontSize2, this.textColor2, this.labelFontSize2, this.labelColor2, this.bgColor2, this.invertDir2, this.width2,
-        this.fontSize3, this.textColor3, this.labelFontSize3, this.labelColor3, this.bgColor3, this.invertDir3, this.width3,
-        this.fontSize4, this.textColor4, this.labelFontSize4, this.labelColor4, this.bgColor4, this.invertDir4, this.width4,
+    groups: formattingSettings.Group[] = [
+        group("global", "Global", [this.globalWidth]),
+        group("perInd", "Per-Indicator", [
+            this.selectedIndicator,
+            this.fontSize1, this.textColor1, this.labelFontSize1, this.labelColor1, this.bgColor1, this.invertDir1, this.width1,
+            this.fontSize2, this.textColor2, this.labelFontSize2, this.labelColor2, this.bgColor2, this.invertDir2, this.width2,
+            this.fontSize3, this.textColor3, this.labelFontSize3, this.labelColor3, this.bgColor3, this.invertDir3, this.width3,
+            this.fontSize4, this.textColor4, this.labelFontSize4, this.labelColor4, this.bgColor4, this.invertDir4, this.width4,
+        ]),
     ];
 }
 
-// ── 5. PROGRESS BAR — labels, bar, marker ──
-class ProgressCard extends FormattingSettingsCard {
+// ── 5. PROGRESS BAR ──
+class ProgressCard extends FormattingSettingsCompositeCard {
     labelFontSize  = num("labelFontSize",  "Target Label Font Size", 11);
     labelColor     = clr("labelColor",     "Target Label Color",     "#94a3b8");
     valueFontSize  = num("valueFontSize",  "Target Value Font Size", 11);
@@ -170,18 +177,19 @@ class ProgressCard extends FormattingSettingsCard {
     markerFontSize = num("markerFontSize", "Marker Font Size",       11);
     markerColor    = clr("markerColor",    "Marker Color",           "#f97316");
     name = "progress"; displayName = "Progress Bar";
-    // Order: bar (top), marker (on bar), labels (below) — matches visual hierarchy
-    slices: formattingSettings.Slice[] = [
-        this.barColor, this.barBgColor,
-        this.markerFontSize, this.markerColor,
-        this.labelFontSize, this.labelColor,
-        this.valueFontSize, this.valueColor,
-        this.goalFontSize, this.goalColor,
+    groups: formattingSettings.Group[] = [
+        group("bar",    "Bar",    [this.barColor, this.barBgColor]),
+        group("marker", "Marker", [this.markerFontSize, this.markerColor]),
+        group("labels", "Labels", [
+            this.labelFontSize, this.labelColor,
+            this.valueFontSize, this.valueColor,
+            this.goalFontSize, this.goalColor,
+        ]),
     ];
 }
 
-// ── 6. NOTIFICATIONS — alerts + warnings (parity countFontSize/Color) ──
-class NotificationsCard extends FormattingSettingsCard {
+// ── 6. NOTIFICATIONS ──
+class NotificationsCard extends FormattingSettingsCompositeCard {
     alertCountFontSize    = num("alertCountFontSize",    "Alert Count Font Size",   11);
     alertCountColor       = clr("alertCountColor",       "Alert Count Color",       "#f87171");
     alertBgColor          = clr("alertBgColor",          "Alert Background");
@@ -198,12 +206,16 @@ class NotificationsCard extends FormattingSettingsCard {
     warningPanelHeaderColor = clr("warningPanelHeaderColor", "Warning Panel Header","#f1f5f9");
     warningRowLabelColor  = clr("warningRowLabelColor",  "Warning Row Label",       "#c8d3e8");
     name = "notifications"; displayName = "Alerts & Warnings";
-    slices: formattingSettings.Slice[] = [
-        this.alertCountFontSize, this.alertCountColor, this.alertBgColor, this.alertTextColor,
-        this.alertPanelBgColor, this.alertPanelHeaderColor, this.alertRowLabelColor,
-        this.warningCountFontSize, this.warningCountColor,
-        this.warningFontSize, this.warningTextColor, this.warningBgColor,
-        this.warningPanelBgColor, this.warningPanelHeaderColor, this.warningRowLabelColor,
+    groups: formattingSettings.Group[] = [
+        group("alert",   "Alert",   [
+            this.alertCountFontSize, this.alertCountColor, this.alertBgColor, this.alertTextColor,
+            this.alertPanelBgColor, this.alertPanelHeaderColor, this.alertRowLabelColor,
+        ]),
+        group("warning", "Warning", [
+            this.warningCountFontSize, this.warningCountColor,
+            this.warningFontSize, this.warningTextColor, this.warningBgColor,
+            this.warningPanelBgColor, this.warningPanelHeaderColor, this.warningRowLabelColor,
+        ]),
     ];
 }
 
@@ -213,8 +225,8 @@ const LINE_STYLES = [
     { value: "dotted", displayName: "Dotted" },
 ];
 
-// ── 7. CHART — title, series, axes, points, layout, animation ──
-class ChartCard extends FormattingSettingsCard {
+// ── 7. CHART ──
+class ChartCard extends FormattingSettingsCompositeCard {
     titleFontSize  = num("titleFontSize",  "Title Font Size", 9);
     titleColor     = clr("titleColor",     "Title Color",     "#6b7a99");
     selectedSeries = new formattingSettings.ItemDropdown({
@@ -251,21 +263,23 @@ class ChartCard extends FormattingSettingsCard {
     lineEraseSpeed  = num("lineEraseSpeed",   "Line Erase Speed (ms)", 300);
     barResizeSpeed  = num("barResizeSpeed",   "Bar Resize Speed (ms)", 400);
     name = "chart"; displayName = "Chart";
-    slices: formattingSettings.Slice[] = [
-        this.titleFontSize, this.titleColor,
-        this.selectedSeries,
-        this.lineColor1, this.lineStyle1, this.areaOpacity1,
-        this.lineColor2, this.lineStyle2, this.areaOpacity2,
-        this.lineColor3, this.lineStyle3, this.areaOpacity3,
-        this.showXAxis, this.showYAxis, this.showXLabels, this.showYLabels,
-        this.showDataPoints, this.dataPointRadius,
-        this.placement, this.enableDrill,
-        this.enableAnimation, this.lineDrawSpeed, this.lineEraseSpeed, this.barResizeSpeed,
+    groups: formattingSettings.Group[] = [
+        group("title",   "Title",       [this.titleFontSize, this.titleColor]),
+        group("series",  "Series",      [
+            this.selectedSeries,
+            this.lineColor1, this.lineStyle1, this.areaOpacity1,
+            this.lineColor2, this.lineStyle2, this.areaOpacity2,
+            this.lineColor3, this.lineStyle3, this.areaOpacity3,
+        ]),
+        group("axes",    "Axes",        [this.showXAxis, this.showYAxis, this.showXLabels, this.showYLabels]),
+        group("points",  "Data Points", [this.showDataPoints, this.dataPointRadius]),
+        group("layout",  "Layout",      [this.placement, this.enableDrill]),
+        group("anim",    "Animation",   [this.enableAnimation, this.lineDrawSpeed, this.lineEraseSpeed, this.barResizeSpeed]),
     ];
 }
 
-// ── 8. TABLE — header, category, values, spacing, icons ──
-class TableCard extends FormattingSettingsCard {
+// ── 8. TABLE ──
+class TableCard extends FormattingSettingsCompositeCard {
     selectedColumn = new formattingSettings.ItemDropdown({
         name: "selectedColumn", displayName: "Configure Column",
         value: { value: "global", displayName: "Global (All Columns)" },
@@ -295,21 +309,23 @@ class TableCard extends FormattingSettingsCard {
     iconsColor        = clr("iconsColor",        "Icons Color",        "#ffffff");
     iconsBgColor      = clr("iconsBgColor",      "Icons Background",   "#3b82f6");
     name = "table"; displayName = "Table";
-    slices: formattingSettings.Slice[] = [
-        this.selectedColumn,
-        this.headerFontSize, this.headerTextColor, this.headerBgColor,
-        this.headerFontSize1, this.headerTextColor1, this.headerBgColor1,
-        this.headerFontSize2, this.headerTextColor2, this.headerBgColor2,
-        this.headerFontSize3, this.headerTextColor3, this.headerBgColor3,
-        this.categoryFontSize, this.categoryColor, this.categoryBgColor,
-        this.valuesFontSize, this.valuesColor, this.valuesBgColor,
-        this.rowGap, this.rowPadding,
-        this.iconsFontSize, this.iconsColor, this.iconsBgColor,
+    groups: formattingSettings.Group[] = [
+        group("header",   "Header",   [
+            this.selectedColumn,
+            this.headerFontSize, this.headerTextColor, this.headerBgColor,
+            this.headerFontSize1, this.headerTextColor1, this.headerBgColor1,
+            this.headerFontSize2, this.headerTextColor2, this.headerBgColor2,
+            this.headerFontSize3, this.headerTextColor3, this.headerBgColor3,
+        ]),
+        group("category", "Category", [this.categoryFontSize, this.categoryColor, this.categoryBgColor]),
+        group("values",   "Values",   [this.valuesFontSize, this.valuesColor, this.valuesBgColor]),
+        group("spacing",  "Spacing",  [this.rowGap, this.rowPadding]),
+        group("icons",    "Icons",    [this.iconsFontSize, this.iconsColor, this.iconsBgColor]),
     ];
 }
 
-// ── 9. BEHAVIOR — scaling + scroll ──
-class BehaviorCard extends FormattingSettingsCard {
+// ── 9. BEHAVIOR ──
+class BehaviorCard extends FormattingSettingsCompositeCard {
     scaleMode = new formattingSettings.ItemDropdown({
         name: "scaleMode", displayName: "Scale Mode",
         value: { value: "auto", displayName: "Auto" },
@@ -326,13 +342,13 @@ class BehaviorCard extends FormattingSettingsCard {
     enableSnapTolerance = bool("enableSnapTolerance", "Enable Snap Tolerance", false);
     snapTolerance       = num("snapTolerance",       "Snap Tolerance (px)", 20);
     name = "behavior"; displayName = "Behavior";
-    slices: formattingSettings.Slice[] = [
-        this.scaleMode, this.referenceSize, this.fixedScale, this.minScale, this.maxScale,
-        this.enableScrollSnap, this.enableSnapTolerance, this.snapTolerance,
+    groups: formattingSettings.Group[] = [
+        group("scaling", "Scaling", [this.scaleMode, this.referenceSize, this.fixedScale, this.minScale, this.maxScale]),
+        group("scroll",  "Scroll",  [this.enableScrollSnap, this.enableSnapTolerance, this.snapTolerance]),
     ];
 }
 
-// Native Effects > Background — declared so we can default `show: false`
+// Native Effects > Background — SimpleCard (no groups needed)
 class BackgroundCard extends FormattingSettingsCard {
     show = new formattingSettings.ToggleSwitch({ name: "show", displayName: "Show", value: false });
     color = new formattingSettings.ColorPicker({ name: "color", displayName: "Color", value: { value: "#FFFFFF" } });
