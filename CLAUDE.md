@@ -1695,6 +1695,98 @@ private configureCard(dv: DataView): void {
 
 ---
 
+## 11.0d Per-Row FX on Categorical Visuals \u2014 Wildcard Selector + Slot-Aware Reader (CRITICAL)
+[retry-lesson] [date: 2026-04-27]
+
+**Context**: A categorical visual (`categorical.categories.for.in: <role>`) wants the format pane FX (lightning-bolt / conditional formatting) to evaluate the author's DAX rule **per row of the bound role**, so each rendered datum (toggle button, bar, marker, \u2026) gets its own value-driven color. Standard pattern from CLAUDE.md \u00a7P25 (`instanceKind: ConstantOrRule`) is necessary but NOT sufficient \u2014 and there are two non-obvious gotchas, both of which silently produce "FX applies one color to everything" behavior.
+
+### Gotcha 1: Wildcard selector on the slice is required for per-row emission
+
+`instanceKind: ConstantOrRule` alone makes the FX UI appear, but PBI evaluates the rule **once per visual** in the overall filter context and returns a single resolved color. Per-row outputs do NOT land in `cat.objects[i]` \u2014 `cat.objects` is `undefined` / empty.
+
+The fix: add a `dataViewWildcard` selector to the slice. PBI's tooling exposes `dataViewWildcard.createDataViewWildcardSelector(dataViewWildcard.DataViewWildcardMatchingOption.InstancesAndTotals)` (from `powerbi-visuals-utils-dataviewutils`). The shape is plain JSON, so it can be inlined to avoid the extra dependency:
+
+```typescript
+const FX_SELECTOR = {
+    data: [{ dataViewWildcard: { matchingOption: 0 } }]   // 0 = InstancesAndTotals
+} as unknown as powerbi.data.Selector;
+
+new formattingSettings.ColorPicker({
+    name: "thumbGlowColor",
+    value: { value: "#60A5FA" },
+    instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule,
+    selector: FX_SELECTOR
+});
+```
+
+Plus the matching capability `rule` metadata:
+
+```jsonc
+"thumbGlowColor": {
+    "type": { "fill": { "solid": { "color": true } } },
+    "rule": {
+        "inputRole": "<roleName>",
+        "output": { "property": "thumbGlowColor", "selector": ["<roleName>"] }
+    }
+}
+```
+
+After both pieces are in place, PBI emits per-row resolved colors to `cat.objects[i].<card>.<prop>.solid.color`.
+
+**Diagnostic**: dump `cat.objects` in `update()`. If it shows `NONE`, the slice is missing the wildcard selector. If it shows `r0={"thumb":{...}}`, emission is working \u2014 move to gotcha #2.
+
+### Gotcha 2: Slot-aware reading when using the Apply-to / per-instance slot pattern
+
+If the visual uses CLAUDE.md \u00a73.5's slot pattern for per-instance overrides \u2014 `prop`, `prop_0`, `prop_1`, \u2026 with an `indexMap` \u2014 PBI keys the per-row FX output under **whichever property the author was editing**:
+
+| Author edits FX from\u2026                                  | Output keyed under         |
+|---------------------------------------------------------|----------------------------|
+| "All toggles" / "All categories" view                   | `prop` (unprefixed)        |
+| Per-instance view (e.g. "Toggle 1") with slotIdx = 1    | `prop_1`                   |
+
+A naive reader that only looks at the unprefixed `prop` misses the slot variant \u2014 the rule fires, the per-row colors are in `cat.objects[i]`, but the visual reads `null` and falls back to the constant. Symptom is identical to gotcha #1 (one color cascades to everything), but `cat.objects` IS populated.
+
+The fix: the per-row reader must check the slot variant first, then fall back to the unprefixed name:
+
+```typescript
+private colorForRow(state, rowIdx, cardName, propName, fallback): string {
+    if (state.cat?.objects && rowIdx >= 0) {
+        const row     = state.cat.objects[rowIdx];
+        const cardObj = row?.[cardName];
+        if (cardObj) {
+            const slotIdx = this.cardIndexMaps[cardName]?.[state.queryName];
+            const keys = (typeof slotIdx === "number")
+                ? [`${propName}_${slotIdx}`, propName]    // slot first, then all-default
+                : [propName];
+            for (const key of keys) {
+                const c = cardObj[key]?.solid?.color;
+                if (typeof c === "string" && c !== "") return c;
+            }
+        }
+    }
+    return this.resolveColor(cardName, propName, state.queryName, fallback);
+}
+```
+
+Priority order matches the Apply-to UX: per-instance override wins over all-default, both win over constant.
+
+### Combined diagnostic flow
+
+```
+[ ] Cat-level: instanceKind: ConstantOrRule on the slice               (FX icon shows)
+[ ] Capability: "rule": { inputRole, output: { property, selector } }   (rule registered)
+[ ] Slice: selector: FX_SELECTOR (wildcard)                            (per-row emission)
+[ ] Reader: try `prop_<slotIdx>` first, then `prop`                    (slot-aware lookup)
+```
+
+Skipping any one of the four produces "FX applies one color to all rows" with subtly different symptoms. The diagnostic order is exactly that list \u2014 dump `cat.objects` first; if empty the issue is upstream (slice/capability), if populated the issue is reader.
+
+**Generalized rule**: per-row FX on categorical visuals is a **four-piece protocol**, not the two-piece pattern documented in \u00a7P25. Document them together when adding FX to any new visual.
+
+**Sources**: Toggle Button thumbGlowColor + 4 text colors per-toggle FX, 2026-04-27.
+
+---
+
 ## 11.1 Dual dataViewMappings Role Collision (CRITICAL)
 
 Two `dataViewMappings` that share ANY data role (even via different access patterns like `categories` vs `group.by`) cause PBI's query engine to crash with `additionalProjections` errors. The `max: 0` constraint approach does NOT prevent the collision — PBI sees the shared role in both mappings regardless. The error message gives no hint that the root cause is the capabilities structure.
@@ -2016,5 +2108,59 @@ Subsequent `scrollBy({behavior: "smooth"})` calls then compute delta from the pr
 
 **Related**: P22 (Never Bulk-Clear Saved State Between Render Cycles) \u2014 same class of bug, different state (SVG vs scroll). P4 (Data Hash Gate) \u2014 reduces but doesn't eliminate the need; even data-free re-renders triggered by selection/search still rebuild.
 
-*Last updated: 2026-04-21*
+---
+
+## P31. Force-Replay Animation-Only Settings via Live-Update Tracking
+**Category**: State / Animation / Live updates
+**Date**: 2026-04-25
+**Source**: InteractiveMap (line draw timing in nearest-site mode)
+**Tag**: [retry-lesson]
+
+**Context**: A visual has format-pane settings whose effect is observable ONLY during a fresh animation run (stroke duration, easing curve, stagger amount, total animation length, fade-in time). The visual implements the \u00a7P4 Data Hash Gate / three-tier render pipeline correctly. User changes the setting \u2192 no visible effect \u2192 assumes it's broken.
+
+**Core Principle**: The three-tier render pipeline (rebuild / diff / patch) optimizes for the case where most settings are observable on rendered elements (color, size, opacity) and don't need re-animation. But "animation-only" settings \u2014 those whose effect is visible ONLY while the animation is in flight \u2014 get silently swallowed by the patch path, because the elements have already finished animating and the patch updates final state, not the run.
+
+**Trigger Signals**:
+- "I changed the duration / delay / easing / stagger and nothing happens"
+- "It works the first time but every subsequent change is ignored"
+- "Reselecting / refreshing makes the new value take effect"
+- Verified the wiring (capability \u2192 parser \u2192 animation code) is correct, but the user can't see the change
+
+**Implementation Strategy**: at the live-update branch where the patch path is normally chosen, track previous values of the animation-only settings and force the rebuild/redraw branch when any of them changed:
+
+```typescript
+// instance fields
+private _lastTimingA: number | null = null;
+private _lastTimingB: number | null = null;
+
+// in update(), at the patch-vs-rebuild branch:
+const animationSettingsChanged =
+  this._lastTimingA !== null && this._lastTimingB !== null && (
+    this._lastTimingA !== settings.animation.timingA ||
+    this._lastTimingB !== settings.animation.timingB
+  );
+this._lastTimingA = settings.animation.timingA;
+this._lastTimingB = settings.animation.timingB;
+
+if (entityChanged || animationSettingsChanged) {
+  rebuildAndAnimate();
+} else {
+  patchInPlace();
+}
+```
+
+**Critical guard**: comparison MUST gate on `_last* !== null` so the very first update doesn't trigger a false-positive rebuild. The first call's job is to record values, not detect changes.
+
+**Generalization**: Any setting falls into one of two categories:
+- **Observable on final state** (color, size, opacity, weight, position, label text) \u2192 patch path is correct
+- **Observable only during animation** (duration, delay, easing, stagger, fade time, draw direction) \u2192 MUST track and force rebuild on change
+
+The patch path is the right default because it's cheap and avoids re-animation flash. The track-and-force pattern is the surgical exception for animation-only settings.
+
+**Anti-patterns**:
+- Always rebuild on any settings change \u2192 loses the \u00a7P4 fast-path benefit, animations re-flash whenever the user tweaks any unrelated setting
+- Compare against a default value instead of last seen \u2192 first edit fires correctly but subsequent ones don't (last seen drifts away from default)
+- Use a data-hash that includes the timing value \u2192 triggers full rebuild including parsing, not just animation replay (overkill)
+
+*Last updated: 2026-04-26*
 *Sources: MultiGaugeVisual, InteractiveMap, ProjectInfo, SoloCardVisual, HeatMap*
