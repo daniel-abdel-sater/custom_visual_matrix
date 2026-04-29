@@ -1787,6 +1787,44 @@ Skipping any one of the four produces "FX applies one color to all rows" with su
 
 ---
 
+## 11.0e applyJsonFilter Requires Native Typed Values, Never Stringified (CRITICAL)
+[retry-lesson] [date: 2026-04-28]
+
+**Context**: A custom visual uses `host.applyJsonFilter` with `IBasicFilter` to cross-filter sibling visuals. The visual stores user-facing display values as **strings** (for rendering, comparison, persistence) and naively passes them as the filter's `values[]`.
+
+**Problem**: filter silently no-ops for non-text columns (integer, decimal, date, boolean). Text columns work. The filter object is structurally valid; PBI's filter engine just won't match strings against non-string column types. No error, no warning, just nothing happens.
+
+**Symptom signature**:
+- Cross-filter to other visuals works when bound field is text (`"completed"` matches `"completed"` ✓).
+- Cross-filter is a no-op when bound field is numeric / date / bool (`["1"]` ≠ `Day=1<int>` ✗).
+- The visual's own internal cascade still works (because its cascade compares stringified values on both sides, not the typed value the filter engine sees).
+
+**Root cause**: `cat.values[]` arrives **pre-typed** by PBI (`number | Date | string | boolean | null`). If the visual stringifies for display (`String(v)`) and uses that string in the filter, the type info is lost. PBI's matcher does strict type compare.
+
+**Solution**: round-trip through `cat.values[idx]` to get the column's native entry before sending.
+
+```typescript
+const idx = (cat.values as powerbi.PrimitiveValue[]).findIndex(v =>
+    (v == null ? "(blank)" : String(v)) === selectedValueDisplay);
+if (idx < 0) return null;
+const rawValue = cat.values[idx];   // native: number / Date / string / boolean
+return {
+    $schema: "http://powerbi.com/product/schema#basic",
+    target: { table, column },
+    operator: "In",
+    values: [rawValue],              // typed — NOT stringified
+    filterType: 1
+};
+```
+
+**Diagnostic**: log `value=${v}<${typeof v}>` in the filter builder. If you see `<string>` for a column you know is integer/date, that's the bug.
+
+**Generalized rule**: `cat.values` arrives typed. The display layer can stringify for rendering and comparison, but anything handed back to PBI's data engine — `applyJsonFilter` values, persisted-property typed values, expression scopes — **must** carry the native type. The same caveat applies to bound role measures whose output types feed downstream code.
+
+**Sources**: Toggle Button Year + Month + Day cross-filter, 2026-04-28. Text fields filtered fine; integer Year/Day silently no-op'd until the round-trip-via-cat-values fix.
+
+---
+
 ## 11.1 Dual dataViewMappings Role Collision (CRITICAL)
 
 Two `dataViewMappings` that share ANY data role (even via different access patterns like `categories` vs `group.by`) cause PBI's query engine to crash with `additionalProjections` errors. The `max: 0` constraint approach does NOT prevent the collision — PBI sees the shared role in both mappings regardless. The error message gives no hint that the root cause is the capabilities structure.
@@ -2162,5 +2200,126 @@ The patch path is the right default because it's cheap and avoids re-animation f
 - Compare against a default value instead of last seen \u2192 first edit fires correctly but subsequent ones don't (last seen drifts away from default)
 - Use a data-hash that includes the timing value \u2192 triggers full rebuild including parsing, not just animation replay (overkill)
 
-*Last updated: 2026-04-26*
-*Sources: MultiGaugeVisual, InteractiveMap, ProjectInfo, SoloCardVisual, HeatMap*
+---
+
+## P32. Cache Fallback for Transient State Needs an Input-Change Gate
+**Category**: State / Cascade
+**Date**: 2026-04-28
+**Source**: Toggle Button Year/Month/Day cascade
+**Tag**: [retry-lesson]
+
+**Context**: A visual maintains a per-element cache (rendered button list, displayed N items, item ordering, \u2026) and supports a cascade where downstream items depend on upstream selection. The cache may be reused when current data shows fewer items than cached, to avoid flicker from PBI's transient row pruning (filter\u2192highlight at 3+ values, BLANK measure pruning).
+
+**Trigger Signals**:
+- "Switching upstream A\u2192B works once but B\u2192A leaves stale downstream items."
+- "Going from a longer downstream set to a shorter one keeps the longer one's items visible."
+- "After a sequence of clicks the visual gets 'stuck' at the largest set seen."
+
+**Core Principle**: a cache fallback that fires whenever `current.length < cache.length` cannot distinguish **transient** shrinkage (PBI artifact, want fallback) from **intentional** shrinkage (user changed upstream, want rebuild). Both look identical to a length comparison. The disambiguator is the **input** \u2014 has the upstream that determines the valid downstream set changed?
+
+**Implementation Strategy**:
+
+1. Per-element state field: `lastUpstreamKey: string`.
+2. Each parse: build a signature of the upstream cascade inputs, compare to last, store new.
+3. Gate the cache fallback on `!upstreamChanged`.
+
+```typescript
+interface ElementState {
+    cachedItems: Item[];
+    lastUpstreamKey: string;
+    /* \u2026 */
+}
+
+// In parse(elementIdx, upstreamConstraints):
+const upstreamKey = upstreamConstraints.map(v => v ?? "").join("\u241f");
+const upstreamChanged = upstreamKey !== state.lastUpstreamKey;
+state.lastUpstreamKey = upstreamKey;
+
+if (!upstreamChanged && current.length < state.cachedItems.length && state.cachedItems.length >= 2) {
+    state.items = state.cachedItems;     // safe fallback (transient)
+    return;
+}
+// upstream changed OR length grew \u2192 fresh rebuild (intentional)
+state.items = buildFromCurrent(current);
+state.cachedItems = state.items;
+```
+
+**Concrete failure mode** (Toggle Button, before fix):
+- User selects Dec \u2192 Day toggle cache=[1..31].
+- User clicks Feb. Day's distinct.n=28. `28 < 31` \u2192 fallback fires \u2192 cache stays 31 \u2192 UI shows 31 buttons.
+- Bug only surfaces on cascade-driven shrinkage; pure text fields with no downstream variability never hit it.
+
+**Trade-offs**:
+- Pro: cache fallback still protects against PBI's transient pruning (the original reason it exists).
+- Pro: cascade behavior is correct without sacrificing flicker prevention.
+- Con: requires per-element `lastUpstreamKey` storage and signature computation per parse (cheap).
+
+**Anti-Patterns**:
+- Length-only fallback (`current.length < cache.length`) without input-change gate.
+- Removing the fallback entirely \u2014 reintroduces flicker on PBI's transient pruning.
+- Using `current.length === cache.length` as a "same set" signal \u2014 different upstream values may produce sets of the same length but different members.
+
+**Generalized**: any cache that reuses a previous "more-complete" view of state needs to know whether the **input that determines what's complete** has changed. Without that, you can't tell intentional state changes from transient artifacts. Same shape applies to selection state, scroll position state, layout caches, derived computed state \u2014 anywhere a "preserve previous when current looks smaller" optimization is in play.
+
+*Last updated: 2026-04-28*
+*Sources: MultiGaugeVisual, InteractiveMap, ProjectInfo, SoloCardVisual, HeatMap, Toggle Button*
+
+
+---
+
+## P32. Cache-Fallback Refinement: Cascade-Input Gate Is Necessary But Not Sufficient
+**Category**: State / Cascade
+**Date**: 2026-04-29
+**Source**: Toggle Button, external-visual cross-filter (map marker click)
+**Tag**: [retry-lesson]
+
+**Context**: P32's cascade-input gate (`!upstreamChanged`) was added to distinguish "upstream toggle changed → rebuild" from "PBI transient pruning → preserve cache". It works for multi-toggle cascades. But for **single-input** visuals (no cascade) AND when **external visuals** cross-filter our dataView, the gate is structurally blind — there's no "internal input" change to flag, so `!upstreamChanged` is always true and the fallback fires on every external filter, over-preserving stale items.
+
+**Trigger Signals** (this is what the bug looks like in the wild):
+- "Native slicer reduces other visuals' rows; my visual still shows everything"
+- "I clicked a marker on a map; my filter visual didn't update"
+- "Cross-filter from chart click is ignored by my visual"
+- Diagnostic logs show: `cat[i] len=2` (PBI reduced correctly) BUT `CACHE-FALLBACK n=2 < cache=N → keep cached items` (cache overrode the reduction)
+
+**Core Principle**: a cache-fallback that fires on the rule "current shrunk AND known internal inputs unchanged" is **structurally insufficient**. External cross-filters change the dataView WITHOUT touching any internal input the visual is aware of. A "no internal change" gate cannot distinguish "PBI transient artifact" from "external visual cross-filtered our data". The fix: restrict the fallback to the **exact transient pattern** observed in the wild (e.g., off-by-one in a known cascade), so any other shrinkage falls through to a real rebuild.
+
+**Implementation**:
+
+```typescript
+// WRONG (catches external-filter shrinkage too):
+if (!upstreamChanged && n < cachedItems.length && cachedItems.length >= 2) {
+    items = cachedItems;
+    return;
+}
+
+// RIGHT (narrow to the specific cascade off-by-one transient):
+const hasUpstream = togIdx > 0;
+if (hasUpstream && !upstreamChanged
+    && n === cachedItems.length - 1   // off-by-one (e.g., Dec=31 → Feb=28? no — that's -3, not transient)
+    && cachedItems.length >= 2) {
+    items = cachedItems;
+    return;
+}
+// Anything else (n=0, n diff > 1, no upstream, real shrinkage) → rebuild from `distinct`
+```
+
+**Diagnostic checklist** (when investigating "my visual ignores external cross-filter"):
+1. Log `dv.categorical.categories[i].values.length` — is PBI sending a reduced dataView? If yes, the cross-filter is reaching us. If no, the issue is data-model (relationships, table mismatches) — different bug.
+2. Log `dv.categorical.values[i].highlights` — is PBI using highlight mode instead? If yes, parser must honor highlights. (Filter mode reduces `.values`; highlight mode keeps `.values` full and populates `.highlights[r]`.)
+3. Log every `CACHE-FALLBACK fired` decision with `n`, `cache.length`, and the gate variables. If you see "fallback fired" when you expected rebuild, the cache logic is too broad.
+4. Verify `parseX` count after fallback decision — `items.length` should match what's rendered. Mismatch = cache-fallback overrode a legitimate reduction.
+
+**Anti-Patterns**:
+- "Detect transient shrinkage by absence of internal input changes" — external filters violate this assumption.
+- "Always preserve cache when smaller" — over-caches, breaks any external filter propagation.
+- "Detect transient by checking `dv.metadata.objects.general.filter`" — that's THIS visual's own filter, not other visuals'. Doesn't help.
+- "Use a generous `n diff <= K` window" — same broadness problem; some external filters reduce by exactly the same amount as a cascade transient.
+
+**The narrow gate**: the only reliable signal that shrinkage is transient (not a real external filter) is matching the **exact known transient pattern** for your visual's cascade. For multi-toggle cascade off-by-one (Dec→Feb during transition), `n === cache - 1`. For other transient patterns observed in the wild, document them and gate on the specific signature. If you can't identify a specific transient pattern, **don't have a cache-fallback at all** — trust PBI's dataView and rebuild every time.
+
+**Generalized to**: any visual that displays "available options" derived from a dataView (slicers, filter chips, segmented controls, dropdown lists, legend lists). External cross-filter is a first-class input to these visuals; the cache layer must always defer to PBI's reduced dataView unless a precisely-identified transient pattern is detected.
+
+**Related**: P32 (the original cascade-input gate) — this is the necessary refinement.
+
+*Last updated: 2026-04-29*
+*Sources: MultiGaugeVisual, InteractiveMap, ProjectInfo, SoloCardVisual, HeatMap, Toggle Button*
