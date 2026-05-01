@@ -17,7 +17,7 @@ import VisualObjectInstance = powerbi.VisualObjectInstance;
 import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
 import { VisualSettings } from "./formattingSettings";
 import { parseDataView, resolveXRange, ParsedData, BubblePoint, getDebugLines } from "./dataParser";
-import { LayoutManager } from "./managers/LayoutManager";
+import { LayoutManager, Orientation } from "./managers/LayoutManager";
 import { PanZoomManager } from "./managers/PanZoomManager";
 import { RenderManager, RenderRefs } from "./managers/RenderManager";
 import { LegendManager } from "./managers/LegendManager";
@@ -67,6 +67,8 @@ export class Visual implements IVisual {
     private resizeObserver: ResizeObserver | null = null;
     private lastEffectiveReference = 0;
     private containerEl!: HTMLElement;
+    private currentScale = 1;
+    private lastViewport = { width: 0, height: 0 };
 
     constructor(options?: VisualConstructorOptions) {
         if (!options) throw new Error("VisualConstructorOptions missing");
@@ -142,9 +144,19 @@ export class Visual implements IVisual {
             this.settings.layout.repulsion,
             this.settings.layout.xAnchor
         ];
+        // Scaling card: mode-conditional visibility (Auto vs Fixed)
+        const scaleMode = this.settings.scaling.scaleMode.value?.value ?? "auto";
+        const isAuto  = scaleMode === "auto";
+        const isFixed = scaleMode === "fixed";
+        (this.settings.scaling.referenceSize as any).visible = isAuto;
+        (this.settings.scaling.minScale as any).visible      = isAuto;
+        (this.settings.scaling.maxScale as any).visible      = isAuto;
+        (this.settings.scaling.fixedScale as any).visible    = isFixed;
+
         // Hide all cards when no data is bound (parent §4.5 — prevents settings persistence wipe)
-        const cards = [this.settings.xAxis, this.settings.bubbles, this.settings.layout,
-                       this.settings.legendCard, this.settings.legendColors, this.settings.panZoom, this.settings.general];
+        const cards = [this.settings.xAxis, this.settings.yAxis, this.settings.bubbles, this.settings.layout,
+                       this.settings.legendCard, this.settings.legendColors, this.settings.panZoom,
+                       this.settings.scaling, this.settings.general];
         for (const c of cards) (c as any).visible = this.hasData;
 
         // Legend colors card visible only when a legend is bound
@@ -157,6 +169,11 @@ export class Visual implements IVisual {
         const renderingStarted = this.host.eventService?.renderingStarted;
         if (renderingStarted) this.host.eventService.renderingStarted(options);
         try {
+            // Capture viewport for scale computation (PBI provides this; container may be 0 pre-mount)
+            if (options.viewport) {
+                this.lastViewport.width = options.viewport.width;
+                this.lastViewport.height = options.viewport.height;
+            }
             const dv = options.dataViews?.[0];
             this.settings = dv
                 ? this.formattingService.populateFormattingSettingsModel(VisualSettings, dv)
@@ -182,8 +199,9 @@ export class Visual implements IVisual {
             }
             this.hideLandingPage();
 
-            // Apply CSS vars (settings patch path)
-            this.renderManager.applyCssVariables(this.settings, this.settings.general.darkMode.value === true);
+            // Compute container-aware scale (FILL mode), apply via CSS vars (patch path).
+            this.currentScale = this.computeScale();
+            this.renderManager.applyCssVariables(this.settings, this.settings.general.darkMode.value === true, this.currentScale);
 
             // Resolve per-legend colors via slot-based pickers (parent §3.5).
             // - Loads/persists indexMap (legendValue -> slotIdx)
@@ -356,7 +374,12 @@ export class Visual implements IVisual {
 
         this.panZoomManager = new PanZoomManager(this.innerPlot, {
             onChange: () => this.renderTransformOnly(),
-            onClickInPlot: () => { /* genuine click on empty plot — clear selection */
+            onClickInPlot: (e) => { /* genuine click on EMPTY plot — clear selection */
+                // Ignore clicks that originated on a bubble (defensive — should already
+                // be stopped by onBubbleClick.stopPropagation, but keeps us safe if that
+                // ever fails to run, e.g. due to pointer-capture quirks).
+                const target = e?.target as Element | null;
+                if (target?.closest?.("circle.bubble")) return;
                 if (this.selectedBubbleIds.size > 0) {
                     this.selectedBubbleIds.clear();
                     this.selectionManager.clear();
@@ -393,6 +416,20 @@ export class Visual implements IVisual {
      */
     private render(forceRebuild = false): void {
         if (!this.hasData) return;
+        const orientation: Orientation =
+            (this.settings.general.orientation.value?.value === "columns") ? "columns" : "rows";
+        // Toggle orientation class on the chart-frame for any CSS-driven layout swaps.
+        this.chartFrame.classList.toggle("orient-rows", orientation === "rows");
+        this.chartFrame.classList.toggle("orient-columns", orientation === "columns");
+
+        // Dynamically size the left gutter / bottom bar to fit the actual rendered
+        // text at the user's chosen font sizes (in both orientations). Must happen
+        // BEFORE LayoutManager reads innerPlot.clientWidth/clientHeight.
+        this.renderManager.applyGutterVariables(
+            this.parsed, this.settings, this.currentScale, orientation,
+            this.lastEffectiveXMin, this.lastEffectiveXMax
+        );
+
         const layout = LayoutManager.layout({
             bubbles: this.parsed.bubbles,
             yCategories: this.parsed.yCategories,
@@ -401,6 +438,7 @@ export class Visual implements IVisual {
             xMin: this.lastEffectiveXMin,
             xMax: this.lastEffectiveXMax,
             viewportWidth: this.innerPlot.clientWidth || 600,
+            viewportHeight: this.innerPlot.clientHeight || 400,
             zoom: this.panZoomManager.getState().zoom,
             minRadius: +this.settings.bubbles.minRadius.value || 6,
             maxRadius: +this.settings.bubbles.maxRadius.value || 42,
@@ -408,7 +446,8 @@ export class Visual implements IVisual {
             rowHeight: +this.settings.layout.rowHeight.value || 110,
             repulsion: clamp01(+this.settings.layout.repulsion.value),
             xAnchor: clamp01(+this.settings.layout.xAnchor.value),
-            pad: PAD
+            pad: PAD,
+            orientation
         });
         this.panZoomManager.setContentSize(layout.contentWidth, layout.contentHeight);
         const pz = this.panZoomManager.getState();
@@ -446,14 +485,26 @@ export class Visual implements IVisual {
         const showLegend = this.settings.legendCard.show.value === true
                         && this.settings.legendCard.position.value.value !== "hidden"
                         && this.parsed.mappedFields.legend;
+
+        // Compute which legend groups should be dimmed: a group is dimmed when there's
+        // any selection AND none of its bubbles are in the selection. Provides cross-filter
+        // visual feedback in the legend without losing it as a click target.
+        const dimmedGroups = new Set<string>();
+        if (this.selectedBubbleIds.size > 0) {
+            for (const g of this.parsed.legendGroups) {
+                const ids = this.parsed.legendBubbleIds.get(g) ?? [];
+                const anySelected = ids.some(id => this.selectedBubbleIds.has(id));
+                if (!anySelected) dimmedGroups.add(g);
+            }
+        }
         const legendStructKey = this.legendManager.structuralKey(this.parsed, showLegend);
         if (needRebuild || legendStructKey !== this.lastLegendStructKey) {
-            this.legendManager.rebuild(this.parsed, this.mutedLegendGroups, showLegend);
+            this.legendManager.rebuild(this.parsed, dimmedGroups, showLegend);
             this.lastLegendStructKey = legendStructKey;
         } else {
-            const ok = this.legendManager.patchSettings(this.parsed, this.mutedLegendGroups, showLegend);
+            const ok = this.legendManager.patchSettings(this.parsed, dimmedGroups, showLegend);
             if (!ok) {
-                this.legendManager.rebuild(this.parsed, this.mutedLegendGroups, showLegend);
+                this.legendManager.rebuild(this.parsed, dimmedGroups, showLegend);
                 this.lastLegendStructKey = legendStructKey;
             }
         }
@@ -574,9 +625,32 @@ export class Visual implements IVisual {
     // ---------- legend interactions ----------
     private onLegendClick(group: string, e: MouseEvent): void {
         e.stopPropagation();
-        // Click toggles mute for that group
-        if (this.mutedLegendGroups.has(group)) this.mutedLegendGroups.delete(group);
-        else this.mutedLegendGroups.add(group);
+        // Cross-filter: select all bubbles whose legend value === group, propagating
+        // the selection to other visuals via selectionManager. Click again to clear.
+        const groupBubbleIds = this.parsed.legendBubbleIds.get(group) ?? [];
+        if (groupBubbleIds.length === 0) return;
+
+        const isMulti = e.ctrlKey || e.metaKey || e.shiftKey;
+        // Detect "this exact group is the current selection" → toggle off
+        const groupSet = new Set(groupBubbleIds);
+        const sameSize = this.selectedBubbleIds.size === groupSet.size;
+        const sameMembers = sameSize && groupBubbleIds.every(id => this.selectedBubbleIds.has(id));
+
+        if (sameMembers && !isMulti) {
+            this.selectedBubbleIds.clear();
+            this.selectionManager.clear();
+        } else {
+            if (isMulti) {
+                // Add this group to the existing selection
+                for (const id of groupBubbleIds) this.selectedBubbleIds.add(id);
+            } else {
+                this.selectedBubbleIds = new Set(groupBubbleIds);
+            }
+            const ids = Array.from(this.selectedBubbleIds)
+                .map(id => this.parsed.bubbleById.get(id)?.selectionId)
+                .filter((s): s is ISelectionId => !!s);
+            this.selectionManager.select(ids, false);
+        }
         this.render();
     }
 
@@ -591,6 +665,28 @@ export class Visual implements IVisual {
         // PBI to read the legend filter scope. If this proves insufficient, we'll
         // fall back to selectionManager.select(ids) then showContextMenu(empty).
         this.selectionManager.showContextMenu(ids[0], { x: e.clientX, y: e.clientY });
+    }
+
+    // ---------- scaling (parent §10 / generic-pbi-scaling-feature) ----------
+    /**
+     * GLOBAL scope, FILL mode: scale = max(viewport.width, viewport.height) / referenceSize.
+     * Clamped to [minScale, maxScale]. Fixed mode returns the user-set scalar (clamped 0.5..4).
+     */
+    private computeScale(): number {
+        const sc = this.settings.scaling;
+        const w = this.lastViewport.width;
+        const h = this.lastViewport.height;
+        const mode = (sc.scaleMode?.value?.value as string) ?? "auto";
+        if (mode === "fixed") {
+            const fs = +sc.fixedScale?.value || 1;
+            return Math.max(0.5, Math.min(4.0, fs));
+        }
+        const ref  = Math.max(100, +sc.referenceSize?.value || 1200);
+        const minS = Math.max(0.1, +sc.minScale?.value || 0.3);
+        const maxS = Math.max(minS, +sc.maxScale?.value || 5.0);
+        const dim  = Math.max(w, h);
+        if (!isFinite(dim) || dim <= 0) return 1;
+        return Math.max(minS, Math.min(maxS, dim / ref));
     }
 
     // ---------- data hash (P4) ----------

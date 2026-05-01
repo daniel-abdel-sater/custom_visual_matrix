@@ -80,14 +80,24 @@ export class PanZoomManager {
         this.originPanX = this.state.panX;
         this.originPanY = this.state.panY;
         this.host.classList.add("grabbing");
-        try { this.host.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+        // IMPORTANT: do NOT setPointerCapture here. With pointer capture active, the
+        // browser dispatches the subsequent click event to the capture target (host)
+        // INSTEAD of the actual element under the cursor (the bubble circle). That
+        // makes bubble clicks unreachable. Defer capture until real drag movement
+        // is detected in onPointerMove.
     };
 
     private onPointerMove = (e: PointerEvent) => {
         if (!this.dragging) return;
         const dx = e.clientX - this.dragStartX;
         const dy = e.clientY - this.dragStartY;
-        if (Math.abs(dx) + Math.abs(dy) > 3) this.dragMoved = true;
+        if (!this.dragMoved && Math.abs(dx) + Math.abs(dy) > 3) {
+            this.dragMoved = true;
+            // Now we know it's a real drag — safe to capture the pointer so we keep
+            // receiving move/up events even if the cursor leaves the host.
+            try { this.host.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+        }
+        if (!this.dragMoved) return;
         this.state.panX = this.originPanX + dx;
         this.state.panY = this.originPanY + dy;
         this.clampPan();
@@ -115,21 +125,32 @@ export class PanZoomManager {
     };
 
     private onWheel = (e: WheelEvent) => {
-        if (!this.cb.isWheelEnabled()) return;
+        // Ctrl+wheel (or ⌘+wheel on Mac) → zoom anchored at cursor (when wheelZoom enabled).
+        // Plain wheel → pan. Shift+wheel → horizontal pan from a vertical-only mouse wheel.
+        // Always preventDefault to keep the host page from scrolling.
+        const wantZoom = (e.ctrlKey || e.metaKey) && this.cb.isWheelEnabled();
         e.preventDefault();
-        const rect = this.host.getBoundingClientRect();
-        const cursorX = e.clientX - rect.left;
-        const cursorY = e.clientY - rect.top;
-        const oldZoom = this.state.zoom;
-        const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-        const maxZoom = Math.max(1.1, this.cb.getMaxZoom());
-        const newZoom = Math.max(1, Math.min(maxZoom, oldZoom * factor));
-        if (newZoom === oldZoom) return;
-        const ratio = newZoom / oldZoom;
-        // anchor: data point under cursor stays under cursor
-        this.state.panX = cursorX - (cursorX - this.state.panX) * ratio;
-        this.state.panY = cursorY - (cursorY - this.state.panY) * ratio;
-        this.state.zoom = newZoom;
+        if (wantZoom) {
+            const rect = this.host.getBoundingClientRect();
+            const cursorX = e.clientX - rect.left;
+            const cursorY = e.clientY - rect.top;
+            const oldZoom = this.state.zoom;
+            const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+            const maxZoom = Math.max(1.1, this.cb.getMaxZoom());
+            const newZoom = Math.max(1, Math.min(maxZoom, oldZoom * factor));
+            if (newZoom === oldZoom) return;
+            const ratio = newZoom / oldZoom;
+            this.state.panX = cursorX - (cursorX - this.state.panX) * ratio;
+            this.state.panY = cursorY - (cursorY - this.state.panY) * ratio;
+            this.state.zoom = newZoom;
+        } else {
+            // Pan. Shift+wheel routes vertical wheel deltas onto horizontal axis
+            // (handy for mice without horizontal wheel scrolling).
+            const dx = e.shiftKey ? e.deltaY : e.deltaX;
+            const dy = e.shiftKey ? 0 : e.deltaY;
+            this.state.panX -= dx;
+            this.state.panY -= dy;
+        }
         this.clampPan();
         this.cb.onChange();
     };

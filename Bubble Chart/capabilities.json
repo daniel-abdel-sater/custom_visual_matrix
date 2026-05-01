@@ -100,6 +100,9 @@
     "objects": {
         "xAxis": {
             "properties": {
+                "titleText":           { "type": { "text": true } },
+                "titleColor":          { "type": { "fill": { "solid": { "color": true } } } },
+                "titleFontSize":       { "type": { "numeric": true } },
                 "showZero":            { "type": { "bool": true } },
                 "referenceValue":      { "type": { "numeric": true } },
                 "referenceColor":      { "type": { "fill": { "solid": { "color": true } } } },
@@ -107,6 +110,13 @@
                 "referenceDashed":     { "type": { "bool": true } },
                 "axisColor":           { "type": { "fill": { "solid": { "color": true } } } },
                 "tickFontSize":        { "type": { "numeric": true } }
+            }
+        },
+        "yAxis": {
+            "properties": {
+                "fontSize": { "type": { "numeric": true } },
+                "color":    { "type": { "fill": { "solid": { "color": true } } } },
+                "bold":     { "type": { "bool": true } }
             }
         },
         "bubbles": {
@@ -144,8 +154,10 @@
                         ]
                     }
                 },
-                "fontSize": { "type": { "numeric": true } },
-                "bold":     { "type": { "bool": true } }
+                "fontSize":      { "type": { "numeric": true } },
+                "countFontSize": { "type": { "numeric": true } },
+                "swatchSize":    { "type": { "numeric": true } },
+                "bold":          { "type": { "bool": true } }
             }
         },
         "legendColors": {
@@ -182,8 +194,22 @@
         },
         "general": {
             "properties": {
-                "darkMode":  { "type": { "bool": true } },
+                "darkMode": { "type": { "bool": true } },
+                "orientation": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "rows",    "displayName": "Rows" },
+                            { "value": "columns", "displayName": "Columns" }
+                        ]
+                    }
+                }
+            }
+        },
+        "scaling": {
+            "displayName": "Scaling",
+            "properties": {
                 "scaleMode": {
+                    "displayName": "Scale Mode",
                     "type": {
                         "enumeration": [
                             { "value": "auto",  "displayName": "Auto" },
@@ -191,7 +217,10 @@
                         ]
                     }
                 },
-                "fixedScale": { "type": { "numeric": true } }
+                "referenceSize": { "displayName": "Reference Size (px)", "type": { "numeric": true } },
+                "fixedScale":    { "displayName": "Fixed Scale Value",   "type": { "numeric": true } },
+                "minScale":      { "displayName": "Min Scale",           "type": { "numeric": true } },
+                "maxScale":      { "displayName": "Max Scale",           "type": { "numeric": true } }
             }
         }
     }

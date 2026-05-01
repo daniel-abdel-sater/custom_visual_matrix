@@ -11,6 +11,19 @@ class XAxisCard extends formattingSettings.SimpleCard {
     name = "xAxis";
     displayName = "X axis";
 
+    titleText = new formattingSettings.TextInput({
+        name: "titleText",
+        displayName: "Title text",
+        description: "Custom title for the X axis. Leave blank to use the bound field's display name.",
+        value: "",
+        placeholder: "Auto"
+    });
+    titleColor = new formattingSettings.ColorPicker({
+        name: "titleColor", displayName: "Title color", value: { value: "#6b7280" }
+    });
+    titleFontSize = new formattingSettings.NumUpDown({
+        name: "titleFontSize", displayName: "Title font size (px)", value: 11
+    });
     showZero = new formattingSettings.ToggleSwitch({
         name: "showZero", displayName: "Show reference line", value: true
     });
@@ -43,10 +56,28 @@ class XAxisCard extends formattingSettings.SimpleCard {
     });
 
     slices = [
+        this.titleText, this.titleColor, this.titleFontSize,
         this.showZero, this.referenceValue,
         this.referenceColor, this.referenceThickness, this.referenceDashed,
         this.axisColor, this.tickFontSize
     ];
+}
+
+class YAxisCard extends formattingSettings.SimpleCard {
+    name = "yAxis";
+    displayName = "Y axis";
+
+    fontSize = new formattingSettings.NumUpDown({
+        name: "fontSize", displayName: "Label font size (px)", value: 12
+    });
+    color = new formattingSettings.ColorPicker({
+        name: "color", displayName: "Label color", value: { value: "#1f2937" }
+    });
+    bold = new formattingSettings.ToggleSwitch({
+        name: "bold", displayName: "Bold", value: true
+    });
+
+    slices = [this.fontSize, this.color, this.bold];
 }
 
 class BubblesCard extends formattingSettings.SimpleCard {
@@ -144,13 +175,19 @@ class LegendCard extends formattingSettings.SimpleCard {
         ]
     });
     fontSize = new formattingSettings.NumUpDown({
-        name: "fontSize", displayName: "Font size", value: 12
+        name: "fontSize", displayName: "Name font size (px)", value: 12
+    });
+    countFontSize = new formattingSettings.NumUpDown({
+        name: "countFontSize", displayName: "Count font size (px)", value: 11
+    });
+    swatchSize = new formattingSettings.NumUpDown({
+        name: "swatchSize", displayName: "Swatch size (px)", value: 10
     });
     bold = new formattingSettings.ToggleSwitch({
         name: "bold", displayName: "Bold", value: false
     });
 
-    slices = [this.show, this.position, this.fontSize, this.bold];
+    slices = [this.show, this.position, this.fontSize, this.countFontSize, this.swatchSize, this.bold];
 }
 
 class PanZoomCard extends formattingSettings.SimpleCard {
@@ -177,30 +214,65 @@ class GeneralCard extends formattingSettings.SimpleCard {
     darkMode = new formattingSettings.ToggleSwitch({
         name: "darkMode", displayName: "Dark mode", value: false
     });
+    orientation = new formattingSettings.ItemDropdown({
+        name: "orientation",
+        displayName: "Layout orientation",
+        description: "Rows: categories on Y axis, values on X axis (horizontal lanes). Columns: categories on X axis, values on Y axis (vertical strips).",
+        value: { value: "rows", displayName: "Rows" },
+        items: [
+            { value: "rows",    displayName: "Rows" },
+            { value: "columns", displayName: "Columns" }
+        ]
+    });
+
+    slices = [this.darkMode, this.orientation];
+}
+
+/** Container-aware auto-scaling (parent §10 / generic-pbi-scaling-feature).
+ *  Scope: GLOBAL. Mode: FILL — scale = max(w, h) / referenceSize. */
+class ScalingCard extends formattingSettings.SimpleCard {
+    name = "scaling";
+    displayName = "Scaling";
+
     scaleMode = new formattingSettings.ItemDropdown({
         name: "scaleMode",
         displayName: "Scale mode",
+        description: "Auto: scale grows with the larger of width/height. Fixed: explicit multiplier.",
         value: { value: "auto", displayName: "Auto" },
         items: [
             { value: "auto",  displayName: "Auto" },
             { value: "fixed", displayName: "Fixed" }
         ]
     });
+    referenceSize = new formattingSettings.NumUpDown({
+        name: "referenceSize",
+        displayName: "Reference size (px)",
+        description: "Container size where scale = 1.0",
+        value: 1200
+    });
     fixedScale = new formattingSettings.NumUpDown({
         name: "fixedScale", displayName: "Fixed scale", value: 1
     });
+    minScale = new formattingSettings.NumUpDown({
+        name: "minScale", displayName: "Min scale", value: 0.3
+    });
+    maxScale = new formattingSettings.NumUpDown({
+        name: "maxScale", displayName: "Max scale", value: 5.0
+    });
 
-    slices = [this.darkMode, this.scaleMode, this.fixedScale];
+    slices = [this.scaleMode, this.referenceSize, this.fixedScale, this.minScale, this.maxScale];
 }
 
 export class VisualSettings extends formattingSettings.Model {
     xAxis = new XAxisCard();
+    yAxis = new YAxisCard();
     bubbles = new BubblesCard();
     layout = new LayoutCard();
     legendCard = new LegendCard();
     legendColors = new LegendColorsCard();
     panZoom = new PanZoomCard();
+    scaling = new ScalingCard();
     general = new GeneralCard();
 
-    cards = [this.xAxis, this.bubbles, this.layout, this.legendCard, this.legendColors, this.panZoom, this.general];
+    cards = [this.xAxis, this.yAxis, this.bubbles, this.layout, this.legendCard, this.legendColors, this.panZoom, this.scaling, this.general];
 }

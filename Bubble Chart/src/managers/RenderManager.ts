@@ -1,7 +1,7 @@
 import powerbi from "powerbi-visuals-api";
 import IVisualHost = powerbi.extensibility.visual.IVisualHost;
 import ITooltipService = powerbi.extensibility.ITooltipService;
-import { LayoutResult, PositionedBubble } from "./LayoutManager";
+import { LayoutResult, PositionedBubble, Orientation } from "./LayoutManager";
 import { BubblePoint, ParsedData } from "../dataParser";
 import { VisualSettings } from "../formattingSettings";
 
@@ -9,11 +9,11 @@ const NS = "http://www.w3.org/2000/svg";
 
 export interface RenderRefs {
     root: HTMLElement;
-    yLabelsHost: HTMLElement;
+    yLabelsHost: HTMLElement;       // left gutter — category axis (rows) OR value axis (columns)
     yLabelsSvg: SVGSVGElement;
     innerPlot: HTMLElement;
     chartSvg: SVGSVGElement;
-    xAxisHost: HTMLElement;
+    xAxisHost: HTMLElement;         // bottom bar — value axis (rows) OR category axis (columns)
     xAxisSvg: SVGSVGElement;
 }
 
@@ -27,7 +27,7 @@ export interface RenderInputs {
     mutedLegendGroups: Set<string>;
     effectiveXMin: number;
     effectiveXMax: number;
-    effectiveReference: number;   // measure value if bound, else format-pane referenceValue
+    effectiveReference: number;
 }
 
 export interface RenderCallbacks {
@@ -49,22 +49,21 @@ function clearNode(n: Element): void {
 }
 
 /**
- * Three-tier render pipeline (parent §10 / generic-pbi-live-update-pipeline skill).
+ * Three-tier render pipeline (parent §10).
  *
- *   rebuild()       – full DOM teardown + recreate. First load, structure changed,
- *                     row count differs, lane count differs, heartbeat recovery.
- *   diffUpdate()    – same lane structure, bubble set changed (add/remove). Currently
- *                     falls back to rebuild() because beeswarm layout depends on the
- *                     full set; in-place add/remove would invalidate positions for
- *                     siblings. Documented as future optimization.
- *   patchSettings() – same bubbles, same lanes, same positions — only colors,
- *                     classes, and styling changed. Iterate existing <circle> nodes
- *                     and mutate attributes in place. No clearNode, no rebuild.
+ * The visual supports two orientations:
+ *   - "rows":    categories as horizontal lanes (Y axis), values along X.
+ *   - "columns": categories as vertical strips (X axis), values along Y.
+ *
+ * The DOM hosts (.y-labels left gutter, .x-axis-bar bottom bar) are
+ * orientation-AGNOSTIC frozen frames. RenderManager picks which axis
+ * (category vs value) goes into which host based on the orientation.
  */
 export class RenderManager {
     private legendColorMap = new Map<string, string>();
-    private bubbleNodes = new Map<string, SVGCircleElement>();   // bubbleId → DOM
+    private bubbleNodes = new Map<string, SVGCircleElement>();
     private lastStructuralHash = "";
+    private _measureCanvas: HTMLCanvasElement | null = null;
 
     constructor(
         private refs: RenderRefs,
@@ -72,6 +71,110 @@ export class RenderManager {
         private tooltipService: ITooltipService,
         private cb: RenderCallbacks
     ) {}
+
+    /** Canvas-based text width measurement (synchronous, no DOM mount). */
+    private measureText(text: string, font: string): number {
+        if (!this._measureCanvas) this._measureCanvas = document.createElement("canvas");
+        const ctx = this._measureCanvas.getContext("2d");
+        if (!ctx) return text.length * 7;   // fallback heuristic
+        ctx.font = font;
+        return ctx.measureText(text).width;
+    }
+
+    /**
+     * Compute the gutter sizes needed to fit the actual rendered text at the user's
+     * chosen font sizes, and write them as CSS variables (--y-gutter-w, --x-bar-h)
+     * on the root. The .chart-frame grid-template tracks read these vars (with the
+     * static-with-scale value as fallback) so the chrome dynamically grows to
+     * prevent label clipping in both rows and columns orientation.
+     *
+     * Y-gutter = wider of: rows-mode lane labels, or columns-mode tick labels + rotated title
+     * X-bar    = taller of: rows-mode tick labels + axis title, or columns-mode category labels
+     */
+    /**
+     * Public entry point: measure required gutter sizes and write them as CSS
+     * variables on the root element. Must be called BEFORE rebuild() so the
+     * .chart-frame grid is sized correctly when innerPlot.clientWidth is read.
+     */
+    applyGutterVariables(
+        parsed: ParsedData,
+        s: VisualSettings,
+        scale: number,
+        orientation: Orientation,
+        effMin: number,
+        effMax: number
+    ): void {
+        const { yGutterW, xBarH } = this.computeGutterSizes(parsed, s, scale, orientation, effMin, effMax);
+        this.refs.root.style.setProperty("--y-gutter-w", `${yGutterW}px`);
+        this.refs.root.style.setProperty("--x-bar-h", `${xBarH}px`);
+    }
+
+    private computeGutterSizes(
+        parsed: ParsedData,
+        s: VisualSettings,
+        scale: number,
+        orientation: Orientation,
+        effMin: number,
+        effMax: number
+    ): { yGutterW: number; xBarH: number } {
+        const FAMILY = `"Segoe UI", -apple-system, system-ui, sans-serif`;
+        const laneFs = Math.max(8, +s.yAxis.fontSize.value || 12) * scale;
+        const tickFs = Math.max(6, +s.xAxis.tickFontSize.value || 10) * scale;
+        const titleFs = Math.max(8, +s.xAxis.titleFontSize.value || 11) * scale;
+        const laneWeight = s.yAxis.bold.value === true ? "700" : "500";
+        const laneFont = `${laneWeight} ${laneFs}px ${FAMILY}`;
+        const tickFont = `400 ${tickFs}px ${FAMILY}`;
+        const titleFont = `600 ${titleFs}px ${FAMILY}`;
+
+        const viewportW = this.refs.root.clientWidth || 800;
+        const viewportH = this.refs.root.clientHeight || 600;
+        const maxGutterW = Math.max(60, viewportW * 0.30);
+        const maxBarH    = Math.max(28, viewportH * 0.25);
+        const minGutterW = 60 * scale;
+        const minBarH    = 28 * scale;
+
+        // Build candidate strings
+        const laneStrings = (parsed.yCategories ?? []).map(yc => {
+            const count = parsed.laneBubbleIds?.get(yc)?.length ?? 0;
+            return `${yc} (${count})`;
+        });
+        const tickStrings = sampleTickStrings(effMin, effMax);
+        const titleText = (s.xAxis.titleText.value ?? "").trim() || (parsed.fieldDisplayNames?.xValue ?? "");
+
+        let widestLane = 0;
+        for (const str of laneStrings) widestLane = Math.max(widestLane, this.measureText(str, laneFont));
+        let widestTick = 0;
+        for (const str of tickStrings) widestTick = Math.max(widestTick, this.measureText(str, tickFont));
+
+        let yGutterW: number;
+        let xBarH: number;
+        if (orientation === "rows") {
+            // Y gutter holds lane labels (text-anchor: end at w-12 → need label width + 12 right pad + 12 left breathing)
+            yGutterW = widestLane + (12 + 12) * scale;
+            // X bar layout:
+            //   y=0..1   axis line
+            //   y=1..6   tick marker
+            //   y=10..20 tick label glyph (baseline y=18)
+            //   y=21..   title glyph (anchored to bar bottom via dominant-baseline: text-after-edge)
+            // Reserve at least 20px for tick area, then titleFs * 1.4 + buffer for title, then bottom pad.
+            const tickAreaH = Math.max(20, tickFs * 1.4);
+            const titleAreaH = titleText.length > 0 ? (titleFs * 1.4 + 4 * scale) : 0;
+            const bottomPad = 4 * scale;
+            xBarH = tickAreaH + titleAreaH + bottomPad;
+        } else {
+            // Columns mode: Y gutter holds value-axis tick labels (text-anchor: end at w-10) + rotated title at x=14
+            // Tick text reaches up to right edge minus 10. Title needs ~14px inset + titleFs height for the rotated band.
+            const titleBandW = titleText.length > 0 ? (titleFs * 1.4 + 14 * scale) : 14 * scale;
+            yGutterW = titleBandW + widestTick + 10 * scale;
+            // X bar holds category labels (lane-label font, possibly bold) — generous vertical padding
+            // so labels have breathing room top + bottom (font height × 1.4 + 16px·scale total padding)
+            xBarH = laneFs * 1.4 + 16 * scale;
+        }
+
+        yGutterW = Math.max(minGutterW, Math.min(maxGutterW, Math.ceil(yGutterW)));
+        xBarH    = Math.max(minBarH,    Math.min(maxBarH,    Math.ceil(xBarH)));
+        return { yGutterW, xBarH };
+    }
 
     setLegendColorMap(map: Map<string, string>): void {
         this.legendColorMap = new Map(map);
@@ -82,33 +185,42 @@ export class RenderManager {
         return this.legendColorMap.get(group) ?? null;
     }
 
-    /** CSS-variable patch — zero DOM work. Always safe to call. */
-    applyCssVariables(s: VisualSettings, isDark: boolean): void {
+    applyCssVariables(s: VisualSettings, isDark: boolean, scale = 1): void {
         const r = this.refs.root;
+        r.style.setProperty("--s", String(scale));
         r.style.setProperty("--bubble-opacity", String(s.bubbles.opacity.value));
         r.style.setProperty("--bubble-default", s.bubbles.defaultColor.value.value);
         r.style.setProperty("--axis-color", s.xAxis.axisColor.value.value);
-        r.style.setProperty("--tick-fs", `${s.xAxis.tickFontSize.value}px`);
-        r.style.setProperty("--legend-fs", `${s.legendCard.fontSize.value}px`);
-        // Reference line styling — class .zero-line reads these
+        r.style.setProperty("--tick-fs", `${(+s.xAxis.tickFontSize.value || 10) * scale}px`);
+        r.style.setProperty("--axis-title-color", s.xAxis.titleColor.value.value);
+        r.style.setProperty("--axis-title-fs", `${Math.max(8, +s.xAxis.titleFontSize.value || 11) * scale}px`);
+        r.style.setProperty("--lane-label-color", s.yAxis.color.value.value);
+        r.style.setProperty("--lane-label-fs", `${Math.max(8, +s.yAxis.fontSize.value || 12) * scale}px`);
+        r.classList.toggle("y-bold", s.yAxis.bold.value === true);
+        r.style.setProperty("--legend-fs", `${(+s.legendCard.fontSize.value || 12) * scale}px`);
+        r.style.setProperty("--legend-count-fs", `${Math.max(8, +s.legendCard.countFontSize.value || 11) * scale}px`);
+        r.style.setProperty("--legend-swatch", `${Math.max(2, +s.legendCard.swatchSize.value || 10) * scale}px`);
         r.style.setProperty("--ref-color", s.xAxis.referenceColor.value.value);
-        r.style.setProperty("--ref-thickness", `${Math.max(0.5, +s.xAxis.referenceThickness.value || 1.5)}`);
+        r.style.setProperty("--ref-thickness", `${Math.max(0.5, +s.xAxis.referenceThickness.value || 1.5) * scale}`);
         r.style.setProperty("--ref-dasharray", s.xAxis.referenceDashed.value === true ? "4 3" : "0");
         r.classList.toggle("dark", isDark);
         r.classList.toggle("legend-bold", s.legendCard.bold.value === true);
     }
 
-    /** Structural fingerprint — anything in here changing requires rebuild (positions move). */
     structuralHash(parsed: ParsedData, settings: VisualSettings, layout: LayoutResult, effXMin: number, effXMax: number, effReference: number): string {
         return [
+            layout.orientation,
             parsed.bubbles.length,
             parsed.yCategories.length,
             parsed.bubbles.map(b => b.bubbleId).join(","),
-            // settings that affect layout / lane heights / radii
             settings.bubbles.minRadius.value, settings.bubbles.maxRadius.value,
             settings.layout.rowHeightAuto.value, settings.layout.rowHeight.value,
             settings.layout.repulsion.value, settings.layout.xAnchor.value,
             settings.xAxis.showZero.value,
+            settings.xAxis.titleText.value,
+            // Font sizes affect gutter widths → layout viewport → content size, so include them.
+            settings.xAxis.tickFontSize.value, settings.xAxis.titleFontSize.value,
+            settings.yAxis.fontSize.value, settings.yAxis.bold.value,
             effXMin, effXMax, effReference,
             layout.contentWidth, layout.contentHeight
         ].join("|");
@@ -122,6 +234,7 @@ export class RenderManager {
         if (!viewportW || !viewportH) return;
 
         const { parsed, layout, settings, panX, panY, selectedBubbleIds, mutedLegendGroups } = inp;
+        const orient = layout.orientation;
         this.bubbleNodes.clear();
 
         const chartSvg = this.refs.chartSvg;
@@ -131,36 +244,62 @@ export class RenderManager {
         chartSvg.style.transform = `translate(${panX}px, ${panY}px)`;
         chartSvg.style.transformOrigin = "0 0";
 
-        // lane backgrounds + separators
+        // ----- Lane backgrounds + separator lines -----
         for (let i = 0; i < layout.lanes.length; i++) {
             const ln = layout.lanes[i];
-            if (i % 2 === 0) {
-                chartSvg.appendChild(el("rect", {
-                    class: "lane-bg", x: 0, y: ln.top,
-                    width: layout.contentWidth, height: ln.height
+            if (orient === "rows") {
+                if (i % 2 === 0) {
+                    chartSvg.appendChild(el("rect", {
+                        class: "lane-bg", x: 0, y: ln.crossStart,
+                        width: layout.contentWidth, height: ln.crossSize
+                    }));
+                }
+                chartSvg.appendChild(el("line", {
+                    class: "lane-line", x1: 0, x2: layout.contentWidth,
+                    y1: ln.crossStart, y2: ln.crossStart
+                }));
+            } else {
+                if (i % 2 === 0) {
+                    chartSvg.appendChild(el("rect", {
+                        class: "lane-bg", x: ln.crossStart, y: 0,
+                        width: ln.crossSize, height: layout.contentHeight
+                    }));
+                }
+                chartSvg.appendChild(el("line", {
+                    class: "lane-line", x1: ln.crossStart, x2: ln.crossStart,
+                    y1: 0, y2: layout.contentHeight
                 }));
             }
+        }
+        const last = layout.lanes[layout.lanes.length - 1];
+        const lastEnd = last ? last.crossStart + last.crossSize : 0;
+        if (orient === "rows") {
             chartSvg.appendChild(el("line", {
-                class: "lane-line", x1: 0, x2: layout.contentWidth, y1: ln.top, y2: ln.top
+                class: "lane-line", x1: 0, x2: layout.contentWidth, y1: lastEnd, y2: lastEnd
+            }));
+        } else {
+            chartSvg.appendChild(el("line", {
+                class: "lane-line", x1: lastEnd, x2: lastEnd, y1: 0, y2: layout.contentHeight
             }));
         }
-        const lastY = layout.lanes.length > 0
-            ? layout.lanes[layout.lanes.length - 1].top + layout.lanes[layout.lanes.length - 1].height
-            : 0;
-        chartSvg.appendChild(el("line", {
-            class: "lane-line", x1: 0, x2: layout.contentWidth, y1: lastY, y2: lastY
-        }));
 
-        // reference line (formerly zero line) — drawn at effectiveReference if visible in range
+        // ----- Reference line (perpendicular to the value axis) -----
         if (settings.xAxis.showZero.value && inp.effectiveReference >= inp.effectiveXMin && inp.effectiveReference <= inp.effectiveXMax) {
-            const zx = layout.xToPx(inp.effectiveReference);
-            chartSvg.appendChild(el("line", {
-                class: "zero-line", x1: zx, x2: zx,
-                y1: layout.lanes[0]?.top ?? 0, y2: lastY
-            }));
+            const px = layout.valueToPx(inp.effectiveReference);
+            const firstLane = layout.lanes[0];
+            const start = firstLane?.crossStart ?? 0;
+            if (orient === "rows") {
+                chartSvg.appendChild(el("line", {
+                    class: "zero-line", x1: px, x2: px, y1: start, y2: lastEnd
+                }));
+            } else {
+                chartSvg.appendChild(el("line", {
+                    class: "zero-line", x1: start, x2: lastEnd, y1: px, y2: px
+                }));
+            }
         }
 
-        // bubbles — wrapped in a <g> so transform changes are isolated
+        // ----- Bubbles -----
         const hasHL = parsed.hasHighlights;
         for (const ln of layout.lanes) {
             for (const pb of ln.bubbles) {
@@ -170,32 +309,27 @@ export class RenderManager {
             }
         }
 
-        this.renderYLabels(parsed, layout, panY);
-        this.renderXAxis(parsed, layout, panX, inp.effectiveXMin, inp.effectiveXMax);
+        // ----- Axes (orientation-aware) -----
+        if (orient === "rows") {
+            // Y-host (left) renders category labels; X-host (bottom) renders numeric value axis.
+            this.renderCategoryAxisVertical(parsed, layout, panY);
+            this.renderValueAxisHorizontal(parsed, layout, panX, inp.effectiveXMin, inp.effectiveXMax, settings.xAxis.titleText.value);
+        } else {
+            // Y-host (left) renders numeric value axis; X-host (bottom) renders category labels.
+            this.renderValueAxisVertical(parsed, layout, panY, inp.effectiveXMin, inp.effectiveXMax, settings.xAxis.titleText.value);
+            this.renderCategoryAxisHorizontal(parsed, layout, panX);
+        }
 
         this.lastStructuralHash = this.structuralHash(parsed, settings, layout, inp.effectiveXMin, inp.effectiveXMax, inp.effectiveReference);
     }
 
-    /** TIER 2 — diff update (currently delegates to rebuild because beeswarm
-     *  positions of all siblings depend on the full set). Future optimization:
-     *  switch to quadtree layout, then implement true add/remove diff. */
-    diffUpdate(inp: RenderInputs): void {
-        this.rebuild(inp);
-    }
+    diffUpdate(inp: RenderInputs): void { this.rebuild(inp); }
 
-    /** TIER 3 — in-place patch. Same bubbles, same positions; only colors / classes
-     *  changed (selection, mute, legend color, opacity). Iterates the cached node
-     *  map and mutates attributes. Returns false if DOM doesn't match expected
-     *  (caller should fall back to rebuild). */
+    /** TIER 3 — in-place patch (colors / classes only). */
     patchSettings(inp: RenderInputs): boolean {
         const { parsed, selectedBubbleIds, mutedLegendGroups } = inp;
         const hasHL = parsed.hasHighlights;
-
-        // Sanity: do all bubbles have a matching DOM node?
-        for (const b of parsed.bubbles) {
-            if (!this.bubbleNodes.has(b.bubbleId)) return false;   // signal rebuild required
-        }
-
+        for (const b of parsed.bubbles) if (!this.bubbleNodes.has(b.bubbleId)) return false;
         for (const b of parsed.bubbles) {
             const c = this.bubbleNodes.get(b.bubbleId);
             if (!c) continue;
@@ -211,7 +345,6 @@ export class RenderManager {
         return true;
     }
 
-    /** Apply pan transforms only — no DOM rebuild. Used by the pan/zoom fast path. */
     patchTransforms(panX: number, panY: number): void {
         this.refs.chartSvg.style.transform = `translate(${panX}px, ${panY}px)`;
         this.refs.yLabelsSvg.style.transform = `translateY(${panY}px)`;
@@ -244,52 +377,214 @@ export class RenderManager {
         return c;
     }
 
-    private renderYLabels(parsed: ParsedData, layout: LayoutResult, panY: number): void {
-        const yLabelsSvg = this.refs.yLabelsSvg;
-        clearNode(yLabelsSvg);
-        const yColW = this.refs.yLabelsHost.clientWidth;
-        yLabelsSvg.setAttribute("width", String(yColW));
-        yLabelsSvg.setAttribute("height", String(layout.contentHeight));
-        yLabelsSvg.style.transform = `translateY(${panY}px)`;
-        yLabelsSvg.style.transformOrigin = "0 0";
+    /** Rows mode — category labels stacked in left gutter.
+     *  Labels wider than the available gutter are truncated with "…" so they stay
+     *  right-anchored at x = w-12 and never overflow leftward when the container shrinks. */
+    private renderCategoryAxisVertical(parsed: ParsedData, layout: LayoutResult, panY: number): void {
+        const svg = this.refs.yLabelsSvg;
+        clearNode(svg);
+        const w = this.refs.yLabelsHost.clientWidth;
+        svg.setAttribute("width", String(w));
+        svg.setAttribute("height", String(layout.contentHeight));
+        svg.style.transform = `translateY(${panY}px)`;
+        svg.style.transformOrigin = "0 0";
+        const laneFs = this.readLaneLabelFs();
+        const isBold = this.refs.root.classList.contains("y-bold");
+        const font = `${isBold ? "700" : "500"} ${laneFs}px "Segoe UI", -apple-system, system-ui, sans-serif`;
+        // Available text width = gutter width minus right padding (12) minus small left buffer (4)
+        const maxW = Math.max(20, w - 16);
         for (const ln of layout.lanes) {
+            const count = parsed.laneBubbleIds.get(ln.yCategory)?.length ?? 0;
+            const fullText = `${ln.yCategory} (${count})`;
+            const display = this.fitTextWithEllipsis(fullText, font, maxW);
             const tx = el("text", {
                 class: "lane-label",
-                x: yColW - 12, y: ln.top + ln.height / 2 + 4
+                x: w - 12, y: ln.crossStart + ln.crossSize / 2 + 4
             }) as SVGTextElement;
-            const count = parsed.laneBubbleIds.get(ln.yCategory)?.length ?? 0;
-            tx.textContent = `${ln.yCategory} (${count})`;
+            tx.textContent = display;
+            if (display !== fullText) {
+                const titleEl = document.createElementNS(NS, "title") as SVGElement;
+                titleEl.textContent = fullText;
+                tx.appendChild(titleEl);
+            }
             tx.addEventListener("click", (e) => this.cb.onLaneClick(ln.yCategory, e as MouseEvent));
             tx.addEventListener("contextmenu", (e) => { e.preventDefault(); this.cb.onLaneContextMenu(ln.yCategory, e as MouseEvent); });
-            yLabelsSvg.appendChild(tx);
+            svg.appendChild(tx);
         }
     }
 
-    private renderXAxis(parsed: ParsedData, layout: LayoutResult, panX: number, effMin: number, effMax: number): void {
-        const xAxisSvg = this.refs.xAxisSvg;
-        clearNode(xAxisSvg);
-        const xH = this.refs.xAxisHost.clientHeight;
-        xAxisSvg.setAttribute("width", String(layout.contentWidth));
-        xAxisSvg.setAttribute("height", String(xH));
-        xAxisSvg.style.transform = `translateX(${panX}px)`;
-        xAxisSvg.style.transformOrigin = "0 0";
-        xAxisSvg.appendChild(el("line", {
+    /** Columns mode — category labels arrayed in bottom bar, vertically centered.
+     *  Labels longer than column width are truncated with ellipsis to prevent overlap. */
+    private renderCategoryAxisHorizontal(parsed: ParsedData, layout: LayoutResult, panX: number): void {
+        const svg = this.refs.xAxisSvg;
+        clearNode(svg);
+        const h = this.refs.xAxisHost.clientHeight;
+        svg.setAttribute("width", String(layout.contentWidth));
+        svg.setAttribute("height", String(h));
+        svg.style.transform = `translateX(${panX}px)`;
+        svg.style.transformOrigin = "0 0";
+        const cy = h / 2;
+        const laneFs = this.readLaneLabelFs();
+        const isBold = this.refs.root.classList.contains("y-bold");
+        const font = `${isBold ? "700" : "500"} ${laneFs}px "Segoe UI", -apple-system, system-ui, sans-serif`;
+        for (const ln of layout.lanes) {
+            const cx = ln.crossStart + ln.crossSize / 2;
+            const count = parsed.laneBubbleIds.get(ln.yCategory)?.length ?? 0;
+            const fullText = `${ln.yCategory} (${count})`;
+            // Truncate with ellipsis if wider than column - 8px buffer
+            const maxW = Math.max(20, ln.crossSize - 8);
+            const display = this.fitTextWithEllipsis(fullText, font, maxW);
+            const tx = el("text", {
+                class: "lane-label cat-h",
+                x: cx, y: cy
+            }) as SVGTextElement;
+            tx.textContent = display;
+            if (display !== fullText) {
+                const titleEl = document.createElementNS(NS, "title") as SVGElement;
+                titleEl.textContent = fullText;
+                tx.appendChild(titleEl);   // hover tooltip shows full text
+            }
+            tx.addEventListener("click", (e) => this.cb.onLaneClick(ln.yCategory, e as MouseEvent));
+            tx.addEventListener("contextmenu", (e) => { e.preventDefault(); this.cb.onLaneContextMenu(ln.yCategory, e as MouseEvent); });
+            svg.appendChild(tx);
+        }
+    }
+
+    private readLaneLabelFs(): number {
+        const v = getComputedStyle(this.refs.root).getPropertyValue("--lane-label-fs").trim();
+        const n = parseFloat(v);
+        return isFinite(n) && n > 0 ? n : 12;
+    }
+
+    /** Truncate `text` with "…" so its rendered width fits within `maxWidth` at `font`. */
+    private fitTextWithEllipsis(text: string, font: string, maxWidth: number): string {
+        if (this.measureText(text, font) <= maxWidth) return text;
+        if (maxWidth < 12) return "…";
+        const ELL = "…";
+        let lo = 1, hi = text.length;
+        // binary-search the longest prefix that fits with "…" appended
+        while (lo < hi) {
+            const mid = Math.ceil((lo + hi) / 2);
+            const candidate = text.slice(0, mid) + ELL;
+            if (this.measureText(candidate, font) <= maxWidth) lo = mid;
+            else hi = mid - 1;
+        }
+        return text.slice(0, lo) + ELL;
+    }
+
+    /** Rows mode — numeric ticks + title in bottom bar. */
+    private renderValueAxisHorizontal(
+        parsed: ParsedData, layout: LayoutResult, panX: number,
+        effMin: number, effMax: number, titleOverride?: string
+    ): void {
+        const svg = this.refs.xAxisSvg;
+        clearNode(svg);
+        const h = this.refs.xAxisHost.clientHeight;
+        svg.setAttribute("width", String(layout.contentWidth));
+        svg.setAttribute("height", String(h));
+        svg.style.transform = `translateX(${panX}px)`;
+        svg.style.transformOrigin = "0 0";
+        svg.appendChild(el("line", {
             class: "axis-line", x1: 0, x2: layout.contentWidth, y1: 1, y2: 1
         }));
-        const tickStep = niceStep(effMax - effMin);
+        // Adaptive tick step — measure widest possible label at the current font and
+        // pick a step that gives at least (label width + 12px) between tick centers.
+        const tickFs = this.readTickFs();
+        const widestLabel = this.maxTickLabelWidth(effMin, effMax, tickFs);
+        const minSpacing = widestLabel + 12;
+        const targetCount = Math.max(2, Math.floor(layout.contentWidth / Math.max(40, minSpacing)));
+        const tickStep = niceStep(effMax - effMin, targetCount);
         const start = Math.ceil(effMin / tickStep) * tickStep;
         for (let v = start; v <= effMax + 0.001; v += tickStep) {
-            const x = layout.xToPx(v);
-            xAxisSvg.appendChild(el("line", { class: "tick-line", x1: x, x2: x, y1: 1, y2: 6 }));
+            const x = layout.valueToPx(v);
+            svg.appendChild(el("line", { class: "tick-line", x1: x, x2: x, y1: 1, y2: 6 }));
             const t = el("text", { class: "tick-label", x, y: 18 }) as SVGTextElement;
             t.textContent = formatTick(v);
-            xAxisSvg.appendChild(t);
+            svg.appendChild(t);
         }
+        this.maybeAppendTitleHorizontal(svg, layout, parsed, titleOverride);
+    }
+
+    /** Columns mode — numeric ticks + (rotated) title in left gutter. */
+    private renderValueAxisVertical(
+        parsed: ParsedData, layout: LayoutResult, panY: number,
+        effMin: number, effMax: number, titleOverride?: string
+    ): void {
+        const svg = this.refs.yLabelsSvg;
+        clearNode(svg);
+        const w = this.refs.yLabelsHost.clientWidth;
+        svg.setAttribute("width", String(w));
+        svg.setAttribute("height", String(layout.contentHeight));
+        svg.style.transform = `translateY(${panY}px)`;
+        svg.style.transformOrigin = "0 0";
+        svg.appendChild(el("line", {
+            class: "axis-line", x1: w - 1, x2: w - 1, y1: 0, y2: layout.contentHeight
+        }));
+        // Adaptive tick step — vertical labels stack one above the other so we just need
+        // ≥ (font height × 1.4) of vertical space per tick.
+        const tickFs = this.readTickFs();
+        const minSpacing = tickFs * 1.6 + 4;
+        const targetCount = Math.max(2, Math.floor(layout.contentHeight / Math.max(20, minSpacing)));
+        const tickStep = niceStep(effMax - effMin, targetCount);
+        const start = Math.ceil(effMin / tickStep) * tickStep;
+        for (let v = start; v <= effMax + 0.001; v += tickStep) {
+            const y = layout.valueToPx(v);
+            svg.appendChild(el("line", { class: "tick-line", x1: w - 6, x2: w - 1, y1: y, y2: y }));
+            const t = el("text", { class: "tick-label tick-vert", x: w - 10, y: y + 3 }) as SVGTextElement;
+            t.textContent = formatTick(v);
+            svg.appendChild(t);
+        }
+        this.maybeAppendTitleVertical(svg, w, layout.contentHeight, parsed, titleOverride);
+    }
+
+    /** Read the resolved tick font-size from CSS variable on root (already includes scale). */
+    private readTickFs(): number {
+        const v = getComputedStyle(this.refs.root).getPropertyValue("--tick-fs").trim();
+        const n = parseFloat(v);
+        return isFinite(n) && n > 0 ? n : 10;
+    }
+    /** Estimate the widest tick label string at the given font size. */
+    private maxTickLabelWidth(min: number, max: number, fs: number): number {
+        const samples = [formatTick(min), formatTick(max), formatTick((min + max) / 2)];
+        const font = `400 ${fs}px "Segoe UI", -apple-system, system-ui, sans-serif`;
+        let w = 0;
+        for (const s of samples) w = Math.max(w, this.measureText(s, font));
+        return w;
+    }
+
+    private maybeAppendTitleHorizontal(svg: SVGSVGElement, layout: LayoutResult, parsed: ParsedData, titleOverride?: string): void {
+        const raw = titleOverride ?? "";
+        const isExplicitlyBlank = raw.length > 0 && raw.trim().length === 0;
+        const trimmed = raw.trim();
+        if (isExplicitlyBlank) return;
+        // Anchor the title to the BOTTOM of the bar dynamically — so it stays visible
+        // whether the bar is 28px (small title font) or 56px (large title font).
+        // dominant-baseline: text-after-edge → glyph bottom aligns with y position.
+        const barH = this.refs.xAxisHost.clientHeight;
         const ax = el("text", {
-            class: "axis-title", x: layout.contentWidth / 2, y: 32
+            class: "axis-title",
+            x: layout.contentWidth / 2,
+            y: Math.max(16, barH - 4)
         }) as SVGTextElement;
-        ax.textContent = parsed.fieldDisplayNames.xValue;
-        xAxisSvg.appendChild(ax);
+        ax.setAttribute("dominant-baseline", "text-after-edge");
+        ax.textContent = trimmed.length > 0 ? trimmed : parsed.fieldDisplayNames.xValue;
+        svg.appendChild(ax);
+    }
+
+    private maybeAppendTitleVertical(svg: SVGSVGElement, hostW: number, contentH: number, parsed: ParsedData, titleOverride?: string): void {
+        const raw = titleOverride ?? "";
+        const isExplicitlyBlank = raw.length > 0 && raw.trim().length === 0;
+        const trimmed = raw.trim();
+        if (isExplicitlyBlank) return;
+        const cy = contentH / 2;
+        const cx = 14;   // small inset from left edge
+        const ax = el("text", {
+            class: "axis-title axis-title-vert",
+            x: cx, y: cy,
+            transform: `rotate(-90 ${cx} ${cy})`
+        }) as SVGTextElement;
+        ax.textContent = trimmed.length > 0 ? trimmed : parsed.fieldDisplayNames.xValue;
+        svg.appendChild(ax);
     }
 
     private colorFor(b: BubblePoint): string {
@@ -302,13 +597,25 @@ export class RenderManager {
     }
 }
 
-function niceStep(span: number): number {
+function niceStep(span: number, targetCount: number = 8): number {
     if (!isFinite(span) || span <= 0) return 1;
-    const target = span / 8;
+    const target = span / Math.max(2, targetCount);
     const exp = Math.pow(10, Math.floor(Math.log10(target)));
     const m = target / exp;
     const step = m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10;
     return step * exp;
+}
+
+/** Generate the same tick strings the value-axis renderer will emit, for measurement. */
+function sampleTickStrings(effMin: number, effMax: number): string[] {
+    const out: string[] = [];
+    const span = effMax - effMin;
+    if (!isFinite(span) || span <= 0) return [formatTick(effMin), formatTick(effMax)];
+    const step = niceStep(span);
+    const start = Math.ceil(effMin / step) * step;
+    for (let v = start; v <= effMax + 0.001; v += step) out.push(formatTick(v));
+    if (out.length === 0) out.push(formatTick(effMin), formatTick(effMax));
+    return out;
 }
 
 function formatTick(v: number): string {

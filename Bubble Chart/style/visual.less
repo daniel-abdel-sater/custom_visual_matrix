@@ -14,8 +14,11 @@
     --bubble-default: #2563eb;
     --tick-fs: 10px;
     --legend-fs: 12px;
+    --s: 1;   // container-aware scale factor (FILL mode); JS sets this per update
 
-    font: 13px/1.45 "Segoe UI", -apple-system, system-ui, sans-serif;
+    font-size: calc(var(--s) * 13px);
+    font-family: "Segoe UI", -apple-system, system-ui, sans-serif;
+    line-height: 1.45;
     background: var(--bg);
     color: var(--ink);
     // Stretch to fill PBI's host element completely (native-visual behavior)
@@ -47,32 +50,33 @@
         position: absolute; inset: 0;
         display: none;
         flex-direction: column; align-items: center; justify-content: center;
-        padding: 40px;
+        padding: calc(var(--s) * 40px);
         text-align: center;
         background: var(--bg);
         z-index: 10;
-        .lp-icon { font-size: 48px; color: var(--bubble-default); margin-bottom: 8px; }
-        h2 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
-        p { margin: 4px 0; color: var(--ink-dim); font-size: 13px; max-width: 460px; }
-        p.lp-extra { color: var(--ink-muted); font-size: 12px; }
+        .lp-icon { font-size: calc(var(--s) * 48px); color: var(--bubble-default); margin-bottom: calc(var(--s) * 8px); }
+        h2 { margin: 0 0 calc(var(--s) * 8px); font-size: calc(var(--s) * 18px); font-weight: 600; }
+        p { margin: calc(var(--s) * 4px) 0; color: var(--ink-dim); font-size: calc(var(--s) * 13px); max-width: calc(var(--s) * 460px); }
+        p.lp-extra { color: var(--ink-muted); font-size: calc(var(--s) * 12px); }
     }
 
     .container {
         display: grid;
         height: 100%;
-        gap: 8px;
-        padding: 8px;
+        gap: calc(var(--s) * 8px);
+        padding: calc(var(--s) * 8px);
         min-width: 0; min-height: 0;
         &.hidden-when-empty { display: none; }
 
-        // Default (legend on right) — same as before
-        grid-template-columns: 1fr 200px;
+        // Default (legend on right) — column width scales with --s so the legend
+        // grows with the rest of the visual on bigger containers.
+        grid-template-columns: 1fr calc(var(--s) * 200px);
         grid-template-rows: 1fr;
         > .chart-frame  { grid-column: 1; grid-row: 1; }
         > .legend-panel { grid-column: 2; grid-row: 1; }
 
         &.legend-position-right {
-            grid-template-columns: 1fr 200px;
+            grid-template-columns: 1fr calc(var(--s) * 200px);
             grid-template-rows: 1fr;
             > .chart-frame  { grid-column: 1; grid-row: 1; }
             > .legend-panel { grid-column: 2; grid-row: 1; }
@@ -99,10 +103,13 @@
 
     .chart-frame {
         display: grid;
-        grid-template-columns: 110px 1fr;
-        grid-template-rows: 1fr 36px;
+        // Y-label gutter and X-axis bar are dynamically sized to fit the actual rendered
+        // text at the user's chosen font sizes (set as CSS vars by RenderManager).
+        // Static-with-scale value is used as fallback if the JS-measured value isn't set yet.
+        grid-template-columns: var(--y-gutter-w, calc(var(--s) * 110px)) 1fr;
+        grid-template-rows: 1fr var(--x-bar-h, calc(var(--s) * 36px));
         border: 1px solid var(--panel-border);
-        border-radius: 6px;
+        border-radius: calc(var(--s) * 6px);
         overflow: hidden;
         background: var(--bg);
         min-width: 0; min-height: 0;
@@ -150,13 +157,20 @@
     .lane-bg { fill: var(--lane-alt); }
     .lane-line { stroke: var(--lane-line); stroke-width: 1; }
     .lane-label {
-        fill: var(--ink);
-        font-size: 12px;
+        fill: var(--lane-label-color, var(--ink));
+        font-size: var(--lane-label-fs, 12px);
         font-weight: 500;
         text-anchor: end;
         cursor: context-menu;
         &:hover { fill: var(--bubble-default); }
+        // Columns mode: category labels at column centers, anchored middle horizontally
+        // and vertically (dominant-baseline) — JS positions them at bar midpoint.
+        &.cat-h {
+            text-anchor: middle;
+            dominant-baseline: middle;
+        }
     }
+    &.y-bold .lane-label { font-weight: 700; }
     .axis-line { stroke: var(--axis-color); stroke-width: 1; }
     .zero-line {
         stroke: var(--ref-color, var(--zero));
@@ -169,11 +183,15 @@
         font-size: var(--tick-fs);
         text-anchor: middle;
         font-variant-numeric: tabular-nums;
+        // Columns mode: tick labels anchored to the right of the axis line, vertically centered
+        &.tick-vert { text-anchor: end; dominant-baseline: middle; }
     }
     .axis-title {
-        fill: var(--ink-dim);
-        font-size: 11px;
+        fill: var(--axis-title-color, var(--ink-dim));
+        font-size: var(--axis-title-fs, 11px);
         text-anchor: middle;
+        // Columns mode: rotated axis title (rotation applied per-element via transform attr)
+        &.axis-title-vert { /* SVG transform set inline */ }
     }
 
     .bubble {
@@ -192,13 +210,13 @@
     .legend-panel {
         background: var(--panel);
         border: 1px solid var(--panel-border);
-        border-radius: 6px;
-        padding: 10px;
+        border-radius: calc(var(--s) * 6px);
+        padding: calc(var(--s) * 10px);
         overflow-y: auto;
         min-width: 0;
         h3 {
-            margin: 0 0 8px;
-            font-size: 11px;
+            margin: 0 0 calc(var(--s) * 8px);
+            font-size: calc(var(--s) * 11px);
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 0.06em;
@@ -207,9 +225,9 @@
         .legend-item {
             display: flex;
             align-items: center;
-            gap: 8px;
-            padding: 5px 6px;
-            border-radius: 4px;
+            gap: calc(var(--s) * 8px);
+            padding: calc(var(--s) * 5px) calc(var(--s) * 6px);
+            border-radius: calc(var(--s) * 4px);
             cursor: pointer;
             user-select: none;
             font-size: var(--legend-fs);
@@ -217,7 +235,8 @@
             &.muted { opacity: 0.35; }
         }
         .legend-swatch {
-            width: 10px; height: 10px;
+            width: var(--legend-swatch, 10px);
+            height: var(--legend-swatch, 10px);
             border-radius: 50%;
             flex-shrink: 0;
         }
@@ -228,7 +247,7 @@
         .legend-count {
             color: var(--ink-muted);
             font-variant-numeric: tabular-nums;
-            font-size: 11px;
+            font-size: var(--legend-count-fs, 11px);
         }
     }
 
@@ -241,7 +260,7 @@
         overflow-y: hidden;
         h3 {
             display: inline-block;
-            margin: 0 12px 0 0;
+            margin: 0 calc(var(--s) * 12px) 0 0;
             vertical-align: middle;
         }
         // wrap contents (h3 + items) in flex
@@ -249,10 +268,10 @@
         flex-direction: row;
         align-items: center;
         flex-wrap: wrap;
-        gap: 4px 12px;
+        gap: calc(var(--s) * 4px) calc(var(--s) * 12px);
 
         .legend-item {
-            padding: 3px 6px;
+            padding: calc(var(--s) * 3px) calc(var(--s) * 6px);
             white-space: nowrap;
         }
     }
