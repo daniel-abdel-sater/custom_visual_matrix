@@ -368,7 +368,15 @@ class BehaviorCard extends FormattingSettingsCompositeCard {
     fixedScale          = num("fixedScale",          "Fixed Scale",         1.0);
     minScale            = num("minScale",            "Min Scale",           0.3);
     maxScale            = num("maxScale",            "Max Scale",           5.0);
-    textScaling         = num("textScaling",         "Text Scaling %",     100);
+    textScaling         = new formattingSettings.NumUpDown({
+        name: "textScaling", displayName: "Text Scaling %",
+        description: "0 = text stays at user-set px (chrome still scales). 100 = text scales with the container.",
+        value: 100,
+        options: {
+            minValue: { value: 0,   type: powerbi.visuals.ValidatorType.Min },
+            maxValue: { value: 100, type: powerbi.visuals.ValidatorType.Max },
+        }
+    });
     enableScrollSnap    = bool("enableScrollSnap",    "Enable Scroll Snap",    false);
     enableSnapTolerance = bool("enableSnapTolerance", "Enable Snap Tolerance", false);
     snapTolerance       = num("snapTolerance",       "Snap Tolerance (px)", 20);
