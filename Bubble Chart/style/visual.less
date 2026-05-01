@@ -1,0 +1,304 @@
+.bubble-axis-visual {
+    --bg: #ffffff;
+    --panel: #f7f8fa;
+    --panel-border: #e3e6eb;
+    --ink: #1f2937;
+    --ink-dim: #6b7280;
+    --ink-muted: #9aa3af;
+    --lane-line: #eef0f3;
+    --lane-alt: #fafbfc;
+    --axis-color: #cfd4dc;
+    --zero: #94a3b8;
+    --tick: #b8bfc9;
+    --bubble-opacity: 0.78;
+    --bubble-default: #2563eb;
+    --tick-fs: 10px;
+    --legend-fs: 12px;
+
+    font: 13px/1.45 "Segoe UI", -apple-system, system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    // Stretch to fill PBI's host element completely (native-visual behavior)
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+
+    * { box-sizing: border-box; }
+
+    &.dark {
+        --bg: #0b0f17;
+        --panel: #121823;
+        --panel-border: #1f2a3a;
+        --ink: #e5e7eb;
+        --ink-dim: #94a3b8;
+        --ink-muted: #64748b;
+        --lane-line: #1a2231;
+        --lane-alt: #101622;
+        --axis-color: #2a3447;
+        --zero: #64748b;
+        --tick: #3a455a;
+        --bubble-default: #60a5fa;
+    }
+
+    .landing-page {
+        position: absolute; inset: 0;
+        display: none;
+        flex-direction: column; align-items: center; justify-content: center;
+        padding: 40px;
+        text-align: center;
+        background: var(--bg);
+        z-index: 10;
+        .lp-icon { font-size: 48px; color: var(--bubble-default); margin-bottom: 8px; }
+        h2 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
+        p { margin: 4px 0; color: var(--ink-dim); font-size: 13px; max-width: 460px; }
+        p.lp-extra { color: var(--ink-muted); font-size: 12px; }
+    }
+
+    .container {
+        display: grid;
+        height: 100%;
+        gap: 8px;
+        padding: 8px;
+        min-width: 0; min-height: 0;
+        &.hidden-when-empty { display: none; }
+
+        // Default (legend on right) — same as before
+        grid-template-columns: 1fr 200px;
+        grid-template-rows: 1fr;
+        > .chart-frame  { grid-column: 1; grid-row: 1; }
+        > .legend-panel { grid-column: 2; grid-row: 1; }
+
+        &.legend-position-right {
+            grid-template-columns: 1fr 200px;
+            grid-template-rows: 1fr;
+            > .chart-frame  { grid-column: 1; grid-row: 1; }
+            > .legend-panel { grid-column: 2; grid-row: 1; }
+        }
+        &.legend-position-top {
+            grid-template-columns: 1fr;
+            grid-template-rows: auto 1fr;
+            > .legend-panel { grid-column: 1; grid-row: 1; }
+            > .chart-frame  { grid-column: 1; grid-row: 2; }
+        }
+        &.legend-position-bottom {
+            grid-template-columns: 1fr;
+            grid-template-rows: 1fr auto;
+            > .chart-frame  { grid-column: 1; grid-row: 1; }
+            > .legend-panel { grid-column: 1; grid-row: 2; }
+        }
+        &.legend-position-hidden {
+            grid-template-columns: 1fr;
+            grid-template-rows: 1fr;
+            > .chart-frame  { grid-column: 1; grid-row: 1; }
+            > .legend-panel { display: none; }
+        }
+    }
+
+    .chart-frame {
+        display: grid;
+        grid-template-columns: 110px 1fr;
+        grid-template-rows: 1fr 36px;
+        border: 1px solid var(--panel-border);
+        border-radius: 6px;
+        overflow: hidden;
+        background: var(--bg);
+        min-width: 0; min-height: 0;
+    }
+
+    .y-labels {
+        grid-column: 1; grid-row: 1;
+        overflow: hidden;
+        position: relative;
+        background: var(--bg);
+        border-right: 1px solid var(--panel-border);
+    }
+
+    .inner-plot {
+        grid-column: 2; grid-row: 1;
+        overflow: hidden;
+        position: relative;
+        background: var(--bg);
+        cursor: grab;
+        touch-action: none;
+        &.grabbing { cursor: grabbing; }
+        &::-webkit-scrollbar { display: none; }
+        scrollbar-width: none;
+    }
+
+    .x-axis-bar {
+        grid-column: 2; grid-row: 2;
+        overflow: hidden;
+        position: relative;
+        background: var(--bg);
+        border-top: 1px solid var(--panel-border);
+        &::-webkit-scrollbar { display: none; }
+        scrollbar-width: none;
+    }
+
+    .corner {
+        grid-column: 1; grid-row: 2;
+        background: var(--panel);
+        border-top: 1px solid var(--panel-border);
+        border-right: 1px solid var(--panel-border);
+    }
+
+    .y-labels svg, .inner-plot svg, .x-axis-bar svg { display: block; }
+
+    .lane-bg { fill: var(--lane-alt); }
+    .lane-line { stroke: var(--lane-line); stroke-width: 1; }
+    .lane-label {
+        fill: var(--ink);
+        font-size: 12px;
+        font-weight: 500;
+        text-anchor: end;
+        cursor: context-menu;
+        &:hover { fill: var(--bubble-default); }
+    }
+    .axis-line { stroke: var(--axis-color); stroke-width: 1; }
+    .zero-line {
+        stroke: var(--ref-color, var(--zero));
+        stroke-width: var(--ref-thickness, 1.5);
+        stroke-dasharray: var(--ref-dasharray, 4 3);
+    }
+    .tick-line { stroke: var(--tick); stroke-width: 1; }
+    .tick-label {
+        fill: var(--ink-dim);
+        font-size: var(--tick-fs);
+        text-anchor: middle;
+        font-variant-numeric: tabular-nums;
+    }
+    .axis-title {
+        fill: var(--ink-dim);
+        font-size: 11px;
+        text-anchor: middle;
+    }
+
+    .bubble {
+        cursor: pointer;
+        transition: stroke-width 0.15s, filter 0.15s;
+        stroke: rgba(255, 255, 255, 0.6);
+        stroke-width: 1;
+        fill-opacity: var(--bubble-opacity);
+        &:hover { stroke-width: 2.5; filter: brightness(1.08); }
+        &.dim { opacity: 0.25; }
+        &.sel { stroke: var(--ink); stroke-width: 2.5; }
+    }
+
+    &.dark .bubble { stroke: rgba(0, 0, 0, 0.35); }
+
+    .legend-panel {
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 6px;
+        padding: 10px;
+        overflow-y: auto;
+        min-width: 0;
+        h3 {
+            margin: 0 0 8px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--ink-dim);
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 6px;
+            border-radius: 4px;
+            cursor: pointer;
+            user-select: none;
+            font-size: var(--legend-fs);
+            &:hover { background: var(--bg); }
+            &.muted { opacity: 0.35; }
+        }
+        .legend-swatch {
+            width: 10px; height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .legend-name {
+            flex: 1;
+            color: var(--ink);
+        }
+        .legend-count {
+            color: var(--ink-muted);
+            font-variant-numeric: tabular-nums;
+            font-size: 11px;
+        }
+    }
+
+    &.legend-bold .legend-name { font-weight: 600; }
+
+    // Horizontal legend layout (top/bottom positions): items flow in a row
+    .legend-panel.position-top,
+    .legend-panel.position-bottom {
+        overflow-x: auto;
+        overflow-y: hidden;
+        h3 {
+            display: inline-block;
+            margin: 0 12px 0 0;
+            vertical-align: middle;
+        }
+        // wrap contents (h3 + items) in flex
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+
+        .legend-item {
+            padding: 3px 6px;
+            white-space: nowrap;
+        }
+    }
+
+    .debug-overlay {
+        position: absolute;
+        top: 4px; right: 4px;
+        width: 380px;
+        max-height: 60%;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        background: rgba(0, 0, 0, 0.92);
+        color: #00ff88;
+        font: 10px/1.35 ui-monospace, "Cascadia Mono", "Consolas", monospace;
+        border: 1px solid rgba(0, 255, 136, 0.4);
+        border-radius: 4px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        pointer-events: auto;
+    }
+    .debug-header {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 4px 8px;
+        background: rgba(0, 255, 136, 0.12);
+        border-bottom: 1px solid rgba(0, 255, 136, 0.3);
+        color: #00ff88;
+        font-weight: 600;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        button {
+            background: transparent;
+            border: none;
+            color: #00ff88;
+            font: inherit;
+            font-size: 14px;
+            cursor: pointer;
+            padding: 0 4px;
+            line-height: 1;
+        }
+        button:hover { color: #ffffff; }
+    }
+    .debug-body {
+        padding: 6px 8px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        word-break: break-all;
+    }
+}

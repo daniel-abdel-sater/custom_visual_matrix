@@ -1,0 +1,22 @@
+{
+    "visual": {
+        "name": "bubbleAxisVisual",
+        "displayName": "Bubble Axis",
+        "guid": "bubbleAxisVisual_1A2B3C4D5E6F7890_1A2B3C4D5E6F7890",
+        "visualClassName": "Visual",
+        "version": "1.0.0.0",
+        "description": "Category-based horizontal bubble distribution. Each Y row is a category lane; bubbles distributed across an X numeric axis. Size = measure, color = legend group (or FX rule when legend unbound).",
+        "supportUrl": "https://example.com",
+        "gitHubUrl": "https://example.com"
+    },
+    "apiVersion": "5.11.0",
+    "author": { "name": "Daniel", "email": "danielabdelsater@gmail.com" },
+    "assets": {
+        "icon": "assets/icon.svg"
+    },
+    "externalJS": [],
+    "style": "style/visual.less",
+    "capabilities": "capabilities.json",
+    "dependencies": "dependencies.json",
+    "stringResources": []
+}

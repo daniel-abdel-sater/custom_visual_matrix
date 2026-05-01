@@ -1,0 +1,76 @@
+# Bubble Chart — Project Notes
+
+**Project**: Bubble Chart (Power BI custom visual)
+**Created**: 2026-05-01
+**Status**: not yet scaffolded (empty folder)
+**Tech stack**: TBD — Power BI custom visual (pbiviz, TypeScript, LESS) once `pbiviz new` is run
+
+**Authoritative knowledge base**: parent `../CLAUDE.md` (PBI knowledge base + 32 patterns).
+Read it first for any architectural decision. This file holds Bubble-Chart–specific lessons only.
+
+---
+
+## Design rules
+
+### Legend ↔ FX mutual exclusion on bubble color
+- **Legend role mapped** → bubble color driven by series grouping → **FX disabled** on bubble color picker
+- **Legend role unmapped** → bubble color picker exposes FX (rule-based per-bubble color via §11.0d four-piece protocol)
+- Implementation: `slice.visible = !mappedFields.legend` on the FX color picker in `getFormattingModel()`
+
+---
+
+## Lessons
+
+### Three-Tier Render Pipeline
+[date: 2026-05-01]
+
+**Pattern**: every `update()` picks one of `rebuild()` / `diffUpdate()` / `patchSettings()`. Every conditional render gate has an `else` branch calling the in-place patch. Settings and data re-parsed on every update. Closes the "I have to switch pages for changes to take effect" class of bugs.
+
+**Implementation**:
+- `RenderManager` exposes the trio plus `patchTransforms(panX, panY)` for pan-only updates
+- `RenderManager.structuralHash()` returns a deterministic key over (bubble id set + layout-affecting settings + content dimensions). Visual.ts compares to last-rendered hash to choose tier
+- `LegendManager` exposes `rebuild` + `patchSettings`. `structuralKey()` keys on group set + display name
+- `Visual.render()` dispatches: `forceRebuild || structureChanged || !everRendered` → rebuild; else → patch (with rebuild fallback if patch returns false)
+- Bubble node cache: `Map<bubbleId, SVGCircleElement>` populated during rebuild, walked + mutated in place during patch
+- Heartbeat (DOM presence) calls `render(true)` to force rebuild — patch would no-op against detached nodes
+- Pan-only fast path uses `patchTransforms` (CSS transform on three SVGs, zero DOM work). Zoom triggers `render()` so the structural hash picks rebuild (content width changes)
+
+**Diff tier (Tier 2)**: currently delegates to `rebuild()` because beeswarm layout positions of every bubble depend on the full set — adding/removing one bubble would shift siblings. Future optimization: switch to quadtree layout, then implement true add/remove diff that preserves un-affected siblings.
+
+### FX rule on default-color slice keeps evaluating even when legend is bound
+[retry-lesson] [date: 2026-05-01]
+
+**Context**: Bubbles card has `defaultColor` with `instanceKind: ConstantOrRule` + capability `rule` block (per §11.0d). When Legend role is bound, `getFormattingModel()` removes `defaultColor` from the slices array so the picker is hidden in UI. Bubble color is now expected to come from the per-legend slot pickers.
+
+**Problem**: User binds Legend, sets per-legend slot colors. Bubbles all render with the SAME color (whatever was last set on the FX rule before legend was bound). Per-legend slot colors are ignored.
+
+**Root cause**: Hiding the slice in `getFormattingModel()` only removes the UI control. The capability still has the `rule` block, the persisted `$instances` rule still exists, and PBI's FX engine continues to evaluate the rule on every render and write the resolved color into `dv.categorical.categories[0].objects[i].bubbles.defaultColor.solid.color`. The dataParser was reading this regardless of legend binding, and `colorFor()` checked `b.color` (FX-resolved) BEFORE the legend slot color in its priority chain.
+
+**Solution**: In dataParser, gate the per-row FX color read on `!legendRoleBound`:
+```typescript
+const fxColor: string | null = legendRoleBound
+    ? null   // ignore stale FX rule when legend owns the color
+    : ((cat.objects?.[i] as any)?.bubbles?.defaultColor?.solid?.color ?? null);
+```
+
+Now `b.color` is always null when legend is bound, so `colorFor()` falls through to the legend slot color. The stale FX rule remains persisted (no harm) and resumes effect when legend is unbound.
+
+**Generalized rule**: Whenever a visual has BOTH (a) an FX-enabled default color picker AND (b) a separate categorical color source (legend, status field, group), the parser must explicitly null out the FX-resolved color when the categorical source is bound. UI-hiding the picker is necessary but NOT sufficient — the FX engine ignores UI visibility.
+
+### Legend role must be `kind: Measure` in `for.in + group.by` mappings
+[retry-lesson] [date: 2026-05-01]
+
+**Context**: Bubble Chart uses `categorical` mapping with `for.in: yCategory + group.by: plottedValue`. The `legend` data role is declared so authors can bind a categorical color column (e.g., `Status`) and color bubbles by group.
+
+**Problem**: User binds `Status` to Legend role. PBI shows the binding (`metadata.columns[N]: roles={"legend":true}`) but `dv.categorical.values` only contains the xValue measure replicated across the 50 IWP groups. `grp.values` has length 1 (just xValue). Per-row legend is `null` everywhere; legend panel renders empty; bubbles all use the default color.
+
+**Root cause**: PBI does NOT replicate `Grouping`-kind columns into the per-cell value block of a `for.in + group.by` mapping. Only `Measure`-kind data roles get evaluated at (yCat × plotted) cell granularity. `kind: "GroupingOrMeasure"` is also rejected because PBI defaults to Grouping semantics for categorical text columns. This is exactly the failure mode described in parent §11.0 retry-lesson — the `withSeries`/inner-grain identity problem in disguise.
+
+**Solution**: Declare `legend` as `kind: "Measure"` in capabilities.json. PBI auto-aggregates the bound text column (default "First" for text) and replicates it across every group's `grp.values`. The parser then reads it via `grp.values[legendColIdx].values[i]`.
+
+**Caveats**:
+- The field-well slot looks like a measure slot (Σ icon). Add a clear description telling authors to bind a category column.
+- If PBI defaults to "Count" instead of "First", the value comes back as a number — parser should detect this and either fall back gracefully or tell the user to change aggregation.
+- For drillthrough on legend value, the identity must still come through `withSeries(values, grp)` where `grp` is the plottedValue group — legend itself is no longer a series grouper, so legend-only drillthrough is implemented as a union of all bubbles matching that legend value.
+
+**Impact**: This is the canonical resolution for any categorical color/grouping field in a `for.in + group.by` mapping. Apply Mode 0 (Measure data role) per parent §11.0 — never `Grouping` or `GroupingOrMeasure` inside `values.group.select`.

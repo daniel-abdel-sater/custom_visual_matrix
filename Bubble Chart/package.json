@@ -1,0 +1,23 @@
+{
+  "name": "bubble-axis-visual",
+  "version": "1.0.0",
+  "description": "Category-based horizontal bubble distribution chart",
+  "scripts": {
+    "pbiviz": "pbiviz",
+    "start": "pbiviz start",
+    "package": "pbiviz package"
+  },
+  "dependencies": {
+    "core-js": "latest",
+    "powerbi-visuals-api": "latest",
+    "powerbi-visuals-utils-formattingmodel": "latest",
+    "powerbi-visuals-utils-dataviewutils": "latest",
+    "powerbi-visuals-utils-tooltiputils": "latest",
+    "powerbi-visuals-utils-typeutils": "latest"
+  },
+  "devDependencies": {
+    "typescript": "latest",
+    "less": "latest"
+  },
+  "private": true
+}
