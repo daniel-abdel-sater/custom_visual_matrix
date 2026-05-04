@@ -3,6 +3,7 @@ import IVisualHost = powerbi.extensibility.visual.IVisualHost;
 import DataView = powerbi.DataView;
 import ISelectionId = powerbi.visuals.ISelectionId;
 import PrimitiveValue = powerbi.PrimitiveValue;
+import DataViewMatrixNode = powerbi.DataViewMatrixNode;
 
 export interface BubblePoint {
     yCategory: string;
@@ -12,24 +13,24 @@ export interface BubblePoint {
     size: number;
     color: string | null;        // FX-resolved per-row color (when legend unbound)
     tooltipExtra: { displayName: string; value: PrimitiveValue }[];
-    yIndex: number;              // index in distinct yCategory list
-    plottedIndex: number;        // index in distinct plottedValue list
+    yIndex: number;
+    plottedIndex: number;
     bubbleId: string;
-    selectionId: ISelectionId;             // bubble identity (yCat × plottedValue × legend)
-    yCategorySelectionId: ISelectionId;    // category-only identity (lane)
+    selectionId: ISelectionId;             // full leaf identity (yCat × plottedValue × legend)
+    yCategorySelectionId: ISelectionId;    // yCategory-only identity (lane)
 }
 
 export interface ParsedData {
     bubbles: BubblePoint[];
     yCategories: string[];
     plottedValues: string[];
-    legendGroups: string[];                            // distinct legend values
-    legendBubbleIds: Map<string, string[]>;            // legend group -> bubble ids
-    laneBubbleIds: Map<string, string[]>;              // yCategory -> bubble ids
+    legendGroups: string[];
+    legendBubbleIds: Map<string, string[]>;
+    laneBubbleIds: Map<string, string[]>;
     bubbleById: Map<string, BubblePoint>;
-    xMin: number | null;            // from xMin role measure (if bound)
-    xMax: number | null;            // from xMax role measure (if bound)
-    referenceLine: number | null;   // from referenceLine role measure (if bound)
+    xMin: number | null;
+    xMax: number | null;
+    referenceLine: number | null;
     highlightedBubbleIds: Set<string>;
     hasHighlights: boolean;
     mappedFields: {
@@ -78,26 +79,10 @@ function strOr(v: PrimitiveValue, fallback: string): string {
     return String(v);
 }
 
-function numOr(v: PrimitiveValue, fallback: number): number {
+function numOr(v: PrimitiveValue | undefined | null, fallback: number): number {
     if (v == null) return fallback;
     const n = +v;
     return isFinite(n) ? n : fallback;
-}
-
-/** Strip Power BI's auto-aggregation prefixes from a column displayName so the
- *  visual's own surfaces (legend panel title, tooltip labels, axis title) read
- *  "Status" instead of "First Status" / "Sum of Variance_Days" / etc.
- *
- *  This is cosmetic — the field-well chrome is owned by PBI and still shows the
- *  prefix. Authors can clean that up by:
- *   1. Field-well dropdown → "Don't summarize", OR
- *   2. Wrap the column in a DAX measure (e.g., `StatusKey = SELECTEDVALUE(t[Status])`)
- *      and bind the measure instead.
- */
-function stripAggPrefix(name: string): string {
-    if (!name) return name;
-    const m = name.match(/^(Sum of |Count of |Count \(Distinct\) of |Average of |Avg of |Min of |Minimum of |Max of |Maximum of |Median of |StDev of |Standard Deviation of |Variance of |First |Last )(.+)$/i);
-    return m ? m[2] : name;
 }
 
 /** Diagnostic logger that pushes lines into a global ring buffer + console. */
@@ -112,231 +97,261 @@ function dbg(msg: string): void {
 }
 export function getDebugLines(): string[] { return DBG_BUFFER.slice(); }
 
+/**
+ * Parse matrix dataview into a flat list of bubbles.
+ *
+ * Mapping shape (from capabilities.json):
+ *   matrix.rows.select   = [yCategory, plottedValue, legend]   (all Grouping; legend optional)
+ *   matrix.values.select = [xValue, size, xMin, xMax, referenceLine, tooltips*]
+ *
+ * Hierarchy: root → yCategory[] → plottedValue[] → (legend[])? → values
+ *   - With legend bound:   3-level tree, leaves at level 2 have measure values
+ *   - Without legend:      2-level tree, leaves at level 1 have measure values
+ *
+ * Selection identity per node uses host.createSelectionIdBuilder().withMatrixNode(node, rowLevels)
+ * chained from root path → current node. Each chain depth produces a different
+ * filter scope:
+ *   - yCategory only       → lane drillthrough (filters by yCategory only)
+ *   - + plottedValue       → bubble drillthrough (yCat × plotted)
+ *   - + legend (full leaf) → bubble drillthrough (yCat × plotted × legend)
+ */
 export function parseDataView(dv: DataView | undefined, host: IVisualHost): ParsedData {
-    if (!dv?.categorical?.categories?.[0] || !dv.categorical.values) {
-        dbg(`parseDataView: no dv or no categorical/categories/values — returning EMPTY`);
+    const matrix = dv?.matrix;
+    if (!matrix?.rows?.root?.children?.length) {
+        dbg("parseDataView: no matrix or empty root.children — returning EMPTY");
         return { ...EMPTY };
     }
 
-    const cat = dv.categorical.categories[0];
-    const valuesArr = dv.categorical.values;
-    const groups = valuesArr.grouped();
+    const rowsLevels = matrix.rows.levels ?? [];
+    const valueSources = matrix.valueSources ?? [];
 
-    // === DIAGNOSTIC: log dataView shape ===
-    dbg(`parseDataView: categories[0].displayName="${cat.source.displayName}" roles=${JSON.stringify(cat.source.roles ?? {})}`);
-    dbg(`parseDataView: values.length=${valuesArr.length}, groups.length=${groups.length}`);
-    valuesArr.forEach((col, i) => {
-        dbg(`  values[${i}]: name="${col.source.displayName}" queryName="${col.source.queryName}" roles=${JSON.stringify(col.source.roles ?? {})} groupName="${(col.source as any).groupName ?? ""}"`);
+    // ---------- Detect role ↔ level / valueSource indices ----------
+    let yCategoryLevelIdx = -1;
+    let plottedLevelIdx = -1;
+    let legendLevelIdx = -1;
+    rowsLevels.forEach((level, idx) => {
+        for (const s of (level.sources ?? [])) {
+            if (s.roles?.["yCategory"])    yCategoryLevelIdx = idx;
+            if (s.roles?.["plottedValue"]) plottedLevelIdx   = idx;
+            if (s.roles?.["legend"])       legendLevelIdx    = idx;
+        }
     });
-    groups.forEach((g, gi) => {
-        dbg(`  group[${gi}]: name=${JSON.stringify(g.name)} values.length=${g.values.length}`);
-        g.values.forEach((v, vi) => {
-            dbg(`    grp[${gi}].values[${vi}]: name="${v.source.displayName}" roles=${JSON.stringify(v.source.roles ?? {})}`);
-        });
+
+    let xValueIdx = -1, sizeIdx = -1, xMinIdx = -1, xMaxIdx = -1, refLineIdx = -1;
+    const tooltipIdxs: number[] = [];
+    valueSources.forEach((src, idx) => {
+        if (src.roles?.["xValue"])        xValueIdx  = idx;
+        if (src.roles?.["size"])          sizeIdx    = idx;
+        if (src.roles?.["xMin"])          xMinIdx    = idx;
+        if (src.roles?.["xMax"])          xMaxIdx    = idx;
+        if (src.roles?.["referenceLine"]) refLineIdx = idx;
+        if (src.roles?.["tooltips"])      tooltipIdxs.push(idx);
     });
-    if (dv.metadata?.columns) {
-        dbg(`metadata.columns (${dv.metadata.columns.length} total):`);
-        dv.metadata.columns.forEach((c, i) => {
-            dbg(`  meta[${i}]: name="${c.displayName}" roles=${JSON.stringify(c.roles ?? {})} isMeasure=${c.isMeasure}`);
-        });
-    }
 
-    // discover which roles are bound by inspecting columns
-    const mappedFields = { ...EMPTY.mappedFields };
-    if (cat.source.roles?.["yCategory"]) mappedFields.yCategory = true;
-
-    let plottedRoleBound = false;
-    let xValueRoleBound = false;
-    let xMinRoleBound = false;
-    let xMaxRoleBound = false;
-    let sizeRoleBound = false;
-    let legendRoleBound = false;
-    let referenceLineRoleBound = false;
-
-    if (groups.length > 0) {
-        // when group.by:plottedValue is bound, groups[0].name exists and is the plotted-value
-        if (groups[0].name !== undefined) plottedRoleBound = true;
-    }
-    for (const col of valuesArr) {
-        if (col.source.roles?.["xValue"])        xValueRoleBound = true;
-        if (col.source.roles?.["xMin"])          xMinRoleBound = true;
-        if (col.source.roles?.["xMax"])          xMaxRoleBound = true;
-        if (col.source.roles?.["size"])          sizeRoleBound = true;
-        if (col.source.roles?.["legend"])        legendRoleBound = true;
-        if (col.source.roles?.["referenceLine"]) referenceLineRoleBound = true;
-    }
-
-    mappedFields.plottedValue = plottedRoleBound;
-    mappedFields.xValue = xValueRoleBound;
-    mappedFields.xMin = xMinRoleBound;
-    mappedFields.xMax = xMaxRoleBound;
-    mappedFields.size = sizeRoleBound;
-    mappedFields.legend = legendRoleBound;
-    mappedFields.referenceLine = referenceLineRoleBound;
+    const mappedFields = {
+        yCategory:     yCategoryLevelIdx >= 0,
+        plottedValue:  plottedLevelIdx   >= 0,
+        legend:        legendLevelIdx    >= 0,
+        xValue:        xValueIdx         >= 0,
+        size:          sizeIdx           >= 0,
+        xMin:          xMinIdx           >= 0,
+        xMax:          xMaxIdx           >= 0,
+        referenceLine: refLineIdx        >= 0
+    };
     dbg(`mappedFields: yCat=${mappedFields.yCategory} plotted=${mappedFields.plottedValue} legend=${mappedFields.legend} x=${mappedFields.xValue} size=${mappedFields.size} xMin=${mappedFields.xMin} xMax=${mappedFields.xMax} ref=${mappedFields.referenceLine}`);
+    dbg(`rowsLevels.length=${rowsLevels.length} valueSources.length=${valueSources.length} root.children=${matrix.rows.root.children.length}`);
 
-    // pick a sample column for each role from the FIRST group (column index is consistent across groups)
-    const firstGrp = groups[0];
-    const xValueColIdx = firstGrp?.values.findIndex(v => v.source.roles?.["xValue"]) ?? -1;
-    const sizeColIdx   = firstGrp?.values.findIndex(v => v.source.roles?.["size"])   ?? -1;
-    const legendColIdx = firstGrp?.values.findIndex(v => v.source.roles?.["legend"]) ?? -1;
-    const xMinColIdx     = firstGrp?.values.findIndex(v => v.source.roles?.["xMin"])          ?? -1;
-    const xMaxColIdx     = firstGrp?.values.findIndex(v => v.source.roles?.["xMax"])          ?? -1;
-    const refLineColIdx  = firstGrp?.values.findIndex(v => v.source.roles?.["referenceLine"]) ?? -1;
-    const tooltipColIdxs: number[] = [];
-    firstGrp?.values.forEach((v, idx) => { if (v.source.roles?.["tooltips"]) tooltipColIdxs.push(idx); });
-    dbg(`column indices in firstGrp: xValue=${xValueColIdx} size=${sizeColIdx} legend=${legendColIdx} xMin=${xMinColIdx} xMax=${xMaxColIdx} tooltips=[${tooltipColIdxs.join(",")}]`);
-
-    // highlight detection
-    let hasHighlights = false;
-    const colsWithHighlights: powerbi.DataViewValueColumn[] = [];
-    for (const col of valuesArr) {
-        if (col.highlights) { hasHighlights = true; colsWithHighlights.push(col); }
-    }
-
-    // xMin / xMax — these are constant measures (same value for every row); read from any group/row
-    let xMinValue: number | null = null;
-    let xMaxValue: number | null = null;
-    if (xMinColIdx >= 0) {
-        for (const grp of groups) {
-            const vc = grp.values[xMinColIdx];
-            for (const v of vc.values) {
-                if (v != null) { xMinValue = numOr(v, NaN); if (isFinite(xMinValue)) break; }
-            }
-            if (xMinValue != null && isFinite(xMinValue)) break;
+    // ---------- Build identity helper ----------
+    const legendBound = mappedFields.legend;
+    const buildIdentity = (path: DataViewMatrixNode[]): ISelectionId => {
+        let builder = host.createSelectionIdBuilder();
+        for (const node of path) {
+            builder = builder.withMatrixNode(node as any, rowsLevels);
         }
-    }
-    if (xMaxColIdx >= 0) {
-        for (const grp of groups) {
-            const vc = grp.values[xMaxColIdx];
-            for (const v of vc.values) {
-                if (v != null) { xMaxValue = numOr(v, NaN); if (isFinite(xMaxValue)) break; }
-            }
-            if (xMaxValue != null && isFinite(xMaxValue)) break;
-        }
-    }
+        return builder.createSelectionId();
+    };
 
-    let referenceLineValue: number | null = null;
-    if (refLineColIdx >= 0) {
-        for (const grp of groups) {
-            const vc = grp.values[refLineColIdx];
-            for (const v of vc.values) {
-                if (v != null) { referenceLineValue = numOr(v, NaN); if (isFinite(referenceLineValue)) break; }
-            }
-            if (referenceLineValue != null && isFinite(referenceLineValue)) break;
-        }
-    }
-
-    // build bubbles
-    const yCatCol = cat;
-    const yCategoriesDistinct: string[] = [];
-    const seenYCat = new Set<string>();
-    const plottedValuesDistinct: string[] = [];
-    const seenPlotted = new Set<string>();
-
+    // ---------- Walk tree, flatten leaves ----------
     const bubbles: BubblePoint[] = [];
     const bubbleById = new Map<string, BubblePoint>();
     const laneBubbleIds = new Map<string, string[]>();
     const legendBubbleIds = new Map<string, string[]>();
     const highlightedBubbleIds = new Set<string>();
+    const yCategoriesDistinct: string[] = [];
+    const plottedValuesDistinct: string[] = [];
+    const seenYCat = new Set<string>();
+    const seenPlotted = new Set<string>();
+    let xMinValue: number | null = null;
+    let xMaxValue: number | null = null;
+    let refLineValue: number | null = null;
+    let hasHighlights = false;
 
-    for (let i = 0; i < yCatCol.values.length; i++) {
-        const yRaw = yCatCol.values[i];
-        const yCategory = strOr(yRaw, "(blank)");
+    /**
+     * Read a measure's value from a node's values map. PBI keys this map by
+     * stringified value-source index. Returns null if missing.
+     */
+    const readMeasure = (node: DataViewMatrixNode, idx: number): PrimitiveValue | null => {
+        if (idx < 0) return null;
+        const vals = (node as any).values as Record<string, { value: PrimitiveValue; highlight?: PrimitiveValue }> | undefined;
+        if (!vals) return null;
+        return vals[String(idx)]?.value ?? null;
+    };
+    const readHighlight = (node: DataViewMatrixNode, idx: number): boolean => {
+        if (idx < 0) return false;
+        const vals = (node as any).values as Record<string, { value: PrimitiveValue; highlight?: PrimitiveValue }> | undefined;
+        if (!vals) return false;
+        const v = vals[String(idx)];
+        return v != null && v.highlight !== undefined;
+    };
+
+    /** Process a leaf node — extract measures, build identity, push bubble. */
+    const processLeaf = (
+        leafNode: DataViewMatrixNode,
+        path: DataViewMatrixNode[],
+        yCategory: string, yIndex: number,
+        plotted: string, plottedIndex: number,
+        legend: string | null,
+        yCategorySelectionId: ISelectionId
+    ) => {
+        const xRaw = readMeasure(leafNode, xValueIdx);
+        const x = numOr(xRaw, NaN);
+        if (!isFinite(x)) return;     // skip empty cells
+        const size = sizeIdx >= 0 ? numOr(readMeasure(leafNode, sizeIdx), 1) : 1;
+
+        // Capture constant measures from the first valid leaf
+        if (xMinValue == null && xMinIdx >= 0) {
+            const v = numOr(readMeasure(leafNode, xMinIdx), NaN);
+            if (isFinite(v)) xMinValue = v;
+        }
+        if (xMaxValue == null && xMaxIdx >= 0) {
+            const v = numOr(readMeasure(leafNode, xMaxIdx), NaN);
+            if (isFinite(v)) xMaxValue = v;
+        }
+        if (refLineValue == null && refLineIdx >= 0) {
+            const v = numOr(readMeasure(leafNode, refLineIdx), NaN);
+            if (isFinite(v)) refLineValue = v;
+        }
+
+        // Tooltips
+        const tooltipExtra = tooltipIdxs.map(idx => ({
+            displayName: valueSources[idx].displayName,
+            value: readMeasure(leafNode, idx)
+        }));
+
+        // FX color (only when legend unbound — when legend is bound, slot color owns it)
+        const fxColor: string | null = !legendBound
+            ? ((leafNode as any).objects?.bubbles?.defaultColor?.solid?.color ?? null)
+            : null;
+
+        // Highlight detection: if any measure on this leaf has a `highlight` field, the row is highlighted
+        if (readHighlight(leafNode, xValueIdx) || readHighlight(leafNode, sizeIdx)) {
+            hasHighlights = true;
+        }
+
+        // Build leaf identity from full path (root → ... → leaf)
+        const selectionId = buildIdentity(path);
+
+        const bubbleId = legend != null
+            ? `b_${yIndex}_${plottedIndex}_${legend}`
+            : `b_${yIndex}_${plottedIndex}`;
+        const bubble: BubblePoint = {
+            yCategory, plottedValue: plotted, legend, x, size,
+            color: fxColor, tooltipExtra,
+            yIndex, plottedIndex, bubbleId,
+            selectionId, yCategorySelectionId
+        };
+        bubbles.push(bubble);
+        bubbleById.set(bubbleId, bubble);
+        if (!laneBubbleIds.has(yCategory)) laneBubbleIds.set(yCategory, []);
+        laneBubbleIds.get(yCategory)!.push(bubbleId);
+        if (legend != null) {
+            if (!legendBubbleIds.has(legend)) legendBubbleIds.set(legend, []);
+            legendBubbleIds.get(legend)!.push(bubbleId);
+        }
+        if (readHighlight(leafNode, xValueIdx) || readHighlight(leafNode, sizeIdx)) {
+            highlightedBubbleIds.add(bubbleId);
+        }
+    };
+
+    for (const yCatNode of matrix.rows.root.children) {
+        const yCategory = strOr(yCatNode.value as PrimitiveValue, "(blank)");
         if (!seenYCat.has(yCategory)) { seenYCat.add(yCategory); yCategoriesDistinct.push(yCategory); }
         const yIndex = yCategoriesDistinct.indexOf(yCategory);
+        const yCategorySelectionId = buildIdentity([yCatNode]);
 
-        // category-only identity (for lane label drillthrough/click)
-        const yCategorySelectionId = host.createSelectionIdBuilder()
-            .withCategory(yCatCol, i)
-            .createSelectionId();
+        const plottedChildren = yCatNode.children ?? [];
 
-        for (const grp of groups) {
-            const plotted = strOr(grp.name as PrimitiveValue, "(blank)");
+        // Edge case: yCategory is the only level — yCatNode is the leaf
+        if (plottedChildren.length === 0) {
+            const plotted = "(all)";
+            if (!seenPlotted.has(plotted)) { seenPlotted.add(plotted); plottedValuesDistinct.push(plotted); }
+            const plottedIndex = plottedValuesDistinct.indexOf(plotted);
+            processLeaf(
+                yCatNode, [yCatNode],
+                yCategory, yIndex,
+                plotted, plottedIndex,
+                null,
+                yCategorySelectionId
+            );
+            continue;
+        }
+
+        for (const plottedNode of plottedChildren) {
+            const plotted = strOr(plottedNode.value as PrimitiveValue, "(blank)");
             if (!seenPlotted.has(plotted)) { seenPlotted.add(plotted); plottedValuesDistinct.push(plotted); }
             const plottedIndex = plottedValuesDistinct.indexOf(plotted);
 
-            const xVal = xValueColIdx >= 0 ? grp.values[xValueColIdx].values[i] : null;
-            if (xVal == null) continue;        // skip empty (yCat × plottedValue) cell
-            const x = numOr(xVal, NaN);
-            if (!isFinite(x)) continue;
+            const legendChildren = plottedNode.children ?? [];
 
-            const size = sizeColIdx >= 0 ? numOr(grp.values[sizeColIdx].values[i], 1) : 1;
-            const legendVal = legendColIdx >= 0 ? grp.values[legendColIdx].values[i] : null;
-            const legend = legendVal != null ? strOr(legendVal, "(blank)") : null;
-
-            // FX color (per parent §11.0d four-piece protocol).
-            // ONLY applied when legend is unbound — when legend is bound, the legend slot color
-            // is the source of truth and we must ignore any stale FX rule that PBI keeps evaluating
-            // on bubbles.defaultColor (rule persists even when the picker UI is hidden).
-            const fxColor: string | null = legendRoleBound
-                ? null
-                : ((cat.objects?.[i] as any)?.bubbles?.defaultColor?.solid?.color ?? null);
-
-            // tooltips
-            const tooltipExtra = tooltipColIdxs.map(idx => ({
-                displayName: grp.values[idx].source.displayName,
-                value: grp.values[idx].values[i]
-            }));
-
-            // bubble identity (per parent §5.1 multi-level)
-            const selectionId = host.createSelectionIdBuilder()
-                .withCategory(yCatCol, i)
-                .withSeries(valuesArr, grp)
-                .createSelectionId();
-
-            const bubbleId = `b_${yIndex}_${plottedIndex}`;
-            const bubble: BubblePoint = {
-                yCategory, plottedValue: plotted, legend, x, size,
-                color: fxColor, tooltipExtra,
-                yIndex, plottedIndex, bubbleId,
-                selectionId, yCategorySelectionId
-            };
-            bubbles.push(bubble);
-            bubbleById.set(bubbleId, bubble);
-
-            if (!laneBubbleIds.has(yCategory)) laneBubbleIds.set(yCategory, []);
-            laneBubbleIds.get(yCategory)!.push(bubbleId);
-
-            if (legend != null) {
-                if (!legendBubbleIds.has(legend)) legendBubbleIds.set(legend, []);
-                legendBubbleIds.get(legend)!.push(bubbleId);
-            }
-
-            // highlights — if any value column has a non-null highlights[i] for this group, treat as highlighted
-            if (hasHighlights) {
-                for (const col of colsWithHighlights) {
-                    // highlights array is per-row in the categorical view
-                    if (col.highlights && col.highlights[i] != null) {
-                        // check if this column belongs to this group (same series identity)
-                        // simpler: if any highlights[i] is non-null at row i, the row is highlighted
-                        highlightedBubbleIds.add(bubbleId);
-                        break;
-                    }
+            if (legendChildren.length > 0) {
+                // 3-level: yCat → plotted → legend (leaves)
+                for (const legendNode of legendChildren) {
+                    const legend = strOr(legendNode.value as PrimitiveValue, "(blank)");
+                    processLeaf(
+                        legendNode, [yCatNode, plottedNode, legendNode],
+                        yCategory, yIndex,
+                        plotted, plottedIndex,
+                        legend,
+                        yCategorySelectionId
+                    );
                 }
+            } else {
+                // 2-level: yCat → plotted (leaves), no legend
+                processLeaf(
+                    plottedNode, [yCatNode, plottedNode],
+                    yCategory, yIndex,
+                    plotted, plottedIndex,
+                    null,
+                    yCategorySelectionId
+                );
             }
         }
     }
 
     const legendGroupsList = Array.from(legendBubbleIds.keys()).sort();
-    dbg(`built ${bubbles.length} bubbles, distinct legend values: [${legendGroupsList.join(", ")}]`);
+    dbg(`built ${bubbles.length} bubbles. legendGroups=[${legendGroupsList.join(", ")}] yCats=${yCategoriesDistinct.length} plotted=${plottedValuesDistinct.length}`);
     if (bubbles.length > 0 && bubbles.length <= 10) {
         for (const b of bubbles) {
             dbg(`  bubble id=${b.bubbleId} y=${b.yCategory} plotted=${b.plottedValue} legend=${b.legend} x=${b.x} size=${b.size}`);
         }
     } else if (bubbles.length > 10) {
-        dbg(`  sample bubble[0]: y=${bubbles[0].yCategory} plotted=${bubbles[0].plottedValue} legend=${bubbles[0].legend} x=${bubbles[0].x}`);
-        dbg(`  sample bubble[last]: y=${bubbles[bubbles.length-1].yCategory} plotted=${bubbles[bubbles.length-1].plottedValue} legend=${bubbles[bubbles.length-1].legend}`);
+        dbg(`  sample[0]: y=${bubbles[0].yCategory} plotted=${bubbles[0].plottedValue} legend=${bubbles[0].legend} x=${bubbles[0].x}`);
     }
 
-    // field display names (for axis titles, tooltip labels)
-    // Strip auto-aggregation prefixes so visual surfaces show "Status" instead of "First Status".
+    // Field display names — read from level / value sources. No aggregation prefix to strip
+    // since matrix mapping uses Grouping kind for all categorical fields (no auto-aggregation).
+    const ycSrc = yCategoryLevelIdx >= 0 ? rowsLevels[yCategoryLevelIdx]?.sources?.[0] : undefined;
+    const pvSrc = plottedLevelIdx   >= 0 ? rowsLevels[plottedLevelIdx]?.sources?.[0]   : undefined;
+    const lgSrc = legendLevelIdx    >= 0 ? rowsLevels[legendLevelIdx]?.sources?.[0]    : undefined;
+    const xvSrc = xValueIdx         >= 0 ? valueSources[xValueIdx]                     : undefined;
+    const szSrc = sizeIdx           >= 0 ? valueSources[sizeIdx]                       : undefined;
+
     const fieldDisplayNames = {
-        yCategory: yCatCol.source.displayName ?? EMPTY.fieldDisplayNames.yCategory,
-        plottedValue: groups[0]?.values[0]?.source.groupName as string ?? EMPTY.fieldDisplayNames.plottedValue,
-        legend: legendColIdx >= 0 ? stripAggPrefix(firstGrp.values[legendColIdx].source.displayName) : EMPTY.fieldDisplayNames.legend,
-        xValue: xValueColIdx >= 0 ? stripAggPrefix(firstGrp.values[xValueColIdx].source.displayName) : EMPTY.fieldDisplayNames.xValue,
-        size: sizeColIdx >= 0 ? stripAggPrefix(firstGrp.values[sizeColIdx].source.displayName) : EMPTY.fieldDisplayNames.size
+        yCategory:    ycSrc?.displayName ?? EMPTY.fieldDisplayNames.yCategory,
+        plottedValue: pvSrc?.displayName ?? EMPTY.fieldDisplayNames.plottedValue,
+        legend:       lgSrc?.displayName ?? EMPTY.fieldDisplayNames.legend,
+        xValue:       xvSrc?.displayName ?? EMPTY.fieldDisplayNames.xValue,
+        size:         szSrc?.displayName ?? EMPTY.fieldDisplayNames.size
     };
 
     return {
@@ -349,7 +364,7 @@ export function parseDataView(dv: DataView | undefined, host: IVisualHost): Pars
         bubbleById,
         xMin: xMinValue,
         xMax: xMaxValue,
-        referenceLine: referenceLineValue,
+        referenceLine: refLineValue,
         highlightedBubbleIds,
         hasHighlights,
         mappedFields,

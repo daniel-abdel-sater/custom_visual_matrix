@@ -21,8 +21,8 @@
         {
             "displayName": "Legend",
             "name": "legend",
-            "kind": "Measure",
-            "description": "Optional. Bubble color group. Bind a category column — Power BI will auto-aggregate (default 'First' for text). When bound, FX is hidden on bubble color."
+            "kind": "Grouping",
+            "description": "Optional. Bubble color group. Bind any categorical column — works in flat tables, star schemas, and snowflake schemas. When bound, FX is hidden on the bubble color picker."
         },
         {
             "displayName": "X value",
@@ -74,25 +74,24 @@
                     "size":         { "max": 1 }
                 }
             ],
-            "categorical": {
-                "categories": {
-                    "for": { "in": "yCategory" },
-                    "dataReductionAlgorithm": { "top": { "count": 500 } }
+            "matrix": {
+                "rows": {
+                    "select": [
+                        { "for": { "in": "yCategory" } },
+                        { "for": { "in": "plottedValue" } },
+                        { "for": { "in": "legend" } }
+                    ],
+                    "dataReductionAlgorithm": { "top": { "count": 5000 } }
                 },
                 "values": {
-                    "group": {
-                        "by": "plottedValue",
-                        "select": [
-                            { "for": { "in": "xValue" } },
-                            { "for": { "in": "xMin" } },
-                            { "for": { "in": "xMax" } },
-                            { "for": { "in": "size" } },
-                            { "for": { "in": "legend" } },
-                            { "for": { "in": "referenceLine" } },
-                            { "for": { "in": "tooltips" } }
-                        ],
-                        "dataReductionAlgorithm": { "top": { "count": 5000 } }
-                    }
+                    "select": [
+                        { "for": { "in": "xValue" } },
+                        { "for": { "in": "xMin" } },
+                        { "for": { "in": "xMax" } },
+                        { "for": { "in": "size" } },
+                        { "for": { "in": "referenceLine" } },
+                        { "for": { "in": "tooltips" } }
+                    ]
                 }
             }
         }

@@ -6,11 +6,14 @@
         "visualClassName": "Visual",
         "version": "1.0.0.0",
         "description": "Category-based horizontal bubble distribution. Each Y row is a category lane; bubbles distributed across an X numeric axis. Size = measure, color = legend group (or FX rule when legend unbound).",
-        "supportUrl": "https://example.com",
-        "gitHubUrl": "https://example.com"
+        "supportUrl": "support@danbistudio.com",
+        "gitHubUrl": ""
     },
     "apiVersion": "5.11.0",
-    "author": { "name": "Daniel", "email": "danielabdelsater@gmail.com" },
+    "author": {
+        "name": "Daniel Abdel Sater",
+        "email": "support@danbistudio.com"
+    },
     "assets": {
         "icon": "assets/icon.svg"
     },
