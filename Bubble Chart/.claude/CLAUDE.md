@@ -74,3 +74,28 @@ Now `b.color` is always null when legend is bound, so `colorFor()` falls through
 - For drillthrough on legend value, the identity must still come through `withSeries(values, grp)` where `grp` is the plottedValue group — legend itself is no longer a series grouper, so legend-only drillthrough is implemented as a union of all bubbles matching that legend value.
 
 **Impact**: This is the canonical resolution for any categorical color/grouping field in a `for.in + group.by` mapping. Apply Mode 0 (Measure data role) per parent §11.0 — never `Grouping` or `GroupingOrMeasure` inside `values.group.select`.
+
+**SUPERSEDED 2026-05-05**: this whole class of workaround is gone — visual was migrated to **matrix dataView mapping** where all categorical fields are `Grouping` kind natively, no aggregation, no "First" prefix, schema-agnostic. Keep this lesson for historical reference; new visuals should default to matrix per parent §2.0.
+
+### Migrated to matrix dataView mapping
+[retry-lesson] [date: 2026-05-05]
+
+**Context**: After shipping with `categorical for.in: yCategory + group.by: plottedValue` and Mode 0 legend (Measure-kind text column), users hit star-schema fragility ("legend doesn't split when Status is in a dim table") and the cosmetic "First Status" prefix in the field-well chrome. Documented in parent §2.0.
+
+**Solution**: Switched dataViewMappings to matrix with row hierarchy `[yCategory, plottedValue, legend]`, all `Grouping` kind. Values block: `[xValue, size, xMin, xMax, referenceLine, tooltips]`. Parser walks `dv.matrix.rows.root.children` tree; per-bubble identity built via `host.createSelectionIdBuilder().withMatrixNode(node, rowsLevels)` chained root → leaf; per-lane identity is single-level `withMatrixNode(yCatNode, levels)`.
+
+**Outcome (verified 2026-05-05)**:
+- Star/snowflake schemas now work natively — no DAX measure workaround needed
+- "First Status" cosmetic prefix gone — Grouping fields carry their raw column name
+- "Don't summarize" available everywhere it should be
+- All drillthrough scopes preserved (yCategory-only via single-level node, full leaf via 3-deep chain)
+- FX color rule (per-bubble color when legend unbound) still works — PBI emits per-leaf `objects` field on matrix nodes, same code path with one read-site swap (`cat.objects[i]` → `leafNode.objects`)
+- External cross-filter (highlights from sibling visuals) preserved via `leaf.values[idx].highlight`
+- Three-tier render pipeline, layout orientation, scaling, all format pane settings — zero changes (parsed-data shape preserved across the refactor)
+
+**Bubble Axis takeaway**: when designing a new PBI visual with ≥ 2 categorical dimensions, start with matrix. Don't repeat the categorical → migration loop.
+
+**Code locations**:
+- `capabilities.json` — `dataViewMappings[0].matrix`
+- `src/dataParser.ts` — tree walk, identity construction
+- `src/visual.ts` — drillthrough handlers untouched (BubblePoint shape preserved)
