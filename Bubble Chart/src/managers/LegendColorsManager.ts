@@ -3,6 +3,7 @@ import IVisualHost = powerbi.extensibility.visual.IVisualHost;
 import IColorPalette = powerbi.extensibility.IColorPalette;
 
 import { VisualSettings, LegendColorsCard } from "../formattingSettings";
+import { DEBUG } from "../debug";
 
 const SLOT_COUNT = 20;
 
@@ -63,7 +64,7 @@ export class LegendColorsManager {
                 for (let i = 0; i < SLOT_COUNT; i++) {
                     if (!usedSlots.has(i)) { slot = i; break; }
                 }
-                if (slot < 0) { console.warn(`[BubbleAxis] LegendColors: out of slots (max ${SLOT_COUNT}) — "${lv}" will use palette default`); continue; }
+                if (slot < 0) { if (DEBUG) console.warn(`[BubbleAxis] LegendColors: out of slots (max ${SLOT_COUNT}) — "${lv}" will use palette default`); continue; }
                 _state.indexMap[lv] = slot;
                 usedSlots.add(slot);
                 mapChanged = true;
@@ -81,7 +82,7 @@ export class LegendColorsManager {
                     selector: undefined
                 }]
             });
-            try { console.log(`[BubbleAxis] LegendColors: persisted indexMap=${json}`); } catch (_) { /* noop */ }
+            if (DEBUG) { try { console.log(`[BubbleAxis] LegendColors: persisted indexMap=${json}`); } catch (_) { /* noop */ } }
         }
 
         // 4. Build the assignment list — {name, slotIdx} tuples (parent §P29)
@@ -94,7 +95,7 @@ export class LegendColorsManager {
         const colorByLegend = new Map<string, string>();
         const slotByLegend = new Map<string, number>();
 
-        try { console.log(`[BubbleAxis] LegendColors: persistedMetadata=`, persistedMetadata ? JSON.parse(JSON.stringify(persistedMetadata)) : null); } catch (_) { /* noop */ }
+        if (DEBUG) { try { console.log(`[BubbleAxis] LegendColors: persistedMetadata=`, persistedMetadata ? JSON.parse(JSON.stringify(persistedMetadata)) : null); } catch (_) { /* noop */ } }
 
         for (const { name, slotIdx } of assignments) {
             const slot = card.allSlots[slotIdx];
@@ -124,10 +125,10 @@ export class LegendColorsManager {
             }
             colorByLegend.set(name, effective);
             slotByLegend.set(name, slotIdx);
-            try { console.log(`[BubbleAxis] LegendColors: slot ${slotIdx} "${name}" persisted=${isPersisted} effective=${effective} (raw=${JSON.stringify(persistedRaw)})`); } catch (_) { /* noop */ }
+            if (DEBUG) { try { console.log(`[BubbleAxis] LegendColors: slot ${slotIdx} "${name}" persisted=${isPersisted} effective=${effective} (raw=${JSON.stringify(persistedRaw)})`); } catch (_) { /* noop */ } }
         }
 
-        try { console.log(`[BubbleAxis] LegendColors: configured ${assignments.length} slots`, Object.fromEntries(colorByLegend)); } catch (_) { /* noop */ }
+        if (DEBUG) { try { console.log(`[BubbleAxis] LegendColors: configured ${assignments.length} slots`, Object.fromEntries(colorByLegend)); } catch (_) { /* noop */ } }
 
         return { colorByLegend, slotByLegend };
     }

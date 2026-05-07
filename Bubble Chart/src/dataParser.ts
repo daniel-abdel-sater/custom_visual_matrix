@@ -4,6 +4,7 @@ import DataView = powerbi.DataView;
 import ISelectionId = powerbi.visuals.ISelectionId;
 import PrimitiveValue = powerbi.PrimitiveValue;
 import DataViewMatrixNode = powerbi.DataViewMatrixNode;
+import { DEBUG } from "./debug";
 
 export interface BubblePoint {
     yCategory: string;
@@ -85,10 +86,13 @@ function numOr(v: PrimitiveValue | undefined | null, fallback: number): number {
     return isFinite(n) ? n : fallback;
 }
 
-/** Diagnostic logger that pushes lines into a global ring buffer + console. */
+/** Diagnostic logger — no-op when DEBUG is off (release builds).
+ *  When DEBUG is on, pushes into a ring buffer for the in-visual overlay
+ *  AND logs to the browser console. */
 const DBG_BUFFER: string[] = [];
 const DBG_MAX = 80;
 function dbg(msg: string): void {
+    if (!DEBUG) return;
     const ts = new Date().toISOString().slice(11, 23);
     const line = `[${ts}] ${msg}`;
     DBG_BUFFER.push(line);

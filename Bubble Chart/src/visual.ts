@@ -22,6 +22,7 @@ import { PanZoomManager } from "./managers/PanZoomManager";
 import { RenderManager, RenderRefs } from "./managers/RenderManager";
 import { LegendManager } from "./managers/LegendManager";
 import { LegendColorsManager } from "./managers/LegendColorsManager";
+import { DEBUG } from "./debug";
 
 const NS = "http://www.w3.org/2000/svg";
 const PAD = { top: 12, right: 24, bottom: 8, left: 12 };
@@ -321,34 +322,37 @@ export class Visual implements IVisual {
         this.legendPanel.className = "legend-panel";
         container.appendChild(this.legendPanel);
 
-        // debug overlay (toggle via top-right pill)
-        this.debugOverlay = document.createElement("div");
-        this.debugOverlay.className = "debug-overlay";
-        const debugHeader = document.createElement("div");
-        debugHeader.className = "debug-header";
-        const debugTitle = document.createElement("span");
-        debugTitle.textContent = "Diagnostics";
-        const debugToggle = document.createElement("button");
-        debugToggle.textContent = "×";
-        debugToggle.title = "Hide diagnostics (click visual title to re-show)";
-        debugToggle.addEventListener("click", (e) => {
-            e.stopPropagation();
-            this.debugVisible = false;
-            this.updateDebugOverlay();
-        });
-        debugHeader.appendChild(debugTitle);
-        debugHeader.appendChild(debugToggle);
-        this.debugBody = document.createElement("div");
-        this.debugBody.className = "debug-body";
-        this.debugOverlay.appendChild(debugHeader);
-        this.debugOverlay.appendChild(this.debugBody);
-        this.root.appendChild(this.debugOverlay);
+        // Diagnostic overlay — created ONLY in dev builds (DEBUG=true).
+        // Stripped entirely in release builds for AppSource compliance.
+        if (DEBUG) {
+            this.debugOverlay = document.createElement("div");
+            this.debugOverlay.className = "debug-overlay";
+            const debugHeader = document.createElement("div");
+            debugHeader.className = "debug-header";
+            const debugTitle = document.createElement("span");
+            debugTitle.textContent = "Diagnostics";
+            const debugToggle = document.createElement("button");
+            debugToggle.textContent = "×";
+            debugToggle.title = "Hide diagnostics (double-click visual to re-show)";
+            debugToggle.addEventListener("click", (e) => {
+                e.stopPropagation();
+                this.debugVisible = false;
+                this.updateDebugOverlay();
+            });
+            debugHeader.appendChild(debugTitle);
+            debugHeader.appendChild(debugToggle);
+            this.debugBody = document.createElement("div");
+            this.debugBody.className = "debug-body";
+            this.debugOverlay.appendChild(debugHeader);
+            this.debugOverlay.appendChild(this.debugBody);
+            this.root.appendChild(this.debugOverlay);
 
-        // toggle on root double-click (cheap re-show)
-        this.root.addEventListener("dblclick", () => {
-            this.debugVisible = !this.debugVisible;
-            this.updateDebugOverlay();
-        });
+            // toggle on root double-click (dev only)
+            this.root.addEventListener("dblclick", () => {
+                this.debugVisible = !this.debugVisible;
+                this.updateDebugOverlay();
+            });
+        }
 
         // managers
         const refs: RenderRefs = {
