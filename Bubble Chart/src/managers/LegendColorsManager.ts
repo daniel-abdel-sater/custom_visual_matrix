@@ -7,12 +7,6 @@ import { DEBUG } from "../debug";
 
 const SLOT_COUNT = 20;
 
-/** Module-level state — survives populateFormattingSettingsModel recreating the settings object. */
-const _state = {
-    indexMap: {} as Record<string, number>,   // legendValue -> slotIdx (0..SLOT_COUNT-1)
-    loaded: false
-};
-
 export interface LegendColorsResult {
     /** legendValue -> hex color (effective: user-set slot color OR palette default) */
     colorByLegend: Map<string, string>;
@@ -20,7 +14,14 @@ export interface LegendColorsResult {
     slotByLegend: Map<string, number>;
 }
 
+/**
+ * Per-instance state. Module-level state would corrupt indexMap across multiple
+ * Bubble Chart visuals on the same page (parent §10 / AppSource readiness).
+ */
 export class LegendColorsManager {
+    private _indexMap: Record<string, number> = {};
+    private _loaded = false;
+
     /**
      * Per-update entry point.
      *  - Loads indexMap from persisted state (only on first call)
@@ -31,7 +32,7 @@ export class LegendColorsManager {
      *
      * Per parent §P29: pass {name, slotIdx} tuples to UI reveal — never iterate positionally.
      */
-    static configure(
+    configure(
         legendValues: string[],
         settings: VisualSettings,
         host: IVisualHost,
@@ -41,31 +42,31 @@ export class LegendColorsManager {
         const palette = host.colorPalette;
 
         // 1. Initial load: parse persisted indexMap from settings (populateFormattingSettingsModel populated it)
-        if (!_state.loaded) {
+        if (!this._loaded) {
             try {
                 const raw = card.indexMap.value ?? "{}";
                 const parsed = JSON.parse(raw);
                 if (parsed && typeof parsed === "object") {
-                    _state.indexMap = parsed;
+                    this._indexMap = parsed;
                 }
             } catch (_) {
-                _state.indexMap = {};
+                this._indexMap = {};
             }
-            _state.loaded = true;
+            this._loaded = true;
         }
 
         // 2. Find used slot indices and assign new ones
-        const usedSlots = new Set<number>(Object.values(_state.indexMap));
+        const usedSlots = new Set<number>(Object.values(this._indexMap));
         let mapChanged = false;
         for (const lv of legendValues) {
-            if (_state.indexMap[lv] === undefined) {
+            if (this._indexMap[lv] === undefined) {
                 // assign next free slot
                 let slot = -1;
                 for (let i = 0; i < SLOT_COUNT; i++) {
                     if (!usedSlots.has(i)) { slot = i; break; }
                 }
                 if (slot < 0) { if (DEBUG) console.warn(`[BubbleAxis] LegendColors: out of slots (max ${SLOT_COUNT}) — "${lv}" will use palette default`); continue; }
-                _state.indexMap[lv] = slot;
+                this._indexMap[lv] = slot;
                 usedSlots.add(slot);
                 mapChanged = true;
             }
@@ -73,7 +74,7 @@ export class LegendColorsManager {
 
         // 3. Persist indexMap if it changed (kept under the same legendColors object)
         if (mapChanged) {
-            const json = JSON.stringify(_state.indexMap);
+            const json = JSON.stringify(this._indexMap);
             card.indexMap.value = json;   // keep settings in sync
             host.persistProperties({
                 merge: [{
@@ -87,8 +88,8 @@ export class LegendColorsManager {
 
         // 4. Build the assignment list — {name, slotIdx} tuples (parent §P29)
         const assignments = legendValues
-            .filter(lv => _state.indexMap[lv] !== undefined)
-            .map(lv => ({ name: lv, slotIdx: _state.indexMap[lv] }));
+            .filter(lv => this._indexMap[lv] !== undefined)
+            .map(lv => ({ name: lv, slotIdx: this._indexMap[lv] }));
 
         // 5. Configure slices: hide all, then reveal active slots with the right name + color
         for (const slot of card.allSlots) (slot as any).visible = false;
@@ -133,9 +134,9 @@ export class LegendColorsManager {
         return { colorByLegend, slotByLegend };
     }
 
-    /** Reset module state — only useful for tests. */
-    static _resetForTests(): void {
-        _state.indexMap = {};
-        _state.loaded = false;
+    /** Reset instance state — only useful for tests. */
+    _resetForTests(): void {
+        this._indexMap = {};
+        this._loaded = false;
     }
 }

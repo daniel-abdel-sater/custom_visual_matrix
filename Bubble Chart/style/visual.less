@@ -133,6 +133,17 @@
         &.grabbing { cursor: grabbing; }
         &::-webkit-scrollbar { display: none; }
         scrollbar-width: none;
+
+        // Accessibility fallback when both pan + wheel zoom are disabled.
+        // Show native scrollbars + default cursor so users can still reach
+        // content larger than the viewport via mouse / keyboard / screen reader.
+        &.scrollable-fallback {
+            overflow: auto;
+            cursor: default;
+            touch-action: auto;
+            &::-webkit-scrollbar { display: initial; }
+            scrollbar-width: auto;
+        }
     }
 
     .x-axis-bar {

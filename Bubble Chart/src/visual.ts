@@ -42,6 +42,7 @@ export class Visual implements IVisual {
     // managers
     private renderManager!: RenderManager;
     private legendManager!: LegendManager;
+    private legendColorsManager = new LegendColorsManager();
     private panZoomManager!: PanZoomManager;
 
     // dom refs
@@ -218,7 +219,7 @@ export class Visual implements IVisual {
             // - Configures the LegendColorsCard slices (visibility + displayName + default fallback)
             // - Returns the effective color map (user override > palette default)
             const persistedLegendMeta = (dv?.metadata?.objects as any)?.legendColors;
-            const lcResult = LegendColorsManager.configure(
+            const lcResult = this.legendColorsManager.configure(
                 this.parsed.legendGroups,
                 this.settings,
                 this.host,
@@ -445,6 +446,14 @@ export class Visual implements IVisual {
         // Toggle orientation class on the chart-frame for any CSS-driven layout swaps.
         this.chartFrame.classList.toggle("orient-rows", orientation === "rows");
         this.chartFrame.classList.toggle("orient-columns", orientation === "columns");
+
+        // Accessibility / fallback navigation: when BOTH pan and zoom are disabled,
+        // expose native scrollbars on the inner plot so keyboard / mouse-only users
+        // (and screen-reader users without pointer fine-control) can still reach
+        // content larger than the viewport. AppSource readiness requirement.
+        const noPanZoom = this.settings.panZoom.dragToPan.value !== true
+                       && this.settings.panZoom.wheelZoom.value !== true;
+        this.innerPlot.classList.toggle("scrollable-fallback", noPanZoom);
 
         // Dynamically size the left gutter / bottom bar to fit the actual rendered
         // text at the user's chosen font sizes (in both orientations). Must happen
