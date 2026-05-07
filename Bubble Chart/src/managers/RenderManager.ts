@@ -4,6 +4,7 @@ import ITooltipService = powerbi.extensibility.ITooltipService;
 import { LayoutResult, PositionedBubble, Orientation } from "./LayoutManager";
 import { BubblePoint, ParsedData } from "../dataParser";
 import { VisualSettings } from "../formattingSettings";
+import { fmtVal } from "../format";
 
 const NS = "http://www.w3.org/2000/svg";
 
@@ -138,7 +139,7 @@ export class RenderManager {
             const count = parsed.laneBubbleIds?.get(yc)?.length ?? 0;
             return `${yc} (${count})`;
         });
-        const tickStrings = sampleTickStrings(effMin, effMax);
+        const tickStrings = sampleTickStrings(effMin, effMax, parsed.formats?.xValue);
         const titleText = (s.xAxis.titleText.value ?? "").trim() || (parsed.fieldDisplayNames?.xValue ?? "");
 
         let widestLane = 0;
@@ -221,6 +222,8 @@ export class RenderManager {
             // Font sizes affect gutter widths → layout viewport → content size, so include them.
             settings.xAxis.tickFontSize.value, settings.xAxis.titleFontSize.value,
             settings.yAxis.fontSize.value, settings.yAxis.bold.value,
+            // Format strings change tick label widths → gutter width → layout viewport.
+            parsed.formats?.xValue ?? "",
             effXMin, effXMax, effReference,
             layout.contentWidth, layout.contentHeight
         ].join("|");
@@ -490,7 +493,8 @@ export class RenderManager {
         // Adaptive tick step — measure widest possible label at the current font and
         // pick a step that gives at least (label width + 12px) between tick centers.
         const tickFs = this.readTickFs();
-        const widestLabel = this.maxTickLabelWidth(effMin, effMax, tickFs);
+        const xFmt = parsed.formats?.xValue || "";
+        const widestLabel = this.maxTickLabelWidth(effMin, effMax, tickFs, xFmt);
         const minSpacing = widestLabel + 12;
         const targetCount = Math.max(2, Math.floor(layout.contentWidth / Math.max(40, minSpacing)));
         const tickStep = niceStep(effMax - effMin, targetCount);
@@ -499,7 +503,7 @@ export class RenderManager {
             const x = layout.valueToPx(v);
             svg.appendChild(el("line", { class: "tick-line", x1: x, x2: x, y1: 1, y2: 6 }));
             const t = el("text", { class: "tick-label", x, y: 18 }) as SVGTextElement;
-            t.textContent = formatTick(v);
+            t.textContent = renderTickLabel(v, xFmt);
             svg.appendChild(t);
         }
         this.maybeAppendTitleHorizontal(svg, layout, parsed, titleOverride);
@@ -523,6 +527,7 @@ export class RenderManager {
         // Adaptive tick step — vertical labels stack one above the other so we just need
         // ≥ (font height × 1.4) of vertical space per tick.
         const tickFs = this.readTickFs();
+        const xFmt = parsed.formats?.xValue || "";
         const minSpacing = tickFs * 1.6 + 4;
         const targetCount = Math.max(2, Math.floor(layout.contentHeight / Math.max(20, minSpacing)));
         const tickStep = niceStep(effMax - effMin, targetCount);
@@ -531,7 +536,7 @@ export class RenderManager {
             const y = layout.valueToPx(v);
             svg.appendChild(el("line", { class: "tick-line", x1: w - 6, x2: w - 1, y1: y, y2: y }));
             const t = el("text", { class: "tick-label tick-vert", x: w - 10, y: y + 3 }) as SVGTextElement;
-            t.textContent = formatTick(v);
+            t.textContent = renderTickLabel(v, xFmt);
             svg.appendChild(t);
         }
         this.maybeAppendTitleVertical(svg, w, layout.contentHeight, parsed, titleOverride);
@@ -543,9 +548,14 @@ export class RenderManager {
         const n = parseFloat(v);
         return isFinite(n) && n > 0 ? n : 10;
     }
-    /** Estimate the widest tick label string at the given font size. */
-    private maxTickLabelWidth(min: number, max: number, fs: number): number {
-        const samples = [formatTick(min), formatTick(max), formatTick((min + max) / 2)];
+    /** Estimate the widest tick label string at the given font size, honoring the
+     *  X-value column's format string when present. */
+    private maxTickLabelWidth(min: number, max: number, fs: number, format?: string): number {
+        const samples = [
+            renderTickLabel(min, format),
+            renderTickLabel(max, format),
+            renderTickLabel((min + max) / 2, format)
+        ];
         const font = `400 ${fs}px "Segoe UI", -apple-system, system-ui, sans-serif`;
         let w = 0;
         for (const s of samples) w = Math.max(w, this.measureText(s, font));
@@ -607,20 +617,31 @@ function niceStep(span: number, targetCount: number = 8): number {
 }
 
 /** Generate the same tick strings the value-axis renderer will emit, for measurement. */
-function sampleTickStrings(effMin: number, effMax: number): string[] {
+function sampleTickStrings(effMin: number, effMax: number, format?: string): string[] {
     const out: string[] = [];
     const span = effMax - effMin;
-    if (!isFinite(span) || span <= 0) return [formatTick(effMin), formatTick(effMax)];
+    if (!isFinite(span) || span <= 0) return [renderTickLabel(effMin, format), renderTickLabel(effMax, format)];
     const step = niceStep(span);
     const start = Math.ceil(effMin / step) * step;
-    for (let v = start; v <= effMax + 0.001; v += step) out.push(formatTick(v));
-    if (out.length === 0) out.push(formatTick(effMin), formatTick(effMax));
+    for (let v = start; v <= effMax + 0.001; v += step) out.push(renderTickLabel(v, format));
+    if (out.length === 0) out.push(renderTickLabel(effMin, format), renderTickLabel(effMax, format));
     return out;
 }
 
+/** Compact numeric fallback used when the column has no format string bound. */
 function formatTick(v: number): string {
     if (Math.abs(v) >= 1e6) return (v / 1e6).toFixed(1) + "M";
     if (Math.abs(v) >= 1e3) return (v / 1e3).toFixed(1) + "k";
     if (Number.isInteger(v)) return String(v);
     return v.toFixed(1);
+}
+
+/**
+ * Render a tick label honoring the bound column's format string.
+ *  - Format present (e.g. "$#,0", "0.00%", "MMMM yyyy") → valueFormatter via fmtVal
+ *  - No format → compact heuristic (k / M suffixes, 1 decimal otherwise)
+ */
+function renderTickLabel(v: number, format?: string): string {
+    if (format && format.length > 0) return fmtVal(v, format);
+    return formatTick(v);
 }

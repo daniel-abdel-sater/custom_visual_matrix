@@ -16,6 +16,7 @@ import VisualObjectInstance = powerbi.VisualObjectInstance;
 
 import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
 import { VisualSettings } from "./formattingSettings";
+import { fmtVal } from "./format";
 import { parseDataView, resolveXRange, ParsedData, BubblePoint, getDebugLines } from "./dataParser";
 import { LayoutManager, Orientation } from "./managers/LayoutManager";
 import { PanZoomManager } from "./managers/PanZoomManager";
@@ -601,15 +602,16 @@ export class Visual implements IVisual {
     }
 
     private onBubbleHover(b: BubblePoint, e: MouseEvent): void {
+        const fmts = this.parsed.formats;
         const items: powerbi.extensibility.VisualTooltipDataItem[] = [
             { displayName: this.parsed.fieldDisplayNames.plottedValue, value: b.plottedValue },
             { displayName: this.parsed.fieldDisplayNames.yCategory,    value: b.yCategory },
-            { displayName: this.parsed.fieldDisplayNames.xValue,       value: String(b.x) },
-            { displayName: this.parsed.fieldDisplayNames.size,         value: String(b.size) }
+            { displayName: this.parsed.fieldDisplayNames.xValue,       value: fmtVal(b.x,    fmts?.xValue) },
+            { displayName: this.parsed.fieldDisplayNames.size,         value: fmtVal(b.size, fmts?.size) }
         ];
         if (b.legend != null) items.push({ displayName: this.parsed.fieldDisplayNames.legend, value: b.legend });
         for (const t of b.tooltipExtra) {
-            items.push({ displayName: t.displayName, value: t.value == null ? "" : String(t.value) });
+            items.push({ displayName: t.displayName, value: fmtVal(t.value, t.format) });
         }
         this.tooltipService.show({
             coordinates: [e.clientX, e.clientY],
@@ -711,6 +713,9 @@ export class Visual implements IVisual {
         const p = this.parsed;
         const bubbleSig = p.bubbles.map(b => `${b.bubbleId}|${b.x}|${b.size}|${b.legend ?? ""}|${b.color ?? ""}`).join(";");
         const hlSig = Array.from(p.highlightedBubbleIds).sort().join(",");
+        // Format strings from the data model (parent §P2 — silent live-update bug).
+        // Without this, edits in PBI's "Data format" UI render stale until page switch.
+        const fmtSig = JSON.stringify(p.formats ?? {});
         const settingsSig = JSON.stringify({
             xa: this.settings.xAxis,
             bb: this.settings.bubbles,
@@ -719,7 +724,7 @@ export class Visual implements IVisual {
             pz: this.settings.panZoom,
             gn: this.settings.general
         });
-        return `${bubbleSig}__${hlSig}__${this.lastEffectiveXMin}_${this.lastEffectiveXMax}__${settingsSig}`;
+        return `${bubbleSig}__${hlSig}__${this.lastEffectiveXMin}_${this.lastEffectiveXMax}__${fmtSig}__${settingsSig}`;
     }
 }
 
