@@ -4,6 +4,7 @@ import DataView = powerbi.DataView;
 import ISelectionId = powerbi.visuals.ISelectionId;
 import PrimitiveValue = powerbi.PrimitiveValue;
 import DataViewMatrixNode = powerbi.DataViewMatrixNode;
+import { DEBUG } from "./debug";
 
 export interface BubblePoint {
     yCategory: string;
@@ -12,7 +13,7 @@ export interface BubblePoint {
     x: number;
     size: number;
     color: string | null;        // FX-resolved per-row color (when legend unbound)
-    tooltipExtra: { displayName: string; value: PrimitiveValue }[];
+    tooltipExtra: { displayName: string; value: PrimitiveValue; format?: string }[];
     yIndex: number;
     plottedIndex: number;
     bubbleId: string;
@@ -50,6 +51,16 @@ export interface ParsedData {
         xValue: string;
         size: string;
     };
+    /** Format strings captured from column metadata. Drives valueFormatter so
+     *  tick labels + tooltip rows honor the data model's currency / percent /
+     *  date / decimal-precision settings. Empty string when not bound. */
+    formats: {
+        xValue: string;
+        size: string;
+        xMin: string;
+        xMax: string;
+        referenceLine: string;
+    };
 }
 
 const EMPTY: ParsedData = {
@@ -70,6 +81,9 @@ const EMPTY: ParsedData = {
     fieldDisplayNames: {
         yCategory: "Y category", plottedValue: "Plotted value",
         legend: "Legend", xValue: "X value", size: "Size"
+    },
+    formats: {
+        xValue: "", size: "", xMin: "", xMax: "", referenceLine: ""
     }
 };
 
@@ -85,10 +99,13 @@ function numOr(v: PrimitiveValue | undefined | null, fallback: number): number {
     return isFinite(n) ? n : fallback;
 }
 
-/** Diagnostic logger that pushes lines into a global ring buffer + console. */
+/** Diagnostic logger — no-op when DEBUG is off (release builds).
+ *  When DEBUG is on, pushes into a ring buffer for the in-visual overlay
+ *  AND logs to the browser console. */
 const DBG_BUFFER: string[] = [];
 const DBG_MAX = 80;
 function dbg(msg: string): void {
+    if (!DEBUG) return;
     const ts = new Date().toISOString().slice(11, 23);
     const line = `[${ts}] ${msg}`;
     DBG_BUFFER.push(line);
@@ -232,10 +249,12 @@ export function parseDataView(dv: DataView | undefined, host: IVisualHost): Pars
             if (isFinite(v)) refLineValue = v;
         }
 
-        // Tooltips
+        // Tooltips — capture format string per source so each row can be rendered
+        // through valueFormatter at hover time
         const tooltipExtra = tooltipIdxs.map(idx => ({
             displayName: valueSources[idx].displayName,
-            value: readMeasure(leafNode, idx)
+            value: readMeasure(leafNode, idx),
+            format: valueSources[idx].format
         }));
 
         // FX color (only when legend unbound — when legend is bound, slot color owns it)
@@ -354,6 +373,17 @@ export function parseDataView(dv: DataView | undefined, host: IVisualHost): Pars
         size:         szSrc?.displayName ?? EMPTY.fieldDisplayNames.size
     };
 
+    // Format strings from column metadata — drives valueFormatter at render sites
+    // (X-axis tick labels + tooltip rows) so model contracts ($, %, dates, decimal
+    // precision) are honored end-to-end.
+    const formats = {
+        xValue:        xvSrc?.format ?? "",
+        size:          szSrc?.format ?? "",
+        xMin:          xMinIdx    >= 0 ? (valueSources[xMinIdx].format    ?? "") : "",
+        xMax:          xMaxIdx    >= 0 ? (valueSources[xMaxIdx].format    ?? "") : "",
+        referenceLine: refLineIdx >= 0 ? (valueSources[refLineIdx].format ?? "") : ""
+    };
+
     return {
         bubbles,
         yCategories: yCategoriesDistinct,
@@ -368,7 +398,8 @@ export function parseDataView(dv: DataView | undefined, host: IVisualHost): Pars
         highlightedBubbleIds,
         hasHighlights,
         mappedFields,
-        fieldDisplayNames
+        fieldDisplayNames,
+        formats
     };
 }
 

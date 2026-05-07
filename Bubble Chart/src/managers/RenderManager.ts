@@ -4,6 +4,7 @@ import ITooltipService = powerbi.extensibility.ITooltipService;
 import { LayoutResult, PositionedBubble, Orientation } from "./LayoutManager";
 import { BubblePoint, ParsedData } from "../dataParser";
 import { VisualSettings } from "../formattingSettings";
+import { fmtVal } from "../format";
 
 const NS = "http://www.w3.org/2000/svg";
 
@@ -138,7 +139,7 @@ export class RenderManager {
             const count = parsed.laneBubbleIds?.get(yc)?.length ?? 0;
             return `${yc} (${count})`;
         });
-        const tickStrings = sampleTickStrings(effMin, effMax);
+        const tickStrings = sampleTickStrings(effMin, effMax, parsed.formats?.xValue);
         const titleText = (s.xAxis.titleText.value ?? "").trim() || (parsed.fieldDisplayNames?.xValue ?? "");
 
         let widestLane = 0;
@@ -185,7 +186,7 @@ export class RenderManager {
         return this.legendColorMap.get(group) ?? null;
     }
 
-    applyCssVariables(s: VisualSettings, isDark: boolean, scale = 1): void {
+    applyCssVariables(s: VisualSettings, isDark: boolean, scale = 1, isHighContrast = false): void {
         const r = this.refs.root;
         r.style.setProperty("--s", String(scale));
         r.style.setProperty("--bubble-opacity", String(s.bubbles.opacity.value));
@@ -204,6 +205,7 @@ export class RenderManager {
         r.style.setProperty("--ref-thickness", `${Math.max(0.5, +s.xAxis.referenceThickness.value || 1.5) * scale}`);
         r.style.setProperty("--ref-dasharray", s.xAxis.referenceDashed.value === true ? "4 3" : "0");
         r.classList.toggle("dark", isDark);
+        r.classList.toggle("high-contrast", isHighContrast);
         r.classList.toggle("legend-bold", s.legendCard.bold.value === true);
     }
 
@@ -221,6 +223,8 @@ export class RenderManager {
             // Font sizes affect gutter widths → layout viewport → content size, so include them.
             settings.xAxis.tickFontSize.value, settings.xAxis.titleFontSize.value,
             settings.yAxis.fontSize.value, settings.yAxis.bold.value,
+            // Format strings change tick label widths → gutter width → layout viewport.
+            parsed.formats?.xValue ?? "",
             effXMin, effXMax, effReference,
             layout.contentWidth, layout.contentHeight
         ].join("|");
@@ -236,6 +240,7 @@ export class RenderManager {
         const { parsed, layout, settings, panX, panY, selectedBubbleIds, mutedLegendGroups } = inp;
         const orient = layout.orientation;
         this.bubbleNodes.clear();
+        this.lastParsedFormats = parsed.formats ?? null;
 
         const chartSvg = this.refs.chartSvg;
         clearNode(chartSvg);
@@ -367,15 +372,46 @@ export class RenderManager {
         const cls = "bubble" + (muted ? " dim" : "") + (isSelected ? " sel" : "");
         const color = this.colorFor(b);
         const c = el("circle", {
-            class: cls, cx: pb.cx, cy: pb.cy, r: pb.r, fill: color
+            class: cls, cx: pb.cx, cy: pb.cy, r: pb.r, fill: color,
+            // Accessibility — every bubble is keyboard-focusable, screen-reader-labelled,
+            // and Enter/Space activates the same code path as click (parent §13).
+            tabindex: 0,
+            role: "button",
+            "aria-label": this.bubbleAriaLabel(b),
+            focusable: "true"
         }) as SVGCircleElement;
         (c as any).__bubble = b;
         c.addEventListener("click", (e) => this.cb.onBubbleClick(b, e as MouseEvent));
         c.addEventListener("contextmenu", (e) => { e.preventDefault(); this.cb.onBubbleContextMenu(b, e as MouseEvent); });
         c.addEventListener("mousemove", (e) => this.cb.onBubbleHover(b, e as MouseEvent));
         c.addEventListener("mouseleave", () => this.cb.onBubbleHoverEnd());
+        c.addEventListener("keydown", (e: KeyboardEvent) => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                this.cb.onBubbleClick(b, e as unknown as MouseEvent);
+            }
+        });
+        // Show tooltip on focus (mirrors hover for keyboard users) and hide on blur.
+        c.addEventListener("focus", (e) => this.cb.onBubbleHover(b, e as unknown as MouseEvent));
+        c.addEventListener("blur", () => this.cb.onBubbleHoverEnd());
         return c;
     }
+
+    /** Build a screen-reader label that summarizes the bubble's identity + values. */
+    private bubbleAriaLabel(b: BubblePoint): string {
+        const fmts = (this.lastParsedFormats || {}) as Record<string, string>;
+        const xStr = fmtVal(b.x, fmts.xValue);
+        const sStr = fmtVal(b.size, fmts.size);
+        const parts = [
+            `${b.yCategory}`,
+            `${b.plottedValue}`,
+            `value ${xStr}`,
+            `size ${sStr}`
+        ];
+        if (b.legend != null) parts.push(`legend ${b.legend}`);
+        return parts.join(", ");
+    }
+    private lastParsedFormats: ParsedData["formats"] | null = null;
 
     /** Rows mode — category labels stacked in left gutter.
      *  Labels wider than the available gutter are truncated with "…" so they stay
@@ -399,7 +435,11 @@ export class RenderManager {
             const display = this.fitTextWithEllipsis(fullText, font, maxW);
             const tx = el("text", {
                 class: "lane-label",
-                x: w - 12, y: ln.crossStart + ln.crossSize / 2 + 4
+                x: w - 12, y: ln.crossStart + ln.crossSize / 2 + 4,
+                tabindex: 0,
+                role: "button",
+                "aria-label": `Category ${ln.yCategory}, ${count} bubbles`,
+                focusable: "true"
             }) as SVGTextElement;
             tx.textContent = display;
             if (display !== fullText) {
@@ -409,6 +449,12 @@ export class RenderManager {
             }
             tx.addEventListener("click", (e) => this.cb.onLaneClick(ln.yCategory, e as MouseEvent));
             tx.addEventListener("contextmenu", (e) => { e.preventDefault(); this.cb.onLaneContextMenu(ln.yCategory, e as MouseEvent); });
+            tx.addEventListener("keydown", (e: KeyboardEvent) => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    this.cb.onLaneClick(ln.yCategory, e as unknown as MouseEvent);
+                }
+            });
             svg.appendChild(tx);
         }
     }
@@ -436,7 +482,11 @@ export class RenderManager {
             const display = this.fitTextWithEllipsis(fullText, font, maxW);
             const tx = el("text", {
                 class: "lane-label cat-h",
-                x: cx, y: cy
+                x: cx, y: cy,
+                tabindex: 0,
+                role: "button",
+                "aria-label": `Category ${ln.yCategory}, ${count} bubbles`,
+                focusable: "true"
             }) as SVGTextElement;
             tx.textContent = display;
             if (display !== fullText) {
@@ -446,6 +496,12 @@ export class RenderManager {
             }
             tx.addEventListener("click", (e) => this.cb.onLaneClick(ln.yCategory, e as MouseEvent));
             tx.addEventListener("contextmenu", (e) => { e.preventDefault(); this.cb.onLaneContextMenu(ln.yCategory, e as MouseEvent); });
+            tx.addEventListener("keydown", (e: KeyboardEvent) => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    this.cb.onLaneClick(ln.yCategory, e as unknown as MouseEvent);
+                }
+            });
             svg.appendChild(tx);
         }
     }
@@ -490,7 +546,8 @@ export class RenderManager {
         // Adaptive tick step — measure widest possible label at the current font and
         // pick a step that gives at least (label width + 12px) between tick centers.
         const tickFs = this.readTickFs();
-        const widestLabel = this.maxTickLabelWidth(effMin, effMax, tickFs);
+        const xFmt = parsed.formats?.xValue || "";
+        const widestLabel = this.maxTickLabelWidth(effMin, effMax, tickFs, xFmt);
         const minSpacing = widestLabel + 12;
         const targetCount = Math.max(2, Math.floor(layout.contentWidth / Math.max(40, minSpacing)));
         const tickStep = niceStep(effMax - effMin, targetCount);
@@ -499,7 +556,7 @@ export class RenderManager {
             const x = layout.valueToPx(v);
             svg.appendChild(el("line", { class: "tick-line", x1: x, x2: x, y1: 1, y2: 6 }));
             const t = el("text", { class: "tick-label", x, y: 18 }) as SVGTextElement;
-            t.textContent = formatTick(v);
+            t.textContent = renderTickLabel(v, xFmt);
             svg.appendChild(t);
         }
         this.maybeAppendTitleHorizontal(svg, layout, parsed, titleOverride);
@@ -523,6 +580,7 @@ export class RenderManager {
         // Adaptive tick step — vertical labels stack one above the other so we just need
         // ≥ (font height × 1.4) of vertical space per tick.
         const tickFs = this.readTickFs();
+        const xFmt = parsed.formats?.xValue || "";
         const minSpacing = tickFs * 1.6 + 4;
         const targetCount = Math.max(2, Math.floor(layout.contentHeight / Math.max(20, minSpacing)));
         const tickStep = niceStep(effMax - effMin, targetCount);
@@ -531,7 +589,7 @@ export class RenderManager {
             const y = layout.valueToPx(v);
             svg.appendChild(el("line", { class: "tick-line", x1: w - 6, x2: w - 1, y1: y, y2: y }));
             const t = el("text", { class: "tick-label tick-vert", x: w - 10, y: y + 3 }) as SVGTextElement;
-            t.textContent = formatTick(v);
+            t.textContent = renderTickLabel(v, xFmt);
             svg.appendChild(t);
         }
         this.maybeAppendTitleVertical(svg, w, layout.contentHeight, parsed, titleOverride);
@@ -543,9 +601,14 @@ export class RenderManager {
         const n = parseFloat(v);
         return isFinite(n) && n > 0 ? n : 10;
     }
-    /** Estimate the widest tick label string at the given font size. */
-    private maxTickLabelWidth(min: number, max: number, fs: number): number {
-        const samples = [formatTick(min), formatTick(max), formatTick((min + max) / 2)];
+    /** Estimate the widest tick label string at the given font size, honoring the
+     *  X-value column's format string when present. */
+    private maxTickLabelWidth(min: number, max: number, fs: number, format?: string): number {
+        const samples = [
+            renderTickLabel(min, format),
+            renderTickLabel(max, format),
+            renderTickLabel((min + max) / 2, format)
+        ];
         const font = `400 ${fs}px "Segoe UI", -apple-system, system-ui, sans-serif`;
         let w = 0;
         for (const s of samples) w = Math.max(w, this.measureText(s, font));
@@ -607,20 +670,31 @@ function niceStep(span: number, targetCount: number = 8): number {
 }
 
 /** Generate the same tick strings the value-axis renderer will emit, for measurement. */
-function sampleTickStrings(effMin: number, effMax: number): string[] {
+function sampleTickStrings(effMin: number, effMax: number, format?: string): string[] {
     const out: string[] = [];
     const span = effMax - effMin;
-    if (!isFinite(span) || span <= 0) return [formatTick(effMin), formatTick(effMax)];
+    if (!isFinite(span) || span <= 0) return [renderTickLabel(effMin, format), renderTickLabel(effMax, format)];
     const step = niceStep(span);
     const start = Math.ceil(effMin / step) * step;
-    for (let v = start; v <= effMax + 0.001; v += step) out.push(formatTick(v));
-    if (out.length === 0) out.push(formatTick(effMin), formatTick(effMax));
+    for (let v = start; v <= effMax + 0.001; v += step) out.push(renderTickLabel(v, format));
+    if (out.length === 0) out.push(renderTickLabel(effMin, format), renderTickLabel(effMax, format));
     return out;
 }
 
+/** Compact numeric fallback used when the column has no format string bound. */
 function formatTick(v: number): string {
     if (Math.abs(v) >= 1e6) return (v / 1e6).toFixed(1) + "M";
     if (Math.abs(v) >= 1e3) return (v / 1e3).toFixed(1) + "k";
     if (Number.isInteger(v)) return String(v);
     return v.toFixed(1);
+}
+
+/**
+ * Render a tick label honoring the bound column's format string.
+ *  - Format present (e.g. "$#,0", "0.00%", "MMMM yyyy") → valueFormatter via fmtVal
+ *  - No format → compact heuristic (k / M suffixes, 1 decimal otherwise)
+ */
+function renderTickLabel(v: number, format?: string): string {
+    if (format && format.length > 0) return fmtVal(v, format);
+    return formatTick(v);
 }

@@ -93,7 +93,7 @@ Now `b.color` is always null when legend is bound, so `colorFor()` falls through
 - External cross-filter (highlights from sibling visuals) preserved via `leaf.values[idx].highlight`
 - Three-tier render pipeline, layout orientation, scaling, all format pane settings — zero changes (parsed-data shape preserved across the refactor)
 
-**Bubble Axis takeaway**: when designing a new PBI visual with ≥ 2 categorical dimensions, start with matrix. Don't repeat the categorical → migration loop.
+**Beeswarm Chart takeaway**: when designing a new PBI visual with ≥ 2 categorical dimensions, start with matrix. Don't repeat the categorical → migration loop.
 
 **Code locations**:
 - `capabilities.json` — `dataViewMappings[0].matrix`

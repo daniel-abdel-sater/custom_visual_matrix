@@ -133,6 +133,17 @@
         &.grabbing { cursor: grabbing; }
         &::-webkit-scrollbar { display: none; }
         scrollbar-width: none;
+
+        // Accessibility fallback when both pan + wheel zoom are disabled.
+        // Show native scrollbars + default cursor so users can still reach
+        // content larger than the viewport via mouse / keyboard / screen reader.
+        &.scrollable-fallback {
+            overflow: auto;
+            cursor: default;
+            touch-action: auto;
+            &::-webkit-scrollbar { display: initial; }
+            scrollbar-width: auto;
+        }
     }
 
     .x-axis-bar {
@@ -319,5 +330,60 @@
         overflow-y: auto;
         white-space: pre-wrap;
         word-break: break-all;
+    }
+
+    // ---------- Accessibility ----------
+    // Keyboard focus only — :focus-visible avoids noisy outlines on mouse click
+    // (parent skill, AppSource readiness §4: ":focus-visible, not :focus").
+    circle.bubble:focus { outline: none; }
+    circle.bubble:focus-visible {
+        outline: 2px solid #2563eb;
+        outline-offset: 2px;
+    }
+    .lane-label:focus { outline: none; }
+    .lane-label:focus-visible {
+        outline: 2px solid #2563eb;
+        outline-offset: 1px;
+    }
+    .legend-item:focus { outline: none; }
+    .legend-item:focus-visible {
+        outline: 2px solid #2563eb;
+        outline-offset: 2px;
+        border-radius: 3px;
+    }
+    &.dark {
+        circle.bubble:focus-visible,
+        .lane-label:focus-visible,
+        .legend-item:focus-visible { outline-color: #60a5fa; }
+    }
+
+    // High-contrast mode (Windows forced-colors theme + legacy class flag).
+    // Use system color keywords so OS-supplied palette wins over our themed colors.
+    &.high-contrast {
+        --bg: Canvas;
+        --ink: CanvasText;
+        --ink-dim: CanvasText;
+        --ink-muted: GrayText;
+        --panel: Canvas;
+        --panel-border: CanvasText;
+        --lane-line: GrayText;
+        --lane-alt: Canvas;
+        --axis-color: CanvasText;
+        --zero: CanvasText;
+        --tick: CanvasText;
+        --bubble-default: Highlight;
+        circle.bubble { stroke: CanvasText; stroke-width: 1; }
+        circle.bubble.sel { stroke: Highlight; stroke-width: 3; }
+        circle.bubble:focus-visible { outline-color: Highlight; }
+        .lane-label, .axis-title, .tick-label { fill: CanvasText !important; }
+        .legend-item:focus-visible { outline-color: Highlight; }
+    }
+    @media (forced-colors: active) {
+        circle.bubble { stroke: CanvasText; stroke-width: 1; forced-color-adjust: none; }
+        circle.bubble.sel { stroke: Highlight; stroke-width: 3; }
+        circle.bubble:focus-visible { outline-color: Highlight; }
+        .lane-label, .axis-title, .tick-label { fill: CanvasText; }
+        .legend-swatch { forced-color-adjust: none; outline: 1px solid CanvasText; }
+        .legend-item:focus-visible { outline-color: Highlight; }
     }
 }

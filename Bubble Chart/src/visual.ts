@@ -16,12 +16,14 @@ import VisualObjectInstance = powerbi.VisualObjectInstance;
 
 import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
 import { VisualSettings } from "./formattingSettings";
+import { fmtVal } from "./format";
 import { parseDataView, resolveXRange, ParsedData, BubblePoint, getDebugLines } from "./dataParser";
 import { LayoutManager, Orientation } from "./managers/LayoutManager";
 import { PanZoomManager } from "./managers/PanZoomManager";
 import { RenderManager, RenderRefs } from "./managers/RenderManager";
 import { LegendManager } from "./managers/LegendManager";
 import { LegendColorsManager } from "./managers/LegendColorsManager";
+import { DEBUG } from "./debug";
 
 const NS = "http://www.w3.org/2000/svg";
 const PAD = { top: 12, right: 24, bottom: 8, left: 12 };
@@ -40,6 +42,7 @@ export class Visual implements IVisual {
     // managers
     private renderManager!: RenderManager;
     private legendManager!: LegendManager;
+    private legendColorsManager = new LegendColorsManager();
     private panZoomManager!: PanZoomManager;
 
     // dom refs
@@ -166,8 +169,11 @@ export class Visual implements IVisual {
     }
 
     public update(options: VisualUpdateOptions): void {
-        const renderingStarted = this.host.eventService?.renderingStarted;
-        if (renderingStarted) this.host.eventService.renderingStarted(options);
+        if (this.host.eventService?.renderingStarted) {
+            this.host.eventService.renderingStarted(options);
+        }
+        let renderFailed = false;
+        let failReason: string | undefined;
         try {
             // Capture viewport for scale computation (PBI provides this; container may be 0 pre-mount)
             if (options.viewport) {
@@ -194,21 +200,26 @@ export class Visual implements IVisual {
 
             if (!this.hasData) {
                 this.renderLandingPage();
-                if (this.host.eventService?.renderingFinished) this.host.eventService.renderingFinished(options);
-                return;
+                return;   // finally clause fires renderingFinished
             }
             this.hideLandingPage();
 
             // Compute container-aware scale (FILL mode), apply via CSS vars (patch path).
             this.currentScale = this.computeScale();
-            this.renderManager.applyCssVariables(this.settings, this.settings.general.darkMode.value === true, this.currentScale);
+            const isHighContrast = !!(this.host.colorPalette as any)?.isHighContrast;
+            this.renderManager.applyCssVariables(
+                this.settings,
+                this.settings.general.darkMode.value === true,
+                this.currentScale,
+                isHighContrast
+            );
 
             // Resolve per-legend colors via slot-based pickers (parent §3.5).
             // - Loads/persists indexMap (legendValue -> slotIdx)
             // - Configures the LegendColorsCard slices (visibility + displayName + default fallback)
             // - Returns the effective color map (user override > palette default)
             const persistedLegendMeta = (dv?.metadata?.objects as any)?.legendColors;
-            const lcResult = LegendColorsManager.configure(
+            const lcResult = this.legendColorsManager.configure(
                 this.parsed.legendGroups,
                 this.settings,
                 this.host,
@@ -239,9 +250,20 @@ export class Visual implements IVisual {
 
             this.render();
         } catch (err) {
+            renderFailed = true;
+            failReason = err instanceof Error ? err.message : String(err);
             console.error("[BubbleAxis] update error:", err);
         } finally {
-            if (this.host.eventService?.renderingFinished) this.host.eventService.renderingFinished(options);
+            // Microsoft API contract: signal renderingFailed on error, renderingFinished on success.
+            if (renderFailed) {
+                if (this.host.eventService?.renderingFailed) {
+                    this.host.eventService.renderingFailed(options, failReason);
+                }
+            } else {
+                if (this.host.eventService?.renderingFinished) {
+                    this.host.eventService.renderingFinished(options);
+                }
+            }
         }
     }
 
@@ -254,7 +276,7 @@ export class Visual implements IVisual {
         this.landingPage.className = "landing-page";
         const lpIcon = document.createElement("div");
         lpIcon.className = "lp-icon"; lpIcon.textContent = "●";
-        const lpTitle = document.createElement("h2"); lpTitle.textContent = "Bubble Axis";
+        const lpTitle = document.createElement("h2"); lpTitle.textContent = "Beeswarm Chart";
         const lpDesc = document.createElement("p");
         const append = (el: HTMLElement, text: string, bold = false) => {
             const node = bold ? document.createElement("b") : document.createTextNode(text) as any;
@@ -321,34 +343,37 @@ export class Visual implements IVisual {
         this.legendPanel.className = "legend-panel";
         container.appendChild(this.legendPanel);
 
-        // debug overlay (toggle via top-right pill)
-        this.debugOverlay = document.createElement("div");
-        this.debugOverlay.className = "debug-overlay";
-        const debugHeader = document.createElement("div");
-        debugHeader.className = "debug-header";
-        const debugTitle = document.createElement("span");
-        debugTitle.textContent = "Diagnostics";
-        const debugToggle = document.createElement("button");
-        debugToggle.textContent = "×";
-        debugToggle.title = "Hide diagnostics (click visual title to re-show)";
-        debugToggle.addEventListener("click", (e) => {
-            e.stopPropagation();
-            this.debugVisible = false;
-            this.updateDebugOverlay();
-        });
-        debugHeader.appendChild(debugTitle);
-        debugHeader.appendChild(debugToggle);
-        this.debugBody = document.createElement("div");
-        this.debugBody.className = "debug-body";
-        this.debugOverlay.appendChild(debugHeader);
-        this.debugOverlay.appendChild(this.debugBody);
-        this.root.appendChild(this.debugOverlay);
+        // Diagnostic overlay — created ONLY in dev builds (DEBUG=true).
+        // Stripped entirely in release builds for AppSource compliance.
+        if (DEBUG) {
+            this.debugOverlay = document.createElement("div");
+            this.debugOverlay.className = "debug-overlay";
+            const debugHeader = document.createElement("div");
+            debugHeader.className = "debug-header";
+            const debugTitle = document.createElement("span");
+            debugTitle.textContent = "Diagnostics";
+            const debugToggle = document.createElement("button");
+            debugToggle.textContent = "×";
+            debugToggle.title = "Hide diagnostics (double-click visual to re-show)";
+            debugToggle.addEventListener("click", (e) => {
+                e.stopPropagation();
+                this.debugVisible = false;
+                this.updateDebugOverlay();
+            });
+            debugHeader.appendChild(debugTitle);
+            debugHeader.appendChild(debugToggle);
+            this.debugBody = document.createElement("div");
+            this.debugBody.className = "debug-body";
+            this.debugOverlay.appendChild(debugHeader);
+            this.debugOverlay.appendChild(this.debugBody);
+            this.root.appendChild(this.debugOverlay);
 
-        // toggle on root double-click (cheap re-show)
-        this.root.addEventListener("dblclick", () => {
-            this.debugVisible = !this.debugVisible;
-            this.updateDebugOverlay();
-        });
+            // toggle on root double-click (dev only)
+            this.root.addEventListener("dblclick", () => {
+                this.debugVisible = !this.debugVisible;
+                this.updateDebugOverlay();
+            });
+        }
 
         // managers
         const refs: RenderRefs = {
@@ -421,6 +446,14 @@ export class Visual implements IVisual {
         // Toggle orientation class on the chart-frame for any CSS-driven layout swaps.
         this.chartFrame.classList.toggle("orient-rows", orientation === "rows");
         this.chartFrame.classList.toggle("orient-columns", orientation === "columns");
+
+        // Accessibility / fallback navigation: when BOTH pan and zoom are disabled,
+        // expose native scrollbars on the inner plot so keyboard / mouse-only users
+        // (and screen-reader users without pointer fine-control) can still reach
+        // content larger than the viewport. AppSource readiness requirement.
+        const noPanZoom = this.settings.panZoom.dragToPan.value !== true
+                       && this.settings.panZoom.wheelZoom.value !== true;
+        this.innerPlot.classList.toggle("scrollable-fallback", noPanZoom);
 
         // Dynamically size the left gutter / bottom bar to fit the actual rendered
         // text at the user's chosen font sizes (in both orientations). Must happen
@@ -584,15 +617,16 @@ export class Visual implements IVisual {
     }
 
     private onBubbleHover(b: BubblePoint, e: MouseEvent): void {
+        const fmts = this.parsed.formats;
         const items: powerbi.extensibility.VisualTooltipDataItem[] = [
             { displayName: this.parsed.fieldDisplayNames.plottedValue, value: b.plottedValue },
             { displayName: this.parsed.fieldDisplayNames.yCategory,    value: b.yCategory },
-            { displayName: this.parsed.fieldDisplayNames.xValue,       value: String(b.x) },
-            { displayName: this.parsed.fieldDisplayNames.size,         value: String(b.size) }
+            { displayName: this.parsed.fieldDisplayNames.xValue,       value: fmtVal(b.x,    fmts?.xValue) },
+            { displayName: this.parsed.fieldDisplayNames.size,         value: fmtVal(b.size, fmts?.size) }
         ];
         if (b.legend != null) items.push({ displayName: this.parsed.fieldDisplayNames.legend, value: b.legend });
         for (const t of b.tooltipExtra) {
-            items.push({ displayName: t.displayName, value: t.value == null ? "" : String(t.value) });
+            items.push({ displayName: t.displayName, value: fmtVal(t.value, t.format) });
         }
         this.tooltipService.show({
             coordinates: [e.clientX, e.clientY],
@@ -694,6 +728,9 @@ export class Visual implements IVisual {
         const p = this.parsed;
         const bubbleSig = p.bubbles.map(b => `${b.bubbleId}|${b.x}|${b.size}|${b.legend ?? ""}|${b.color ?? ""}`).join(";");
         const hlSig = Array.from(p.highlightedBubbleIds).sort().join(",");
+        // Format strings from the data model (parent §P2 — silent live-update bug).
+        // Without this, edits in PBI's "Data format" UI render stale until page switch.
+        const fmtSig = JSON.stringify(p.formats ?? {});
         const settingsSig = JSON.stringify({
             xa: this.settings.xAxis,
             bb: this.settings.bubbles,
@@ -702,7 +739,7 @@ export class Visual implements IVisual {
             pz: this.settings.panZoom,
             gn: this.settings.general
         });
-        return `${bubbleSig}__${hlSig}__${this.lastEffectiveXMin}_${this.lastEffectiveXMax}__${settingsSig}`;
+        return `${bubbleSig}__${hlSig}__${this.lastEffectiveXMin}_${this.lastEffectiveXMax}__${fmtSig}__${settingsSig}`;
     }
 }
 

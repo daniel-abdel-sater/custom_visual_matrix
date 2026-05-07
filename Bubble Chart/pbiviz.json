@@ -1,13 +1,13 @@
 {
     "visual": {
         "name": "bubbleAxisVisual",
-        "displayName": "Bubble Axis",
-        "guid": "bubbleAxisVisual_1A2B3C4D5E6F7890_1A2B3C4D5E6F7890",
+        "displayName": "Beeswarm Chart",
+        "guid": "beeswarmChart_B65FB5241D0DA433_3116800601916F00",
         "visualClassName": "Visual",
-        "version": "1.0.0.0",
-        "description": "Category-based horizontal bubble distribution. Each Y row is a category lane; bubbles distributed across an X numeric axis. Size = measure, color = legend group (or FX rule when legend unbound).",
-        "supportUrl": "support@danbistudio.com",
-        "gitHubUrl": ""
+        "version": "1.1.0.0",
+        "description": "Beeswarm scatter chart grouped by category. Each row (or column) is a category lane; bubbles inside it are individual items distributed along a numeric axis, sized by a measure, colored by an optional legend group. Includes a measure-driven reference line for variance analysis.",
+        "supportUrl": "https://danbistudio.com/support",
+        "gitHubUrl": "https://danbistudio.com"
     },
     "apiVersion": "5.11.0",
     "author": {
