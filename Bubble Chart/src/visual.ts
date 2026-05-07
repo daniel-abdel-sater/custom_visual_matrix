@@ -167,8 +167,11 @@ export class Visual implements IVisual {
     }
 
     public update(options: VisualUpdateOptions): void {
-        const renderingStarted = this.host.eventService?.renderingStarted;
-        if (renderingStarted) this.host.eventService.renderingStarted(options);
+        if (this.host.eventService?.renderingStarted) {
+            this.host.eventService.renderingStarted(options);
+        }
+        let renderFailed = false;
+        let failReason: string | undefined;
         try {
             // Capture viewport for scale computation (PBI provides this; container may be 0 pre-mount)
             if (options.viewport) {
@@ -195,8 +198,7 @@ export class Visual implements IVisual {
 
             if (!this.hasData) {
                 this.renderLandingPage();
-                if (this.host.eventService?.renderingFinished) this.host.eventService.renderingFinished(options);
-                return;
+                return;   // finally clause fires renderingFinished
             }
             this.hideLandingPage();
 
@@ -240,9 +242,20 @@ export class Visual implements IVisual {
 
             this.render();
         } catch (err) {
+            renderFailed = true;
+            failReason = err instanceof Error ? err.message : String(err);
             console.error("[BubbleAxis] update error:", err);
         } finally {
-            if (this.host.eventService?.renderingFinished) this.host.eventService.renderingFinished(options);
+            // Microsoft API contract: signal renderingFailed on error, renderingFinished on success.
+            if (renderFailed) {
+                if (this.host.eventService?.renderingFailed) {
+                    this.host.eventService.renderingFailed(options, failReason);
+                }
+            } else {
+                if (this.host.eventService?.renderingFinished) {
+                    this.host.eventService.renderingFinished(options);
+                }
+            }
         }
     }
 
