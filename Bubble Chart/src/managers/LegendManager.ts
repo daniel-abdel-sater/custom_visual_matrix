@@ -42,6 +42,11 @@ export class LegendManager {
         for (const g of parsed.legendGroups) {
             const item = document.createElement("div");
             item.className = "legend-item" + (mutedGroups.has(g) ? " muted" : "");
+            // Accessibility — every legend item is a keyboard-focusable button.
+            item.tabIndex = 0;
+            item.setAttribute("role", "button");
+            const cnt = parsed.legendBubbleIds.get(g)?.length ?? 0;
+            item.setAttribute("aria-label", `Toggle legend group ${g}, ${cnt} bubbles`);
 
             const swatch = document.createElement("div");
             swatch.className = "legend-swatch";
@@ -53,13 +58,19 @@ export class LegendManager {
 
             const count = document.createElement("div");
             count.className = "legend-count";
-            count.textContent = String(parsed.legendBubbleIds.get(g)?.length ?? 0);
+            count.textContent = String(cnt);
 
             item.appendChild(swatch);
             item.appendChild(name);
             item.appendChild(count);
             item.addEventListener("click", (e) => this.cb.onLegendClick(g, e));
             item.addEventListener("contextmenu", (e) => { e.preventDefault(); this.cb.onLegendContextMenu(g, e); });
+            item.addEventListener("keydown", (e: KeyboardEvent) => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    this.cb.onLegendClick(g, e as unknown as MouseEvent);
+                }
+            });
             root.appendChild(item);
             this.itemNodes.set(g, item);
         }

@@ -205,7 +205,13 @@ export class Visual implements IVisual {
 
             // Compute container-aware scale (FILL mode), apply via CSS vars (patch path).
             this.currentScale = this.computeScale();
-            this.renderManager.applyCssVariables(this.settings, this.settings.general.darkMode.value === true, this.currentScale);
+            const isHighContrast = !!(this.host.colorPalette as any)?.isHighContrast;
+            this.renderManager.applyCssVariables(
+                this.settings,
+                this.settings.general.darkMode.value === true,
+                this.currentScale,
+                isHighContrast
+            );
 
             // Resolve per-legend colors via slot-based pickers (parent §3.5).
             // - Loads/persists indexMap (legendValue -> slotIdx)

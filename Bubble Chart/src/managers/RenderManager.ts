@@ -186,7 +186,7 @@ export class RenderManager {
         return this.legendColorMap.get(group) ?? null;
     }
 
-    applyCssVariables(s: VisualSettings, isDark: boolean, scale = 1): void {
+    applyCssVariables(s: VisualSettings, isDark: boolean, scale = 1, isHighContrast = false): void {
         const r = this.refs.root;
         r.style.setProperty("--s", String(scale));
         r.style.setProperty("--bubble-opacity", String(s.bubbles.opacity.value));
@@ -205,6 +205,7 @@ export class RenderManager {
         r.style.setProperty("--ref-thickness", `${Math.max(0.5, +s.xAxis.referenceThickness.value || 1.5) * scale}`);
         r.style.setProperty("--ref-dasharray", s.xAxis.referenceDashed.value === true ? "4 3" : "0");
         r.classList.toggle("dark", isDark);
+        r.classList.toggle("high-contrast", isHighContrast);
         r.classList.toggle("legend-bold", s.legendCard.bold.value === true);
     }
 
@@ -239,6 +240,7 @@ export class RenderManager {
         const { parsed, layout, settings, panX, panY, selectedBubbleIds, mutedLegendGroups } = inp;
         const orient = layout.orientation;
         this.bubbleNodes.clear();
+        this.lastParsedFormats = parsed.formats ?? null;
 
         const chartSvg = this.refs.chartSvg;
         clearNode(chartSvg);
@@ -370,15 +372,46 @@ export class RenderManager {
         const cls = "bubble" + (muted ? " dim" : "") + (isSelected ? " sel" : "");
         const color = this.colorFor(b);
         const c = el("circle", {
-            class: cls, cx: pb.cx, cy: pb.cy, r: pb.r, fill: color
+            class: cls, cx: pb.cx, cy: pb.cy, r: pb.r, fill: color,
+            // Accessibility — every bubble is keyboard-focusable, screen-reader-labelled,
+            // and Enter/Space activates the same code path as click (parent §13).
+            tabindex: 0,
+            role: "button",
+            "aria-label": this.bubbleAriaLabel(b),
+            focusable: "true"
         }) as SVGCircleElement;
         (c as any).__bubble = b;
         c.addEventListener("click", (e) => this.cb.onBubbleClick(b, e as MouseEvent));
         c.addEventListener("contextmenu", (e) => { e.preventDefault(); this.cb.onBubbleContextMenu(b, e as MouseEvent); });
         c.addEventListener("mousemove", (e) => this.cb.onBubbleHover(b, e as MouseEvent));
         c.addEventListener("mouseleave", () => this.cb.onBubbleHoverEnd());
+        c.addEventListener("keydown", (e: KeyboardEvent) => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                this.cb.onBubbleClick(b, e as unknown as MouseEvent);
+            }
+        });
+        // Show tooltip on focus (mirrors hover for keyboard users) and hide on blur.
+        c.addEventListener("focus", (e) => this.cb.onBubbleHover(b, e as unknown as MouseEvent));
+        c.addEventListener("blur", () => this.cb.onBubbleHoverEnd());
         return c;
     }
+
+    /** Build a screen-reader label that summarizes the bubble's identity + values. */
+    private bubbleAriaLabel(b: BubblePoint): string {
+        const fmts = (this.lastParsedFormats || {}) as Record<string, string>;
+        const xStr = fmtVal(b.x, fmts.xValue);
+        const sStr = fmtVal(b.size, fmts.size);
+        const parts = [
+            `${b.yCategory}`,
+            `${b.plottedValue}`,
+            `value ${xStr}`,
+            `size ${sStr}`
+        ];
+        if (b.legend != null) parts.push(`legend ${b.legend}`);
+        return parts.join(", ");
+    }
+    private lastParsedFormats: ParsedData["formats"] | null = null;
 
     /** Rows mode — category labels stacked in left gutter.
      *  Labels wider than the available gutter are truncated with "…" so they stay
@@ -402,7 +435,11 @@ export class RenderManager {
             const display = this.fitTextWithEllipsis(fullText, font, maxW);
             const tx = el("text", {
                 class: "lane-label",
-                x: w - 12, y: ln.crossStart + ln.crossSize / 2 + 4
+                x: w - 12, y: ln.crossStart + ln.crossSize / 2 + 4,
+                tabindex: 0,
+                role: "button",
+                "aria-label": `Category ${ln.yCategory}, ${count} bubbles`,
+                focusable: "true"
             }) as SVGTextElement;
             tx.textContent = display;
             if (display !== fullText) {
@@ -412,6 +449,12 @@ export class RenderManager {
             }
             tx.addEventListener("click", (e) => this.cb.onLaneClick(ln.yCategory, e as MouseEvent));
             tx.addEventListener("contextmenu", (e) => { e.preventDefault(); this.cb.onLaneContextMenu(ln.yCategory, e as MouseEvent); });
+            tx.addEventListener("keydown", (e: KeyboardEvent) => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    this.cb.onLaneClick(ln.yCategory, e as unknown as MouseEvent);
+                }
+            });
             svg.appendChild(tx);
         }
     }
@@ -439,7 +482,11 @@ export class RenderManager {
             const display = this.fitTextWithEllipsis(fullText, font, maxW);
             const tx = el("text", {
                 class: "lane-label cat-h",
-                x: cx, y: cy
+                x: cx, y: cy,
+                tabindex: 0,
+                role: "button",
+                "aria-label": `Category ${ln.yCategory}, ${count} bubbles`,
+                focusable: "true"
             }) as SVGTextElement;
             tx.textContent = display;
             if (display !== fullText) {
@@ -449,6 +496,12 @@ export class RenderManager {
             }
             tx.addEventListener("click", (e) => this.cb.onLaneClick(ln.yCategory, e as MouseEvent));
             tx.addEventListener("contextmenu", (e) => { e.preventDefault(); this.cb.onLaneContextMenu(ln.yCategory, e as MouseEvent); });
+            tx.addEventListener("keydown", (e: KeyboardEvent) => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    this.cb.onLaneClick(ln.yCategory, e as unknown as MouseEvent);
+                }
+            });
             svg.appendChild(tx);
         }
     }
