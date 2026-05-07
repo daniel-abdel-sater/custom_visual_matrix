@@ -254,7 +254,7 @@ export class Visual implements IVisual {
         this.landingPage.className = "landing-page";
         const lpIcon = document.createElement("div");
         lpIcon.className = "lp-icon"; lpIcon.textContent = "●";
-        const lpTitle = document.createElement("h2"); lpTitle.textContent = "Bubble Axis";
+        const lpTitle = document.createElement("h2"); lpTitle.textContent = "Beeswarm Chart";
         const lpDesc = document.createElement("p");
         const append = (el: HTMLElement, text: string, bold = false) => {
             const node = bold ? document.createElement("b") : document.createTextNode(text) as any;
