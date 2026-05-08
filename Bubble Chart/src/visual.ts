@@ -17,7 +17,7 @@ import VisualObjectInstance = powerbi.VisualObjectInstance;
 import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
 import { VisualSettings } from "./formattingSettings";
 import { fmtVal } from "./format";
-import { verifyLicenseOffline, FREE_TIER_LIMIT, APPSOURCE_URL } from "./license";
+import { verifyLicenseOffline, FREE_TIER_LIMIT } from "./license";
 import { parseDataView, resolveXRange, ParsedData, BubblePoint } from "./dataParser";
 import { LayoutManager, Orientation } from "./managers/LayoutManager";
 import { PanZoomManager } from "./managers/PanZoomManager";
@@ -27,6 +27,28 @@ import { LegendColorsManager } from "./managers/LegendColorsManager";
 
 const NS = "http://www.w3.org/2000/svg";
 const PAD = { top: 12, right: 24, bottom: 8, left: 12 };
+
+/**
+ * Beeswarm Chart brand-icon SVG markup, embedded as a string so it can be
+ * cloned into the install-walkthrough scene 3 result tile via DOMParser
+ * (PBI sandbox forbids innerHTML and external image refs). Mirrors
+ * assets/icon.svg one-to-one.
+ */
+const BEESWARM_BRAND_ICON_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none">' +
+    '<rect width="20" height="20" rx="3" fill="#ffffff"/>' +
+    '<line x1="2" y1="6"  x2="18" y2="6"  stroke="#e3e6eb" stroke-width="0.6"/>' +
+    '<line x1="2" y1="11" x2="18" y2="11" stroke="#e3e6eb" stroke-width="0.6"/>' +
+    '<line x1="10" y1="3" x2="10" y2="17" stroke="#94a3b8" stroke-width="0.6" stroke-dasharray="1,1"/>' +
+    '<circle cx="6"  cy="4"  r="1.4" fill="#2563eb" fill-opacity="0.85"/>' +
+    '<circle cx="13" cy="4"  r="2.2" fill="#10b981" fill-opacity="0.85"/>' +
+    '<circle cx="4"  cy="9"  r="1"   fill="#f59e0b" fill-opacity="0.85"/>' +
+    '<circle cx="9"  cy="9"  r="1.8" fill="#2563eb" fill-opacity="0.85"/>' +
+    '<circle cx="15" cy="9"  r="1.4" fill="#ef4444" fill-opacity="0.85"/>' +
+    '<circle cx="5"  cy="14" r="1.6" fill="#10b981" fill-opacity="0.85"/>' +
+    '<circle cx="11" cy="14" r="2.6" fill="#2563eb" fill-opacity="0.85"/>' +
+    '<circle cx="16" cy="14" r="1"   fill="#f59e0b" fill-opacity="0.85"/>' +
+    '</svg>';
 
 export class Visual implements IVisual {
     private host: IVisualHost;
@@ -69,6 +91,7 @@ export class Visual implements IVisual {
     private containerEl!: HTMLElement;
     private currentScale = 1;
     private lastViewport = { width: 0, height: 0 };
+    private _walkTimer = 0;     // freemium install-walkthrough cycle timer
 
     constructor(options?: VisualConstructorOptions) {
         if (!options) throw new Error("VisualConstructorOptions missing");
@@ -123,6 +146,7 @@ export class Visual implements IVisual {
 
     public destroy(): void {
         if (this.heartbeatTimer != null) { clearInterval(this.heartbeatTimer); this.heartbeatTimer = null; }
+        if (this._walkTimer) { clearTimeout(this._walkTimer); this._walkTimer = 0; }
         this.resizeObserver?.disconnect();
         this.panZoomManager?.destroy();
     }
@@ -399,15 +423,22 @@ export class Visual implements IVisual {
 
     // ---------- Freemium gate ----------
     /**
-     * Apply the free-tier gate. Free up to FREE_TIER_LIMIT Y-categories with all
-     * features enabled; above that, an active license (or dev-override key) is
-     * required. Reads the license key directly from metadata as the
+     * Apply the free-tier gate. Free up to FREE_TIER_LIMIT Y-categories with
+     * all features enabled; above that, an active license (or dev-override
+     * key) is required. Reads the license key directly from metadata as the
      * authoritative source — text-typed slices don't always bind through
      * populateFormattingSettingsModel (parent §11.0c).
+     *
+     * No outbound Marketplace CTA — Microsoft's licensing API binds plans to
+     * the gallery-install path, so a "Subscribe on Marketplace" button would
+     * lead paying users to the listing's Download path which still locks
+     * (UX trap, not a leak). The lock overlay teaches the gallery path via
+     * an animated install walkthrough instead.
      */
     private applyLicenseGate(count: number, dataView: DataView | undefined): void {
         const requiresLicense = count > FREE_TIER_LIMIT;
-        // Always tear down any prior overlay first; rebuild fresh when needed.
+        // Clear any in-flight walkthrough cycle before tearing down the overlay.
+        if (this._walkTimer) { clearTimeout(this._walkTimer); this._walkTimer = 0; }
         const prior = this.root.querySelector(".lic-overlay");
         if (prior) prior.remove();
         this.root.classList.remove("lic-locked");
@@ -424,8 +455,8 @@ export class Visual implements IVisual {
         this.root.appendChild(this.buildLockOverlay(count));
     }
 
-    /** Build the centred lock panel (called from applyLicenseGate). */
-    private buildLockOverlay(count: number): HTMLElement {
+    /** Build the lock panel (title, count-stable body, walkthrough, hint). */
+    private buildLockOverlay(_count: number): HTMLElement {
         const overlay = document.createElement("div");
         overlay.className = "lic-overlay";
 
@@ -437,33 +468,373 @@ export class Visual implements IVisual {
         title.textContent = "Free tier limit";
         panel.appendChild(title);
 
+        // Count-stable copy: "Showing all your categories" reads the same
+        // whether the user has 5 or 5000 — no jitter when filters change.
         const body = document.createElement("div");
         body.className = "lic-body";
         body.textContent =
             `Beeswarm Chart is free for up to ${FREE_TIER_LIMIT} Y-categories — all features included so you can evaluate the full visual. ` +
-            `Your data has ${count} categories; a license is required.`;
+            `Showing all your categories requires a license.`;
         panel.appendChild(body);
 
-        // CTA — must use host.launchUrl(); raw <a target="_blank"> is blocked
-        // in embed / Publish-to-Web sandboxes and flagged by AppSource cert.
-        const cta = document.createElement("button");
-        cta.className = "lic-cta";
-        cta.type = "button";
-        cta.textContent = "Get on AppSource →";
-        cta.setAttribute("aria-label", "Subscribe on Microsoft AppSource");
-        cta.addEventListener("click", (e) => {
-            e.preventDefault();
-            try { this.host.launchUrl(APPSOURCE_URL); } catch { /* sandbox may block — silently no-op */ }
-        });
-        panel.appendChild(cta);
+        panel.appendChild(this.buildInstallWalkthrough());
 
         const hint = document.createElement("span");
         hint.className = "lic-hint";
-        hint.textContent = "Have a license key? Enter it in the License card of the format pane.";
+        hint.textContent =
+            "Important: this visual must be installed via Power BI's Get more visuals gallery for your subscription to be detected — " +
+            "sideloaded copies (Import-from-file) cannot validate licensing. When you click Add in the gallery, Power BI walks you " +
+            "through subscription if needed.";
         panel.appendChild(hint);
 
         overlay.appendChild(panel);
         return overlay;
+    }
+
+    // ---- Animated install walkthrough (3-scene cycle) ----------------------
+    private buildInstallWalkthrough(): HTMLElement {
+        const wrap = document.createElement("div");
+        wrap.className = "lic-walkthrough";
+        wrap.setAttribute("role", "region");
+        wrap.setAttribute("aria-label", "Install steps");
+        wrap.tabIndex = 0;
+
+        const pills = document.createElement("div");
+        pills.className = "lic-walk-pills";
+        const pillEls: HTMLButtonElement[] = [];
+        for (let i = 0; i < 3; i++) {
+            const p = document.createElement("button");
+            p.type = "button";
+            p.className = "lic-walk-pill";
+            p.textContent = String(i + 1);
+            p.setAttribute("aria-label", `Step ${i + 1}`);
+            pills.appendChild(p);
+            pillEls.push(p);
+        }
+        wrap.appendChild(pills);
+
+        const stage = document.createElement("div");
+        stage.className = "lic-walk-stage";
+        const scenes: HTMLElement[] = [
+            this.buildWalkScene1(),
+            this.buildWalkScene2(),
+            this.buildWalkScene3()
+        ];
+        scenes.forEach(s => stage.appendChild(s));
+        wrap.appendChild(stage);
+
+        const caption = document.createElement("div");
+        caption.className = "lic-walk-caption";
+        wrap.appendChild(caption);
+        const captions = [
+            "1. Click the ⋯ More menu in the Visualizations pane",
+            "2. Choose Get more visuals",
+            "3. Search Beeswarm Chart and click Add"
+        ];
+
+        const goToStep = (i: number, autoAdvance: boolean): void => {
+            scenes.forEach((s, k) => s.classList.toggle("active", k === i));
+            pillEls.forEach((p, k) => {
+                p.classList.toggle("active", k === i);
+                p.setAttribute("aria-current", k === i ? "step" : "false");
+            });
+            caption.textContent = captions[i];
+            // Force reflow so scene-internal animations restart on every cycle.
+            const active = scenes[i];
+            active.classList.remove("anim-restart");
+            void (active as any).offsetHeight;
+            active.classList.add("anim-restart");
+
+            if (this._walkTimer) { clearTimeout(this._walkTimer); this._walkTimer = 0; }
+            if (autoAdvance) {
+                this._walkTimer = window.setTimeout(
+                    () => goToStep((i + 1) % 3, true),
+                    3500
+                );
+            }
+        };
+
+        pillEls.forEach((p, k) => p.addEventListener("click", () => goToStep(k, true)));
+        wrap.addEventListener("keydown", (e: KeyboardEvent) => {
+            const idx = pillEls.findIndex(p => p.classList.contains("active"));
+            if (e.key === "ArrowRight") { goToStep((idx + 1) % 3, true); e.preventDefault(); }
+            else if (e.key === "ArrowLeft")  { goToStep((idx + 2) % 3, true); e.preventDefault(); }
+        });
+        wrap.addEventListener("mouseenter", () => {
+            if (this._walkTimer) { clearTimeout(this._walkTimer); this._walkTimer = 0; }
+        });
+        wrap.addEventListener("mouseleave", () => {
+            const idx = pillEls.findIndex(p => p.classList.contains("active"));
+            goToStep(idx >= 0 ? idx : 0, true);
+        });
+
+        goToStep(0, true);
+        return wrap;
+    }
+
+    /** Scene 1 — Visualizations pane with ⋯ More menu highlighted. */
+    private buildWalkScene1(): HTMLElement {
+        const wrap = document.createElement("div");
+        wrap.className = "lic-walk-scene lic-walk-scene-1";
+        const svg = document.createElementNS(NS, "svg");
+        svg.setAttribute("viewBox", "0 0 320 200");
+        svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+
+        // 6×4 stylized chart-icon grid
+        const grid = document.createElementNS(NS, "g");
+        grid.setAttribute("opacity", "0.55");
+        const cols = 6, rows = 4, cell = 32, gap = 8;
+        const gridW = cols * cell + (cols - 1) * gap;
+        const offX = (320 - gridW) / 2;
+        const offY = 28;
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const x = offX + c * (cell + gap);
+                const y = offY + r * (cell + gap);
+                const rect = document.createElementNS(NS, "rect");
+                rect.setAttribute("x", String(x));
+                rect.setAttribute("y", String(y));
+                rect.setAttribute("width", String(cell));
+                rect.setAttribute("height", String(cell));
+                rect.setAttribute("rx", "4");
+                rect.setAttribute("fill", "rgba(148,163,184,0.18)");
+                rect.setAttribute("stroke", "rgba(148,163,184,0.30)");
+                rect.setAttribute("stroke-width", "0.5");
+                grid.appendChild(rect);
+            }
+        }
+        svg.appendChild(grid);
+
+        // ⋯ More button at bottom-left of grid (highlighted)
+        const moreX = offX, moreY = offY + (rows - 0.05) * (cell + gap);
+        const more = document.createElementNS(NS, "rect");
+        more.setAttribute("x", String(moreX));
+        more.setAttribute("y", String(moreY));
+        more.setAttribute("width", String(cell));
+        more.setAttribute("height", String(cell));
+        more.setAttribute("rx", "5");
+        more.setAttribute("fill", "#1e293b");
+        more.setAttribute("stroke", "#3b82f6");
+        more.setAttribute("stroke-width", "1.5");
+        svg.appendChild(more);
+
+        // Three dots inside ⋯
+        for (let i = 0; i < 3; i++) {
+            const dot = document.createElementNS(NS, "circle");
+            dot.setAttribute("cx", String(moreX + 8 + i * 8));
+            dot.setAttribute("cy", String(moreY + cell / 2));
+            dot.setAttribute("r", "1.6");
+            dot.setAttribute("fill", "#cbd5e1");
+            svg.appendChild(dot);
+        }
+
+        // Pulse ring around ⋯
+        const pulse = document.createElementNS(NS, "rect");
+        pulse.setAttribute("class", "walk-pulse");
+        pulse.setAttribute("x", String(moreX - 2));
+        pulse.setAttribute("y", String(moreY - 2));
+        pulse.setAttribute("width", String(cell + 4));
+        pulse.setAttribute("height", String(cell + 4));
+        pulse.setAttribute("rx", "7");
+        svg.appendChild(pulse);
+
+        wrap.appendChild(svg);
+        return wrap;
+    }
+
+    /** Scene 2 — Floating dropdown menu with "Get more visuals" highlighted. */
+    private buildWalkScene2(): HTMLElement {
+        const wrap = document.createElement("div");
+        wrap.className = "lic-walk-scene lic-walk-scene-2";
+        const svg = document.createElementNS(NS, "svg");
+        svg.setAttribute("viewBox", "0 0 320 200");
+        svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+
+        // Dimmed background grid (echo of scene 1 for continuity)
+        const dim = document.createElementNS(NS, "rect");
+        dim.setAttribute("x", "0"); dim.setAttribute("y", "0");
+        dim.setAttribute("width", "320"); dim.setAttribute("height", "200");
+        dim.setAttribute("fill", "rgba(15,23,42,0.4)");
+        svg.appendChild(dim);
+
+        // Dropdown panel
+        const menuX = 80, menuY = 50, menuW = 180, rowH = 22;
+        const items = [
+            { label: "Get more visuals", hi: true },
+            { label: "Import a visual from a file", hi: false },
+            { label: "Remove a visual", hi: false },
+            { label: "Restore default visuals", hi: false }
+        ];
+        const menu = document.createElementNS(NS, "rect");
+        menu.setAttribute("x", String(menuX));
+        menu.setAttribute("y", String(menuY));
+        menu.setAttribute("width", String(menuW));
+        menu.setAttribute("height", String(items.length * rowH + 12));
+        menu.setAttribute("rx", "5");
+        menu.setAttribute("fill", "#1e293b");
+        menu.setAttribute("stroke", "rgba(148,163,184,0.35)");
+        menu.setAttribute("stroke-width", "0.8");
+        svg.appendChild(menu);
+
+        items.forEach((it, i) => {
+            const y = menuY + 6 + i * rowH;
+            if (it.hi) {
+                const hl = document.createElementNS(NS, "rect");
+                hl.setAttribute("x", String(menuX + 4));
+                hl.setAttribute("y", String(y));
+                hl.setAttribute("width", String(menuW - 8));
+                hl.setAttribute("height", String(rowH - 2));
+                hl.setAttribute("rx", "3");
+                hl.setAttribute("fill", "rgba(59,130,246,0.18)");
+                svg.appendChild(hl);
+
+                const pulse = document.createElementNS(NS, "rect");
+                pulse.setAttribute("class", "walk-pulse");
+                pulse.setAttribute("x", String(menuX + 4));
+                pulse.setAttribute("y", String(y));
+                pulse.setAttribute("width", String(menuW - 8));
+                pulse.setAttribute("height", String(rowH - 2));
+                pulse.setAttribute("rx", "3");
+                svg.appendChild(pulse);
+            }
+            const txt = document.createElementNS(NS, "text");
+            txt.setAttribute("x", String(menuX + 14));
+            txt.setAttribute("y", String(y + rowH * 0.65));
+            txt.setAttribute("font-family", "Segoe UI, sans-serif");
+            txt.setAttribute("font-size", "11");
+            txt.setAttribute("fill", it.hi ? "#bfdbfe" : "#cbd5e1");
+            txt.setAttribute("font-weight", it.hi ? "600" : "400");
+            txt.textContent = it.label;
+            svg.appendChild(txt);
+        });
+
+        wrap.appendChild(svg);
+        return wrap;
+    }
+
+    /** Scene 3 — Marketplace search box + result tile with brand icon + Add button. */
+    private buildWalkScene3(): HTMLElement {
+        const wrap = document.createElement("div");
+        wrap.className = "lic-walk-scene lic-walk-scene-3";
+        const svg = document.createElementNS(NS, "svg");
+        svg.setAttribute("viewBox", "0 0 320 200");
+        svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+
+        // Search input box
+        const sbX = 30, sbY = 22, sbW = 260, sbH = 32;
+        const sb = document.createElementNS(NS, "rect");
+        sb.setAttribute("x", String(sbX)); sb.setAttribute("y", String(sbY));
+        sb.setAttribute("width", String(sbW)); sb.setAttribute("height", String(sbH));
+        sb.setAttribute("rx", "4");
+        sb.setAttribute("fill", "#0f172a");
+        sb.setAttribute("stroke", "rgba(148,163,184,0.45)");
+        sb.setAttribute("stroke-width", "0.8");
+        svg.appendChild(sb);
+
+        // Magnifying-glass icon
+        const glass = document.createElementNS(NS, "g");
+        glass.setAttribute("transform", `translate(${sbX + 10}, ${sbY + sbH / 2 - 7})`);
+        glass.setAttribute("stroke", "#94a3b8");
+        glass.setAttribute("stroke-width", "1.5");
+        glass.setAttribute("fill", "none");
+        const circle = document.createElementNS(NS, "circle");
+        circle.setAttribute("cx", "5"); circle.setAttribute("cy", "5"); circle.setAttribute("r", "4.5");
+        glass.appendChild(circle);
+        const handle = document.createElementNS(NS, "line");
+        handle.setAttribute("x1", "9"); handle.setAttribute("y1", "9");
+        handle.setAttribute("x2", "13"); handle.setAttribute("y2", "13");
+        handle.setAttribute("stroke-linecap", "round");
+        glass.appendChild(handle);
+        svg.appendChild(glass);
+
+        // Typewriter text — "Beeswarm Chart" revealed via clip-path
+        const typeWrap = document.createElementNS(NS, "g");
+        typeWrap.setAttribute("class", "walk-type-wrap");
+        const typeText = document.createElementNS(NS, "text");
+        typeText.setAttribute("x", String(sbX + 30));
+        typeText.setAttribute("y", String(sbY + sbH / 2 + 4));
+        typeText.setAttribute("font-family", "Segoe UI, sans-serif");
+        typeText.setAttribute("font-size", "12.5");
+        typeText.setAttribute("fill", "#e2e8f0");
+        typeText.textContent = "Beeswarm Chart";
+        typeWrap.appendChild(typeText);
+        svg.appendChild(typeWrap);
+
+        // Result row (fades in after typewriter)
+        const rX = 30, rY = 76, rW = 260, rH = 60;
+        const bg = document.createElementNS(NS, "rect");
+        bg.setAttribute("class", "walk-result-bg");
+        bg.setAttribute("x", String(rX)); bg.setAttribute("y", String(rY));
+        bg.setAttribute("width", String(rW)); bg.setAttribute("height", String(rH));
+        bg.setAttribute("rx", "5");
+        bg.setAttribute("fill", "#1e293b");
+        bg.setAttribute("stroke", "rgba(148,163,184,0.35)");
+        bg.setAttribute("stroke-width", "0.8");
+        svg.appendChild(bg);
+
+        // Brand icon — embed via DOMParser (sandbox-safe; no innerHTML)
+        const iconG = document.createElementNS(NS, "g");
+        iconG.setAttribute("class", "walk-result-icon");
+        iconG.setAttribute("transform", `translate(${rX + 10}, ${rY + 10}) scale(2)`);
+        const iconBg = document.createElementNS(NS, "rect");
+        iconBg.setAttribute("width", "20"); iconBg.setAttribute("height", "20");
+        iconBg.setAttribute("rx", "3"); iconBg.setAttribute("fill", "#0b1220");
+        iconG.appendChild(iconBg);
+        try {
+            const parser = new DOMParser();
+            const parsed = parser.parseFromString(BEESWARM_BRAND_ICON_SVG, "image/svg+xml");
+            for (const child of Array.from(parsed.documentElement.childNodes)) {
+                if (child.nodeType === 1) iconG.appendChild(child.cloneNode(true));
+            }
+        } catch (_) { /* sandbox quirk — skip icon, row still readable */ }
+        svg.appendChild(iconG);
+
+        // Title + publisher
+        const tt = document.createElementNS(NS, "text");
+        tt.setAttribute("class", "walk-result-title");
+        tt.setAttribute("x", String(rX + 60));
+        tt.setAttribute("y", String(rY + 24));
+        tt.setAttribute("font-family", "Segoe UI, sans-serif");
+        tt.setAttribute("font-size", "13");
+        tt.setAttribute("font-weight", "600");
+        tt.setAttribute("fill", "#e2e8f0");
+        tt.textContent = "Beeswarm Chart";
+        svg.appendChild(tt);
+
+        const sub = document.createElementNS(NS, "text");
+        sub.setAttribute("class", "walk-result-sub");
+        sub.setAttribute("x", String(rX + 60));
+        sub.setAttribute("y", String(rY + 40));
+        sub.setAttribute("font-family", "Segoe UI, sans-serif");
+        sub.setAttribute("font-size", "10");
+        sub.setAttribute("fill", "#94a3b8");
+        sub.textContent = "DanBi Studio";
+        svg.appendChild(sub);
+
+        // Add button — pulses after fade-in
+        const btnX = rX + rW - 60, btnY = rY + rH / 2 - 12, btnW = 50, btnH = 24;
+        const btn = document.createElementNS(NS, "rect");
+        btn.setAttribute("class", "walk-add-btn");
+        btn.setAttribute("x", String(btnX)); btn.setAttribute("y", String(btnY));
+        btn.setAttribute("width", String(btnW)); btn.setAttribute("height", String(btnH));
+        btn.setAttribute("rx", "4");
+        btn.setAttribute("fill", "#3b82f6");
+        svg.appendChild(btn);
+
+        const btnTxt = document.createElementNS(NS, "text");
+        btnTxt.setAttribute("class", "walk-add-label");
+        btnTxt.setAttribute("x", String(btnX + btnW / 2));
+        btnTxt.setAttribute("y", String(btnY + btnH / 2 + 4));
+        btnTxt.setAttribute("text-anchor", "middle");
+        btnTxt.setAttribute("font-family", "Segoe UI, sans-serif");
+        btnTxt.setAttribute("font-size", "11");
+        btnTxt.setAttribute("font-weight", "600");
+        btnTxt.setAttribute("fill", "#ffffff");
+        btnTxt.textContent = "Add";
+        svg.appendChild(btnTxt);
+
+        wrap.appendChild(svg);
+        return wrap;
     }
 
     // ---------- main render (three-tier pipeline) ----------

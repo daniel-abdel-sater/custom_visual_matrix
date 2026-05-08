@@ -37,5 +37,19 @@ export function verifyLicenseOffline(licenseKey: string, _tenantId: string): Lic
 /** Free-tier threshold — Beeswarm Chart counts unique Y-category lanes. */
 export const FREE_TIER_LIMIT = 4;
 
-/** CTA URL shown in the lock overlay. Update to real listing URL once published. */
-export const APPSOURCE_URL = "https://appsource.microsoft.com/";
+/**
+ * Direct deep-link to the visual's Microsoft Marketplace listing.
+ * Slug `{publisherID}.{offerID}` is set in Partner Center and IMMUTABLE across
+ * version updates, so this URL is permanent. Pre-publish, leave as the
+ * marketplace home; replace with the listing URL the moment the offer goes
+ * live. AppSource is the legacy brand (rebranded to Marketplace, Sept 2025) —
+ * old appsource.microsoft.com/... links auto-redirect.
+ *
+ * NOT imported by the lock overlay — the overlay has NO outbound CTA button.
+ * The button would send paying users to the listing's Download path which
+ * locks despite a valid subscription (license is install-path-bound). Kept
+ * here for back-compat / external use only.
+ */
+export const MARKETPLACE_URL = "https://marketplace.microsoft.com/en-us/product/power-bi-visuals/danbistudio.beeswarm-chart";
+/** Back-compat alias — keep so existing imports don't break. */
+export const APPSOURCE_URL = MARKETPLACE_URL;

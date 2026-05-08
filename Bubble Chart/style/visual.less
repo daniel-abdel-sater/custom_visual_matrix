@@ -328,21 +328,112 @@
         }
         .lic-body {
             font-size: 13px; line-height: 1.5;
-            margin-bottom: 18px; color: #cbd5e1;
-        }
-        .lic-cta {
-            display: inline-block; padding: 8px 18px;
-            border-radius: 6px; border: none; background: #3b82f6;
-            color: #fff; font-family: inherit;
-            font-size: 13px; font-weight: 600;
-            cursor: pointer; text-decoration: none;
-            transition: background 0.15s ease, transform 0.15s ease;
-            &:hover { background: #2563eb; transform: translateY(-1px); }
-            &:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+            margin-bottom: 14px; color: #cbd5e1;
         }
         .lic-hint {
             display: block; font-size: 11px; color: #94a3b8;
             margin-top: 14px; line-height: 1.4;
+        }
+
+        // ----- Install walkthrough -----
+        .lic-walkthrough {
+            margin: 4px auto 8px;
+            max-width: 480px;
+            display: flex; flex-direction: column; align-items: center;
+            outline: none;
+        }
+        .lic-walk-pills {
+            display: flex; gap: 8px; margin-bottom: 10px;
+        }
+        .lic-walk-pill {
+            width: 22px; height: 22px; border-radius: 50%;
+            border: 1.5px solid rgba(148,163,184,0.45);
+            background: transparent; color: #94a3b8;
+            font: 600 11px inherit;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: all 0.2s ease; padding: 0;
+            &:hover { border-color: #60a5fa; color: #cbd5e1; }
+            &.active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+        }
+        .lic-walk-stage {
+            position: relative; width: 100%;
+            aspect-ratio: 320 / 200; max-height: 200px;
+            background: #0b1220;
+            border: 1px solid rgba(148,163,184,0.12); border-radius: 8px;
+            overflow: hidden;
+        }
+        .lic-walk-scene {
+            position: absolute; inset: 0;
+            opacity: 0; transition: opacity 0.25s ease; pointer-events: none;
+            svg { width: 100%; height: 100%; display: block; }
+            &.active { opacity: 1; pointer-events: auto; }
+        }
+        .lic-walk-caption {
+            margin-top: 10px; font: 500 12.5px inherit;
+            color: #cbd5e1; text-align: center; min-height: 18px;
+        }
+    }
+
+    // Pulse ring (used in scenes 1 & 2)
+    .walk-pulse {
+        fill: none; stroke: #60a5fa; stroke-width: 1.5;
+        opacity: 0;
+        transform-origin: center; transform-box: fill-box;
+    }
+    .lic-walk-scene.active .walk-pulse {
+        animation: lic-walk-pulse 1.6s ease-out infinite;
+    }
+    @keyframes lic-walk-pulse {
+        0%   { opacity: 0.9; transform: scale(1); }
+        70%  { opacity: 0; transform: scale(1.18); }
+        100% { opacity: 0; transform: scale(1.18); }
+    }
+
+    // Scene 3 — typewriter clip-path reveals the search text left-to-right
+    .walk-type-wrap { clip-path: inset(0 100% 0 0); }
+    .lic-walk-scene-3.active .walk-type-wrap {
+        animation: lic-walk-typewriter 1.4s steps(14, end) forwards;
+    }
+    @keyframes lic-walk-typewriter {
+        from { clip-path: inset(0 100% 0 0); }
+        to   { clip-path: inset(0 0 0 0); }
+    }
+
+    // Scene 3 result row + Add button — fade in after typewriter, button pulses
+    .walk-result-bg, .walk-result-icon, .walk-result-title, .walk-result-sub,
+    .walk-add-btn, .walk-add-label { opacity: 0; }
+    .lic-walk-scene-3.active .walk-result-bg,
+    .lic-walk-scene-3.active .walk-result-icon,
+    .lic-walk-scene-3.active .walk-result-title,
+    .lic-walk-scene-3.active .walk-result-sub,
+    .lic-walk-scene-3.active .walk-add-label {
+        animation: lic-walk-fade-in 0.5s ease-out 1.5s forwards;
+    }
+    .lic-walk-scene-3.active .walk-add-btn {
+        animation: lic-walk-fade-in 0.5s ease-out 1.5s forwards,
+                   lic-walk-btn-pulse 1.4s ease-out 2.2s infinite;
+        transform-origin: center; transform-box: fill-box;
+    }
+    @keyframes lic-walk-fade-in { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes lic-walk-btn-pulse {
+        0%, 100% { transform: scale(1); }
+        50%      { transform: scale(1.06); }
+    }
+
+    // Reduced-motion fallback (required for AppSource / Marketplace cert)
+    @media (prefers-reduced-motion: reduce) {
+        .lic-walk-scene .walk-pulse { display: none; }
+        .lic-walk-scene-3.active .walk-type-wrap,
+        .lic-walk-scene-3.active .walk-result-bg,
+        .lic-walk-scene-3.active .walk-result-icon,
+        .lic-walk-scene-3.active .walk-result-title,
+        .lic-walk-scene-3.active .walk-result-sub,
+        .lic-walk-scene-3.active .walk-add-btn,
+        .lic-walk-scene-3.active .walk-add-label {
+            animation: none !important;
+            opacity: 1 !important;
+            transform: none !important;
+            clip-path: none !important;
         }
     }
 
