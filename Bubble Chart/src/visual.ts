@@ -17,7 +17,12 @@ import VisualObjectInstance = powerbi.VisualObjectInstance;
 import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
 import { VisualSettings } from "./formattingSettings";
 import { fmtVal } from "./format";
-import { verifyLicenseOffline, FREE_TIER_LIMIT } from "./license";
+import {
+    verifyLicenseOffline,
+    FREE_TIER_Y_CATEGORIES,
+    FREE_TIER_PLOTTED_VALUES,
+    FREE_TIER_LEGEND_VALUES
+} from "./license";
 import { parseDataView, resolveXRange, ParsedData, BubblePoint } from "./dataParser";
 import { LayoutManager, Orientation } from "./managers/LayoutManager";
 import { PanZoomManager } from "./managers/PanZoomManager";
@@ -271,10 +276,10 @@ export class Visual implements IVisual {
 
             this.render();
 
-            // Freemium gate — Y-category count is the threshold metric.
-            // Runs after every render path (data + settings + selection) so
-            // the overlay reacts live to cross-filter, slicer changes, and key edits.
-            this.applyLicenseGate(this.parsed.yCategories.length, dv);
+            // Freemium gate — three thresholds: Y-category count, plotted-value
+            // count, legend-group count. Runs after every render path so the
+            // overlay reacts live to cross-filter, slicer changes, and key edits.
+            this.applyLicenseGate(dv);
         } catch (err) {
             renderFailed = true;
             failReason = err instanceof Error ? err.message : String(err);
@@ -423,10 +428,11 @@ export class Visual implements IVisual {
 
     // ---------- Freemium gate ----------
     /**
-     * Apply the free-tier gate. Free up to FREE_TIER_LIMIT Y-categories with
-     * all features enabled; above that, an active license (or dev-override
-     * key) is required. Reads the license key directly from metadata as the
-     * authoritative source — text-typed slices don't always bind through
+     * Apply the free-tier gate. Three independent caps — Y categories ≤ 3,
+     * plotted values ≤ 20, legend groups ≤ 2. Exceeding ANY of them locks
+     * the visual until a license (or dev-override key) is entered.
+     * Reads the license key directly from metadata as the authoritative
+     * source — text-typed slices don't always bind through
      * populateFormattingSettingsModel (parent §11.0c).
      *
      * No outbound Marketplace CTA — Microsoft's licensing API binds plans to
@@ -435,8 +441,15 @@ export class Visual implements IVisual {
      * (UX trap, not a leak). The lock overlay teaches the gallery path via
      * an animated install walkthrough instead.
      */
-    private applyLicenseGate(count: number, dataView: DataView | undefined): void {
-        const requiresLicense = count > FREE_TIER_LIMIT;
+    private applyLicenseGate(dataView: DataView | undefined): void {
+        const yCount = this.parsed.yCategories.length;
+        const pCount = this.parsed.plottedValues.length;
+        const lCount = this.parsed.legendGroups.length;
+        const overY = yCount > FREE_TIER_Y_CATEGORIES;
+        const overP = pCount > FREE_TIER_PLOTTED_VALUES;
+        const overL = lCount > FREE_TIER_LEGEND_VALUES;
+        const requiresLicense = overY || overP || overL;
+
         // Clear any in-flight walkthrough cycle before tearing down the overlay.
         if (this._walkTimer) { clearTimeout(this._walkTimer); this._walkTimer = 0; }
         const prior = this.root.querySelector(".lic-overlay");
@@ -452,11 +465,20 @@ export class Visual implements IVisual {
         if (status.valid) return;
 
         this.root.classList.add("lic-locked");
-        this.root.appendChild(this.buildLockOverlay(count));
+        this.root.appendChild(this.buildLockOverlay({
+            yCount, pCount, lCount, overY, overP, overL
+        }));
     }
 
-    /** Build the lock panel (title, count-stable body, walkthrough, hint). */
-    private buildLockOverlay(_count: number): HTMLElement {
+    /**
+     * Build the lock panel (title, body listing the three free-tier caps with
+     * the user's current counts, walkthrough, hint). The caps line is
+     * count-stable in shape — only the numeric values change with filters.
+     */
+    private buildLockOverlay(stats: {
+        yCount: number; pCount: number; lCount: number;
+        overY: boolean; overP: boolean; overL: boolean;
+    }): HTMLElement {
         const overlay = document.createElement("div");
         overlay.className = "lic-overlay";
 
@@ -468,15 +490,37 @@ export class Visual implements IVisual {
         title.textContent = "Free tier limit";
         panel.appendChild(title);
 
-        // Count-stable copy: "Showing all your categories" reads the same
-        // whether the user has 5 or 5000 — no jitter when filters change.
+        // Body: short intro + a 3-row caps list. Each row shows the cap and
+        // the user's current count, with a ✗ for the over-cap rows so the
+        // user can see at a glance which limit they hit.
         const body = document.createElement("div");
         body.className = "lic-body";
-        body.textContent =
-            `Beeswarm Chart is free for up to ${FREE_TIER_LIMIT} Y-categories — all features included so you can evaluate the full visual. ` +
-            `Showing all your categories requires a license.`;
-        panel.appendChild(body);
+        const intro = document.createElement("div");
+        intro.textContent =
+            "Beeswarm Chart is free within these limits — all features included so you can evaluate the full visual:";
+        body.appendChild(intro);
 
+        const caps = document.createElement("ul");
+        caps.className = "lic-caps";
+        const mkRow = (label: string, cap: number, current: number, over: boolean) => {
+            const li = document.createElement("li");
+            li.className = "lic-cap-row" + (over ? " over" : "");
+            const mark = document.createElement("span");
+            mark.className = "lic-cap-mark";
+            mark.textContent = over ? "✗" : "✓";
+            const txt = document.createElement("span");
+            txt.className = "lic-cap-text";
+            txt.textContent = `${label}: up to ${cap} (you have ${current})`;
+            li.appendChild(mark);
+            li.appendChild(txt);
+            return li;
+        };
+        caps.appendChild(mkRow("Y categories",  FREE_TIER_Y_CATEGORIES,   stats.yCount, stats.overY));
+        caps.appendChild(mkRow("Plotted values", FREE_TIER_PLOTTED_VALUES, stats.pCount, stats.overP));
+        caps.appendChild(mkRow("Legend groups",  FREE_TIER_LEGEND_VALUES,  stats.lCount, stats.overL));
+        body.appendChild(caps);
+
+        panel.appendChild(body);
         panel.appendChild(this.buildInstallWalkthrough());
 
         const hint = document.createElement("span");

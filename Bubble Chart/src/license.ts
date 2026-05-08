@@ -34,8 +34,18 @@ export function verifyLicenseOffline(licenseKey: string, _tenantId: string): Lic
     return { valid: false, reason: "invalid" };
 }
 
-/** Free-tier threshold — Beeswarm Chart counts unique Y-category lanes. */
-export const FREE_TIER_LIMIT = 4;
+/**
+ * Free-tier thresholds — three independent caps. The lock overlay fires when
+ * ANY of these is exceeded. Generous enough for evaluation, tight enough that
+ * production data hits the wall fast.
+ *
+ *   - Y categories ≤ 3                  (lane count)
+ *   - Plotted values ≤ 20 total         (bubbles within / across all lanes)
+ *   - Legend groups ≤ 2                 (unique legend values)
+ */
+export const FREE_TIER_Y_CATEGORIES   = 3;
+export const FREE_TIER_PLOTTED_VALUES = 20;
+export const FREE_TIER_LEGEND_VALUES  = 2;
 
 /**
  * Direct deep-link to the visual's Microsoft Marketplace listing.

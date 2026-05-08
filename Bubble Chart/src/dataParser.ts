@@ -499,6 +499,7 @@ export function parseDataView(dv: DataView | undefined, host: IVisualHost): Pars
         xRaw: undefined as any,
         yCategorySelectionId: null
     };
+
     for (const child of matrix.rows.root.children) walk(child, 0, initialState);
 
     const legendGroupsList = Array.from(legendBubbleIds.keys()).sort();
