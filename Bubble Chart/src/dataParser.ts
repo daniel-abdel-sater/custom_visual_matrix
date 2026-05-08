@@ -100,19 +100,11 @@ function numOr(v: PrimitiveValue | undefined | null, fallback: number): number {
 }
 
 /** Diagnostic logger — no-op when DEBUG is off (release builds).
- *  When DEBUG is on, pushes into a ring buffer for the in-visual overlay
- *  AND logs to the browser console. */
-const DBG_BUFFER: string[] = [];
-const DBG_MAX = 80;
+ *  When DEBUG is on, logs to the browser console only (no on-screen overlay). */
 function dbg(msg: string): void {
     if (!DEBUG) return;
-    const ts = new Date().toISOString().slice(11, 23);
-    const line = `[${ts}] ${msg}`;
-    DBG_BUFFER.push(line);
-    while (DBG_BUFFER.length > DBG_MAX) DBG_BUFFER.shift();
     try { console.log("[BubbleAxis]", msg); } catch (_) { /* noop */ }
 }
-export function getDebugLines(): string[] { return DBG_BUFFER.slice(); }
 
 /**
  * Parse matrix dataview into a flat list of bubbles.

@@ -18,13 +18,12 @@ import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel
 import { VisualSettings } from "./formattingSettings";
 import { fmtVal } from "./format";
 import { verifyLicenseOffline, FREE_TIER_LIMIT, APPSOURCE_URL } from "./license";
-import { parseDataView, resolveXRange, ParsedData, BubblePoint, getDebugLines } from "./dataParser";
+import { parseDataView, resolveXRange, ParsedData, BubblePoint } from "./dataParser";
 import { LayoutManager, Orientation } from "./managers/LayoutManager";
 import { PanZoomManager } from "./managers/PanZoomManager";
 import { RenderManager, RenderRefs } from "./managers/RenderManager";
 import { LegendManager } from "./managers/LegendManager";
 import { LegendColorsManager } from "./managers/LegendColorsManager";
-import { DEBUG } from "./debug";
 
 const NS = "http://www.w3.org/2000/svg";
 const PAD = { top: 12, right: 24, bottom: 8, left: 12 };
@@ -56,9 +55,6 @@ export class Visual implements IVisual {
     private xAxisSvg!: SVGSVGElement;
     private legendPanel!: HTMLElement;
     private landingPage!: HTMLElement;
-    private debugOverlay!: HTMLElement;
-    private debugBody!: HTMLElement;
-    private debugVisible = false;   // hidden by default; double-click visual to toggle
 
     // state
     private selectedBubbleIds = new Set<string>();
@@ -349,38 +345,6 @@ export class Visual implements IVisual {
         this.legendPanel.className = "legend-panel";
         container.appendChild(this.legendPanel);
 
-        // Diagnostic overlay — created ONLY in dev builds (DEBUG=true).
-        // Stripped entirely in release builds for AppSource compliance.
-        if (DEBUG) {
-            this.debugOverlay = document.createElement("div");
-            this.debugOverlay.className = "debug-overlay";
-            const debugHeader = document.createElement("div");
-            debugHeader.className = "debug-header";
-            const debugTitle = document.createElement("span");
-            debugTitle.textContent = "Diagnostics";
-            const debugToggle = document.createElement("button");
-            debugToggle.textContent = "×";
-            debugToggle.title = "Hide diagnostics (double-click visual to re-show)";
-            debugToggle.addEventListener("click", (e) => {
-                e.stopPropagation();
-                this.debugVisible = false;
-                this.updateDebugOverlay();
-            });
-            debugHeader.appendChild(debugTitle);
-            debugHeader.appendChild(debugToggle);
-            this.debugBody = document.createElement("div");
-            this.debugBody.className = "debug-body";
-            this.debugOverlay.appendChild(debugHeader);
-            this.debugOverlay.appendChild(this.debugBody);
-            this.root.appendChild(this.debugOverlay);
-
-            // toggle on root double-click (dev only)
-            this.root.addEventListener("dblclick", () => {
-                this.debugVisible = !this.debugVisible;
-                this.updateDebugOverlay();
-            });
-        }
-
         // managers
         const refs: RenderRefs = {
             root: this.root,
@@ -624,37 +588,10 @@ export class Visual implements IVisual {
         this.containerEl.classList.add(`legend-position-${effPos}`);
         this.legendPanel.classList.remove("position-right", "position-top", "position-bottom");
         if (effPos !== "hidden") this.legendPanel.classList.add(`position-${effPos}`);
-        this.updateDebugOverlay();
     }
     private everRendered = false;
     private lastStructuralHash = "";
     private lastLegendStructKey = "";
-
-    private updateDebugOverlay(): void {
-        if (!this.debugOverlay) return;
-        this.debugOverlay.style.display = this.debugVisible ? "flex" : "none";
-        if (!this.debugVisible) return;
-        // Render summary of state + recent diagnostic lines
-        const lines: string[] = [];
-        if (this.parsed) {
-            const mf = this.parsed.mappedFields;
-            lines.push(`hasData=${this.hasData} bubbles=${this.parsed.bubbles.length}`);
-            lines.push(`mappedFields: yCat=${mf.yCategory} plotted=${mf.plottedValue} legend=${mf.legend} x=${mf.xValue} size=${mf.size}`);
-            lines.push(`legendGroups (${this.parsed.legendGroups.length}): [${this.parsed.legendGroups.join(", ")}]`);
-            lines.push(`yCategories (${this.parsed.yCategories.length}): [${this.parsed.yCategories.slice(0, 8).join(", ")}${this.parsed.yCategories.length > 8 ? ", ..." : ""}]`);
-            lines.push(`legend show=${this.settings.legendCard.show.value} pos=${this.settings.legendCard.position.value.value}`);
-            const sampleBubble = this.parsed.bubbles[0];
-            if (sampleBubble) {
-                lines.push(`sample bubble: legend="${sampleBubble.legend}" x=${sampleBubble.x} size=${sampleBubble.size}`);
-            }
-        } else {
-            lines.push(`no parsed data yet`);
-        }
-        lines.push(``);
-        lines.push(`--- recent log lines ---`);
-        for (const ln of getDebugLines().slice(-30)) lines.push(ln);
-        this.debugBody.textContent = lines.join("\n");
-    }
 
     // Pan/zoom only — re-apply transforms on inner SVGs without full layout recompute.
     private renderTransformOnly(): void {
