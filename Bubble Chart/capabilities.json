@@ -27,20 +27,20 @@
         {
             "displayName": "X value",
             "name": "xValue",
-            "kind": "Measure",
-            "description": "Numeric position on the X axis"
+            "kind": "Grouping",
+            "description": "Position on the X axis. Accepts number, date, or text columns — no aggregation. Bound at the leaf of the row hierarchy so each bubble inherits its own value directly from the model."
         },
         {
             "displayName": "X axis min",
             "name": "xMin",
             "kind": "Measure",
-            "description": "Optional. Dynamic min of X axis. Falls back to data extent when unbound."
+            "description": "Optional. Dynamic min of X axis (numeric or date). Falls back to data extent when unbound. Ignored when X value is text."
         },
         {
             "displayName": "X axis max",
             "name": "xMax",
             "kind": "Measure",
-            "description": "Optional. Dynamic max of X axis. Falls back to data extent when unbound."
+            "description": "Optional. Dynamic max of X axis (numeric or date). Falls back to data extent when unbound. Ignored when X value is text."
         },
         {
             "displayName": "Bubble size",
@@ -52,7 +52,7 @@
             "displayName": "Reference line value",
             "name": "referenceLine",
             "kind": "Measure",
-            "description": "Optional. X-axis position for the reference line. Falls back to the format-pane value when unbound."
+            "description": "Optional. X-axis position for the reference line (numeric or date). Falls back to the format-pane value when unbound. Hidden when X value is text."
         },
         {
             "displayName": "Tooltips",
@@ -79,13 +79,13 @@
                     "select": [
                         { "for": { "in": "yCategory" } },
                         { "for": { "in": "plottedValue" } },
-                        { "for": { "in": "legend" } }
+                        { "for": { "in": "legend" } },
+                        { "for": { "in": "xValue" } }
                     ],
                     "dataReductionAlgorithm": { "top": { "count": 5000 } }
                 },
                 "values": {
                     "select": [
-                        { "for": { "in": "xValue" } },
                         { "for": { "in": "xMin" } },
                         { "for": { "in": "xMax" } },
                         { "for": { "in": "size" } },

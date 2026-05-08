@@ -1001,13 +1001,18 @@ export class Visual implements IVisual {
 
     private onBubbleHover(b: BubblePoint, e: MouseEvent): void {
         const fmts = this.parsed.formats;
+        // Every field is rendered through fmtVal with its bound column's format
+        // string so currency / percent / date / decimal contracts flow through.
+        // Note: x uses xRaw (the actual bound value) not the numeric layout position.
         const items: powerbi.extensibility.VisualTooltipDataItem[] = [
-            { displayName: this.parsed.fieldDisplayNames.plottedValue, value: b.plottedValue },
-            { displayName: this.parsed.fieldDisplayNames.yCategory,    value: b.yCategory },
-            { displayName: this.parsed.fieldDisplayNames.xValue,       value: fmtVal(b.x,    fmts?.xValue) },
-            { displayName: this.parsed.fieldDisplayNames.size,         value: fmtVal(b.size, fmts?.size) }
+            { displayName: this.parsed.fieldDisplayNames.plottedValue, value: fmtVal(b.plottedValueRaw, fmts?.plottedValue) },
+            { displayName: this.parsed.fieldDisplayNames.yCategory,    value: fmtVal(b.yCategoryRaw,    fmts?.yCategory) },
+            { displayName: this.parsed.fieldDisplayNames.xValue,       value: fmtVal(b.xRaw,            fmts?.xValue) },
+            { displayName: this.parsed.fieldDisplayNames.size,         value: fmtVal(b.size,            fmts?.size) }
         ];
-        if (b.legend != null) items.push({ displayName: this.parsed.fieldDisplayNames.legend, value: b.legend });
+        if (b.legendRaw != null) {
+            items.push({ displayName: this.parsed.fieldDisplayNames.legend, value: fmtVal(b.legendRaw, fmts?.legend) });
+        }
         for (const t of b.tooltipExtra) {
             items.push({ displayName: t.displayName, value: fmtVal(t.value, t.format) });
         }
@@ -1109,11 +1114,16 @@ export class Visual implements IVisual {
     // ---------- data hash (P4) ----------
     private computeDataHash(): string {
         const p = this.parsed;
-        const bubbleSig = p.bubbles.map(b => `${b.bubbleId}|${b.x}|${b.size}|${b.legend ?? ""}|${b.color ?? ""}`).join(";");
+        // Hash on xRaw (the actual bound value) so changes to the underlying data
+        // re-hash even when the numeric layout position is the same (e.g. two
+        // distinct dates that happen to map to the same timestamp bucket).
+        const bubbleSig = p.bubbles.map(b => `${b.bubbleId}|${String(b.xRaw)}|${b.size}|${b.legend ?? ""}|${b.color ?? ""}`).join(";");
         const hlSig = Array.from(p.highlightedBubbleIds).sort().join(",");
         // Format strings from the data model (parent §P2 — silent live-update bug).
         // Without this, edits in PBI's "Data format" UI render stale until page switch.
         const fmtSig = JSON.stringify(p.formats ?? {});
+        // X axis type + category cardinality affect tick generation + layout range.
+        const xSig = `${p.xType}:${p.xCategoryOrder.length}`;
         const settingsSig = JSON.stringify({
             xa: this.settings.xAxis,
             bb: this.settings.bubbles,
@@ -1125,7 +1135,7 @@ export class Visual implements IVisual {
             // (overlay must update without page switch).
             li: this.settings.license?.licenseKey?.value ?? ""
         });
-        return `${bubbleSig}__${hlSig}__${this.lastEffectiveXMin}_${this.lastEffectiveXMax}__${fmtSig}__${settingsSig}`;
+        return `${bubbleSig}__${hlSig}__${this.lastEffectiveXMin}_${this.lastEffectiveXMax}__${xSig}__${fmtSig}__${settingsSig}`;
     }
 }
 

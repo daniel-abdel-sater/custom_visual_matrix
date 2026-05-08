@@ -1,4 +1,5 @@
 import { ParsedData } from "../dataParser";
+import { fmtVal } from "../format";
 
 export interface LegendCallbacks {
     onLegendClick: (group: string, e: MouseEvent) => void;
@@ -39,14 +40,20 @@ export class LegendManager {
         title.textContent = parsed.fieldDisplayNames.legend;
         root.appendChild(title);
 
+        const legendFmt = parsed.formats?.legend || "";
         for (const g of parsed.legendGroups) {
             const item = document.createElement("div");
             item.className = "legend-item" + (mutedGroups.has(g) ? " muted" : "");
+            // Format-aware label — honors the bound column's format string so date /
+            // numeric Legend columns render correctly (e.g. "2026" for a year column,
+            // "$1,200" for a currency column).
+            const rawLegend = parsed.legendRawByKey?.get(g) ?? g;
+            const labelText = fmtVal(rawLegend, legendFmt) || g;
             // Accessibility — every legend item is a keyboard-focusable button.
             item.tabIndex = 0;
             item.setAttribute("role", "button");
             const cnt = parsed.legendBubbleIds.get(g)?.length ?? 0;
-            item.setAttribute("aria-label", `Toggle legend group ${g}, ${cnt} bubbles`);
+            item.setAttribute("aria-label", `Toggle legend group ${labelText}, ${cnt} bubbles`);
 
             const swatch = document.createElement("div");
             swatch.className = "legend-swatch";
@@ -54,7 +61,7 @@ export class LegendManager {
 
             const name = document.createElement("div");
             name.className = "legend-name";
-            name.textContent = g;
+            name.textContent = labelText;
 
             const count = document.createElement("div");
             count.className = "legend-count";

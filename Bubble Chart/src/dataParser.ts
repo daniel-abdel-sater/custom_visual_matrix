@@ -6,10 +6,15 @@ import PrimitiveValue = powerbi.PrimitiveValue;
 import DataViewMatrixNode = powerbi.DataViewMatrixNode;
 import { DEBUG } from "./debug";
 
+/** Detected data type of the bound X-value column. Drives layout + tick generation. */
+export type XAxisType = "number" | "date" | "string";
+
 export interface BubblePoint {
-    yCategory: string;
+    yCategory: string;          // identity-key string (used for grouping / sets / lookup)
     plottedValue: string;
     legend: string | null;
+    /** Numeric LAYOUT POSITION used by valueToPx. For dates this is a timestamp;
+     *  for strings this is the ordinal index into ParsedData.xCategoryOrder. */
     x: number;
     size: number;
     color: string | null;        // FX-resolved per-row color (when legend unbound)
@@ -17,8 +22,14 @@ export interface BubblePoint {
     yIndex: number;
     plottedIndex: number;
     bubbleId: string;
-    selectionId: ISelectionId;             // full leaf identity (yCat × plottedValue × legend)
+    selectionId: ISelectionId;             // full leaf identity (yCat × plottedValue × legend × xValue)
     yCategorySelectionId: ISelectionId;    // yCategory-only identity (lane)
+    /** Raw bound values — used at every display site (tooltip, aria-label,
+     *  data hash) so column format strings flow end-to-end via fmtVal. */
+    yCategoryRaw:    PrimitiveValue;
+    plottedValueRaw: PrimitiveValue;
+    legendRaw:       PrimitiveValue | null;
+    xRaw:            PrimitiveValue;
 }
 
 export interface ParsedData {
@@ -52,15 +63,34 @@ export interface ParsedData {
         size: string;
     };
     /** Format strings captured from column metadata. Drives valueFormatter so
-     *  tick labels + tooltip rows honor the data model's currency / percent /
+     *  every display site (axis tick labels, lane labels, legend, tooltip rows,
+     *  screen-reader aria-labels) honors the data model's currency / percent /
      *  date / decimal-precision settings. Empty string when not bound. */
     formats: {
-        xValue: string;
-        size: string;
-        xMin: string;
-        xMax: string;
+        yCategory:     string;
+        plottedValue:  string;
+        legend:        string;
+        xValue:        string;
+        size:          string;
+        xMin:          string;
+        xMax:          string;
         referenceLine: string;
     };
+    /** Detected type of the bound X-value column. */
+    xType: XAxisType;
+    /** Display order of unique X values when xType === "string". Each entry's
+     *  array index IS its layout-position ordinal. Empty for numeric/date. */
+    xCategoryOrder: string[];
+    /** Lookup string→ordinal for parser internal use (mirror of xCategoryOrder). */
+    xCategoryIndex: Map<string, number>;
+    /** Raw bound values keyed by their identity-key string. Used by display
+     *  sites (lane labels, legend panel) so fmtVal can apply column format
+     *  strings even when the level isn't on a BubblePoint at hand. */
+    yCategoryRawByKey:    Map<string, PrimitiveValue>;
+    plottedValueRawByKey: Map<string, PrimitiveValue>;
+    legendRawByKey:       Map<string, PrimitiveValue>;
+    /** Raw value at each xCategoryOrder ordinal — only populated when xType === "string". */
+    xCategoryRawByKey:    Map<string, PrimitiveValue>;
 }
 
 const EMPTY: ParsedData = {
@@ -83,8 +113,16 @@ const EMPTY: ParsedData = {
         legend: "Legend", xValue: "X value", size: "Size"
     },
     formats: {
+        yCategory: "", plottedValue: "", legend: "",
         xValue: "", size: "", xMin: "", xMax: "", referenceLine: ""
-    }
+    },
+    xType: "number",
+    xCategoryOrder: [],
+    xCategoryIndex: new Map(),
+    yCategoryRawByKey:    new Map(),
+    plottedValueRawByKey: new Map(),
+    legendRawByKey:       new Map(),
+    xCategoryRawByKey:    new Map()
 };
 
 function strOr(v: PrimitiveValue, fallback: string): string {
@@ -106,23 +144,47 @@ function dbg(msg: string): void {
     try { console.log("[BubbleAxis]", msg); } catch (_) { /* noop */ }
 }
 
+/** Detect the X-axis type from a sample raw value. */
+function detectXType(sample: PrimitiveValue | null | undefined): XAxisType {
+    if (sample instanceof Date) return "date";
+    if (typeof sample === "number" && isFinite(sample)) return "number";
+    return "string";
+}
+
+/** Map a raw X value to a numeric layout position based on detected type. */
+function xPositionFor(raw: PrimitiveValue, xType: XAxisType, catIndex: Map<string, number>): number {
+    if (xType === "number") return numOr(raw, NaN);
+    if (xType === "date") {
+        if (raw instanceof Date) return raw.getTime();
+        // Some PBI providers send ISO strings for date columns
+        const t = Date.parse(String(raw));
+        return isFinite(t) ? t : NaN;
+    }
+    // string
+    const key = strOr(raw, "(blank)");
+    const idx = catIndex.get(key);
+    return idx == null ? NaN : idx;
+}
+
 /**
  * Parse matrix dataview into a flat list of bubbles.
  *
- * Mapping shape (from capabilities.json):
- *   matrix.rows.select   = [yCategory, plottedValue, legend]   (all Grouping; legend optional)
- *   matrix.values.select = [xValue, size, xMin, xMax, referenceLine, tooltips*]
+ * Mapping shape (from capabilities.json, post-X-axis-Grouping refactor):
+ *   matrix.rows.select   = [yCategory, plottedValue, legend, xValue]   (all Grouping; legend optional)
+ *   matrix.values.select = [size, xMin, xMax, referenceLine, tooltips*]
  *
- * Hierarchy: root → yCategory[] → plottedValue[] → (legend[])? → values
- *   - With legend bound:   3-level tree, leaves at level 2 have measure values
- *   - Without legend:      2-level tree, leaves at level 1 have measure values
+ * Hierarchy (depending on which Grouping roles are bound):
+ *   - With legend + xValue:    yCat → plotted → legend → xValue (leaf, 4-deep)
+ *   - Without legend, +xValue: yCat → plotted → xValue (leaf, 3-deep)
+ *   - With legend, no xValue:  not supported — xValue is required
  *
  * Selection identity per node uses host.createSelectionIdBuilder().withMatrixNode(node, rowLevels)
  * chained from root path → current node. Each chain depth produces a different
  * filter scope:
  *   - yCategory only       → lane drillthrough (filters by yCategory only)
- *   - + plottedValue       → bubble drillthrough (yCat × plotted)
- *   - + legend (full leaf) → bubble drillthrough (yCat × plotted × legend)
+ *   - + plottedValue       → bubble's plottedValue scope (yCat × plotted)
+ *   - + legend             → adds legend-group filter
+ *   - + xValue (full leaf) → bubble drillthrough (full path)
  */
 export function parseDataView(dv: DataView | undefined, host: IVisualHost): ParsedData {
     const matrix = dv?.matrix;
@@ -138,18 +200,19 @@ export function parseDataView(dv: DataView | undefined, host: IVisualHost): Pars
     let yCategoryLevelIdx = -1;
     let plottedLevelIdx = -1;
     let legendLevelIdx = -1;
+    let xValueLevelIdx = -1;
     rowsLevels.forEach((level, idx) => {
         for (const s of (level.sources ?? [])) {
             if (s.roles?.["yCategory"])    yCategoryLevelIdx = idx;
             if (s.roles?.["plottedValue"]) plottedLevelIdx   = idx;
             if (s.roles?.["legend"])       legendLevelIdx    = idx;
+            if (s.roles?.["xValue"])       xValueLevelIdx    = idx;
         }
     });
 
-    let xValueIdx = -1, sizeIdx = -1, xMinIdx = -1, xMaxIdx = -1, refLineIdx = -1;
+    let sizeIdx = -1, xMinIdx = -1, xMaxIdx = -1, refLineIdx = -1;
     const tooltipIdxs: number[] = [];
     valueSources.forEach((src, idx) => {
-        if (src.roles?.["xValue"])        xValueIdx  = idx;
         if (src.roles?.["size"])          sizeIdx    = idx;
         if (src.roles?.["xMin"])          xMinIdx    = idx;
         if (src.roles?.["xMax"])          xMaxIdx    = idx;
@@ -161,7 +224,7 @@ export function parseDataView(dv: DataView | undefined, host: IVisualHost): Pars
         yCategory:     yCategoryLevelIdx >= 0,
         plottedValue:  plottedLevelIdx   >= 0,
         legend:        legendLevelIdx    >= 0,
-        xValue:        xValueIdx         >= 0,
+        xValue:        xValueLevelIdx    >= 0,
         size:          sizeIdx           >= 0,
         xMin:          xMinIdx           >= 0,
         xMax:          xMaxIdx           >= 0,
@@ -169,6 +232,25 @@ export function parseDataView(dv: DataView | undefined, host: IVisualHost): Pars
     };
     dbg(`mappedFields: yCat=${mappedFields.yCategory} plotted=${mappedFields.plottedValue} legend=${mappedFields.legend} x=${mappedFields.xValue} size=${mappedFields.size} xMin=${mappedFields.xMin} xMax=${mappedFields.xMax} ref=${mappedFields.referenceLine}`);
     dbg(`rowsLevels.length=${rowsLevels.length} valueSources.length=${valueSources.length} root.children=${matrix.rows.root.children.length}`);
+
+    // ---------- Detect X axis type from the first xValue-level node we can find ----------
+    let xType: XAxisType = "number";
+    if (mappedFields.xValue) {
+        // Find a sample raw value at the xValue level — walk down to depth xValueLevelIdx
+        const findSampleAt = (depth: number, node: DataViewMatrixNode): PrimitiveValue | null => {
+            if (depth === 0) return (node as any).value as PrimitiveValue;
+            for (const c of (node.children ?? [])) {
+                const s = findSampleAt(depth - 1, c);
+                if (s != null) return s;
+            }
+            return null;
+        };
+        for (const c of matrix.rows.root.children) {
+            const sample = findSampleAt(xValueLevelIdx, c);
+            if (sample != null) { xType = detectXType(sample); break; }
+        }
+    }
+    dbg(`xType detected: ${xType}`);
 
     // ---------- Build identity helper ----------
     const legendBound = mappedFields.legend;
@@ -190,6 +272,12 @@ export function parseDataView(dv: DataView | undefined, host: IVisualHost): Pars
     const plottedValuesDistinct: string[] = [];
     const seenYCat = new Set<string>();
     const seenPlotted = new Set<string>();
+    const xCategoryOrder: string[] = [];
+    const xCategoryIndex = new Map<string, number>();
+    const yCategoryRawByKey    = new Map<string, PrimitiveValue>();
+    const plottedValueRawByKey = new Map<string, PrimitiveValue>();
+    const legendRawByKey       = new Map<string, PrimitiveValue>();
+    const xCategoryRawByKey    = new Map<string, PrimitiveValue>();
     let xMinValue: number | null = null;
     let xMaxValue: number | null = null;
     let refLineValue: number | null = null;
@@ -213,18 +301,34 @@ export function parseDataView(dv: DataView | undefined, host: IVisualHost): Pars
         return v != null && v.highlight !== undefined;
     };
 
-    /** Process a leaf node — extract measures, build identity, push bubble. */
+    /**
+     * Process the leaf of one bubble path. `leafNode` carries the measure values;
+     * `xRaw` is the raw X value read from the xValue-level node (may differ from
+     * leafNode when xValue is not the deepest level — but in this visual xValue
+     * IS the deepest Grouping, so leafNode === xValueNode).
+     */
     const processLeaf = (
         leafNode: DataViewMatrixNode,
         path: DataViewMatrixNode[],
-        yCategory: string, yIndex: number,
-        plotted: string, plottedIndex: number,
-        legend: string | null,
+        yCategoryRaw: PrimitiveValue, yCategory: string, yIndex: number,
+        plottedRaw: PrimitiveValue, plotted: string, plottedIndex: number,
+        legendRaw: PrimitiveValue | null, legend: string | null,
+        xRaw: PrimitiveValue,
         yCategorySelectionId: ISelectionId
     ) => {
-        const xRaw = readMeasure(leafNode, xValueIdx);
-        const x = numOr(xRaw, NaN);
+        // For string X, register the raw value in the global ordinal map (in
+        // matrix-walk order — which respects PBI's column "Sort by" setting).
+        if (xType === "string") {
+            const key = strOr(xRaw, "(blank)");
+            if (!xCategoryIndex.has(key)) {
+                xCategoryIndex.set(key, xCategoryOrder.length);
+                xCategoryOrder.push(key);
+                xCategoryRawByKey.set(key, xRaw);
+            }
+        }
+        const x = xPositionFor(xRaw, xType, xCategoryIndex);
         if (!isFinite(x)) return;     // skip empty cells
+
         const size = sizeIdx >= 0 ? numOr(readMeasure(leafNode, sizeIdx), 1) : 1;
 
         // Capture constant measures from the first valid leaf
@@ -255,18 +359,21 @@ export function parseDataView(dv: DataView | undefined, host: IVisualHost): Pars
             : null;
 
         // Highlight detection: if any measure on this leaf has a `highlight` field, the row is highlighted
-        if (readHighlight(leafNode, xValueIdx) || readHighlight(leafNode, sizeIdx)) {
+        if (readHighlight(leafNode, sizeIdx)) {
             hasHighlights = true;
         }
 
         // Build leaf identity from full path (root → ... → leaf)
         const selectionId = buildIdentity(path);
 
+        const xKey = strOr(xRaw, "(blank)");
         const bubbleId = legend != null
-            ? `b_${yIndex}_${plottedIndex}_${legend}`
-            : `b_${yIndex}_${plottedIndex}`;
+            ? `b_${yIndex}_${plottedIndex}_${legend}_${xKey}`
+            : `b_${yIndex}_${plottedIndex}_${xKey}`;
         const bubble: BubblePoint = {
-            yCategory, plottedValue: plotted, legend, x, size,
+            yCategory, plottedValue: plotted, legend,
+            yCategoryRaw, plottedValueRaw: plottedRaw, legendRaw, xRaw,
+            x, size,
             color: fxColor, tooltipExtra,
             yIndex, plottedIndex, bubbleId,
             selectionId, yCategorySelectionId
@@ -279,82 +386,83 @@ export function parseDataView(dv: DataView | undefined, host: IVisualHost): Pars
             if (!legendBubbleIds.has(legend)) legendBubbleIds.set(legend, []);
             legendBubbleIds.get(legend)!.push(bubbleId);
         }
-        if (readHighlight(leafNode, xValueIdx) || readHighlight(leafNode, sizeIdx)) {
+        if (readHighlight(leafNode, sizeIdx)) {
             highlightedBubbleIds.add(bubbleId);
         }
     };
 
     for (const yCatNode of matrix.rows.root.children) {
-        const yCategory = strOr(yCatNode.value as PrimitiveValue, "(blank)");
-        if (!seenYCat.has(yCategory)) { seenYCat.add(yCategory); yCategoriesDistinct.push(yCategory); }
+        const yCategoryRaw = yCatNode.value as PrimitiveValue;
+        const yCategory = strOr(yCategoryRaw, "(blank)");
+        if (!seenYCat.has(yCategory)) {
+            seenYCat.add(yCategory);
+            yCategoriesDistinct.push(yCategory);
+            yCategoryRawByKey.set(yCategory, yCategoryRaw);
+        }
         const yIndex = yCategoriesDistinct.indexOf(yCategory);
         const yCategorySelectionId = buildIdentity([yCatNode]);
 
-        const plottedChildren = yCatNode.children ?? [];
-
-        // Edge case: yCategory is the only level — yCatNode is the leaf
-        if (plottedChildren.length === 0) {
-            const plotted = "(all)";
-            if (!seenPlotted.has(plotted)) { seenPlotted.add(plotted); plottedValuesDistinct.push(plotted); }
-            const plottedIndex = plottedValuesDistinct.indexOf(plotted);
-            processLeaf(
-                yCatNode, [yCatNode],
-                yCategory, yIndex,
-                plotted, plottedIndex,
-                null,
-                yCategorySelectionId
-            );
-            continue;
-        }
-
-        for (const plottedNode of plottedChildren) {
-            const plotted = strOr(plottedNode.value as PrimitiveValue, "(blank)");
-            if (!seenPlotted.has(plotted)) { seenPlotted.add(plotted); plottedValuesDistinct.push(plotted); }
+        for (const plottedNode of (yCatNode.children ?? [])) {
+            const plottedRaw = plottedNode.value as PrimitiveValue;
+            const plotted = strOr(plottedRaw, "(blank)");
+            if (!seenPlotted.has(plotted)) {
+                seenPlotted.add(plotted);
+                plottedValuesDistinct.push(plotted);
+                plottedValueRawByKey.set(plotted, plottedRaw);
+            }
             const plottedIndex = plottedValuesDistinct.indexOf(plotted);
 
-            const legendChildren = plottedNode.children ?? [];
-
-            if (legendChildren.length > 0) {
-                // 3-level: yCat → plotted → legend (leaves)
-                for (const legendNode of legendChildren) {
-                    const legend = strOr(legendNode.value as PrimitiveValue, "(blank)");
+            if (legendBound) {
+                // 4-level: yCat → plotted → legend → xValue (leaf)
+                for (const legendNode of (plottedNode.children ?? [])) {
+                    const legendRaw = legendNode.value as PrimitiveValue;
+                    const legend = strOr(legendRaw, "(blank)");
+                    if (!legendRawByKey.has(legend)) legendRawByKey.set(legend, legendRaw);
+                    for (const xNode of (legendNode.children ?? [])) {
+                        const xRaw = xNode.value as PrimitiveValue;
+                        processLeaf(
+                            xNode, [yCatNode, plottedNode, legendNode, xNode],
+                            yCategoryRaw, yCategory, yIndex,
+                            plottedRaw, plotted, plottedIndex,
+                            legendRaw, legend,
+                            xRaw,
+                            yCategorySelectionId
+                        );
+                    }
+                }
+            } else {
+                // 3-level: yCat → plotted → xValue (leaf)
+                for (const xNode of (plottedNode.children ?? [])) {
+                    const xRaw = xNode.value as PrimitiveValue;
                     processLeaf(
-                        legendNode, [yCatNode, plottedNode, legendNode],
-                        yCategory, yIndex,
-                        plotted, plottedIndex,
-                        legend,
+                        xNode, [yCatNode, plottedNode, xNode],
+                        yCategoryRaw, yCategory, yIndex,
+                        plottedRaw, plotted, plottedIndex,
+                        null, null,
+                        xRaw,
                         yCategorySelectionId
                     );
                 }
-            } else {
-                // 2-level: yCat → plotted (leaves), no legend
-                processLeaf(
-                    plottedNode, [yCatNode, plottedNode],
-                    yCategory, yIndex,
-                    plotted, plottedIndex,
-                    null,
-                    yCategorySelectionId
-                );
             }
         }
     }
 
     const legendGroupsList = Array.from(legendBubbleIds.keys()).sort();
-    dbg(`built ${bubbles.length} bubbles. legendGroups=[${legendGroupsList.join(", ")}] yCats=${yCategoriesDistinct.length} plotted=${plottedValuesDistinct.length}`);
+    dbg(`built ${bubbles.length} bubbles. legendGroups=[${legendGroupsList.join(", ")}] yCats=${yCategoriesDistinct.length} plotted=${plottedValuesDistinct.length} xCats=${xCategoryOrder.length}`);
     if (bubbles.length > 0 && bubbles.length <= 10) {
         for (const b of bubbles) {
-            dbg(`  bubble id=${b.bubbleId} y=${b.yCategory} plotted=${b.plottedValue} legend=${b.legend} x=${b.x} size=${b.size}`);
+            dbg(`  bubble id=${b.bubbleId} y=${b.yCategory} plotted=${b.plottedValue} legend=${b.legend} x=${b.x} xRaw=${b.xRaw} size=${b.size}`);
         }
     } else if (bubbles.length > 10) {
-        dbg(`  sample[0]: y=${bubbles[0].yCategory} plotted=${bubbles[0].plottedValue} legend=${bubbles[0].legend} x=${bubbles[0].x}`);
+        dbg(`  sample[0]: y=${bubbles[0].yCategory} plotted=${bubbles[0].plottedValue} legend=${bubbles[0].legend} x=${bubbles[0].x} xRaw=${bubbles[0].xRaw}`);
     }
 
-    // Field display names — read from level / value sources. No aggregation prefix to strip
-    // since matrix mapping uses Grouping kind for all categorical fields (no auto-aggregation).
+    // Field display names + format strings — read from rows-level sources for
+    // Grouping fields, valueSources for measures.
     const ycSrc = yCategoryLevelIdx >= 0 ? rowsLevels[yCategoryLevelIdx]?.sources?.[0] : undefined;
     const pvSrc = plottedLevelIdx   >= 0 ? rowsLevels[plottedLevelIdx]?.sources?.[0]   : undefined;
     const lgSrc = legendLevelIdx    >= 0 ? rowsLevels[legendLevelIdx]?.sources?.[0]    : undefined;
-    const xvSrc = xValueIdx         >= 0 ? valueSources[xValueIdx]                     : undefined;
+    const xvSrc = xValueLevelIdx    >= 0 ? rowsLevels[xValueLevelIdx]?.sources?.[0]    : undefined;
     const szSrc = sizeIdx           >= 0 ? valueSources[sizeIdx]                       : undefined;
 
     const fieldDisplayNames = {
@@ -365,10 +473,12 @@ export function parseDataView(dv: DataView | undefined, host: IVisualHost): Pars
         size:         szSrc?.displayName ?? EMPTY.fieldDisplayNames.size
     };
 
-    // Format strings from column metadata — drives valueFormatter at render sites
-    // (X-axis tick labels + tooltip rows) so model contracts ($, %, dates, decimal
-    // precision) are honored end-to-end.
+    // Format strings from column metadata — every display site uses fmtVal
+    // with these so the model's $/%/date/precision contracts flow through.
     const formats = {
+        yCategory:     ycSrc?.format ?? "",
+        plottedValue:  pvSrc?.format ?? "",
+        legend:        lgSrc?.format ?? "",
         xValue:        xvSrc?.format ?? "",
         size:          szSrc?.format ?? "",
         xMin:          xMinIdx    >= 0 ? (valueSources[xMinIdx].format    ?? "") : "",
@@ -391,11 +501,27 @@ export function parseDataView(dv: DataView | undefined, host: IVisualHost): Pars
         hasHighlights,
         mappedFields,
         fieldDisplayNames,
-        formats
+        formats,
+        xType,
+        xCategoryOrder,
+        xCategoryIndex,
+        yCategoryRawByKey,
+        plottedValueRawByKey,
+        legendRawByKey,
+        xCategoryRawByKey
     };
 }
 
 export function resolveXRange(parsed: ParsedData): { min: number; max: number } {
+    // String X: the layout range is the ordinal span of the unique-values list.
+    // xMin / xMax measures are ignored (they're numeric and don't make sense for text).
+    if (parsed.xType === "string") {
+        const n = parsed.xCategoryOrder.length;
+        if (n <= 0) return { min: -1, max: 1 };
+        if (n === 1) return { min: -0.5, max: 0.5 };
+        return { min: -0.5, max: (n - 1) + 0.5 };
+    }
+    // Numeric / date: bound xMin/xMax measures win when valid; else data extent + 5% pad.
     if (parsed.xMin != null && parsed.xMax != null && isFinite(parsed.xMin) && isFinite(parsed.xMax) && parsed.xMin < parsed.xMax) {
         return { min: parsed.xMin, max: parsed.xMax };
     }

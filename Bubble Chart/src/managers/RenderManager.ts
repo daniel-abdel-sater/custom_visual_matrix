@@ -134,12 +134,16 @@ export class RenderManager {
         const minGutterW = 60 * scale;
         const minBarH    = 28 * scale;
 
-        // Build candidate strings
+        // Build candidate strings — lane labels use the bound column's format string
+        // so date / numeric Y-categories measure at their rendered width.
+        const yCatFmt = parsed.formats?.yCategory || "";
         const laneStrings = (parsed.yCategories ?? []).map(yc => {
             const count = parsed.laneBubbleIds?.get(yc)?.length ?? 0;
-            return `${yc} (${count})`;
+            const rawY = parsed.yCategoryRawByKey?.get(yc) ?? yc;
+            const labelText = fmtVal(rawY, yCatFmt) || yc;
+            return `${labelText} (${count})`;
         });
-        const tickStrings = sampleTickStrings(effMin, effMax, parsed.formats?.xValue);
+        const tickStrings = sampleTickStrings(parsed, effMin, effMax);
         const titleText = (s.xAxis.titleText.value ?? "").trim() || (parsed.fieldDisplayNames?.xValue ?? "");
 
         let widestLane = 0;
@@ -225,6 +229,9 @@ export class RenderManager {
             settings.yAxis.fontSize.value, settings.yAxis.bold.value,
             // Format strings change tick label widths → gutter width → layout viewport.
             parsed.formats?.xValue ?? "",
+            // X axis type + category cardinality drive tick generation strategy.
+            parsed.xType,
+            parsed.xCategoryOrder.length,
             effXMin, effXMax, effReference,
             layout.contentWidth, layout.contentHeight
         ].join("|");
@@ -289,7 +296,12 @@ export class RenderManager {
         }
 
         // ----- Reference line (perpendicular to the value axis) -----
-        if (settings.xAxis.showZero.value && inp.effectiveReference >= inp.effectiveXMin && inp.effectiveReference <= inp.effectiveXMax) {
+        // Hidden when X axis is text — a fixed reference position has no
+        // meaningful interpretation against ordinal categories.
+        if (parsed.xType !== "string"
+            && settings.xAxis.showZero.value
+            && inp.effectiveReference >= inp.effectiveXMin
+            && inp.effectiveReference <= inp.effectiveXMax) {
             const px = layout.valueToPx(inp.effectiveReference);
             const firstLane = layout.lanes[0];
             const start = firstLane?.crossStart ?? 0;
@@ -397,18 +409,17 @@ export class RenderManager {
         return c;
     }
 
-    /** Build a screen-reader label that summarizes the bubble's identity + values. */
+    /** Build a screen-reader label that summarizes the bubble's identity + values.
+     *  Every field is formatted via fmtVal with its bound column's format string
+     *  (currency / percent / date / decimal precision flow through). */
     private bubbleAriaLabel(b: BubblePoint): string {
         const fmts = (this.lastParsedFormats || {}) as Record<string, string>;
-        const xStr = fmtVal(b.x, fmts.xValue);
-        const sStr = fmtVal(b.size, fmts.size);
-        const parts = [
-            `${b.yCategory}`,
-            `${b.plottedValue}`,
-            `value ${xStr}`,
-            `size ${sStr}`
-        ];
-        if (b.legend != null) parts.push(`legend ${b.legend}`);
+        const yStr = fmtVal(b.yCategoryRaw,    fmts.yCategory);
+        const pStr = fmtVal(b.plottedValueRaw, fmts.plottedValue);
+        const xStr = fmtVal(b.xRaw,            fmts.xValue);
+        const sStr = fmtVal(b.size,            fmts.size);
+        const parts = [yStr, pStr, `value ${xStr}`, `size ${sStr}`];
+        if (b.legendRaw != null) parts.push(`legend ${fmtVal(b.legendRaw, fmts.legend)}`);
         return parts.join(", ");
     }
     private lastParsedFormats: ParsedData["formats"] | null = null;
@@ -429,16 +440,19 @@ export class RenderManager {
         const font = `${isBold ? "700" : "500"} ${laneFs}px "Segoe UI", -apple-system, system-ui, sans-serif`;
         // Available text width = gutter width minus right padding (12) minus small left buffer (4)
         const maxW = Math.max(20, w - 16);
+        const yCatFmt = parsed.formats?.yCategory || "";
         for (const ln of layout.lanes) {
             const count = parsed.laneBubbleIds.get(ln.yCategory)?.length ?? 0;
-            const fullText = `${ln.yCategory} (${count})`;
+            const rawY = parsed.yCategoryRawByKey.get(ln.yCategory) ?? ln.yCategory;
+            const labelText = fmtVal(rawY, yCatFmt) || ln.yCategory;
+            const fullText = `${labelText} (${count})`;
             const display = this.fitTextWithEllipsis(fullText, font, maxW);
             const tx = el("text", {
                 class: "lane-label",
                 x: w - 12, y: ln.crossStart + ln.crossSize / 2 + 4,
                 tabindex: 0,
                 role: "button",
-                "aria-label": `Category ${ln.yCategory}, ${count} bubbles`,
+                "aria-label": `Category ${labelText}, ${count} bubbles`,
                 focusable: "true"
             }) as SVGTextElement;
             tx.textContent = display;
@@ -473,10 +487,13 @@ export class RenderManager {
         const laneFs = this.readLaneLabelFs();
         const isBold = this.refs.root.classList.contains("y-bold");
         const font = `${isBold ? "700" : "500"} ${laneFs}px "Segoe UI", -apple-system, system-ui, sans-serif`;
+        const yCatFmt = parsed.formats?.yCategory || "";
         for (const ln of layout.lanes) {
             const cx = ln.crossStart + ln.crossSize / 2;
             const count = parsed.laneBubbleIds.get(ln.yCategory)?.length ?? 0;
-            const fullText = `${ln.yCategory} (${count})`;
+            const rawY = parsed.yCategoryRawByKey.get(ln.yCategory) ?? ln.yCategory;
+            const labelText = fmtVal(rawY, yCatFmt) || ln.yCategory;
+            const fullText = `${labelText} (${count})`;
             // Truncate with ellipsis if wider than column - 8px buffer
             const maxW = Math.max(20, ln.crossSize - 8);
             const display = this.fitTextWithEllipsis(fullText, font, maxW);
@@ -485,7 +502,7 @@ export class RenderManager {
                 x: cx, y: cy,
                 tabindex: 0,
                 role: "button",
-                "aria-label": `Category ${ln.yCategory}, ${count} bubbles`,
+                "aria-label": `Category ${labelText}, ${count} bubbles`,
                 focusable: "true"
             }) as SVGTextElement;
             tx.textContent = display;
@@ -528,7 +545,7 @@ export class RenderManager {
         return text.slice(0, lo) + ELL;
     }
 
-    /** Rows mode — numeric ticks + title in bottom bar. */
+    /** Rows mode — value-axis ticks (numeric / date / categorical) + title in bottom bar. */
     private renderValueAxisHorizontal(
         parsed: ParsedData, layout: LayoutResult, panX: number,
         effMin: number, effMax: number, titleOverride?: string
@@ -543,26 +560,23 @@ export class RenderManager {
         svg.appendChild(el("line", {
             class: "axis-line", x1: 0, x2: layout.contentWidth, y1: 1, y2: 1
         }));
-        // Adaptive tick step — measure widest possible label at the current font and
-        // pick a step that gives at least (label width + 12px) between tick centers.
         const tickFs = this.readTickFs();
         const xFmt = parsed.formats?.xValue || "";
-        const widestLabel = this.maxTickLabelWidth(effMin, effMax, tickFs, xFmt);
+        const widestLabel = this.maxTickLabelWidth(parsed, effMin, effMax, tickFs);
         const minSpacing = widestLabel + 12;
         const targetCount = Math.max(2, Math.floor(layout.contentWidth / Math.max(40, minSpacing)));
-        const tickStep = niceStep(effMax - effMin, targetCount);
-        const start = Math.ceil(effMin / tickStep) * tickStep;
-        for (let v = start; v <= effMax + 0.001; v += tickStep) {
-            const x = layout.valueToPx(v);
+        const ticks = generateTicks(parsed, effMin, effMax, targetCount, xFmt);
+        for (const tk of ticks) {
+            const x = layout.valueToPx(tk.pos);
             svg.appendChild(el("line", { class: "tick-line", x1: x, x2: x, y1: 1, y2: 6 }));
             const t = el("text", { class: "tick-label", x, y: 18 }) as SVGTextElement;
-            t.textContent = renderTickLabel(v, xFmt);
+            t.textContent = tk.label;
             svg.appendChild(t);
         }
         this.maybeAppendTitleHorizontal(svg, layout, parsed, titleOverride);
     }
 
-    /** Columns mode — numeric ticks + (rotated) title in left gutter. */
+    /** Columns mode — value-axis ticks (numeric / date / categorical) + (rotated) title in left gutter. */
     private renderValueAxisVertical(
         parsed: ParsedData, layout: LayoutResult, panY: number,
         effMin: number, effMax: number, titleOverride?: string
@@ -577,19 +591,16 @@ export class RenderManager {
         svg.appendChild(el("line", {
             class: "axis-line", x1: w - 1, x2: w - 1, y1: 0, y2: layout.contentHeight
         }));
-        // Adaptive tick step — vertical labels stack one above the other so we just need
-        // ≥ (font height × 1.4) of vertical space per tick.
         const tickFs = this.readTickFs();
         const xFmt = parsed.formats?.xValue || "";
         const minSpacing = tickFs * 1.6 + 4;
         const targetCount = Math.max(2, Math.floor(layout.contentHeight / Math.max(20, minSpacing)));
-        const tickStep = niceStep(effMax - effMin, targetCount);
-        const start = Math.ceil(effMin / tickStep) * tickStep;
-        for (let v = start; v <= effMax + 0.001; v += tickStep) {
-            const y = layout.valueToPx(v);
+        const ticks = generateTicks(parsed, effMin, effMax, targetCount, xFmt);
+        for (const tk of ticks) {
+            const y = layout.valueToPx(tk.pos);
             svg.appendChild(el("line", { class: "tick-line", x1: w - 6, x2: w - 1, y1: y, y2: y }));
             const t = el("text", { class: "tick-label tick-vert", x: w - 10, y: y + 3 }) as SVGTextElement;
-            t.textContent = renderTickLabel(v, xFmt);
+            t.textContent = tk.label;
             svg.appendChild(t);
         }
         this.maybeAppendTitleVertical(svg, w, layout.contentHeight, parsed, titleOverride);
@@ -602,14 +613,13 @@ export class RenderManager {
         return isFinite(n) && n > 0 ? n : 10;
     }
     /** Estimate the widest tick label string at the given font size, honoring the
-     *  X-value column's format string when present. */
-    private maxTickLabelWidth(min: number, max: number, fs: number, format?: string): number {
-        const samples = [
-            renderTickLabel(min, format),
-            renderTickLabel(max, format),
-            renderTickLabel((min + max) / 2, format)
-        ];
+     *  X-value column's format string when present. Type-aware:
+     *   - "string" type: widest entry from xCategoryOrder
+     *   - "date" / "number": format min, mid, max via fmtVal
+     */
+    private maxTickLabelWidth(parsed: ParsedData, min: number, max: number, fs: number): number {
         const font = `400 ${fs}px "Segoe UI", -apple-system, system-ui, sans-serif`;
+        const samples = sampleTickStrings(parsed, min, max);
         let w = 0;
         for (const s of samples) w = Math.max(w, this.measureText(s, font));
         return w;
@@ -669,16 +679,93 @@ function niceStep(span: number, targetCount: number = 8): number {
     return step * exp;
 }
 
-/** Generate the same tick strings the value-axis renderer will emit, for measurement. */
-function sampleTickStrings(effMin: number, effMax: number, format?: string): string[] {
-    const out: string[] = [];
+/** One unit of time in milliseconds — table for niceDateStep. */
+const MS = {
+    second: 1000,
+    minute: 60 * 1000,
+    hour:   60 * 60 * 1000,
+    day:    24 * 60 * 60 * 1000,
+    week:   7  * 24 * 60 * 60 * 1000,
+    month:  30 * 24 * 60 * 60 * 1000,    // approximate; actual months handled below
+    year:   365 * 24 * 60 * 60 * 1000
+};
+
+/** Pick a "nice" date step (in ms) targeting roughly `targetCount` ticks across `spanMs`. */
+function niceDateStep(spanMs: number, targetCount: number): number {
+    if (!isFinite(spanMs) || spanMs <= 0) return MS.day;
+    const target = spanMs / Math.max(2, targetCount);
+    const candidates = [
+        MS.second, 5 * MS.second, 15 * MS.second, 30 * MS.second,
+        MS.minute, 5 * MS.minute, 15 * MS.minute, 30 * MS.minute,
+        MS.hour,   3 * MS.hour,   6 * MS.hour,   12 * MS.hour,
+        MS.day,    2 * MS.day,    7 * MS.day,
+        MS.month,  3 * MS.month,  6 * MS.month,
+        MS.year,   2 * MS.year,   5 * MS.year,  10 * MS.year
+    ];
+    for (const c of candidates) if (c >= target) return c;
+    return candidates[candidates.length - 1];
+}
+
+/**
+ * Generate `{ pos, label }` ticks for the value axis, branched on parsed.xType.
+ * Used by both renderers + sampleTickStrings (gutter sizing).
+ */
+function generateTicks(
+    parsed: ParsedData,
+    effMin: number,
+    effMax: number,
+    targetCount: number,
+    format?: string
+): { pos: number; label: string }[] {
+    const out: { pos: number; label: string }[] = [];
+    const fmt = format || parsed.formats?.xValue || "";
+
+    if (parsed.xType === "string") {
+        // One tick per category in display order. If there are too many to fit,
+        // thin them out evenly.
+        const order = parsed.xCategoryOrder;
+        const n = order.length;
+        if (n === 0) return out;
+        const step = Math.max(1, Math.ceil(n / Math.max(1, targetCount)));
+        for (let i = 0; i < n; i += step) {
+            out.push({ pos: i, label: order[i] });
+        }
+        // Always include the last category if it wasn't sampled
+        if ((n - 1) % step !== 0) out.push({ pos: n - 1, label: order[n - 1] });
+        return out;
+    }
+
+    if (parsed.xType === "date") {
+        const span = effMax - effMin;
+        const step = niceDateStep(span, targetCount);
+        const start = Math.ceil(effMin / step) * step;
+        for (let v = start; v <= effMax + 1; v += step) {
+            // fmtVal needs a Date when the format string is a date pattern;
+            // it accepts a number in some flows but Date is safer.
+            out.push({ pos: v, label: renderDateTick(v, fmt) });
+        }
+        return out;
+    }
+
+    // numeric
     const span = effMax - effMin;
-    if (!isFinite(span) || span <= 0) return [renderTickLabel(effMin, format), renderTickLabel(effMax, format)];
-    const step = niceStep(span);
+    const step = niceStep(span, targetCount);
     const start = Math.ceil(effMin / step) * step;
-    for (let v = start; v <= effMax + 0.001; v += step) out.push(renderTickLabel(v, format));
-    if (out.length === 0) out.push(renderTickLabel(effMin, format), renderTickLabel(effMax, format));
+    for (let v = start; v <= effMax + 0.001; v += step) {
+        out.push({ pos: v, label: renderNumberTick(v, fmt) });
+    }
     return out;
+}
+
+/** Generate the same tick strings the value-axis renderer will emit, for label-width measurement. */
+function sampleTickStrings(parsed: ParsedData, effMin: number, effMax: number): string[] {
+    // Use a representative target count (8) — the actual renderer may pick a
+    // different one but the widest label rarely changes much across counts.
+    const ticks = generateTicks(parsed, effMin, effMax, 8);
+    if (ticks.length > 0) return ticks.map(t => t.label);
+    // Fallbacks to ensure non-empty result
+    if (parsed.xType === "string") return parsed.xCategoryOrder.length > 0 ? [parsed.xCategoryOrder[0]] : [""];
+    return [renderNumberTick(effMin, parsed.formats?.xValue), renderNumberTick(effMax, parsed.formats?.xValue)];
 }
 
 /** Compact numeric fallback used when the column has no format string bound. */
@@ -689,12 +776,15 @@ function formatTick(v: number): string {
     return v.toFixed(1);
 }
 
-/**
- * Render a tick label honoring the bound column's format string.
- *  - Format present (e.g. "$#,0", "0.00%", "MMMM yyyy") → valueFormatter via fmtVal
- *  - No format → compact heuristic (k / M suffixes, 1 decimal otherwise)
- */
-function renderTickLabel(v: number, format?: string): string {
+/** Numeric tick label — honors format string or falls back to compact k/M. */
+function renderNumberTick(v: number, format?: string): string {
     if (format && format.length > 0) return fmtVal(v, format);
     return formatTick(v);
+}
+
+/** Date tick label — wraps timestamp in a Date for fmtVal. Falls back to ISO date. */
+function renderDateTick(timestampMs: number, format?: string): string {
+    const d = new Date(timestampMs);
+    if (format && format.length > 0) return fmtVal(d, format);
+    return d.toISOString().slice(0, 10);
 }
