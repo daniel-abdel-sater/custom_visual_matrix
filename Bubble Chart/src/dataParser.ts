@@ -391,20 +391,77 @@ export function parseDataView(dv: DataView | undefined, host: IVisualHost): Pars
         }
     };
 
-    for (const yCatNode of matrix.rows.root.children) {
-        const yCategoryRaw = yCatNode.value as PrimitiveValue;
-        const yCategory = strOr(yCategoryRaw, "(blank)");
-        if (!seenYCat.has(yCategory)) {
-            seenYCat.add(yCategory);
-            yCategoriesDistinct.push(yCategory);
-            yCategoryRawByKey.set(yCategory, yCategoryRaw);
-        }
-        const yIndex = yCategoriesDistinct.indexOf(yCategory);
-        const yCategorySelectionId = buildIdentity([yCatNode]);
+    /**
+     * Level-index-aware recursive walker. Descends the matrix tree treating
+     * each level by its detected role index — so the walker works correctly
+     * for ANY combination of bound/unbound Grouping fields:
+     *   - yCategory bound or not
+     *   - legend bound or not
+     *   - xValue bound or not (rare — xValue is the typical required leaf)
+     *
+     * Tracks the role values seen so far along the path; calls processLeaf
+     * when we reach a node whose level index matches the deepest bound role,
+     * OR when there are no children (last level reached).
+     */
+    type WalkState = {
+        path: DataViewMatrixNode[];
+        yCategoryRaw: PrimitiveValue;
+        plottedRaw: PrimitiveValue;
+        legendRaw: PrimitiveValue | null;
+        xRaw: PrimitiveValue;
+        yCategorySelectionId: ISelectionId | null;
+    };
 
-        for (const plottedNode of (yCatNode.children ?? [])) {
-            const plottedRaw = plottedNode.value as PrimitiveValue;
-            const plotted = strOr(plottedRaw, "(blank)");
+    const deepestBoundLevel = Math.max(
+        yCategoryLevelIdx, plottedLevelIdx, legendLevelIdx, xValueLevelIdx
+    );
+
+    const walk = (node: DataViewMatrixNode, levelIdx: number, state: WalkState) => {
+        // Capture this level's value into the appropriate role slot
+        const raw = node.value as PrimitiveValue;
+        const next: WalkState = { ...state, path: [...state.path, node] };
+        if (levelIdx === yCategoryLevelIdx) {
+            next.yCategoryRaw = raw;
+            next.yCategorySelectionId = buildIdentity(next.path);
+            const yCat = strOr(raw, "(blank)");
+            if (!seenYCat.has(yCat)) {
+                seenYCat.add(yCat);
+                yCategoriesDistinct.push(yCat);
+                yCategoryRawByKey.set(yCat, raw);
+            }
+        } else if (levelIdx === plottedLevelIdx) {
+            next.plottedRaw = raw;
+            const pv = strOr(raw, "(blank)");
+            if (!seenPlotted.has(pv)) {
+                seenPlotted.add(pv);
+                plottedValuesDistinct.push(pv);
+                plottedValueRawByKey.set(pv, raw);
+            }
+        } else if (levelIdx === legendLevelIdx) {
+            next.legendRaw = raw;
+            const lg = strOr(raw, "(blank)");
+            if (!legendRawByKey.has(lg)) legendRawByKey.set(lg, raw);
+        } else if (levelIdx === xValueLevelIdx) {
+            next.xRaw = raw;
+        }
+
+        // Have we reached the deepest bound level? Process this node as a leaf.
+        // Also bail out if the node has no children regardless (last level reached).
+        const children = node.children ?? [];
+        if (levelIdx === deepestBoundLevel || children.length === 0) {
+            // Synthesize fallbacks for unbound roles
+            const yCategoryRaw = next.yCategoryRaw ?? "(all)";
+            const yCategory = strOr(yCategoryRaw, "(all)");
+            if (!seenYCat.has(yCategory)) {
+                seenYCat.add(yCategory);
+                yCategoriesDistinct.push(yCategory);
+                yCategoryRawByKey.set(yCategory, yCategoryRaw);
+            }
+            const yIndex = yCategoriesDistinct.indexOf(yCategory);
+            const yCategorySelectionId = next.yCategorySelectionId ?? buildIdentity([]);
+
+            const plottedRaw = next.plottedRaw ?? "(all)";
+            const plotted = strOr(plottedRaw, "(all)");
             if (!seenPlotted.has(plotted)) {
                 seenPlotted.add(plotted);
                 plottedValuesDistinct.push(plotted);
@@ -412,40 +469,37 @@ export function parseDataView(dv: DataView | undefined, host: IVisualHost): Pars
             }
             const plottedIndex = plottedValuesDistinct.indexOf(plotted);
 
-            if (legendBound) {
-                // 4-level: yCat → plotted → legend → xValue (leaf)
-                for (const legendNode of (plottedNode.children ?? [])) {
-                    const legendRaw = legendNode.value as PrimitiveValue;
-                    const legend = strOr(legendRaw, "(blank)");
-                    if (!legendRawByKey.has(legend)) legendRawByKey.set(legend, legendRaw);
-                    for (const xNode of (legendNode.children ?? [])) {
-                        const xRaw = xNode.value as PrimitiveValue;
-                        processLeaf(
-                            xNode, [yCatNode, plottedNode, legendNode, xNode],
-                            yCategoryRaw, yCategory, yIndex,
-                            plottedRaw, plotted, plottedIndex,
-                            legendRaw, legend,
-                            xRaw,
-                            yCategorySelectionId
-                        );
-                    }
-                }
-            } else {
-                // 3-level: yCat → plotted → xValue (leaf)
-                for (const xNode of (plottedNode.children ?? [])) {
-                    const xRaw = xNode.value as PrimitiveValue;
-                    processLeaf(
-                        xNode, [yCatNode, plottedNode, xNode],
-                        yCategoryRaw, yCategory, yIndex,
-                        plottedRaw, plotted, plottedIndex,
-                        null, null,
-                        xRaw,
-                        yCategorySelectionId
-                    );
-                }
-            }
+            const legendRaw = next.legendRaw;
+            const legend = legendRaw == null ? null : strOr(legendRaw, "(blank)");
+
+            const xRaw = next.xRaw;
+            // If xValue is unbound or never reached, we have nothing to plot
+            if (xRaw === undefined) return;
+
+            processLeaf(
+                node, next.path,
+                yCategoryRaw, yCategory, yIndex,
+                plottedRaw, plotted, plottedIndex,
+                legendRaw, legend,
+                xRaw,
+                yCategorySelectionId
+            );
+            return;
         }
-    }
+
+        // Otherwise descend into the next level
+        for (const c of children) walk(c, levelIdx + 1, next);
+    };
+
+    const initialState: WalkState = {
+        path: [],
+        yCategoryRaw: undefined as any,
+        plottedRaw: undefined as any,
+        legendRaw: null,
+        xRaw: undefined as any,
+        yCategorySelectionId: null
+    };
+    for (const child of matrix.rows.root.children) walk(child, 0, initialState);
 
     const legendGroupsList = Array.from(legendBubbleIds.keys()).sort();
     dbg(`built ${bubbles.length} bubbles. legendGroups=[${legendGroupsList.join(", ")}] yCats=${yCategoriesDistinct.length} plotted=${plottedValuesDistinct.length} xCats=${xCategoryOrder.length}`);
