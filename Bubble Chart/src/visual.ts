@@ -572,141 +572,172 @@ export class Visual implements IVisual {
         return wrap;
     }
 
-    /** Scene 1 — Visualizations pane with ⋯ More menu highlighted. */
+    /** Scene 1 — Visualizations pane with ⋯ More button highlighted (separate tile below grid). */
     private buildWalkScene1(): HTMLElement {
         const wrap = document.createElement("div");
         wrap.className = "lic-walk-scene lic-walk-scene-1";
         const svg = document.createElementNS(NS, "svg");
         svg.setAttribute("viewBox", "0 0 320 200");
         svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+        svg.setAttribute("aria-hidden", "true");
 
-        // 6×4 stylized chart-icon grid
-        const grid = document.createElementNS(NS, "g");
-        grid.setAttribute("opacity", "0.55");
-        const cols = 6, rows = 4, cell = 32, gap = 8;
-        const gridW = cols * cell + (cols - 1) * gap;
-        const offX = (320 - gridW) / 2;
-        const offY = 28;
+        // Panel backdrop
+        const panel = document.createElementNS(NS, "rect");
+        panel.setAttribute("x", "10");
+        panel.setAttribute("y", "10");
+        panel.setAttribute("width", "300");
+        panel.setAttribute("height", "180");
+        panel.setAttribute("rx", "8");
+        panel.setAttribute("fill", "#111827");
+        panel.setAttribute("stroke", "rgba(148,163,184,0.18)");
+        panel.setAttribute("stroke-width", "1");
+        svg.appendChild(panel);
+
+        // 6×4 chart-icon grid
+        const cols = 6, rows = 4, gx = 24, gy = 28, cw = 36, ch = 28, gap = 6;
         for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols; c++) {
-                const x = offX + c * (cell + gap);
-                const y = offY + r * (cell + gap);
-                const rect = document.createElementNS(NS, "rect");
-                rect.setAttribute("x", String(x));
-                rect.setAttribute("y", String(y));
-                rect.setAttribute("width", String(cell));
-                rect.setAttribute("height", String(cell));
-                rect.setAttribute("rx", "4");
-                rect.setAttribute("fill", "rgba(148,163,184,0.18)");
-                rect.setAttribute("stroke", "rgba(148,163,184,0.30)");
-                rect.setAttribute("stroke-width", "0.5");
-                grid.appendChild(rect);
+                const ic = document.createElementNS(NS, "rect");
+                ic.setAttribute("x", String(gx + c * (cw + gap)));
+                ic.setAttribute("y", String(gy + r * (ch + gap)));
+                ic.setAttribute("width", String(cw));
+                ic.setAttribute("height", String(ch));
+                ic.setAttribute("rx", "3");
+                ic.setAttribute("fill", "rgba(148,163,184,0.22)");
+                svg.appendChild(ic);
             }
         }
-        svg.appendChild(grid);
 
-        // ⋯ More button at bottom-left of grid (highlighted)
-        const moreX = offX, moreY = offY + (rows - 0.05) * (cell + gap);
-        const more = document.createElementNS(NS, "rect");
-        more.setAttribute("x", String(moreX));
-        more.setAttribute("y", String(moreY));
-        more.setAttribute("width", String(cell));
-        more.setAttribute("height", String(cell));
-        more.setAttribute("rx", "5");
-        more.setAttribute("fill", "#1e293b");
-        more.setAttribute("stroke", "#3b82f6");
-        more.setAttribute("stroke-width", "1.5");
-        svg.appendChild(more);
+        // ⋯ More tile — small, separate, sitting BELOW the grid (matches PBI placement)
+        const dotsX = 30, dotsY = 168, dotsW = 32, dotsH = 22;
+        const dotsBox = document.createElementNS(NS, "rect");
+        dotsBox.setAttribute("x", String(dotsX));
+        dotsBox.setAttribute("y", String(dotsY));
+        dotsBox.setAttribute("width", String(dotsW));
+        dotsBox.setAttribute("height", String(dotsH));
+        dotsBox.setAttribute("rx", "4");
+        dotsBox.setAttribute("fill", "rgba(59,130,246,0.18)");
+        dotsBox.setAttribute("stroke", "#60a5fa");
+        dotsBox.setAttribute("stroke-width", "1.5");
+        svg.appendChild(dotsBox);
 
-        // Three dots inside ⋯
-        for (let i = 0; i < 3; i++) {
+        for (let d = 0; d < 3; d++) {
             const dot = document.createElementNS(NS, "circle");
-            dot.setAttribute("cx", String(moreX + 8 + i * 8));
-            dot.setAttribute("cy", String(moreY + cell / 2));
-            dot.setAttribute("r", "1.6");
+            dot.setAttribute("cx", String(dotsX + 8 + d * 8));
+            dot.setAttribute("cy", String(dotsY + dotsH / 2));
+            dot.setAttribute("r", "1.8");
             dot.setAttribute("fill", "#cbd5e1");
             svg.appendChild(dot);
         }
 
-        // Pulse ring around ⋯
+        // Pulse ring around the ⋯ tile
         const pulse = document.createElementNS(NS, "rect");
         pulse.setAttribute("class", "walk-pulse");
-        pulse.setAttribute("x", String(moreX - 2));
-        pulse.setAttribute("y", String(moreY - 2));
-        pulse.setAttribute("width", String(cell + 4));
-        pulse.setAttribute("height", String(cell + 4));
-        pulse.setAttribute("rx", "7");
+        pulse.setAttribute("x", String(dotsX - 4));
+        pulse.setAttribute("y", String(dotsY - 4));
+        pulse.setAttribute("width", String(dotsW + 8));
+        pulse.setAttribute("height", String(dotsH + 8));
+        pulse.setAttribute("rx", "8");
         svg.appendChild(pulse);
 
         wrap.appendChild(svg);
         return wrap;
     }
 
-    /** Scene 2 — Floating dropdown menu with "Get more visuals" highlighted. */
+    /** Scene 2 — Dropdown menu with "Get more visuals" highlighted, dimmed grid still visible behind. */
     private buildWalkScene2(): HTMLElement {
         const wrap = document.createElement("div");
         wrap.className = "lic-walk-scene lic-walk-scene-2";
         const svg = document.createElementNS(NS, "svg");
         svg.setAttribute("viewBox", "0 0 320 200");
         svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+        svg.setAttribute("aria-hidden", "true");
 
-        // Dimmed background grid (echo of scene 1 for continuity)
-        const dim = document.createElementNS(NS, "rect");
-        dim.setAttribute("x", "0"); dim.setAttribute("y", "0");
-        dim.setAttribute("width", "320"); dim.setAttribute("height", "200");
-        dim.setAttribute("fill", "rgba(15,23,42,0.4)");
-        svg.appendChild(dim);
+        // Dimmed panel backdrop — keeps continuity with scene 1 but slightly darker
+        const panel = document.createElementNS(NS, "rect");
+        panel.setAttribute("x", "10");
+        panel.setAttribute("y", "10");
+        panel.setAttribute("width", "300");
+        panel.setAttribute("height", "180");
+        panel.setAttribute("rx", "8");
+        panel.setAttribute("fill", "#0f1626");
+        panel.setAttribute("stroke", "rgba(148,163,184,0.18)");
+        panel.setAttribute("stroke-width", "1");
+        svg.appendChild(panel);
 
-        // Dropdown panel
-        const menuX = 80, menuY = 50, menuW = 180, rowH = 22;
-        const items = [
-            { label: "Get more visuals", hi: true },
-            { label: "Import a visual from a file", hi: false },
-            { label: "Remove a visual", hi: false },
-            { label: "Restore default visuals", hi: false }
-        ];
-        const menu = document.createElementNS(NS, "rect");
-        menu.setAttribute("x", String(menuX));
-        menu.setAttribute("y", String(menuY));
-        menu.setAttribute("width", String(menuW));
-        menu.setAttribute("height", String(items.length * rowH + 12));
-        menu.setAttribute("rx", "5");
-        menu.setAttribute("fill", "#1e293b");
-        menu.setAttribute("stroke", "rgba(148,163,184,0.35)");
-        menu.setAttribute("stroke-width", "0.8");
-        svg.appendChild(menu);
-
-        items.forEach((it, i) => {
-            const y = menuY + 6 + i * rowH;
-            if (it.hi) {
-                const hl = document.createElementNS(NS, "rect");
-                hl.setAttribute("x", String(menuX + 4));
-                hl.setAttribute("y", String(y));
-                hl.setAttribute("width", String(menuW - 8));
-                hl.setAttribute("height", String(rowH - 2));
-                hl.setAttribute("rx", "3");
-                hl.setAttribute("fill", "rgba(59,130,246,0.18)");
-                svg.appendChild(hl);
-
-                const pulse = document.createElementNS(NS, "rect");
-                pulse.setAttribute("class", "walk-pulse");
-                pulse.setAttribute("x", String(menuX + 4));
-                pulse.setAttribute("y", String(y));
-                pulse.setAttribute("width", String(menuW - 8));
-                pulse.setAttribute("height", String(rowH - 2));
-                pulse.setAttribute("rx", "3");
-                svg.appendChild(pulse);
+        // Dimmed compact grid backdrop (still visible behind the dropdown — not flat-overlaid)
+        const cols = 6, rows = 3, gx = 24, gy = 24, cw = 32, ch = 20, gap = 4;
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const ic = document.createElementNS(NS, "rect");
+                ic.setAttribute("x", String(gx + c * (cw + gap)));
+                ic.setAttribute("y", String(gy + r * (ch + gap)));
+                ic.setAttribute("width", String(cw));
+                ic.setAttribute("height", String(ch));
+                ic.setAttribute("rx", "2");
+                ic.setAttribute("fill", "rgba(148,163,184,0.10)");
+                svg.appendChild(ic);
             }
+        }
+
+        // Floating dropdown menu
+        const menuX = 80, menuY = 100, menuW = 200, rowH = 22;
+        const items = [
+            "Get more visuals",
+            "Import a visual from a file",
+            "Remove a visual",
+            "Restore default visuals"
+        ];
+
+        const menuBg = document.createElementNS(NS, "rect");
+        menuBg.setAttribute("x", String(menuX));
+        menuBg.setAttribute("y", String(menuY));
+        menuBg.setAttribute("width", String(menuW));
+        menuBg.setAttribute("height", String(rowH * items.length + 8));
+        menuBg.setAttribute("rx", "4");
+        menuBg.setAttribute("fill", "#1e293b");
+        menuBg.setAttribute("stroke", "rgba(148,163,184,0.25)");
+        menuBg.setAttribute("stroke-width", "1");
+        svg.appendChild(menuBg);
+
+        items.forEach((label, i) => {
+            const yy = menuY + 4 + i * rowH;
+            const active = i === 0;
+
+            if (active) {
+                // Active row: blue-tinted fill + 1.5px focus border (matches PBI selection)
+                const hi = document.createElementNS(NS, "rect");
+                hi.setAttribute("x", String(menuX + 2));
+                hi.setAttribute("y", String(yy));
+                hi.setAttribute("width", String(menuW - 4));
+                hi.setAttribute("height", String(rowH));
+                hi.setAttribute("rx", "3");
+                hi.setAttribute("fill", "rgba(59,130,246,0.18)");
+                hi.setAttribute("stroke", "#60a5fa");
+                hi.setAttribute("stroke-width", "1.5");
+                svg.appendChild(hi);
+            }
+
             const txt = document.createElementNS(NS, "text");
-            txt.setAttribute("x", String(menuX + 14));
-            txt.setAttribute("y", String(y + rowH * 0.65));
+            txt.setAttribute("x", String(menuX + 12));
+            txt.setAttribute("y", String(yy + rowH / 2 + 4));
             txt.setAttribute("font-family", "Segoe UI, sans-serif");
             txt.setAttribute("font-size", "11");
-            txt.setAttribute("fill", it.hi ? "#bfdbfe" : "#cbd5e1");
-            txt.setAttribute("font-weight", it.hi ? "600" : "400");
-            txt.textContent = it.label;
+            txt.setAttribute("fill", active ? "#ffffff" : "#cbd5e1");
+            txt.setAttribute("font-weight", active ? "600" : "400");
+            txt.textContent = label;
             svg.appendChild(txt);
         });
+
+        // Pulse ring around the highlighted row
+        const pulse = document.createElementNS(NS, "rect");
+        pulse.setAttribute("class", "walk-pulse");
+        pulse.setAttribute("x", String(menuX - 2));
+        pulse.setAttribute("y", String(menuY + 2));
+        pulse.setAttribute("width", String(menuW + 4));
+        pulse.setAttribute("height", String(rowH + 4));
+        pulse.setAttribute("rx", "5");
+        svg.appendChild(pulse);
 
         wrap.appendChild(svg);
         return wrap;
