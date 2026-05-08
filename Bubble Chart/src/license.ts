@@ -23,14 +23,22 @@ export interface LicenseStatus {
     reason?: "no-key" | "expired" | "invalid" | "tenant-mismatch" | "dev-override" | "appsource";
 }
 
-/** Remove before submitting to AppSource. Phase A testing convenience. */
-const DEV_OVERRIDE_KEY = "BC-DEV-UNLOCK-2026";
+/**
+ * Phase A dev-bypass toggle. Set to `true` LOCALLY during development to
+ * unlock the visual past the free-tier caps; flip to `false` before every
+ * commit. Microsoft AppSource cert scans for committed bypasses.
+ *
+ * There is no user-facing license-key field anymore — the dual License card
+ * was removed from the format pane. Phase B will replace the body of
+ * verifyLicenseOffline with a host.licenseManager.getAvailableServicePlans()
+ * cache check that validates the user's tenant subscription. Until then, the
+ * gate is binary: free tier or hard-locked.
+ */
+const DEV_BYPASS = false;
 
-export function verifyLicenseOffline(licenseKey: string, _tenantId: string): LicenseStatus {
-    const key = (licenseKey || "").trim();
-    if (!key) return { valid: false, reason: "no-key" };
-    if (key === DEV_OVERRIDE_KEY) return { valid: true, reason: "dev-override" };
-    // Phase B: replace this with real license check (AppSource or self-managed JWT)
+export function verifyLicenseOffline(_licenseKey: string, _tenantId: string): LicenseStatus {
+    if (DEV_BYPASS) return { valid: true, reason: "dev-override" };
+    // Phase B: replace with `return getCachedAppSourceLicensed() ? ... : ...`
     return { valid: false, reason: "invalid" };
 }
 

@@ -212,7 +212,7 @@ class GeneralCard extends formattingSettings.SimpleCard {
     displayName = "General";
 
     darkMode = new formattingSettings.ToggleSwitch({
-        name: "darkMode", displayName: "Dark mode", value: false
+        name: "darkMode", displayName: "Dark mode", value: true
     });
     orientation = new formattingSettings.ItemDropdown({
         name: "orientation",
@@ -263,20 +263,6 @@ class ScalingCard extends formattingSettings.SimpleCard {
     slices = [this.scaleMode, this.referenceSize, this.fixedScale, this.minScale, this.maxScale];
 }
 
-class LicenseCard extends formattingSettings.SimpleCard {
-    licenseKey = new formattingSettings.TextInput({
-        name: "licenseKey",
-        displayName: "License Key",
-        description: "Paste your Beeswarm Chart license key here. The free tier (up to 4 Y-categories) does not require a key.",
-        value: "",
-        placeholder: "BC-XXXX-XXXX-XXXX-XXXX"
-    });
-
-    name: string = "license";
-    displayName: string = "License";
-    slices = [this.licenseKey];
-}
-
 export class VisualSettings extends formattingSettings.Model {
     xAxis = new XAxisCard();
     yAxis = new YAxisCard();
@@ -287,7 +273,6 @@ export class VisualSettings extends formattingSettings.Model {
     panZoom = new PanZoomCard();
     scaling = new ScalingCard();
     general = new GeneralCard();
-    license = new LicenseCard();
 
-    cards = [this.xAxis, this.yAxis, this.bubbles, this.layout, this.legendCard, this.legendColors, this.panZoom, this.scaling, this.general, this.license];
+    cards = [this.xAxis, this.yAxis, this.bubbles, this.layout, this.legendCard, this.legendColors, this.panZoom, this.scaling, this.general];
 }

@@ -185,7 +185,7 @@ export class Visual implements IVisual {
         // Hide all cards when no data is bound (parent §4.5 — prevents settings persistence wipe)
         const cards = [this.settings.xAxis, this.settings.yAxis, this.settings.bubbles, this.settings.layout,
                        this.settings.legendCard, this.settings.legendColors, this.settings.panZoom,
-                       this.settings.scaling, this.settings.general, this.settings.license];
+                       this.settings.scaling, this.settings.general];
         for (const c of cards) (c as any).visible = this.hasData;
 
         // Legend colors card visible only when a legend is bound
@@ -457,11 +457,11 @@ export class Visual implements IVisual {
         this.root.classList.remove("lic-locked");
         if (!requiresLicense) return;
 
-        const metaKey = (dataView?.metadata?.objects as any)?.license?.licenseKey;
-        const fmtKey  = this.settings?.license?.licenseKey?.value ?? "";
-        const licenseKey = (typeof metaKey === "string" ? metaKey : fmtKey) as string;
+        // No user-facing license key field anymore — the gate is binary:
+        // either the bundled verifier returns valid (Phase A: dev-bypass flag;
+        // Phase B: host.licenseManager active subscription) or it locks.
         const tenantId = (this.host as any).instanceId ?? "";
-        const status = verifyLicenseOffline(licenseKey, tenantId);
+        const status = verifyLicenseOffline("", tenantId);
         if (status.valid) return;
 
         this.root.classList.add("lic-locked");
@@ -1205,10 +1205,7 @@ export class Visual implements IVisual {
             ly: this.settings.layout,
             lg: this.settings.legendCard,
             pz: this.settings.panZoom,
-            gn: this.settings.general,
-            // License key in the hash so editing it triggers live re-render
-            // (overlay must update without page switch).
-            li: this.settings.license?.licenseKey?.value ?? ""
+            gn: this.settings.general
         });
         return `${bubbleSig}__${hlSig}__${this.lastEffectiveXMin}_${this.lastEffectiveXMax}__${xSig}__${fmtSig}__${settingsSig}`;
     }

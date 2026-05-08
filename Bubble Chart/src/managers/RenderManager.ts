@@ -195,17 +195,30 @@ export class RenderManager {
         r.style.setProperty("--s", String(scale));
         r.style.setProperty("--bubble-opacity", String(s.bubbles.opacity.value));
         r.style.setProperty("--bubble-default", s.bubbles.defaultColor.value.value);
-        r.style.setProperty("--axis-color", s.xAxis.axisColor.value.value);
+
+        // Dark-mode auto-flip: when the user hasn't customized a color
+        // (still equals the light-mode default from formattingSettings.ts),
+        // swap to a dark-friendly value so text + axis chrome stay readable.
+        // If the user picked a custom color, respect it in both modes.
+        const flip = (current: string, lightDefault: string, darkValue: string): string =>
+            isDark && current === lightDefault ? darkValue : current;
+
+        r.style.setProperty("--axis-color",
+            flip(s.xAxis.axisColor.value.value, "#cfd4dc", "#3a455a"));
+        r.style.setProperty("--axis-title-color",
+            flip(s.xAxis.titleColor.value.value, "#6b7280", "#cbd5e1"));
+        r.style.setProperty("--lane-label-color",
+            flip(s.yAxis.color.value.value, "#1f2937", "#e5e7eb"));
+        r.style.setProperty("--ref-color",
+            flip(s.xAxis.referenceColor.value.value, "#94a3b8", "#64748b"));
+
         r.style.setProperty("--tick-fs", `${(+s.xAxis.tickFontSize.value || 10) * scale}px`);
-        r.style.setProperty("--axis-title-color", s.xAxis.titleColor.value.value);
         r.style.setProperty("--axis-title-fs", `${Math.max(8, +s.xAxis.titleFontSize.value || 11) * scale}px`);
-        r.style.setProperty("--lane-label-color", s.yAxis.color.value.value);
         r.style.setProperty("--lane-label-fs", `${Math.max(8, +s.yAxis.fontSize.value || 12) * scale}px`);
         r.classList.toggle("y-bold", s.yAxis.bold.value === true);
         r.style.setProperty("--legend-fs", `${(+s.legendCard.fontSize.value || 12) * scale}px`);
         r.style.setProperty("--legend-count-fs", `${Math.max(8, +s.legendCard.countFontSize.value || 11) * scale}px`);
         r.style.setProperty("--legend-swatch", `${Math.max(2, +s.legendCard.swatchSize.value || 10) * scale}px`);
-        r.style.setProperty("--ref-color", s.xAxis.referenceColor.value.value);
         r.style.setProperty("--ref-thickness", `${Math.max(0.5, +s.xAxis.referenceThickness.value || 1.5) * scale}`);
         r.style.setProperty("--ref-dasharray", s.xAxis.referenceDashed.value === true ? "4 3" : "0");
         r.classList.toggle("dark", isDark);
