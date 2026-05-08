@@ -17,6 +17,7 @@ import VisualObjectInstance = powerbi.VisualObjectInstance;
 import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
 import { VisualSettings } from "./formattingSettings";
 import { fmtVal } from "./format";
+import { verifyLicenseOffline, FREE_TIER_LIMIT, APPSOURCE_URL } from "./license";
 import { parseDataView, resolveXRange, ParsedData, BubblePoint, getDebugLines } from "./dataParser";
 import { LayoutManager, Orientation } from "./managers/LayoutManager";
 import { PanZoomManager } from "./managers/PanZoomManager";
@@ -159,7 +160,7 @@ export class Visual implements IVisual {
         // Hide all cards when no data is bound (parent §4.5 — prevents settings persistence wipe)
         const cards = [this.settings.xAxis, this.settings.yAxis, this.settings.bubbles, this.settings.layout,
                        this.settings.legendCard, this.settings.legendColors, this.settings.panZoom,
-                       this.settings.scaling, this.settings.general];
+                       this.settings.scaling, this.settings.general, this.settings.license];
         for (const c of cards) (c as any).visible = this.hasData;
 
         // Legend colors card visible only when a legend is bound
@@ -249,6 +250,11 @@ export class Visual implements IVisual {
             }
 
             this.render();
+
+            // Freemium gate — Y-category count is the threshold metric.
+            // Runs after every render path (data + settings + selection) so
+            // the overlay reacts live to cross-filter, slicer changes, and key edits.
+            this.applyLicenseGate(this.parsed.yCategories.length, dv);
         } catch (err) {
             renderFailed = true;
             failReason = err instanceof Error ? err.message : String(err);
@@ -425,6 +431,75 @@ export class Visual implements IVisual {
     private hideLandingPage(): void {
         this.landingPage.style.display = "none";
         this.root.querySelector(".container")?.classList.remove("hidden-when-empty");
+    }
+
+    // ---------- Freemium gate ----------
+    /**
+     * Apply the free-tier gate. Free up to FREE_TIER_LIMIT Y-categories with all
+     * features enabled; above that, an active license (or dev-override key) is
+     * required. Reads the license key directly from metadata as the
+     * authoritative source — text-typed slices don't always bind through
+     * populateFormattingSettingsModel (parent §11.0c).
+     */
+    private applyLicenseGate(count: number, dataView: DataView | undefined): void {
+        const requiresLicense = count > FREE_TIER_LIMIT;
+        // Always tear down any prior overlay first; rebuild fresh when needed.
+        const prior = this.root.querySelector(".lic-overlay");
+        if (prior) prior.remove();
+        this.root.classList.remove("lic-locked");
+        if (!requiresLicense) return;
+
+        const metaKey = (dataView?.metadata?.objects as any)?.license?.licenseKey;
+        const fmtKey  = this.settings?.license?.licenseKey?.value ?? "";
+        const licenseKey = (typeof metaKey === "string" ? metaKey : fmtKey) as string;
+        const tenantId = (this.host as any).instanceId ?? "";
+        const status = verifyLicenseOffline(licenseKey, tenantId);
+        if (status.valid) return;
+
+        this.root.classList.add("lic-locked");
+        this.root.appendChild(this.buildLockOverlay(count));
+    }
+
+    /** Build the centred lock panel (called from applyLicenseGate). */
+    private buildLockOverlay(count: number): HTMLElement {
+        const overlay = document.createElement("div");
+        overlay.className = "lic-overlay";
+
+        const panel = document.createElement("div");
+        panel.className = "lic-panel";
+
+        const title = document.createElement("div");
+        title.className = "lic-title";
+        title.textContent = "Free tier limit";
+        panel.appendChild(title);
+
+        const body = document.createElement("div");
+        body.className = "lic-body";
+        body.textContent =
+            `Beeswarm Chart is free for up to ${FREE_TIER_LIMIT} Y-categories — all features included so you can evaluate the full visual. ` +
+            `Your data has ${count} categories; a license is required.`;
+        panel.appendChild(body);
+
+        // CTA — must use host.launchUrl(); raw <a target="_blank"> is blocked
+        // in embed / Publish-to-Web sandboxes and flagged by AppSource cert.
+        const cta = document.createElement("button");
+        cta.className = "lic-cta";
+        cta.type = "button";
+        cta.textContent = "Get on AppSource →";
+        cta.setAttribute("aria-label", "Subscribe on Microsoft AppSource");
+        cta.addEventListener("click", (e) => {
+            e.preventDefault();
+            try { this.host.launchUrl(APPSOURCE_URL); } catch { /* sandbox may block — silently no-op */ }
+        });
+        panel.appendChild(cta);
+
+        const hint = document.createElement("span");
+        hint.className = "lic-hint";
+        hint.textContent = "Have a license key? Enter it in the License card of the format pane.";
+        panel.appendChild(hint);
+
+        overlay.appendChild(panel);
+        return overlay;
     }
 
     // ---------- main render (three-tier pipeline) ----------
@@ -737,7 +812,10 @@ export class Visual implements IVisual {
             ly: this.settings.layout,
             lg: this.settings.legendCard,
             pz: this.settings.panZoom,
-            gn: this.settings.general
+            gn: this.settings.general,
+            // License key in the hash so editing it triggers live re-render
+            // (overlay must update without page switch).
+            li: this.settings.license?.licenseKey?.value ?? ""
         });
         return `${bubbleSig}__${hlSig}__${this.lastEffectiveXMin}_${this.lastEffectiveXMax}__${fmtSig}__${settingsSig}`;
     }

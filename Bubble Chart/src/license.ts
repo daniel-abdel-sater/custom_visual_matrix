@@ -1,0 +1,41 @@
+"use strict";
+
+/**
+ * License verification for Beeswarm Chart.
+ *
+ * Phase A (current): stub verifier. Returns invalid for everything except a
+ * hardcoded dev-override key used for local testing of the unlocked path.
+ *
+ * Phase B (later): replace the body of verifyLicenseOffline() with the real
+ * license backend (AppSource host.licenseManager OR self-managed JWT verify).
+ *
+ * The function shape — `(licenseKey: string, tenantId: string) => LicenseStatus`
+ * — is intentionally stable so Phase B is a one-function swap. UI, gating,
+ * format-pane card, and overlay never change.
+ *
+ * Threshold metric for Beeswarm Chart = number of unique Y-category lanes.
+ * Free tier: up to 4 categories with all features enabled. Above 4, a license
+ * is required (or the dev-override key during development).
+ */
+
+export interface LicenseStatus {
+    valid: boolean;
+    reason?: "no-key" | "expired" | "invalid" | "tenant-mismatch" | "dev-override" | "appsource";
+}
+
+/** Remove before submitting to AppSource. Phase A testing convenience. */
+const DEV_OVERRIDE_KEY = "BC-DEV-UNLOCK-2026";
+
+export function verifyLicenseOffline(licenseKey: string, _tenantId: string): LicenseStatus {
+    const key = (licenseKey || "").trim();
+    if (!key) return { valid: false, reason: "no-key" };
+    if (key === DEV_OVERRIDE_KEY) return { valid: true, reason: "dev-override" };
+    // Phase B: replace this with real license check (AppSource or self-managed JWT)
+    return { valid: false, reason: "invalid" };
+}
+
+/** Free-tier threshold — Beeswarm Chart counts unique Y-category lanes. */
+export const FREE_TIER_LIMIT = 4;
+
+/** CTA URL shown in the lock overlay. Update to real listing URL once published. */
+export const APPSOURCE_URL = "https://appsource.microsoft.com/";

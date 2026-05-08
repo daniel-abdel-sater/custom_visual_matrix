@@ -332,6 +332,83 @@
         word-break: break-all;
     }
 
+    // ---------- Freemium gate (lock overlay) ----------
+    // Locked: blur the rendered chart + suppress interaction. Overlay itself
+    // stays sharp + interactive.
+    &.lic-locked {
+        > .container,
+        > .landing-page {
+            filter: blur(4px) saturate(0.7);
+            pointer-events: none;
+            user-select: none;
+        }
+        > .lic-overlay {
+            filter: none;
+            pointer-events: auto;
+        }
+    }
+
+    .lic-overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+        background: rgba(15, 23, 42, 0.45);
+
+        .lic-panel {
+            max-width: 380px;
+            padding: 24px 28px;
+            border-radius: 12px;
+            background: rgba(30, 41, 59, 0.95);
+            color: #e2e8f0;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            animation: licFadeIn 0.18s ease-out both;
+        }
+        .lic-title {
+            font-size: 16px; font-weight: 700;
+            margin-bottom: 12px; color: #f8fafc;
+        }
+        .lic-body {
+            font-size: 13px; line-height: 1.5;
+            margin-bottom: 18px; color: #cbd5e1;
+        }
+        .lic-cta {
+            display: inline-block; padding: 8px 18px;
+            border-radius: 6px; border: none; background: #3b82f6;
+            color: #fff; font-family: inherit;
+            font-size: 13px; font-weight: 600;
+            cursor: pointer; text-decoration: none;
+            transition: background 0.15s ease, transform 0.15s ease;
+            &:hover { background: #2563eb; transform: translateY(-1px); }
+            &:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+        }
+        .lic-hint {
+            display: block; font-size: 11px; color: #94a3b8;
+            margin-top: 14px; line-height: 1.4;
+        }
+    }
+
+    // Light-mode variant (default theme is light; .dark is the opt-in)
+    &:not(.dark) .lic-overlay {
+        background: rgba(241, 245, 249, 0.55);
+        .lic-panel {
+            background: rgba(255, 255, 255, 0.97);
+            color: #1e293b;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+            .lic-title { color: #0f172a; }
+            .lic-body  { color: #475569; }
+            .lic-hint  { color: #64748b; }
+        }
+    }
+
+    @keyframes licFadeIn {
+        from { opacity: 0; transform: scale(0.96); }
+        to   { opacity: 1; transform: scale(1); }
+    }
+
     // ---------- Accessibility ----------
     // Keyboard focus only — :focus-visible avoids noisy outlines on mouse click
     // (parent skill, AppSource readiness §4: ":focus-visible, not :focus").
