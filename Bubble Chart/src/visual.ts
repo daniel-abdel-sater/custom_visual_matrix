@@ -82,6 +82,7 @@ export class Visual implements IVisual {
     private xAxisSvg!: SVGSVGElement;
     private legendPanel!: HTMLElement;
     private landingPage!: HTMLElement;
+    private brandMark!: HTMLElement;
 
     // state
     private selectedBubbleIds = new Set<string>();
@@ -342,6 +343,15 @@ export class Visual implements IVisual {
         this.root.appendChild(container);
         this.containerEl = container;
 
+        // Brand mark — subtle "Beeswarm Chart" label pinned to the top-right of
+        // the visual area. Pointer-events disabled so it never intercepts
+        // bubble clicks. Toggled hidden by renderLandingPage / hideLandingPage.
+        this.brandMark = document.createElement("div");
+        this.brandMark.className = "brand-mark hidden";
+        this.brandMark.textContent = "Beeswarm Chart";
+        this.brandMark.setAttribute("aria-hidden", "true");
+        this.root.appendChild(this.brandMark);
+
         // chart frame (heatmap-style 4-zone grid)
         this.chartFrame = document.createElement("div");
         this.chartFrame.className = "chart-frame";
@@ -420,10 +430,12 @@ export class Visual implements IVisual {
         this.landingPage.style.display = "flex";
         document.body.querySelector(".container")?.classList.add("hidden-when-empty");
         this.root.querySelector(".container")?.classList.add("hidden-when-empty");
+        this.brandMark?.classList.add("hidden");
     }
     private hideLandingPage(): void {
         this.landingPage.style.display = "none";
         this.root.querySelector(".container")?.classList.remove("hidden-when-empty");
+        this.brandMark?.classList.remove("hidden");
     }
 
     // ---------- Freemium gate ----------
