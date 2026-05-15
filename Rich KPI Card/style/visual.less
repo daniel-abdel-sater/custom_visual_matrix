@@ -1,0 +1,842 @@
+/* Solo Card Visual — all CSS scoped under .sc-root */
+/* All px values scale via --s (set by visual.ts) */
+
+.sc-root {
+    --s: 1;
+    position: relative;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    background: transparent;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    // Buffer between card and root edge — holds the 1px hairline + 6px diffusion ring
+    // from the outer glow box-shadow. Root must be overflow:visible so shadows aren't clipped.
+    --sc-card-margin: calc(var(--s) * 8px);
+    * { box-sizing: border-box; }
+
+    // Hide scrollbars globally (scroll still works via wheel / touch / trackpad)
+    *::-webkit-scrollbar { width: 0; height: 0; display: none; }
+    * {
+        scrollbar-width: none;        // Firefox
+        -ms-overflow-style: none;     // legacy Edge/IE
+    }
+}
+
+
+.sc-card {
+    flex: 1;
+    min-height: 0;
+    margin: var(--sc-card-margin, calc(var(--s) * 4px));
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--sc-card-radius, calc(var(--s) * 10px));
+    // Rest-wash (accent, pools at Position — from "Gradient Intensity (Rest)") OVER
+    // diagonal surface gradient (lighter at Position) OVER optional user bg color.
+    background:
+        radial-gradient(120% 140% at var(--sc-cg-wash-x, 0%) var(--sc-cg-wash-y, 0%),
+            rgba(var(--sc-cg-rgb, 74, 222, 128), calc(var(--sc-cg-rest-wash-alpha, 0) * 0.22)) 0%,
+            transparent calc(var(--sc-cg-dist-rest, 0.5) * 80% + 20%)),
+        radial-gradient(120% 120% at var(--sc-cg-surface-x, 0%) var(--sc-cg-surface-y, 0%),
+            var(--sc-card-bg-1, #0f1620) 0%,
+            var(--sc-card-bg-2, #0a1118) 60%,
+            var(--sc-card-bg-2, #0a1118) 100%);
+    // Neutral 4-side card border (fixed subtle tint) — Border Intensity (Rest) drives
+    // only the position-side hairline (::after), NOT this full-perimeter border.
+    border: var(--sc-card-bw, 1px) solid rgba(var(--sc-cg-rgb, 255, 255, 255), 0.55);
+    // box-shadow owned by injectGlowStyle() — includes base shadows + rest/hover glow layers.
+    transition: border-color 200ms ease, border-width 200ms ease, box-shadow 200ms ease, transform 200ms ease, background 200ms ease;
+}
+
+// ::before = inner hover wash — pools AT the chosen Position, fades outward; opacity 0 at rest
+.sc-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    // Two-layer cinematic wash:
+    // 1. Wide ambient — large radial from the position origin, the dominant hover glow
+    // 2. Tight corner concentration — smaller radial at the surface origin (same position
+    //    as the background surface gradient) for a "lit corner" depth effect
+    background:
+        radial-gradient(
+            calc(var(--sc-cg-dist-hover, 0.5) * 280%)
+            calc(var(--sc-cg-dist-hover, 0.5) * 280%)
+            at var(--sc-cg-wash-x, 50%) var(--sc-cg-wash-y, 50%),
+            rgba(var(--sc-cg-hover-rgb, 74, 222, 128), calc(var(--sc-cg-hover-alpha, 0) * 0.40)) 0%,
+            rgba(var(--sc-cg-hover-rgb, 74, 222, 128), calc(var(--sc-cg-hover-alpha, 0) * 0.08)) 45%,
+            transparent 75%),
+        radial-gradient(
+            calc(var(--sc-cg-dist-hover, 0.5) * 140%)
+            calc(var(--sc-cg-dist-hover, 0.5) * 110%)
+            at var(--sc-cg-surface-x, 0%) var(--sc-cg-surface-y, 0%),
+            rgba(var(--sc-cg-hover-rgb, 74, 222, 128), calc(var(--sc-cg-hover-alpha, 0) * 0.22)) 0%,
+            transparent 100%);
+    opacity: 0;
+    transition: opacity 200ms ease, background 200ms ease;
+    pointer-events: none;
+    z-index: 0;
+}
+
+// ::after = edge hairline — accent-tinted, brightest mid, fades at ends.
+// Location driven by Position vars: horizontal band on top/bottom, vertical band on left/right.
+.sc-card::after {
+    content: "";
+    position: absolute;
+    top:    var(--sc-cg-hair-top, 0);
+    bottom: var(--sc-cg-hair-bottom, auto);
+    left:   var(--sc-cg-hair-left, 0);
+    right:  var(--sc-cg-hair-right, 0);
+    width:  var(--sc-cg-hair-w, 100%);
+    height: var(--sc-cg-hair-h, 1px);
+    border-radius: inherit;
+    // Hairline width is a fixed centered band (30–70%); only opacity scales with Border Intensity
+    background: linear-gradient(var(--sc-cg-hair-angle, 90deg),
+        transparent 0%,
+        rgba(var(--sc-cg-rgb, 74, 222, 128), calc(var(--sc-cg-rest-alpha, 0) * 0.55)) 30%,
+        rgba(var(--sc-cg-rgb, 74, 222, 128), calc(var(--sc-cg-rest-alpha, 0) * 0.85)) 50%,
+        rgba(var(--sc-cg-rgb, 74, 222, 128), calc(var(--sc-cg-rest-alpha, 0) * 0.55)) 70%,
+        transparent 100%);
+    opacity: 0.9;
+    pointer-events: none;
+    z-index: 2;
+    transition: var(--sc-hair-transition, left 300ms ease-in-out, width 300ms ease-in-out, background 300ms ease-in-out);
+}
+
+.sc-card > * { position: relative; z-index: 1; }
+
+/* Preview chip — shown when visual has no fields bound (dummy preview mode) */
+.sc-preview-chip {
+    position: absolute;
+    top: calc(var(--s) * 8px);
+    right: calc(var(--s) * 10px);
+    z-index: 20;
+    padding: calc(var(--s) * 3px) calc(var(--s) * 9px);
+    font-size: calc(var(--text-s) * 9.5px);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #cbd5e1;
+    background: rgba(148, 163, 184, 0.12);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: calc(var(--s) * 6px);
+    pointer-events: none;
+}
+
+// HOVER — outer glow layers injected dynamically via .kpi-card:hover in <style> tag
+// (driven by --sc-cg-hover-rgb so color tracks the Hover Color setting).
+// Border-width and border-color are here (CSS var approach — reliable in PBI sandbox).
+// Box-shadow and transform are in the injected style (need the JS-computed RGB triple).
+.sc-card:hover {
+    border-width: var(--sc-card-bw-hover, 2px);
+    border-color: rgba(var(--sc-cg-hover-rgb, 74, 222, 128), 0.55);
+}
+.sc-card:hover::before { opacity: 1; }
+// On hover: hairline transitions to hover color + hover spread — fully CSS-variable-driven
+// so horizontal (top/bottom), vertical (left/right), and corner positions all work correctly.
+.sc-card:hover::after {
+    top:    var(--sc-hair-top-hover,    var(--sc-cg-hair-top,    0));
+    bottom: var(--sc-hair-bottom-hover, var(--sc-cg-hair-bottom, auto));
+    left:   var(--sc-hair-left-hover,   var(--sc-cg-hair-left,   0));
+    right:  var(--sc-hair-right-hover,  var(--sc-cg-hair-right,  auto));
+    width:  var(--sc-hair-w-hover,      var(--sc-cg-hair-w,      100%));
+    height: var(--sc-hair-h-hover,      var(--sc-cg-hair-h,      1px));
+    background: linear-gradient(var(--sc-cg-hair-angle, 90deg),
+        transparent 0%,
+        rgba(var(--sc-cg-hover-rgb, 74, 222, 128), calc(var(--sc-cg-rest-alpha, 0.7) * 0.55)) 30%,
+        rgba(var(--sc-cg-hover-rgb, 74, 222, 128), calc(var(--sc-cg-rest-alpha, 0.7) * 0.85)) 50%,
+        rgba(var(--sc-cg-hover-rgb, 74, 222, 128), calc(var(--sc-cg-rest-alpha, 0.7) * 0.55)) 70%,
+        transparent 100%);
+}
+// Corner positions: CSS border follows border-radius giving a continuous arc through
+// the corner. clip-path limits how far the line extends along each edge. Radial
+// mask fades from the corner outward so the line dissolves at its ends.
+.sc-pos-corner .sc-card::after {
+    inset: 0;
+    width: auto;
+    height: auto;
+    border-radius: inherit;
+    background: none;
+    border-style: solid;
+    border-top-width:    var(--sc-cg-hair-border-t, 1px);
+    border-right-width:  var(--sc-cg-hair-border-r, 0);
+    border-bottom-width: var(--sc-cg-hair-border-b, 0);
+    border-left-width:   var(--sc-cg-hair-border-l, 1px);
+    border-color: rgba(var(--sc-cg-rgb, 74, 222, 128), calc(var(--sc-cg-rest-alpha, 0) * 0.85));
+    clip-path: var(--sc-cg-hair-clip, inset(0 50% 50% 0));
+    -webkit-mask: radial-gradient(farthest-corner at var(--sc-cg-hair-mask-origin, 0% 0%), black 10%, transparent 100%);
+    mask:         radial-gradient(farthest-corner at var(--sc-cg-hair-mask-origin, 0% 0%), black 10%, transparent 100%);
+}
+.sc-pos-corner .sc-card:hover::after {
+    inset: 0;
+    width: auto;
+    height: auto;
+    border-color: rgba(var(--sc-cg-hover-rgb, 74, 222, 128), calc(var(--sc-cg-rest-alpha, 0.7) * 0.85));
+    clip-path: var(--sc-hair-clip-hover, inset(0 50% 50% 0));
+    -webkit-mask: radial-gradient(farthest-corner at var(--sc-cg-hair-mask-origin, 0% 0%), black 10%, transparent 100%);
+    mask:         radial-gradient(farthest-corner at var(--sc-cg-hair-mask-origin, 0% 0%), black 10%, transparent 100%);
+}
+
+// Series with "Follow Glow Color" on — color tracks rest/hover glow color pickers.
+// SVG paths use stroke="currentColor" so CSS color drives their stroke.
+.sc-follows-glow { color: rgba(var(--sc-cg-rgb, 74, 222, 128), 1); transition: color 200ms ease; }
+.sc-card:hover .sc-follows-glow { color: rgba(var(--sc-cg-hover-rgb, 74, 222, 128), 1); }
+
+/* ══════════ HEADER BAR ══════════ */
+.sc-header {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--s) * 7px);
+    flex-wrap: nowrap;
+    padding: calc(var(--s) * 9px) calc(var(--s) * 14px) calc(var(--s) * 8px);
+    border-bottom: 1px solid var(--sc-border, #1e2535);
+    flex-shrink: 0;
+}
+
+.sc-h-id {
+    font-size: var(--sc-id-fs, calc(var(--s) * 10px)); font-weight: 700;
+    color: var(--sc-id-color, var(--sc-text5, #6b7a99));
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    flex-shrink: 0;
+}
+
+.sc-h-sep {
+    width: 1px; height: calc(var(--s) * 12px);
+    background: #253050;
+    flex-shrink: 0;
+}
+
+.sc-h-territory {
+    font-size: var(--sc-headerTitle-fs, calc(var(--s) * 11.5px)); font-weight: 400;
+    color: var(--sc-headerTitle-color, var(--sc-text4, #94a3b8));
+    flex: 1 1 auto;                   // takes remaining space, truncates rather than pushing
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sc-h-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--s) * 5px);
+    font-size: calc(var(--text-s) * 11px); font-weight: 600;
+    padding: calc(var(--s) * 1px) calc(var(--s) * 7px);
+    border-radius: calc(var(--s) * 3px);
+    border: 1px solid;
+    cursor: pointer;
+    transition: background 0.12s;
+}
+
+// Header chip (Alert / Warning) — chip-level font size covers count + label.
+// IndicatorFontSize → whole chip. CountColor → count number. TextColor → label.
+.sc-h-chip-red {
+    font-size: var(--sc-alert-indFs, calc(var(--s) * 11px));
+    color: var(--sc-alert-text, #f87171);     // label "Alert" text
+    border-color: rgba(239,68,68,0.20);
+    background: transparent;
+    &:hover { background: rgba(239,68,68,0.08); }
+    .sc-h-chip-count { color: var(--sc-alert-countColor, #f87171); font-weight: 700; }
+    .sc-h-chip-label { color: inherit; }
+}
+
+.sc-h-chip-yellow {
+    font-size: var(--sc-warn-indFs, calc(var(--s) * 11px));
+    color: var(--sc-warn-text, #fbbf24);     // label "Warning" text
+    border-color: rgba(234,179,8,0.18);
+    background: transparent;
+    &:hover { background: rgba(234,179,8,0.06); }
+    .sc-h-chip-count { color: var(--sc-warn-countColor, #fbbf24); font-weight: 700; }
+    .sc-h-chip-label { color: inherit; }
+}
+
+.sc-h-dot {
+    width: calc(var(--s) * 5px); height: calc(var(--s) * 5px);
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+.sc-h-dot-red { background: var(--sc-alert-countColor, #f87171); }
+.sc-h-dot-yellow { background: var(--sc-warn-countColor, #fbbf24); }
+
+.sc-h-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: calc(var(--s) * 6px);
+    flex-shrink: 0;                   // lock right-side chips; header title ellipsizes instead
+    > * { flex-shrink: 0; }
+}
+
+.sc-h-forecast {
+    font-size: var(--sc-forecast-fs, calc(var(--s) * 10.5px));
+    color: var(--sc-forecast-color, var(--sc-text5, #6b7a99));
+    background: var(--sc-forecast-bg, var(--sc-widget, #1c2333));
+    border: 1px solid var(--sc-border, #1e2535);
+    border-radius: calc(var(--s) * 4px);
+    padding: calc(var(--s) * 3px) calc(var(--s) * 8px);
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--s) * 4px);
+    b { color: var(--sc-yellow, #eab308); font-weight: 700; }
+}
+
+.sc-h-status {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--s) * 4px);
+    font-size: var(--sc-status-fs, calc(var(--s) * 10.5px)); font-weight: 400;
+    color: var(--sc-status-color, var(--sc-text5, #6b7a99));
+    &::before {
+        content: "";
+        width: calc(var(--s) * 5px); height: calc(var(--s) * 5px);
+        border-radius: 50%;
+        background: var(--sc-status-indicator, var(--sc-green, #4ade80));
+    }
+}
+
+/* ══════════ BODY ══════════ */
+.sc-body {
+    flex: 1;
+    position: relative;
+    overflow-y: auto;    /* normal scroll when snap is off */
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+}
+.sc-body.sc-snap-active {
+    overflow: hidden;    /* snap mode: clip for translateY animation */
+}
+
+/* ── Snap-Scroll Inner Wrapper ── */
+.sc-snap-inner {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;   // spread sections vertically when no flex:1 child
+    gap: calc(var(--s) * 21px);
+    padding: calc(var(--s) * 14px) calc(var(--s) * 14px) calc(var(--s) * 16px) calc(var(--s) * 22px);
+    min-height: 100%;                 // fill body so flex:1 children / space-between have room
+    // NO will-change: transform — breaks overflow:hidden clipping in WebView2
+}
+
+// When chart is bound in compact (stacked) mode, make the top group absorb remaining
+// vertical space so the chart fills to the bottom — matches native visuals.
+// IMPORTANT: flex-shrink = 0 (never shrink below natural content height). This prevents
+// the KPI/chart stack from collapsing into the progress bar when the container is short.
+// If the container is too small, the body's overflow-y:auto kicks in and content scrolls
+// rather than overlapping siblings.
+.sc-root.sc-compact-chart.sc-has-chart {
+    .sc-snap-inner > .sc-top-group,
+    .sc-content    > .sc-top-group {
+        flex: 1 0 auto;               // grow yes, shrink no, basis = natural size
+    }
+    // Chart's right column stretches to fill the top-group, same no-shrink rule.
+    .sc-top-right { flex: 1 0 auto; }
+}
+// Chart on the right: collapse the gap + shrink left column to its content width
+// so the chart takes all remaining space starting from where the last mapped field ends.
+.sc-root.sc-has-chart:not(.sc-compact-chart) {
+    .sc-snap-inner > .sc-top-group,
+    .sc-content    > .sc-top-group {
+        gap: 0;
+    }
+    .sc-top-left {
+        flex: 0 0 auto;   // size to content — chart fills the rest
+    }
+}
+.sc-snap-table-anchor {
+    flex-shrink: 0;
+    /* Break out of inner padding to span full card width */
+    margin-left: calc(var(--s) * -22px);
+    margin-right: calc(var(--s) * -14px);
+    margin-bottom: calc(var(--s) * -16px);
+    .sc-table {
+        margin: 0;
+        border-radius: 0;
+    }
+}
+
+/* ── Content Wrapper ── */
+.sc-content {
+    padding: calc(var(--s) * 14px) calc(var(--s) * 14px) calc(var(--s) * 16px) calc(var(--s) * 22px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;   // spread sections vertically when no flex:1 child
+    gap: calc(var(--s) * 21px);
+    min-height: 100%;                 // fill body so distribution has room
+}
+
+/* ══════════ SECTION 1: Two-column top ══════════ */
+.sc-top-group {
+    display: flex;
+    gap: calc(var(--s) * 14px);
+    align-items: stretch;
+    flex-shrink: 0;
+}
+.sc-top-left {
+    flex: 1.2; min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--s) * 8px);
+}
+.sc-hero {
+    /* gauge-only container — no title column beside it anymore */
+    display: block;
+}
+
+/* Gauge — size set via JS (scale * 96px) */
+.sc-gauge {
+    flex-shrink: 0;
+    position: relative;
+    padding-top: calc(var(--s) * 4px);
+    display: flex;
+    align-items: center;
+}
+.sc-gauge-val {
+    font-weight: 700;
+    line-height: 1;
+}
+// Solo variant (no ring, no label) — no absolute positioning; flows inline
+.sc-gauge-val-solo {
+    position: static;
+    transform: none;
+    letter-spacing: -0.02em;
+}
+
+/* Title column */
+.sc-title-col { flex: 1 1 0; min-width: 0; }
+.sc-title-h2 {
+    font-size: var(--sc-mainTitle-fs, calc(var(--s) * 16.5px)); font-weight: 700;
+    color: var(--sc-mainTitle-color, var(--sc-text1, #f1f5f9));
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    margin: 0;
+    overflow-wrap: anywhere;          // break absurdly long single tokens rather than overflow
+    min-width: 0;
+}
+.sc-title-meta {
+    display: flex;
+    gap: calc(var(--s) * 12px);
+    align-items: center;
+    flex-wrap: wrap;
+}
+.sc-title-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--s) * 4px);
+    font-size: calc(var(--text-s) * 11px); font-weight: 400;
+    svg { width: calc(var(--s) * 10px); height: calc(var(--s) * 10px); flex-shrink: 0; }
+}
+.sc-meta-region { color: var(--sc-label1-color, var(--sc-blue-light, #60a5fa)); font-size: var(--sc-label1-fs, calc(var(--s) * 11px)); }
+.sc-meta-segment { color: var(--sc-label2-color, var(--sc-text4, #94a3b8)); font-size: var(--sc-label2-fs, calc(var(--s) * 11px)); }
+
+/* Description */
+.sc-desc {
+    font-size: var(--sc-desc-fs, calc(var(--s) * 11.5px)); font-weight: 400;
+    color: var(--sc-desc-color, var(--sc-text4, #94a3b8));
+    line-height: 1.55;
+    margin: 0;
+}
+
+/* Indicator Chips */
+.sc-chips {
+    display: flex;
+    gap: calc(var(--s) * 7px);
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: calc(var(--s) * 5px);
+}
+.sc-chip {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--s) * 4px);
+    padding: calc(var(--s) * 3px) calc(var(--s) * 7px);
+    border-radius: calc(var(--s) * 4px);
+    border: 1px solid;
+    box-sizing: border-box;
+    white-space: nowrap;
+    overflow: hidden;
+    > span { white-space: nowrap; }
+}
+.sc-chip-up {
+    background: rgba(74,222,128,0.09);
+    border-color: rgba(74,222,128,0.20);
+}
+.sc-chip-down {
+    background: rgba(239,68,68,0.09);
+    border-color: rgba(239,68,68,0.20);
+}
+.sc-chip-label { font-size: calc(var(--text-s) * 9.5px); color: var(--sc-text4, #94a3b8); }
+.sc-chip-val { font-size: calc(var(--text-s) * 10.5px); font-weight: 700; }
+.sc-chip-val-up { color: var(--sc-green, #4ade80); }
+.sc-chip-val-down { color: var(--sc-red, #ef4444); }
+
+/* Right column (line chart) */
+.sc-top-right {
+    flex: 1; min-width: 0;
+    display: flex;
+    flex-direction: column;
+    padding-left: var(--sc-chart-gap-h, 0px);
+}
+
+/* Chart stacked below (narrow viewport < 560px OR Placement = "Below") */
+.sc-root.sc-compact-chart {
+    .sc-top-group {
+        flex-direction: column;
+        gap: var(--sc-chart-gap-v, calc(var(--s) * 20px));
+    }
+    .sc-top-right {
+        flex: 1 1 auto;                              /* fill remaining vertical space */
+        min-height: calc(var(--s) * 110px);          /* floor so it always has room */
+        height: auto;
+        border-left: none;
+        padding-left: 0;
+        padding-top: 0;
+        margin-top: 0;
+    }
+}
+.sc-mini-chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: calc(var(--s) * 8px);
+    margin-bottom: calc(var(--s) * 14px);
+}
+.sc-mini-chart-title {
+    font-size: var(--sc-chartTitle-fs, calc(var(--s) * 9px)); font-weight: 600;
+    color: var(--sc-chartTitle-color, var(--sc-text5, #6b7a99));
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.sc-mini-chart-value {
+    font-size: calc(var(--text-s) * 10.5px); font-weight: 700;
+    color: var(--sc-blue-light, #60a5fa);
+    flex-shrink: 0;                   // value locked; title ellipsizes when tight
+}
+.sc-mini-chart {
+    flex: 1; min-height: 0;
+    svg { width: 100%; height: 100%; }
+}
+
+/* ── Chart Legend ── */
+.sc-chart-legend {
+    display: flex;
+    gap: calc(var(--s) * 10px);
+    flex-wrap: wrap;
+    padding: calc(var(--s) * 2px) 0 calc(var(--s) * 4px);
+}
+.sc-chart-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--s) * 4px);
+    font-size: calc(var(--text-s) * 8.5px);
+    color: var(--sc-text4, #94a3b8);
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+.sc-chart-legend-dot {
+    width: calc(var(--s) * 6px);
+    height: calc(var(--s) * 6px);
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+/* ══════════ SECTION 2: Progress Bar ══════════ */
+.sc-progress {
+    flex-shrink: 0;
+    padding-bottom: calc(var(--s) * 16px);
+}
+.sc-prog-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: calc(var(--s) * 8px);
+    margin-bottom: calc(var(--s) * 5px);
+}
+.sc-prog-label {
+    font-size: var(--sc-targetLabel-fs, calc(var(--s) * 11px));
+    color: var(--sc-targetLabel-color, var(--sc-text4, #94a3b8));
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.sc-prog-pct {
+    font-weight: 700;
+    flex-shrink: 0;                   // percentage + "of N" stays intact; label ellipsizes
+    .val { font-size: var(--sc-targetValue-fs, calc(var(--s) * 11px)); color: var(--sc-targetValue-color, var(--sc-blue-light, #60a5fa)); }
+    .of { font-size: var(--sc-targetGoal-fs, calc(var(--s) * 11px)); color: var(--sc-targetGoal-color, var(--sc-text5, #6b7a99)); font-weight: 400; }
+}
+.sc-prog-track {
+    height: calc(var(--s) * 6px);
+    background: var(--sc-bar-bg, var(--sc-widget, #1c2333));
+    border: 1px solid var(--sc-bar-border, transparent);
+    border-radius: calc(var(--s) * 3px);
+    position: relative;
+    overflow: visible;
+}
+.sc-prog-fill {
+    height: 100%;
+    border-radius: calc(var(--s) * 3px);
+    background: linear-gradient(90deg, rgba(59,130,246,0.53), var(--sc-bar-color, #3b82f6));
+}
+.sc-prog-target {
+    position: absolute;
+    top: calc(var(--s) * -3px);
+    width: calc(var(--s) * 2px); height: calc(var(--s) * 12px);
+    background: var(--sc-bar-target, var(--sc-orange, #f97316));
+    border-radius: 1px;
+}
+.sc-prog-target-lbl {
+    position: absolute;
+    top: calc(var(--s) * 10px);
+    transform: translateX(-50%);
+    font-size: var(--sc-barLabel-fs, calc(var(--s) * 9px)); font-weight: 600;
+    color: var(--sc-bar-target, var(--sc-orange, #f97316));
+    background: rgba(249,115,22,0.10);
+    border: 1px solid rgba(249,115,22,0.25);
+    border-radius: calc(var(--s) * 3px);
+    padding: calc(var(--s) * 1px) calc(var(--s) * 5px);
+    white-space: nowrap;
+}
+
+/* ══════════ SECTION 3: Table ══════════ */
+.sc-table {
+    flex: 1; min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-top: 1px solid var(--sc-border, #1e2535);
+    /* Break out of content padding to span full card width */
+    margin-left: calc(var(--s) * -22px);
+    margin-right: calc(var(--s) * -14px);
+    margin-bottom: calc(var(--s) * -16px);
+    border-radius: 0;
+}
+.sc-trow {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--s) * 13px);
+    padding: var(--sc-tbl-rowPad, calc(var(--s) * 8px)) calc(var(--s) * 22px) var(--sc-tbl-rowPad, calc(var(--s) * 8px)) calc(var(--s) * 22px);
+    cursor: pointer;
+    transition: background 0.1s;
+    &:hover { filter: brightness(1.08); }
+}
+.sc-trow + .sc-trow {
+    margin-top: var(--sc-tbl-rowGap, calc(var(--s) * 2px));
+    border-top: 1px solid var(--sc-border, #1e2535);
+}
+.sc-trow-header {
+    background: var(--sc-th-bg, transparent) !important;
+    border-bottom: 1px solid var(--sc-border, #1e2535);
+    padding: calc(var(--s) * 4px) calc(var(--s) * 22px) !important;
+    cursor: default !important;
+    &:hover { filter: none !important; }
+}
+.sc-theader-label {
+    font-size: var(--sc-th-font, calc(var(--s) * 9px)) !important;
+    font-weight: 600 !important;
+    color: var(--sc-th-color, var(--sc-text5, #6b7a99)) !important;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+.sc-tag-header {
+    background: transparent !important;
+    color: var(--sc-th-color, var(--sc-text5, #6b7a99)) !important;
+    font-size: calc(var(--text-s) * 8px) !important;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+.sc-trow-even { background: var(--sc-widget, #1c2333); }
+.sc-trow-odd { background: transparent; }
+
+/* Table row interaction states */
+.sc-trow-hover {
+    filter: brightness(1.12);
+}
+.sc-trow-selected {
+    background: rgba(59,130,246,0.12) !important;
+    border-left: calc(var(--s) * 3px) solid var(--sc-blue, #3b82f6);
+}
+.sc-trow-dimmed {
+    opacity: 0.3;
+    transition: opacity 0.15s;
+}
+
+.sc-tag {
+    font-size: calc(var(--text-s) * 9px); font-weight: 700;
+    color: #fff;
+    border-radius: calc(var(--s) * 3px);
+    padding: calc(var(--s) * 2px) calc(var(--s) * 6px);
+    flex-shrink: 0;
+    min-width: calc(var(--s) * 34px);
+    text-align: center;
+}
+.sc-tinfo { flex: 1 1 0; min-width: 0; }
+.sc-tname {
+    font-size: var(--sc-tblCat-fs, calc(var(--s) * 11.5px)); font-weight: 500;
+    color: var(--sc-tblCat-color, var(--sc-text3, #c8d3e8));
+}
+.sc-tsub {
+    font-size: calc(var(--text-s) * 9.5px); font-weight: 400;
+    color: var(--sc-text5, #6b7a99);
+    margin-top: calc(var(--s) * 2px);
+}
+.sc-tval {
+    font-size: var(--sc-tblVal-fs, calc(var(--s) * 13px)); font-weight: 700;
+    color: var(--sc-tblVal-color, inherit);
+    white-space: nowrap;
+    text-align: right;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ══════════ GESTURE DOTS (left side, vertical, centered) ══════════ */
+.sc-gesture {
+    position: absolute;
+    left: calc(var(--s) * 6px);
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--s) * 5px);
+    z-index: 8;
+}
+.sc-g-pill {
+    width: calc(var(--s) * 6px);
+    border-radius: calc(var(--s) * 3px);
+    transition: all 350ms cubic-bezier(0.33, 0, 0.2, 1);
+}
+.sc-g-pill.active { height: calc(var(--s) * 18px); background: var(--sc-blue-light, #60a5fa); }
+.sc-g-pill.inactive { height: calc(var(--s) * 6px); background: var(--sc-widget, #1c2333); }
+.sc-g-chev {
+    font-size: calc(var(--text-s) * 8px);
+    color: var(--sc-text5, #6b7a99);
+    cursor: pointer;
+}
+
+/* ══════════ ALERT/WARNING DETAIL PANEL ══════════ */
+.sc-alert-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--s) * 8px);
+    padding: calc(var(--s) * 14px) calc(var(--s) * 14px) calc(var(--s) * 16px) calc(var(--s) * 22px);
+    overflow-y: auto;
+    animation: panelFadeIn 900ms ease forwards;
+}
+.sc-alert-panel.sc-panel-alert { background: var(--sc-alert-panelBg, transparent); }
+.sc-alert-panel.sc-panel-warning { background: var(--sc-warn-panelBg, transparent); }
+@keyframes panelFadeIn { from { opacity: 0 } to { opacity: 1 } }
+.sc-body.sc-back-fade { animation: panelFadeIn 900ms ease forwards; }
+
+.sc-ap-header {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--s) * 8px);
+    margin-bottom: calc(var(--s) * 4px);
+}
+.sc-ap-back {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--s) * 4px);
+    font-size: calc(var(--text-s) * 11px); font-weight: 400;
+    color: var(--sc-text4, #94a3b8);
+    cursor: pointer;
+    background: none;
+    border: none;
+    padding: 0;
+    font-family: inherit;
+    flex-shrink: 0;                   // back button locks; title ellipsizes
+    svg { width: calc(var(--s) * 12px); height: calc(var(--s) * 12px); stroke-width: 2.5; }
+    &:hover { color: var(--sc-text2, #e2e8f0); }
+}
+.sc-ap-title {
+    font-size: calc(var(--text-s) * 12px); font-weight: 700;
+    flex: 1 1 auto;                   // title takes remaining space
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.sc-ap-title-red { color: var(--sc-alert-panelHeader, var(--sc-red, #ef4444)); }
+.sc-ap-title-yellow { color: var(--sc-warn-panelHeader, var(--sc-yellow, #eab308)); }
+
+.sc-ap-count {
+    font-size: calc(var(--text-s) * 10px); font-weight: 700;
+    border-radius: calc(var(--s) * 3px);
+    padding: 0 calc(var(--s) * 5px);
+    line-height: calc(var(--s) * 16px);
+    flex-shrink: 0;                   // count badge stays intact
+}
+.sc-ap-count-red { background: var(--sc-alert-countColor, var(--sc-red, #ef4444)); color: #fff; }
+.sc-ap-count-yellow { background: var(--sc-warn-countColor, var(--sc-yellow, #eab308)); color: #0f1117; }
+
+.sc-ap-item {
+    border-radius: calc(var(--s) * 5px);
+    padding: calc(var(--s) * 10px) calc(var(--s) * 12px);
+    border: 1px solid;
+    border-left: calc(var(--s) * 3px) solid;
+}
+.sc-ap-item-red {
+    background: var(--sc-alert-bg, rgba(239,68,68,0.09));
+    border-color: rgba(239,68,68,0.20);
+    border-left-color: var(--sc-alert-countColor, var(--sc-red, #ef4444));
+}
+.sc-ap-item-yellow {
+    background: var(--sc-warn-bg, rgba(234,179,8,0.07));
+    border-color: rgba(234,179,8,0.18);
+    border-left-color: var(--sc-warn-countColor, var(--sc-yellow, #eab308));
+}
+.sc-ap-item-title {
+    font-size: calc(var(--text-s) * 12px); font-weight: 600;
+    margin-bottom: calc(var(--s) * 4px);
+}
+.sc-ap-item-title-red { color: var(--sc-alert-rowLabel, var(--sc-red, #ef4444)); }
+.sc-ap-item-title-yellow { color: var(--sc-warn-rowLabel, var(--sc-yellow, #eab308)); }
+.sc-ap-item-detail {
+    font-size: calc(var(--text-s) * 11px); font-weight: 400;
+    line-height: 1.55;
+}
+.sc-ap-item-detail-red { color: var(--sc-alert-rowValue, #fca5a5); }
+.sc-ap-item-detail-yellow { color: var(--sc-warn-rowValue, #fde68a); }
+
+.sc-ap-empty {
+    padding: calc(var(--s) * 40px) calc(var(--s) * 14px);
+    text-align: center;
+    font-size: calc(var(--text-s) * 11px);
+    color: var(--sc-text5, #6b7a99);
+    font-style: italic;
+}
+
+/* ══════════ LIGHT MODE ══════════ */
+.sc-root.sc-light {
+    // Design v2 surface gradient colors for light theme
+    --sc-card-bg-1: #ffffff;
+    --sc-card-bg-2: #f6f8fa;
+
+    .sc-card { border-color: rgba(15, 22, 32, 0.08); }
+
+    .sc-h-chip-red { color: #dc2626; border-color: rgba(220,38,38,0.3); }
+    .sc-h-chip-yellow { color: #d97706; border-color: rgba(217,119,6,0.3); }
+    .sc-h-dot-red { background: #dc2626; }
+    .sc-h-dot-yellow { background: #d97706; }
+    .sc-chip-up { background: rgba(34,197,94,0.08); border-color: rgba(34,197,94,0.2); }
+    .sc-chip-down { background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.2); }
+    .sc-chip-val-up { color: #16a34a; }
+    .sc-chip-val-down { color: #dc2626; }
+    .sc-ap-item-detail-red { color: #b91c1c; }
+    .sc-ap-item-detail-yellow { color: #92400e; }
+}
