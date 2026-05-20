@@ -10,9 +10,9 @@
     display: flex;
     flex-direction: column;
     overflow: visible;
-    // Buffer between card and root edge — holds the 1px hairline + 6px diffusion ring
-    // from the outer glow box-shadow. Root must be overflow:visible so shadows aren't clipped.
-    --sc-card-margin: calc(var(--s) * 8px);
+    // Buffer between card and root edge — holds the outer glow box-shadow (~42px physical reach).
+    // Fixed px, NOT scaled by --s: the shadow extends the same distance regardless of scale.
+    --sc-card-margin: 8px;
     * { box-sizing: border-box; }
 
     // Hide scrollbars globally (scroll still works via wheel / touch / trackpad)
@@ -27,7 +27,7 @@
 .sc-card {
     flex: 1;
     min-height: 0;
-    margin: var(--sc-card-margin, calc(var(--s) * 4px));
+    margin: var(--sc-card-margin, 8px);
     position: relative;
     isolation: isolate;
     overflow: hidden;
@@ -93,7 +93,7 @@
     width:  var(--sc-cg-hair-w, 100%);
     height: var(--sc-cg-hair-h, 1px);
     border-radius: inherit;
-    // Hairline width is a fixed centered band (30–70%); only opacity scales with Border Intensity
+    // Hairline thickness scales with Border Intensity (0 = 0 px, 100 = 4 px); alpha fixed at 0.85 peak
     background: linear-gradient(var(--sc-cg-hair-angle, 90deg),
         transparent 0%,
         rgba(var(--sc-cg-rgb, 74, 222, 128), calc(var(--sc-cg-rest-alpha, 0) * 0.55)) 30%,
@@ -119,7 +119,7 @@
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #cbd5e1;
+    color: var(--sc-text4, #94a3b8);
     background: rgba(148, 163, 184, 0.12);
     border: 1px solid rgba(148, 163, 184, 0.22);
     border-radius: calc(var(--s) * 6px);
@@ -133,6 +133,14 @@
 .sc-card:hover {
     border-width: var(--sc-card-bw-hover, 2px);
     border-color: rgba(var(--sc-cg-hover-rgb, 74, 222, 128), 0.55);
+    background:
+        radial-gradient(120% 140% at var(--sc-cg-wash-x, 0%) var(--sc-cg-wash-y, 0%),
+            rgba(var(--sc-cg-rgb, 74, 222, 128), calc(var(--sc-cg-rest-wash-alpha, 0) * 0.22)) 0%,
+            transparent calc(var(--sc-cg-dist-rest, 0.5) * 80% + 20%)),
+        radial-gradient(120% 120% at var(--sc-cg-surface-x, 0%) var(--sc-cg-surface-y, 0%),
+            var(--sc-card-bg-hover-1, var(--sc-card-bg-1, #0f1620)) 0%,
+            var(--sc-card-bg-hover-2, var(--sc-card-bg-2, #0a1118)) 60%,
+            var(--sc-card-bg-hover-2, var(--sc-card-bg-2, #0a1118)) 100%);
 }
 .sc-card:hover::before { opacity: 1; }
 // On hover: hairline transitions to hover color + hover spread — fully CSS-variable-driven
@@ -174,6 +182,10 @@
     inset: 0;
     width: auto;
     height: auto;
+    border-top-width:    var(--sc-hair-border-t-hover, var(--sc-cg-hair-border-t, 1px));
+    border-right-width:  var(--sc-hair-border-r-hover, var(--sc-cg-hair-border-r, 0));
+    border-bottom-width: var(--sc-hair-border-b-hover, var(--sc-cg-hair-border-b, 0));
+    border-left-width:   var(--sc-hair-border-l-hover, var(--sc-cg-hair-border-l, 1px));
     border-color: rgba(var(--sc-cg-hover-rgb, 74, 222, 128), calc(var(--sc-cg-rest-alpha, 0.7) * 0.85));
     clip-path: var(--sc-hair-clip-hover, inset(0 50% 50% 0));
     -webkit-mask: radial-gradient(farthest-corner at var(--sc-cg-hair-mask-origin, 0% 0%), black 10%, transparent 100%);
@@ -191,7 +203,7 @@
     align-items: center;
     gap: calc(var(--s) * 7px);
     flex-wrap: nowrap;
-    padding: calc(var(--s) * 9px) calc(var(--s) * 14px) calc(var(--s) * 8px);
+    padding: var(--sc-hdr-pad-t, calc(var(--s) * 9px)) var(--sc-hdr-pad-r, calc(var(--s) * 14px)) var(--sc-hdr-pad-b, calc(var(--s) * 8px)) var(--sc-hdr-pad-l, calc(var(--s) * 14px));
     border-bottom: 1px solid var(--sc-border, #1e2535);
     flex-shrink: 0;
 }
@@ -202,11 +214,12 @@
     text-transform: uppercase;
     letter-spacing: 0.08em;
     flex-shrink: 0;
+    padding: var(--sc-ident-pad-t, 0px) var(--sc-ident-pad-r, 0px) var(--sc-ident-pad-b, 0px) var(--sc-ident-pad-l, 0px);
 }
 
 .sc-h-sep {
     width: 1px; height: calc(var(--s) * 12px);
-    background: #253050;
+    background: var(--sc-border, #253050);
     flex-shrink: 0;
 }
 
@@ -218,6 +231,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    padding: var(--sc-hdrtitle-pad-t, 0px) var(--sc-hdrtitle-pad-r, 0px) var(--sc-hdrtitle-pad-b, 0px) var(--sc-hdrtitle-pad-l, 0px);
 }
 
 .sc-h-chip {
@@ -271,13 +285,13 @@
     > * { flex-shrink: 0; }
 }
 
-.sc-h-forecast {
-    font-size: var(--sc-forecast-fs, calc(var(--s) * 10.5px));
-    color: var(--sc-forecast-color, var(--sc-text5, #6b7a99));
-    background: var(--sc-forecast-bg, var(--sc-widget, #1c2333));
+.sc-h-badge {
+    font-size: var(--sc-badge-fs, calc(var(--s) * 10.5px));
+    color: var(--sc-badge-color, var(--sc-text5, #6b7a99));
+    background: var(--sc-badge-bg, var(--sc-widget, #1c2333));
     border: 1px solid var(--sc-border, #1e2535);
     border-radius: calc(var(--s) * 4px);
-    padding: calc(var(--s) * 3px) calc(var(--s) * 8px);
+    padding: var(--sc-badge-pad-t, calc(var(--s) * 3px)) var(--sc-badge-pad-r, calc(var(--s) * 8px)) var(--sc-badge-pad-b, calc(var(--s) * 3px)) var(--sc-badge-pad-l, calc(var(--s) * 8px));
     display: inline-flex;
     align-items: center;
     gap: calc(var(--s) * 4px);
@@ -290,6 +304,7 @@
     gap: calc(var(--s) * 4px);
     font-size: var(--sc-status-fs, calc(var(--s) * 10.5px)); font-weight: 400;
     color: var(--sc-status-color, var(--sc-text5, #6b7a99));
+    padding: var(--sc-status-pad-t, 0px) var(--sc-status-pad-r, 0px) var(--sc-status-pad-b, 0px) var(--sc-status-pad-l, 0px);
     &::before {
         content: "";
         width: calc(var(--s) * 5px); height: calc(var(--s) * 5px);
@@ -315,10 +330,10 @@
 .sc-snap-inner {
     display: flex;
     flex-direction: column;
-    justify-content: space-between;   // spread sections vertically when no flex:1 child
+    justify-content: flex-start;      // pack from top; gap handles section spacing
     gap: calc(var(--s) * 21px);
     padding: calc(var(--s) * 14px) calc(var(--s) * 14px) calc(var(--s) * 16px) calc(var(--s) * 22px);
-    min-height: 100%;                 // fill body so flex:1 children / space-between have room
+    min-height: 100%;                 // fill body height
     // NO will-change: transform — breaks overflow:hidden clipping in WebView2
 }
 
@@ -336,15 +351,46 @@
     // Chart's right column stretches to fill the top-group, same no-shrink rule.
     .sc-top-right { flex: 1 0 auto; }
 }
-// Chart on the right: collapse the gap + shrink left column to its content width
-// so the chart takes all remaining space starting from where the last mapped field ends.
+// Fixed chart height: prevent sc-top-group from growing to fill body.
+// Without this, setting a small chartHeight leaves a large dead space above the progress bar.
+// Compact mode (chart stacked below KPI):
+.sc-root.sc-compact-chart.sc-has-chart.sc-chart-fixed-height {
+    .sc-snap-inner > .sc-top-group,
+    .sc-content    > .sc-top-group {
+        flex: 0 0 auto;          // no grow — shrink to content height
+    }
+    .sc-top-right {
+        flex: 0 0 auto;          // no grow — wraps header + fixed-height chart
+        min-height: 0;           // override the 110px floor
+    }
+}
+// Side-by-side mode (chart beside KPI):
+// Only constrain sc-top-group height — do NOT touch sc-top-right flex (it's in a row
+// container; flex:0 0 auto would collapse its width to content-width, breaking the chart).
+.sc-root.sc-has-chart:not(.sc-compact-chart).sc-chart-fixed-height {
+    .sc-snap-inner > .sc-top-group,
+    .sc-content    > .sc-top-group {
+        flex: 0 0 auto;          // no grow — height = max(left-col, right-col content)
+    }
+}
+// Chart on the right: collapse the gap between columns.
+// Left column (flex: 1.2, shrinks faster) compresses before the chart (flex: 1).
+// No JS pixel lock — CSS proportional flex handles both fill and shrink order.
 .sc-root.sc-has-chart:not(.sc-compact-chart) {
+    // Content must be height-definite (= body height) so top-group's flex:1 resolves
+    // correctly and percentage heights on chartWrap work as expected.
+    .sc-body > .sc-content {
+        height: 100%;
+        min-height: unset;
+    }
+    // top-group fills remaining space after below-siblings (e.g. progress bar).
+    // flex-shrink: 0 (from base rule) is overridden here — we want it to shrink
+    // when the content is taller than the container (body scroll handles it).
     .sc-snap-inner > .sc-top-group,
     .sc-content    > .sc-top-group {
         gap: 0;
-    }
-    .sc-top-left {
-        flex: 0 0 auto;   // size to content — chart fills the rest
+        overflow: hidden;
+        flex: 1 1 0;
     }
 }
 .sc-snap-table-anchor {
@@ -364,9 +410,9 @@
     padding: calc(var(--s) * 14px) calc(var(--s) * 14px) calc(var(--s) * 16px) calc(var(--s) * 22px);
     display: flex;
     flex-direction: column;
-    justify-content: space-between;   // spread sections vertically when no flex:1 child
+    justify-content: flex-start;      // pack from top; gap handles section spacing
     gap: calc(var(--s) * 21px);
-    min-height: 100%;                 // fill body so distribution has room
+    min-height: 100%;                 // fill body height
 }
 
 /* ══════════ SECTION 1: Two-column top ══════════ */
@@ -382,6 +428,27 @@
     flex-direction: column;
     gap: calc(var(--s) * 8px);
 }
+/* Hero section alignment — controlled by root class set in applySettings() */
+.sc-ha-center .sc-top-left {
+    text-align: center;
+    .sc-gauge      { justify-content: center; }
+    .sc-title-meta { justify-content: center; }
+    // Chips: collapse columns to content width, then center the group
+    .sc-chips {
+        grid-template-columns: repeat(var(--sc-ind-cols, 2), auto);
+        justify-content: center;
+    }
+}
+.sc-ha-right .sc-top-left {
+    text-align: right;
+    .sc-gauge      { justify-content: flex-end; }
+    .sc-title-meta { justify-content: flex-end; }
+    // Chips: collapse columns to content width, then push group to the right
+    .sc-chips {
+        grid-template-columns: repeat(var(--sc-ind-cols, 2), auto);
+        justify-content: end;
+    }
+}
 .sc-hero {
     /* gauge-only container — no title column beside it anymore */
     display: block;
@@ -390,14 +457,19 @@
 /* Gauge — size set via JS (scale * 96px) */
 .sc-gauge {
     flex-shrink: 0;
+    min-width: 0;
     position: relative;
-    padding-top: calc(var(--s) * 4px);
+    padding: var(--sc-kpi-pad-t, calc(var(--s) * 4px)) var(--sc-kpi-pad-r, 0px) var(--sc-kpi-pad-b, 0px) var(--sc-kpi-pad-l, 0px);
     display: flex;
     align-items: center;
 }
 .sc-gauge-val {
     font-weight: 700;
     line-height: 1;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    max-width: 100%;
+    min-width: 0;
 }
 // Solo variant (no ring, no label) — no absolute positioning; flows inline
 .sc-gauge-val-solo {
@@ -414,8 +486,12 @@
     line-height: 1.25;
     letter-spacing: -0.01em;
     margin: 0;
-    overflow-wrap: anywhere;          // break absurdly long single tokens rather than overflow
     min-width: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    padding: var(--sc-maintitle-pad-t, 0px) var(--sc-maintitle-pad-r, 0px) var(--sc-maintitle-pad-b, 0px) var(--sc-maintitle-pad-l, 0px);
 }
 .sc-title-meta {
     display: flex;
@@ -428,10 +504,16 @@
     align-items: center;
     gap: calc(var(--s) * 4px);
     font-size: calc(var(--text-s) * 11px); font-weight: 400;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
     svg { width: calc(var(--s) * 10px); height: calc(var(--s) * 10px); flex-shrink: 0; }
 }
 .sc-meta-region { color: var(--sc-label1-color, var(--sc-blue-light, #60a5fa)); font-size: var(--sc-label1-fs, calc(var(--s) * 11px)); }
 .sc-meta-segment { color: var(--sc-label2-color, var(--sc-text4, #94a3b8)); font-size: var(--sc-label2-fs, calc(var(--s) * 11px)); }
+.sc-label1-item { padding: var(--sc-label1-pad-t, 0px) var(--sc-label1-pad-r, 0px) var(--sc-label1-pad-b, 0px) var(--sc-label1-pad-l, 0px); }
+.sc-label2-item { padding: var(--sc-label2-pad-t, 0px) var(--sc-label2-pad-r, 0px) var(--sc-label2-pad-b, 0px) var(--sc-label2-pad-l, 0px); }
 
 /* Description */
 .sc-desc {
@@ -439,14 +521,19 @@
     color: var(--sc-desc-color, var(--sc-text4, #94a3b8));
     line-height: 1.55;
     margin: 0;
+    padding: var(--sc-desc-pad-t, 0px) var(--sc-desc-pad-r, 0px) var(--sc-desc-pad-b, 0px) var(--sc-desc-pad-l, 0px);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
-/* Indicator Chips */
+/* Indicator Chips — CSS grid with user-configurable column count */
 .sc-chips {
-    display: flex;
-    gap: calc(var(--s) * 7px);
-    flex-wrap: wrap;
-    align-items: center;
+    display: grid;
+    grid-template-columns: repeat(var(--sc-ind-cols, 2), 1fr);
+    row-gap: var(--sc-chip-row-gap, calc(var(--s) * 7px));
+    column-gap: var(--sc-chip-col-gap, calc(var(--s) * 7px));
     margin-top: calc(var(--s) * 5px);
 }
 .sc-chip {
@@ -454,14 +541,20 @@
     flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
+    min-width: 0;
     gap: calc(var(--s) * 4px);
     padding: calc(var(--s) * 3px) calc(var(--s) * 7px);
     border-radius: calc(var(--s) * 4px);
     border: 1px solid;
     box-sizing: border-box;
-    white-space: nowrap;
     overflow: hidden;
     > span { white-space: nowrap; }
+}
+.sc-chip-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex-shrink: 1;
 }
 .sc-chip-up {
     background: rgba(74,222,128,0.09);
@@ -470,6 +563,9 @@
 .sc-chip-down {
     background: rgba(239,68,68,0.09);
     border-color: rgba(239,68,68,0.20);
+}
+.sc-chip-plain {
+    border-color: transparent;
 }
 .sc-chip-label { font-size: calc(var(--text-s) * 9.5px); color: var(--sc-text4, #94a3b8); }
 .sc-chip-val { font-size: calc(var(--text-s) * 10.5px); font-weight: 700; }
@@ -523,16 +619,37 @@
     flex-shrink: 0;                   // value locked; title ellipsizes when tight
 }
 .sc-mini-chart {
-    flex: 1; min-height: 0;
+    flex: 1; min-height: 0; overflow: hidden;
     svg { width: 100%; height: 100%; }
 }
 
 /* ── Chart Legend ── */
+.sc-chart-legend-wrap {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--s) * 4px);
+    flex-shrink: 0;
+    min-width: 0;
+}
 .sc-chart-legend {
     display: flex;
     gap: calc(var(--s) * 10px);
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;             // scrollbar hidden by global rule, still scrollable
+    flex: 1; min-width: 0;
     padding: calc(var(--s) * 2px) 0 calc(var(--s) * 4px);
+}
+.sc-legend-arrow {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    color: var(--sc-text4, #94a3b8);
+    font-size: calc(var(--s) * 15px);
+    line-height: 1;
+    user-select: none;
+    visibility: hidden;           // shown only when needed (JS toggles)
+    &:hover { color: var(--sc-text2, #e2e8f0); }
 }
 .sc-chart-legend-item {
     display: inline-flex;
@@ -542,6 +659,7 @@
     color: var(--sc-text4, #94a3b8);
     cursor: pointer;
     transition: opacity 0.2s;
+    flex-shrink: 0;
 }
 .sc-chart-legend-dot {
     width: calc(var(--s) * 6px);
@@ -622,22 +740,171 @@
     margin-bottom: calc(var(--s) * -16px);
     border-radius: 0;
 }
+/* Scrollable row body — header stays pinned above */
+.sc-tbody {
+    flex: 1; min-height: 0;
+    overflow-y: auto;
+    /* Visible thin scrollbar overrides the global hide rule */
+    &::-webkit-scrollbar { display: block; width: calc(var(--s) * 4px); }
+    &::-webkit-scrollbar-track { background: transparent; }
+    &::-webkit-scrollbar-thumb {
+        background: var(--sc-border, #1e2535);
+        border-radius: calc(var(--s) * 2px);
+    }
+    &::-webkit-scrollbar-thumb:hover { background: var(--sc-text5, #6b7a99); }
+    scrollbar-width: thin;
+    scrollbar-color: var(--sc-border, #1e2535) transparent;
+}
 .sc-trow {
+    position: relative;
     display: flex;
     align-items: center;
     gap: calc(var(--s) * 13px);
     padding: var(--sc-tbl-rowPad, calc(var(--s) * 8px)) calc(var(--s) * 22px) var(--sc-tbl-rowPad, calc(var(--s) * 8px)) calc(var(--s) * 22px);
     cursor: pointer;
-    transition: background 0.1s;
-    &:hover { filter: brightness(1.08); }
+    transition: background 160ms cubic-bezier(0.2, 0.7, 0.1, 1),
+                box-shadow 220ms cubic-bezier(0.2, 0.7, 0.1, 1);
+    // Accent strip — hidden by default, revealed per hover-style class
+    &::before {
+        content: '';
+        position: absolute;
+        left: 0; top: calc(var(--s) * 6px); bottom: calc(var(--s) * 6px);
+        width: calc(var(--s) * 2px);
+        background: rgba(var(--sc-row-glow-rgb, var(--sc-tbl-glow-rgb, 96, 165, 250)), 1);
+        border-radius: 0 calc(var(--s) * 2px) calc(var(--s) * 2px) 0;
+        opacity: 0;
+        transition: opacity 160ms cubic-bezier(0.2, 0.7, 0.1, 1);
+        pointer-events: none;
+    }
+    // Bloom ring — hidden by default, revealed only for aurora style
+    &::after {
+        content: '';
+        position: absolute; inset: 0;
+        border-radius: inherit;
+        opacity: 0;
+        transition: opacity 220ms cubic-bezier(0.2, 0.7, 0.1, 1);
+        pointer-events: none;
+    }
+}
+
+// ── Hover style: Refined dark — strip + ultra-subtle wash ──────────────────
+.sc-hover-refined .sc-trow:hover {
+    background: linear-gradient(90deg,
+        rgba(var(--sc-row-glow-rgb, var(--sc-tbl-glow-rgb, 96, 165, 250)), 0.07) 0%,
+        transparent 55%) !important;
+    box-shadow: none !important;
+    &::before { opacity: 1; }
+}
+
+// ── Hover style: Aurora bloom ────────────────────────────────────────────────
+// 1) Outer card: gradient-lit border. Inner surface is transparent so the header
+//    row shows the card background (truly transparent — no phantom header bg).
+//    The dark radial surface goes on .sc-tbody only, below the header.
+//
+// NOTE: sc-hover-aurora is added TO the sc-table element (same element, not parent).
+//       Use concatenated selector .sc-table.sc-hover-aurora (no space) for table-level styles.
+//       Descendant selectors .sc-hover-aurora .sc-tbody / .sc-trow still work because
+//       CSS matches any ancestor with that class.
+.sc-table.sc-hover-aurora {
+    // Shared non-margin styles for aurora table
+    border-top: none;
+    border-radius: calc(var(--s) * 10px);
+    overflow: visible;
+    border: 1px solid transparent;
+    background:
+        transparent padding-box,
+        linear-gradient(135deg,
+            rgba(120, 160, 255, 0.35)  0%,
+            rgba(120, 160, 255, 0.05) 40%,
+            transparent               80%
+        ) border-box;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+// Non-snap: table sits inside sc-content (padding 22px L / 14px R / 16px B).
+// Partially break out so the table lands ~4px from each card edge.
+.sc-content > .sc-table.sc-hover-aurora {
+    margin-left:   calc(var(--s) * -18px);   // 22 - 4 = 18
+    margin-right:  calc(var(--s) * -10px);   // 14 - 4 = 10
+    margin-bottom: calc(var(--s) * -12px);   // 16 - 4 = 12
+}
+// Snap: anchor carries its own -22px/-14px/-16px break-out — reset it, then
+// let the table have a small positive margin from the now-flush anchor edge.
+.sc-snap-table-anchor:has(.sc-table.sc-hover-aurora) {
+    margin-left: 0;
+    margin-right: 0;
+    margin-bottom: 0;
+}
+.sc-snap-table-anchor .sc-table.sc-hover-aurora {
+    margin: calc(var(--s) * 4px);
+}
+// Tbody: no background (row colors are user-controlled via alternating-row settings).
+// padding-top adds a small gap between the header row and the first data row.
+.sc-hover-aurora .sc-tbody {
+    padding-top: calc(var(--s) * 6px);
+}
+// 2) Per-row: pill shape + breathing room from card edges
+.sc-hover-aurora .sc-trow {
+    border-radius: calc(var(--s) * 12px);
+    margin-left:  calc(var(--s) * 16px);
+    margin-right: calc(var(--s) * 16px);
+    // Bloom ring: inset 1px stroke + 32px outer halo — pre-rendered, opacity-transitioned
+    &::after {
+        box-shadow:
+            inset 0 0 0 1px rgba(var(--sc-row-glow-rgb, var(--sc-tbl-glow-rgb, 96, 165, 250)), 0.35),
+            0 0 32px 0 rgba(var(--sc-row-glow-rgb, var(--sc-tbl-glow-rgb, 96, 165, 250)), 0.22);
+    }
+    // On hover: wash + bloom ring fades in (GPU composited — no repaint)
+    &:hover {
+        background: linear-gradient(90deg,
+            rgba(var(--sc-row-glow-rgb, var(--sc-tbl-glow-rgb, 96, 165, 250)), 0.14) 0%,
+            transparent 70%) !important;
+        box-shadow: none !important;
+        &::after  { opacity: 1; }
+    }
+    // Header row — no hover effect of any kind
+    &.sc-trow-header:hover {
+        background: none !important;
+        box-shadow: none !important;
+        &::after { opacity: 0 !important; }
+    }
+}
+
+// ── Hover style: Terminal / trading-desk ─────────────────────────────────────
+.sc-hover-terminal .sc-trow::before {
+    opacity: 0.25;                          // dim accent strip at rest
+    top: 0; bottom: 0;                      // full row height
+    border-radius: 0;                       // flush edges
+    width: calc(var(--s) * 3px);
+}
+// Hover: horizontal wash — strong left, fades to transparent mid-row
+.sc-hover-terminal .sc-trow:hover {
+    background-image: linear-gradient(90deg,
+        rgba(var(--sc-row-glow-rgb, var(--sc-tbl-glow-rgb, 96, 165, 250)), 0.28) 0%,
+        transparent 70%) !important;
+    &::before { opacity: 1; }
+}
+// Header row — no hover effect
+.sc-hover-terminal .sc-trow-header,
+.sc-hover-terminal .sc-trow-header:hover {
+    background-image: none !important;
+    &::before { opacity: 0 !important; }
+}
+
+// ── Hover style: Inline visualization — strip + wash + inner border ring ────
+.sc-hover-inline .sc-trow:hover {
+    background: linear-gradient(90deg,
+        rgba(var(--sc-row-glow-rgb, var(--sc-tbl-glow-rgb, 96, 165, 250)), 0.10) 0%,
+        transparent 65%) !important;
+    box-shadow: inset 0 0 0 1px rgba(var(--sc-row-glow-rgb, var(--sc-tbl-glow-rgb, 96, 165, 250)), 0.22) !important;
+    &::before { opacity: 1; }
 }
 .sc-trow + .sc-trow {
     margin-top: var(--sc-tbl-rowGap, calc(var(--s) * 2px));
-    border-top: 1px solid var(--sc-border, #1e2535);
+    border-top: 1px solid var(--sc-tbl-hgrid, var(--sc-border, #1e2535));
 }
 .sc-trow-header {
     background: var(--sc-th-bg, transparent) !important;
-    border-bottom: 1px solid var(--sc-border, #1e2535);
+    border-bottom: 1px solid var(--sc-tbl-hgrid, var(--sc-border, #1e2535));
     padding: calc(var(--s) * 4px) calc(var(--s) * 22px) !important;
     cursor: default !important;
     &:hover { filter: none !important; }
@@ -649,58 +916,133 @@
     text-transform: uppercase;
     letter-spacing: 0.06em;
 }
-.sc-tag-header {
+
+.sc-trow-even { background: var(--sc-tbl-even-bg, transparent); }
+.sc-trow-odd  { background: var(--sc-tbl-odd-bg,  transparent); }
+/* Category header row in stack mode — separator row, no alternating bg, no value chip */
+.sc-trow-cat-header {
     background: transparent !important;
-    color: var(--sc-th-color, var(--sc-text5, #6b7a99)) !important;
-    font-size: calc(var(--text-s) * 8px) !important;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    padding-bottom: calc(var(--s) * 2px) !important;
+    margin-top: calc(var(--s) * 6px);
 }
-.sc-trow-even { background: var(--sc-widget, #1c2333); }
-.sc-trow-odd { background: transparent; }
+.sc-trow-cat-header + .sc-trow { margin-top: 0 !important; border-top: none !important; }
 
 /* Table row interaction states */
-.sc-trow-hover {
-    filter: brightness(1.12);
-}
+.sc-trow-hover { /* JS class kept for tooltip triggering — no visual effect */ }
 .sc-trow-selected {
-    background: rgba(59,130,246,0.12) !important;
-    border-left: calc(var(--s) * 3px) solid var(--sc-blue, #3b82f6);
+    background: rgba(var(--sc-row-glow-rgb, var(--sc-tbl-glow-rgb, 59, 130, 246)), 0.18) !important;
+    border-left: calc(var(--s) * 3px) solid rgba(var(--sc-row-glow-rgb, var(--sc-tbl-glow-rgb, 59, 130, 246)), 1);
 }
 .sc-trow-dimmed {
     opacity: 0.3;
     transition: opacity 0.15s;
 }
 
-.sc-tag {
-    font-size: calc(var(--text-s) * 9px); font-weight: 700;
-    color: #fff;
-    border-radius: calc(var(--s) * 3px);
-    padding: calc(var(--s) * 2px) calc(var(--s) * 6px);
-    flex-shrink: 0;
-    min-width: calc(var(--s) * 34px);
-    text-align: center;
-}
+
 .sc-tinfo { flex: 1 1 0; min-width: 0; }
 .sc-tname {
     font-size: var(--sc-tblCat-fs, calc(var(--s) * 11.5px)); font-weight: 500;
     color: var(--sc-tblCat-color, var(--sc-text3, #c8d3e8));
+    background-color: var(--sc-tblCat-bg);
+    border: var(--sc-tblCat-border-w, 0px) solid var(--sc-tblCat-border-color, transparent);
+    border-radius: var(--sc-tblCat-border-r, 0px);
+    padding: var(--sc-tblCat-chip-pad, 0);
+    display: inline-block;
+}
+/* Header row category label must not inherit the chip background/border/padding */
+.sc-trow-header .sc-tname {
+    background-color: transparent;
+    border-color: transparent;
+    border-width: 0;
+    border-radius: 0;
+    padding: 0;
 }
 .sc-tsub {
     font-size: calc(var(--text-s) * 9.5px); font-weight: 400;
     color: var(--sc-text5, #6b7a99);
     margin-top: calc(var(--s) * 2px);
 }
+/* Outer layout cell — transparent flex wrapper; chip inside holds the background */
 .sc-tval {
     font-size: var(--sc-tblVal-fs, calc(var(--s) * 13px)); font-weight: 700;
-    color: var(--sc-tblVal-color, inherit);
+    color: var(--sc-tblVal-color, var(--sc-text1, #f1f5f9));
     white-space: nowrap;
-    text-align: right;
     flex: 1 1 0;
     min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;   // default right; overridden per-cell via JS
+    overflow: visible;
+    border-left: 1px solid var(--sc-tbl-vgrid, transparent);
+}
+/* Inner chip — sized to content, normalized per-column to widest value via JS */
+.sc-tval-chip {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    background-color: var(--sc-tblVal-bg);
+    // min-width set per-column by normalizeTableChipWidths() after all rows render
 }
+
+/* ══════════ BAR TYPE chip ══════════ */
+/* sc-tval--bar is applied to the chip for bar-type cells */
+.sc-tval-chip.sc-tval--bar {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: stretch;
+    white-space: normal;
+    overflow: hidden;
+    text-overflow: unset;
+    gap: calc(var(--s) * 3px);
+    justify-content: center;
+}
+.sc-tval-bar-text {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    width: 100%;
+}
+.sc-tval-bar-pct {
+    font-size: 0.78em;
+    font-weight: 400;
+    opacity: 0.55;
+}
+.sc-tval-bar-track {
+    display: block;
+    position: relative;
+    height: calc(var(--s) * 5px);
+    border-radius: calc(var(--s) * 3px);
+    background: rgba(255, 255, 255, 0.05);
+    overflow: hidden;
+    width: 100%;
+}
+.sc-tval-bar-fill {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    border-radius: calc(var(--s) * 3px);
+    transition: width 500ms cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+/* ══════════ INDICATOR TYPE chip ══════════ */
+/* sc-tval--ind is applied to the chip for indicator-type cells */
+.sc-tval-chip.sc-tval--ind {
+    overflow: visible;
+}
+.sc-tval-ind-wrap {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--s) * 4px);
+    width: 100%;
+    // justify-content set via JS from valuesAlign
+}
+.sc-tval-ind-wrap.pos-left {
+    flex-direction: row-reverse;
+}
+.sc-tval-ind-arrow { flex-shrink: 0; line-height: 1; }
+.sc-tval-ind-arrow-up   { color: var(--sc-green, #4ade80); }
+.sc-tval-ind-arrow-down { color: var(--sc-red,   #ef4444); }
 
 /* ══════════ GESTURE DOTS (left side, vertical, centered) ══════════ */
 .sc-gesture {
@@ -839,4 +1181,166 @@
     .sc-chip-val-down { color: #dc2626; }
     .sc-ap-item-detail-red { color: #b91c1c; }
     .sc-ap-item-detail-yellow { color: #92400e; }
+
+    // ── Table light mode ──────────────────────────────────────────────────────
+    // Row separators and header border use --sc-border which is already light (#e8ecf0) from theme tokens.
+    // Only overrides that can't come from CSS variables need explicit rules here.
+
+    // Aurora: recalibrate for light surface
+    .sc-table.sc-hover-aurora {
+        // Darker, more visible gradient border on light bg
+        background:
+            transparent padding-box,
+            linear-gradient(135deg,
+                rgba(59, 130, 246, 0.40)  0%,
+                rgba(59, 130, 246, 0.08) 40%,
+                transparent               80%
+            ) border-box;
+        box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.04);
+    }
+    // Bloom ring: stronger opacity so it shows on a light surface
+    .sc-hover-aurora .sc-trow::after {
+        box-shadow:
+            inset 0 0 0 1px rgba(var(--sc-row-glow-rgb, var(--sc-tbl-glow-rgb, 59, 130, 246)), 0.50),
+            0 0 24px 0 rgba(var(--sc-row-glow-rgb, var(--sc-tbl-glow-rgb, 59, 130, 246)), 0.30);
+    }
+    // Hover wash: slightly stronger tint on light bg
+    .sc-hover-aurora .sc-trow:hover {
+        background: linear-gradient(90deg,
+            rgba(var(--sc-row-glow-rgb, var(--sc-tbl-glow-rgb, 59, 130, 246)), 0.10) 0%,
+            transparent 70%) !important;
+    }
+}
+
+/* ══════════ INDICATOR SVG ICONS (animated) ══════════ */
+
+/* Base icon sizing — inherits color via currentColor on the SVG */
+.sc-ind-icon {
+    display: inline-block;
+    width: 1.1em;
+    height: 1.1em;
+    vertical-align: -0.2em;
+    overflow: visible;
+    flex-shrink: 0;
+}
+
+/* Keyframes */
+@keyframes sc-bounce-up        { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-3px)} }
+@keyframes sc-bounce-down      { 0%,100%{transform:translateY(0)} 50%{transform:translateY(3px)}  }
+@keyframes sc-ind-pulse        { 0%,100%{transform:scale(1)}      50%{transform:scale(1.15)}       }
+@keyframes sc-ind-glow         { 0%,100%{filter:drop-shadow(0 0 0px currentColor)} 50%{filter:drop-shadow(0 0 4px currentColor)} }
+@keyframes sc-ind-draw         { 0%{stroke-dashoffset:80} 70%,100%{stroke-dashoffset:0} }
+@keyframes sc-ind-bar          { 0%,100%{transform:scaleY(0.6)} 50%{transform:scaleY(1)} }
+/* Glow-pulse: scale + double drop-shadow burst on the whole SVG element */
+@keyframes sc-glow-pulse {
+    0%,100% { opacity:1;   transform:scale(1);    filter:drop-shadow(0 0 5px currentColor) drop-shadow(0 0 14px currentColor); }
+    50%     { opacity:.92; transform:scale(1.06); filter:drop-shadow(0 0 10px currentColor) drop-shadow(0 0 28px currentColor); }
+}
+/* Neon-scan: continuous stroke-draw loop on a path with pathLength="100" */
+@keyframes sc-neon-scan { from{stroke-dashoffset:100} to{stroke-dashoffset:0} }
+/* pathLength="100" on every trend-arrow path normalises to 100 units so dasharray:100
+   always covers the full path regardless of actual SVG geometry.
+   Draw: 1.5s once (forwards). Bounce: infinite starting after draw completes. */
+@keyframes sc-trend-draw {
+    from { stroke-dashoffset: 100; }
+    to   { stroke-dashoffset: 0;   }
+}
+@keyframes sc-trend-bounce-up   { 0%,100% { transform:translateY(0);    } 50% { transform:translateY(-3px); } }
+@keyframes sc-trend-bounce-down { 0%,100% { transform:translateY(0);    } 50% { transform:translateY(3px);  } }
+@keyframes sc-trend-bounce-neut { 0%,100% { transform:scale(1);         } 50% { transform:scale(1.12);     } }
+
+/* Animation utility classes */
+.sc-anim-bounce-up    { animation: sc-bounce-up    1.5s ease-in-out infinite; }
+.sc-anim-bounce-down  { animation: sc-bounce-down  1.5s ease-in-out infinite; }
+.sc-anim-pulse        { animation: sc-ind-pulse    1.8s ease-in-out infinite; }
+.sc-anim-glow         { animation: sc-ind-glow     1.8s ease-in-out infinite; }
+.sc-anim-draw         { stroke-dasharray: 80; animation: sc-ind-draw 2s ease-in-out infinite; }
+.sc-anim-glow-pulse   { animation: sc-glow-pulse 2s ease-in-out infinite; }
+.sc-anim-neon-scan    { stroke-dasharray:100; stroke-dashoffset:100; animation: sc-neon-scan 3s linear infinite; }
+/* Trend-arrow: draw once (1.5s) then bounce forever */
+.sc-anim-trend-up   { stroke-dasharray:100; stroke-dashoffset:100; animation: sc-trend-draw 1.5s ease forwards, sc-trend-bounce-up   1.5s ease-in-out 1.5s infinite; }
+.sc-anim-trend-down { stroke-dasharray:100; stroke-dashoffset:100; animation: sc-trend-draw 1.5s ease forwards, sc-trend-bounce-down 1.5s ease-in-out 1.5s infinite; }
+.sc-anim-trend-neut { stroke-dasharray:100; stroke-dashoffset:100; animation: sc-trend-draw 1.5s ease forwards, sc-trend-bounce-neut 1.5s ease-in-out 1.5s infinite; }
+
+/* Bar chart rects — staggered scale-from-bottom */
+.sc-bar-b1, .sc-bar-b2, .sc-bar-b3 {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+}
+.sc-bar-b1 { animation: sc-ind-bar 1.6s ease-in-out 0s    infinite; }
+.sc-bar-b2 { animation: sc-ind-bar 1.6s ease-in-out 0.18s infinite; }
+.sc-bar-b3 { animation: sc-ind-bar 1.6s ease-in-out 0.36s infinite; }
+
+/* ── Pro feature lock placeholder (Option A — per-region) ──────────────── */
+/* Uses theme CSS variables so it adapts to dark / light automatically.     */
+.lic-feature-lock {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: calc(var(--s) * 6px);
+    width: 100%;
+    min-height: calc(var(--s) * 110px);
+    height: 100%;
+    padding: calc(var(--s) * 16px) calc(var(--s) * 18px);
+    box-sizing: border-box;
+    border: 1px dashed var(--sc-border, #1e2535);
+    border-radius: calc(var(--s) * 10px);
+    background: color-mix(in srgb, var(--sc-widget, #141a2b) 55%, transparent);
+}
+.lic-lock-icon {
+    color: var(--sc-blue-light, #60a5fa);
+    opacity: 0.9;
+    display: flex;
+    svg { width: calc(var(--s) * 22px); height: calc(var(--s) * 22px); }
+}
+.lic-lock-title {
+    font-size: calc(var(--s) * 13px);
+    font-weight: 700;
+    color: var(--sc-text1, #f1f5f9);
+    letter-spacing: 0.01em;
+}
+.lic-lock-body {
+    font-size: calc(var(--s) * 11px);
+    line-height: 1.45;
+    color: var(--sc-text3, #c8d3e8);
+    max-width: calc(var(--s) * 320px);
+}
+.lic-install-steps {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--s) * 5px);
+    margin-top: calc(var(--s) * 4px);
+    text-align: left;
+    width: 100%;
+    max-width: calc(var(--s) * 320px);
+}
+.lic-install-step {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--s) * 8px);
+    font-size: calc(var(--s) * 10.5px);
+    color: var(--sc-text2, #aab6d0);
+}
+.lic-install-num {
+    flex: 0 0 auto;
+    width: calc(var(--s) * 18px);
+    height: calc(var(--s) * 18px);
+    border-radius: 50%;
+    background: var(--sc-blue, #3b82f6);
+    color: #fff;
+    font-size: calc(var(--s) * 10px);
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.lic-install-txt { flex: 1 1 auto; }
+.lic-lock-hint {
+    font-size: calc(var(--s) * 9.5px);
+    line-height: 1.4;
+    color: var(--sc-text5, #6b7a99);
+    max-width: calc(var(--s) * 320px);
+    margin-top: calc(var(--s) * 2px);
 }
