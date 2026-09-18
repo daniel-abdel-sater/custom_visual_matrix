@@ -1,7 +1,7 @@
 "use strict";
 
 import { ViewModel, ViewRow } from "./model";
-import { Settings } from "./settings";
+import { LevelFlags, Settings } from "./settings";
 import { createIndicatorSvg } from "./indicators";
 import { rankBadge } from "./rankStyles";
 
@@ -9,6 +9,8 @@ import { rankBadge } from "./rankStyles";
 const ANIMATION_MS = 550;
 /** Above this many rows the card redraws without animating (measuring every row costs more than it shows). */
 const ANIMATE_MAX_ROWS = 300;
+/** Every part shown: a row outside Grouped display. */
+const ALL_PARTS: LevelFlags = { bar: true, label: true, value: true, percent: true, detail: true };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -36,7 +38,8 @@ export function applyStyle(root: HTMLElement, s: Settings): void {
         "--rb-det-size": `${s.detail.fontSize}px`, "--rb-foot-size": `${s.footer.fontSize}px`,
         "--rb-bar-h": `${s.bars.height}px`, "--rb-bar-r": `${s.bars.radius}px`, "--rb-gap": `${s.bars.rowGap}px`,
         "--rb-label-w": `${s.category.labelWidth}px`, "--rb-target-w": `${s.target.width}px`, "--rb-min-w": `${s.bars.minWidth}px`,
-        "--rb-label-gap": `${Math.round(4 + s.bars.height * 0.25)}px`, "--rb-seg-gap": `${s.legend.segmentGap}px`
+        "--rb-label-gap": `${Math.round(4 + s.bars.height * 0.25)}px`, "--rb-seg-gap": `${s.legend.segmentGap}px`,
+        "--rb-indent": `${s.category.indent}px`
     };
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
 }
@@ -72,9 +75,9 @@ function buildDetail(row: ViewRow, s: Settings): HTMLElement {
     return chip;
 }
 
-function buildTrack(row: ViewRow, vm: ViewModel): HTMLElement {
+function buildTrack(row: ViewRow): HTMLElement {
     const track = el("div", "rb-track");
-    const bar = el("div", row.barLeft < vm.zero ? "rb-bar rb-neg" : "rb-bar");
+    const bar = el("div", row.barLeft < row.zero ? "rb-bar rb-neg" : "rb-bar");
     bar.style.left = `${row.barLeft * 100}%`;
     bar.style.width = `${row.barWidth * 100}%`; // plain % (min width in CSS) so it can transition
     bar.style.setProperty("--rb-c", row.barColor);
@@ -97,14 +100,14 @@ function buildTrack(row: ViewRow, vm: ViewModel): HTMLElement {
     } else if (row.highlight !== null) {
         // Cross-highlight from another visual: full bar fades, the highlighted part keeps the bar colour.
         bar.classList.add("rb-ghost");
-        const lit = el("div", row.barLeft < vm.zero ? "rb-lit rb-lit-neg" : "rb-lit");
+        const lit = el("div", row.barLeft < row.zero ? "rb-lit rb-lit-neg" : "rb-lit");
         lit.style.width = `${row.highlight * 100}%`;
         bar.append(lit);
     }
     track.append(bar);
-    if (vm.zero > 0) {
+    if (row.zero > 0) {
         const zero = el("div", "rb-zero");
-        zero.style.left = `${vm.zero * 100}%`;
+        zero.style.left = `${row.zero * 100}%`;
         track.append(zero);
     }
     if (row.outline) {
@@ -122,9 +125,13 @@ function buildTrack(row: ViewRow, vm: ViewModel): HTMLElement {
 }
 
 function buildRow(row: ViewRow, vm: ViewModel, s: Settings): HTMLElement {
-    const r = el("div", row.isOther ? "rb-row rb-other" : "rb-row");
+    const r = el("div", `rb-row${row.isOther ? " rb-other" : ""}${row.isGroup ? " rb-group" : ""}`);
     r.tabIndex = -1;
     r.dataset.key = row.key;
+    r.dataset.zero = String(row.zero);
+    // Grouped display: what this level shows (Format → Levels) and how far it is indented.
+    const lv = vm.grouped ? s.levels[Math.min(row.depth, s.levels.length - 1)] : ALL_PARTS;
+    if (vm.grouped) r.style.setProperty("--rb-depth", String(row.depth));
     r.setAttribute("role", "option");
     r.setAttribute("aria-label", row.ariaLabel);
     // fx text colours override the card-level variables for this row only.
@@ -137,23 +144,33 @@ function buildRow(row: ViewRow, vm: ViewModel, s: Settings): HTMLElement {
     const name = el("span", "rb-name");
     const badge = row.isOther ? null : rankBadge(s.category.rankStyle, row.rank);
     if (badge) name.append(badge);
-    name.append(el("span", "rb-label", row.label));
+    if (lv.label) name.append(el("span", "rb-label", row.label));
     if (row.rankMove) name.append(el("span", `rb-move rb-move-${row.rankMove.state}`, row.rankMove.text));
     name.title = row.label;
 
+    // Inline rows share the card's grid columns, so a part a level hides leaves an empty cell behind.
+    const inline = s.category.labelPosition === "inline";
     const metrics: HTMLElement[] = [];
-    if (s.valueLabel.show) metrics.push(el("span", "rb-val", row.valueText));
-    if (s.percentLabel.show) metrics.push(el("span", "rb-pct", row.percentText));
-    if (s.detail.show && vm.hasDetail) metrics.push(buildDetail(row, s));
+    const part = (on: boolean, shown: boolean, make: () => HTMLElement, cls: string): void => {
+        if (!on) return;
+        if (shown) metrics.push(make());
+        else if (inline) metrics.push(el("span", cls));
+    };
+    part(s.valueLabel.show, lv.value, () => el("span", "rb-val", row.valueText), "rb-val");
+    part(s.percentLabel.show, lv.percent, () => el("span", "rb-pct", row.percentText), "rb-pct");
+    part(s.detail.show && vm.hasDetail, lv.detail, () => buildDetail(row, s), "rb-det");
+    const track = lv.bar && !row.blank ? buildTrack(row) : null;
 
-    if (s.category.labelPosition === "inline") {
-        r.append(name, buildTrack(row, vm), ...metrics);
+    if (inline) {
+        r.append(name, track ?? el("span", "rb-track-empty"), ...metrics);
     } else {
         const head = el("div", "rb-rhead");
         const right = el("span", "rb-metrics");
         right.append(...metrics);
         head.append(name, right);
-        r.append(head, buildTrack(row, vm));
+        r.append(head);
+        if (track) r.append(track);
+        else r.classList.add("rb-nobar");
     }
     return r;
 }
@@ -174,7 +191,7 @@ function snapshotRows(root: HTMLElement): Map<string, RowSnapshot> | null {
  * FLIP: rows start where they were and slide to their new rank while bars resize; new rows fade in.
  * On the first draw the bars grow out of the zero line.
  */
-function animateRows(rowsEl: HTMLElement, before: Map<string, RowSnapshot> | null, zero: number): void {
+function animateRows(rowsEl: HTMLElement, before: Map<string, RowSnapshot> | null): void {
     const rows = Array.from(rowsEl.querySelectorAll<HTMLElement>(".rb-row"));
     if (!rows.length || rows.length > ANIMATE_MAX_ROWS) return;
     // Read every position first, then write (one layout pass).
@@ -189,7 +206,7 @@ function animateRows(rowsEl: HTMLElement, before: Map<string, RowSnapshot> | nul
         } else if (before) {
             r.style.opacity = "0";
         } else if (bar) {
-            bar.style.left = `${zero * 100}%`;
+            bar.style.left = `${Number(r.dataset.zero ?? 0) * 100}%`;
             bar.style.width = "0%";
         }
     });
@@ -241,7 +258,7 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings, animat
     if (legendAt === "below") parts.push(buildLegend(vm.legend, "below"));
 
     const inline = s.category.labelPosition === "inline";
-    const rows = el("div", `rb-rows rb-${s.bars.spacing} ${inline ? "rb-inline" : "rb-above"}${vm.average ? " rb-has-avg" : ""}`);
+    const rows = el("div", `rb-rows rb-${s.bars.spacing} ${inline ? "rb-inline" : "rb-above"}${vm.average ? " rb-has-avg" : ""}${vm.grouped ? " rb-grouped" : ""}`);
     rows.setAttribute("role", "listbox");
     rows.setAttribute("aria-multiselectable", "true");
     rows.setAttribute("aria-label", vm.title || "Ranked bars");
@@ -285,7 +302,7 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings, animat
         if (focusKey) focusRow.focus();
     }
     if (vm.average) addAverageLine(rows, vm.average);
-    if (animate) animateRows(rows, before, vm.zero);
+    if (animate) animateRows(rows, before);
 }
 
 /** Centered message: too small, no data, render error. */

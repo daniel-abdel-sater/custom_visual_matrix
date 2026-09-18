@@ -124,14 +124,19 @@ export class Visual implements IVisual {
             this.seriesIdByKey = new Map();
             this.seriesByKey = new Map();
             this.segmentIds = new Map();
-            this.rowPaths = new Map(parsed?.rows.map(r => [r.key, r.nodes]) ?? []);
+            this.rowPaths = new Map([...parsed?.rows ?? [], ...parsed?.groups ?? []].map(r => [r.key, r.nodes]));
             this.seriesNodes = new Map(parsed?.series.map(sr => [sr.key, sr.node]) ?? []);
             this.rowLevels = parsed?.rowLevels ?? [];
             this.columnLevels = parsed?.columnLevels ?? [];
             const hasLegend = !!parsed?.series.length;
             const percent = hasLegend && s.legend.stackMode === "percent";
             this.formattingSettings.legend.setSeries(hasLegend, []);
-            this.formattingSettings.bars.setLegendState(hasLegend, percent);
+            // Expanded Axis hierarchy: Grouped display draws a bar per level (Format → Levels).
+            const levelCols = parsed ? [...parsed.axisPath, parsed.axis] : [];
+            const grouped = levelCols.length > 1 && s.category.hierarchy === "grouped";
+            this.formattingSettings.category.setHierarchy(levelCols.length > 1, grouped);
+            this.formattingSettings.levels.setLevels(grouped ? levelCols.map(col => col.displayName ?? "") : null);
+            this.formattingSettings.bars.setLegendState(hasLegend, percent, grouped);
             this.formattingSettings.target.setPercent(percent);
             this.formattingSettings.compare.setState(bound.has("compare"), bound.has("detail"), percent);
             if (s.category.topN !== this.expandedTopN || !s.category.showAll) {
@@ -172,6 +177,7 @@ export class Visual implements IVisual {
             if (card !== model.subTotals) card.visible = this.hasData;
         }
         if (!model.compare.bound) model.compare.visible = false;
+        if (!model.levels.active) model.levels.visible = false;
         if (this.settings) showThemeDefaults(model, this.dataView, this.settings.theme, this.fxSample);
         return this.formattingSettingsService.buildFormattingModel(model);
     }

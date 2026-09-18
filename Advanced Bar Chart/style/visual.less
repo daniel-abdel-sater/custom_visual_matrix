@@ -104,6 +104,13 @@
 .rb-rows.rb-overflow { row-gap: 8px; }
 .rb-rows.rb-has-avg { padding-top: 16px; } // room for the average label
 
+// Grouped hierarchy: children indented under their parent, parents in bold. Inline rows share the card's
+// grid columns, so there only the label moves (the bars stay aligned).
+.rb-grouped.rb-above .rb-row { padding-left: calc(var(--rb-indent) * var(--rb-depth, 0)); }
+.rb-grouped.rb-inline .rb-name { padding-left: calc(var(--rb-indent) * var(--rb-depth, 0)); }
+.rb-group .rb-label { font-weight: 600; }
+.rb-row.rb-nobar .rb-rhead { margin-bottom: 0; }
+
 // Re-rank animation (renderer.ts animateRows, ANIMATION_MS = 550).
 @rb-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 .rb-animating .rb-row { transition: transform 0.55s @rb-ease, opacity 0.35s; }

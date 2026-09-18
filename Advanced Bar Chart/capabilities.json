@@ -355,6 +355,18 @@
             "integer": true
           }
         },
+        "hierarchy": {
+          "displayName": "Hierarchy display",
+          "type": {
+            "text": true
+          }
+        },
+        "indent": {
+          "displayName": "Indent per level",
+          "type": {
+            "integer": true
+          }
+        },
         "rankStyle": {
           "displayName": "Rank style",
           "type": {
@@ -393,6 +405,161 @@
         },
         "showAll": {
           "displayName": "\"Show all\" link",
+          "type": {
+            "bool": true
+          }
+        }
+      }
+    },
+    "levels": {
+      "displayName": "Levels",
+      "properties": {
+        "bar1": {
+          "displayName": "Bar (level 1)",
+          "type": {
+            "bool": true
+          }
+        },
+        "label1": {
+          "displayName": "Category label (level 1)",
+          "type": {
+            "bool": true
+          }
+        },
+        "value1": {
+          "displayName": "Value label (level 1)",
+          "type": {
+            "bool": true
+          }
+        },
+        "percent1": {
+          "displayName": "Percent label (level 1)",
+          "type": {
+            "bool": true
+          }
+        },
+        "detail1": {
+          "displayName": "Detail (level 1)",
+          "type": {
+            "bool": true
+          }
+        },
+        "bar2": {
+          "displayName": "Bar (level 2)",
+          "type": {
+            "bool": true
+          }
+        },
+        "label2": {
+          "displayName": "Category label (level 2)",
+          "type": {
+            "bool": true
+          }
+        },
+        "value2": {
+          "displayName": "Value label (level 2)",
+          "type": {
+            "bool": true
+          }
+        },
+        "percent2": {
+          "displayName": "Percent label (level 2)",
+          "type": {
+            "bool": true
+          }
+        },
+        "detail2": {
+          "displayName": "Detail (level 2)",
+          "type": {
+            "bool": true
+          }
+        },
+        "bar3": {
+          "displayName": "Bar (level 3)",
+          "type": {
+            "bool": true
+          }
+        },
+        "label3": {
+          "displayName": "Category label (level 3)",
+          "type": {
+            "bool": true
+          }
+        },
+        "value3": {
+          "displayName": "Value label (level 3)",
+          "type": {
+            "bool": true
+          }
+        },
+        "percent3": {
+          "displayName": "Percent label (level 3)",
+          "type": {
+            "bool": true
+          }
+        },
+        "detail3": {
+          "displayName": "Detail (level 3)",
+          "type": {
+            "bool": true
+          }
+        },
+        "bar4": {
+          "displayName": "Bar (level 4)",
+          "type": {
+            "bool": true
+          }
+        },
+        "label4": {
+          "displayName": "Category label (level 4)",
+          "type": {
+            "bool": true
+          }
+        },
+        "value4": {
+          "displayName": "Value label (level 4)",
+          "type": {
+            "bool": true
+          }
+        },
+        "percent4": {
+          "displayName": "Percent label (level 4)",
+          "type": {
+            "bool": true
+          }
+        },
+        "detail4": {
+          "displayName": "Detail (level 4)",
+          "type": {
+            "bool": true
+          }
+        },
+        "bar5": {
+          "displayName": "Bar (level 5)",
+          "type": {
+            "bool": true
+          }
+        },
+        "label5": {
+          "displayName": "Category label (level 5)",
+          "type": {
+            "bool": true
+          }
+        },
+        "value5": {
+          "displayName": "Value label (level 5)",
+          "type": {
+            "bool": true
+          }
+        },
+        "percent5": {
+          "displayName": "Percent label (level 5)",
+          "type": {
+            "bool": true
+          }
+        },
+        "detail5": {
+          "displayName": "Detail (level 5)",
           "type": {
             "bool": true
           }

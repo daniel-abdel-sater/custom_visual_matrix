@@ -55,6 +55,12 @@ const TOKEN_HELP = "Tokens: {axis} {value} {legend} {compare} {n} {count} {total
 /** Reasons shown on settings that can't apply to the current fields. */
 const LEGEND_OFF = "Remove Legend to enable the feature.";
 const STACKED_ONLY = "Switch Legend → Stack mode to Stacked to enable the feature.";
+const NEEDS_HIERARCHY = "Add a second field to Axis and expand it (Expand all down one level) to enable the feature.";
+const FLAT_ONLY = "Switch Category → Hierarchy display to Flat to enable the feature.";
+const GROUPED_ONLY = "Switch Category → Hierarchy display to Grouped to enable the feature.";
+
+/** Axis levels with their own settings in Format → Levels; deeper levels follow the last one. */
+export const MAX_LEVELS = 5;
 
 function setDisabled(slices: fs.SimpleSlice[], reason: string | null): void {
     for (const slice of slices) {
@@ -157,6 +163,10 @@ class CategoryCard extends fs.SimpleCard {
     fontSize = num("fontSize", "Font size", 13, 11, 40);
     color = fxColor("color", "Colour", DARK.cat, "fx: colour each category label by rule, gradient or field value.");
     labelWidth = num("labelWidth", "Label width (inline)", 120, 40, 400);
+    hierarchy = dropdown("hierarchy", "Hierarchy display",
+        [{ value: "grouped", displayName: "Grouped (a bar per level)" }, { value: "flat", displayName: "Flat (lowest level only)" }], "grouped",
+        "With an expanded Axis hierarchy: Grouped shows each parent with its own bar and its children indented below; Flat shows only the lowest level, labelled with its path.");
+    indent = num("indent", "Indent per level", 16, 0, 60);
     rankStyle = dropdown("rankStyle", "Rank style", RANK_STYLE_ITEMS, "off", "Icon styles decorate the top ranks; the rest show their number.");
     sortBy = dropdown("sortBy", "Sort by",
         [{ value: "value", displayName: "Value" }, { value: "axis", displayName: "Axis" }, { value: "sortBy", displayName: "Sort by field" }],
@@ -170,8 +180,51 @@ class CategoryCard extends fs.SimpleCard {
 
     name = "category";
     displayName = "Category";
-    slices = [this.labelPosition, this.fontSize, this.color, this.labelWidth, this.rankStyle, this.sortBy,
+    slices = [this.labelPosition, this.fontSize, this.color, this.labelWidth, this.hierarchy, this.indent, this.rankStyle, this.sortBy,
         this.sortDirection, this.topN, this.showOther, this.otherLabel, this.showAll];
+
+    setHierarchy(expanded: boolean, grouped: boolean): void {
+        setDisabled([this.hierarchy], expanded ? null : NEEDS_HIERARCHY);
+        setDisabled([this.indent], !expanded ? NEEDS_HIERARCHY : grouped ? null : GROUPED_ONLY);
+    }
+}
+
+/** What one Axis level shows in Grouped display. */
+class LevelGroup extends fs.Group {
+    bar: fs.ToggleSwitch;
+    label: fs.ToggleSwitch;
+    value: fs.ToggleSwitch;
+    percent: fs.ToggleSwitch;
+    detail: fs.ToggleSwitch;
+
+    constructor(n: number) {
+        super({ name: `level${n}`, displayName: `Level ${n}` });
+        this.bar = toggle(`bar${n}`, "Bar", true);
+        this.label = toggle(`label${n}`, "Category label", true);
+        this.value = toggle(`value${n}`, "Value label", true);
+        this.percent = toggle(`percent${n}`, "Percent label", true);
+        this.detail = toggle(`detail${n}`, "Detail", true);
+        this.slices = [this.bar, this.label, this.value, this.percent, this.detail];
+    }
+}
+
+class LevelsCard extends fs.CompositeCard {
+    name = "levels";
+    displayName = "Levels";
+    description = "Grouped display: show or hide each level's bar and labels. Value, Percent and Detail also need their own card switched on.";
+    groups: LevelGroup[] = Array.from({ length: MAX_LEVELS }, (_, i) => new LevelGroup(i + 1));
+    /** Grouped display is active (the card is hidden otherwise). */
+    active = false;
+
+    /** One group per Axis level on screen, named after its field; null when Grouped display isn't active. */
+    setLevels(names: string[] | null): void {
+        this.active = names !== null;
+        this.groups.forEach((g, i) => {
+            g.visible = names !== null && i < names.length;
+            const deeper = names !== null && i === MAX_LEVELS - 1 && names.length > MAX_LEVELS;
+            g.displayName = names === null || i >= names.length ? `Level ${i + 1}` : `Level ${i + 1}${deeper ? " and deeper" : ""} · ${names[i]}`;
+        });
+    }
 }
 
 class BarsCard extends fs.SimpleCard {
@@ -200,9 +253,10 @@ class BarsCard extends fs.SimpleCard {
     displayName = "Bars";
 
     /** Legend members bring their own colours; 100 % stacked bars have no common scale for an average. */
-    setLegendState(hasLegend: boolean, percent: boolean): void {
+    setLegendState(hasLegend: boolean, percent: boolean, grouped: boolean): void {
         setDisabled([this.colorMode, this.color, this.gradient], hasLegend ? LEGEND_OFF : null);
-        setDisabled([this.averageLine], percent ? STACKED_ONLY : null);
+        // Each level of a grouped hierarchy has its own scale, so no single average line fits them all.
+        setDisabled([this.averageLine], percent ? STACKED_ONLY : grouped ? FLAT_ONLY : null);
     }
     slices = [this.height, this.radius, this.spacing, this.rowGap, this.colorMode, this.color, this.negativeColor,
         this.scale, this.showTrack, this.trackColor, this.minWidth, this.gradient, this.glow, this.averageLine, this.averageColor];
@@ -324,6 +378,7 @@ export class VisualSettings extends fs.Model {
     header = new HeaderCard();
     legend = new LegendCard();
     category = new CategoryCard();
+    levels = new LevelsCard();
     bars = new BarsCard();
     valueLabel = new ValueLabelCard();
     percentLabel = new PercentLabelCard();
@@ -332,7 +387,7 @@ export class VisualSettings extends fs.Model {
     compare = new CompareCard();
     footer = new FooterCard();
     subTotals = new SubTotalsCard();
-    cards: fs.SimpleCard[] = [this.card, this.header, this.legend, this.category, this.bars, this.valueLabel,
+    cards: fs.Cards[] = [this.card, this.header, this.legend, this.category, this.levels, this.bars, this.valueLabel,
         this.percentLabel, this.detail, this.target, this.compare, this.footer, this.subTotals];
 }
 
@@ -355,7 +410,10 @@ export interface Settings {
     category: {
         labelPosition: "above" | "inline"; fontSize: number; labelWidth: number; rankStyle: string;
         sortBy: "value" | "axis" | "sortBy"; sortDirection: "asc" | "desc"; topN: number; showOther: boolean; otherLabel: string; showAll: boolean;
+        hierarchy: "grouped" | "flat"; indent: number;
     };
+    /** Per Axis level, Grouped display only (index = level depth, capped at MAX_LEVELS - 1). */
+    levels: LevelFlags[];
     bars: {
         height: number; radius: number; spacing: "fit" | "fixed"; rowGap: number; colorMode: "single" | "palette" | "detailSign";
         scale: "max" | "total"; showTrack: boolean; minWidth: number; gradient: boolean; glow: boolean; averageLine: boolean;
@@ -372,6 +430,8 @@ export interface Settings {
     /** Effective colours: the picked value when the user set one, else the theme token. */
     colors: ThemeTokens & { negative: string };
 }
+
+export interface LevelFlags { bar: boolean; label: boolean; value: boolean; percent: boolean; detail: boolean }
 
 /** Colour slices that fall back to a theme token when the user hasn't picked a colour. */
 const THEME_COLOR_SLICES: [keyof VisualSettings & string, string, keyof ThemeTokens][] = [
@@ -424,8 +484,9 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
             labelPosition: pick(m.category.labelPosition), fontSize: m.category.fontSize.value, labelWidth: m.category.labelWidth.value,
             rankStyle: pick(m.category.rankStyle), sortBy: pick(m.category.sortBy), sortDirection: pick(m.category.sortDirection),
             topN: Math.max(0, Math.floor(m.category.topN.value)), showOther: m.category.showOther.value, otherLabel: m.category.otherLabel.value,
-            showAll: m.category.showAll.value
+            showAll: m.category.showAll.value, hierarchy: pick(m.category.hierarchy), indent: m.category.indent.value
         },
+        levels: m.levels.groups.map(g => ({ bar: g.bar.value, label: g.label.value, value: g.value.value, percent: g.percent.value, detail: g.detail.value })),
         bars: {
             height: m.bars.height.value, radius: m.bars.radius.value, spacing: pick(m.bars.spacing), rowGap: m.bars.rowGap.value,
             colorMode: pick(m.bars.colorMode), scale: pick(m.bars.scale), showTrack: m.bars.showTrack.value, minWidth: m.bars.minWidth.value,

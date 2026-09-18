@@ -27,6 +27,7 @@
   - [Title](#title)
   - [Legend (format card)](#legend-format-card)
   - [Category](#category)
+  - [Levels](#levels)
   - [Bars](#bars)
   - [Value label](#value-label)
   - [Percent label](#percent-label)
@@ -67,6 +68,7 @@ Three steps to a working visual. Everything else is optional and explained below
 | **Rank movement** | ▲2 / ▼1 / = next to a label: places gained or lost against the ranking by Compare to |
 | **Compare outline** | A dashed outline on a bar at its Compare to value |
 | **Average line** | A dashed line down the card at the average of the bars shown |
+| **Grouped display** | With an expanded Axis hierarchy: each parent (e.g. a channel) has its own bar, with its children (its stores) indented below |
 | **Token** | A placeholder such as `{total}` in the title or footer, replaced by a live value |
 | **fx** | Power BI's conditional formatting button: colours set by rules, a gradient or a field value |
 
@@ -79,7 +81,7 @@ Three steps to a working visual. Everything else is optional and explained below
 - Top N with an "Other" bar and a "Show all" link, 11 rank badge styles (numbers, medals, trophies, crowns…), target ticks, an average line, negative values mirrored from a zero line
 - Compare to any measure (last year, budget, forecast): rank movement ▲▼, an outline at the compared value and the % change
 - Bars grow in on load and slide to their new rank when the data changes
-- Drill down through an Axis hierarchy (e.g. Region › Country) with Power BI's drill buttons
+- Drill down through an Axis hierarchy (e.g. Channel › Store) with Power BI's drill buttons, shown grouped like a matrix (a bar for every level) or flat
 - Stacked or 100 % stacked bars when a Legend field is bound
 - Cross-filters other visuals, is filtered and highlighted by them, supports drillthrough, tooltips, keyboard and high contrast
 
@@ -94,7 +96,9 @@ Bind these in the Visualizations pane. Required fields are marked ✅; everythin
 - **What it is**: the category to rank. One bar per unique value
 - **Required**: ✅
 - **How to use**: drag a column, e.g. `DimStore[StoreName]`. Field parameters work too: the default title (`{value} by {axis}`) follows the field the parameter selects
-- **Drill down**: add several fields (e.g. Country, then StoreName) and use the drill buttons in the visual header. **Expand all down one level** ranks every bar of the next level together and labels each with its path, e.g. `France › Paris Store`
+- **Drill down**: add several fields (e.g. Channel, then StoreName) and use the drill buttons in the visual header. After **Expand all down one level**, [Category](#category) → Hierarchy display decides the layout:
+  - **Grouped** (default): like a matrix in compact layout. Each channel has its own bar, value, % and Detail, and its stores are listed below it, indented, each ranked within its channel. [Levels](#levels) shows or hides each level's bar and labels
+  - **Flat**: only the stores, ranked together and labelled with their path, e.g. `Online › Contoso Asia Online Store`
 
 ### Legend
 
@@ -269,7 +273,7 @@ Mental model: with `StoreName` on Axis, every measure is evaluated once per stor
 > 4. **Value label → Decimals**: e.g. 1 for `$36.2M`.
 > 5. **Card → Theme**: Dark, Light or Transparent.
 
-The format pane has 10 cards, in this order, plus **Compare to** when that field is bound. A greyed-out setting can't apply to the current fields: hover it to see why.
+The format pane has 10 cards, in this order, plus **Levels** in Grouped display and **Compare to** when that field is bound. A greyed-out setting can't apply to the current fields: hover it to see why.
 
 ### Card
 
@@ -301,11 +305,28 @@ The format pane has 10 cards, in this order, plus **Compare to** when that field
 - **Label position** — Above bar (default) or Inline left
 - **Font size** — default 13. **Colour** — has fx
 - **Label width (inline)** — label column width in Inline left. Default 120
+- **Hierarchy display** — with an expanded Axis hierarchy: Grouped (default, a bar per level with children indented under their parent) or Flat (lowest level only, labelled with its path). Greyed out until a second Axis field is expanded
+- **Indent per level** — how far each level is indented in Grouped display. Default 16
 - **Rank style** — badge before each label: Off (default), Number, Pill (#1), Circled (①), Solid (❶), Medals, Trophy (#1 only), Crowns, Stars, Ribbons or Flames. Icon styles decorate the top 3 and show the number after that
 - **Sort by** — Value, Axis (A→Z, dates and numbers in natural order) or Sort by field. **Direction** — Descending or Ascending
 - **Top N** — show only the N largest (ranked by Sort by field, else Value). 0 shows all
 - **"Other" bar** — add up the rest into one bar. **"Other" label** — default Other
 - **"Show all" link** — with Top N, a link under the bars shows every bar and back to the top N. Default on. It resets when Top N changes
+
+### Levels
+
+Shown in Grouped display only: one group per Axis level on screen, named after its field (e.g. **Level 1 · Channel**, **Level 2 · StoreName**). Each has:
+
+- **Bar**, **Category label**, **Value label**, **Percent label**, **Detail** — show or hide that part on this level's rows. All on by default. Value, Percent and Detail also need their own card switched on
+
+Up to 5 levels have their own settings; deeper levels follow Level 5.
+
+How Grouped display works:
+
+- A parent's bar, value and % come from Power BI's own total for that group, so they're right for any measure (averages, ratios, distinct counts), not a sum of the rows below
+- Each level is scaled to its own largest bar, so stores stay readable next to channel totals
+- Ranking, sorting, rank badges, Compare to movement and Top N work within each group: Top 5 shows the 5 best stores of every channel, and the rest fold into that channel's "Other"
+- Clicking a parent filters by that parent; clicking a child filters by the child within its parent
 
 ### Bars
 
@@ -318,7 +339,7 @@ The format pane has 10 cards, in this order, plus **Compare to** when that field
 - **Min visible width** — smallest bar in pixels so tiny values stay visible. Default 2
 - **Gradient** — bars fade in from where they start. Greyed out while a Legend field is bound
 - **Glow** — a soft halo in each bar's colour, segments included
-- **Average line** / **Average line colour** — a dashed line at the average of the bars shown ("Other" excluded), labelled e.g. `Avg $11.2M`. Greyed out on 100 % stacked bars
+- **Average line** / **Average line colour** — a dashed line at the average of the bars shown ("Other" excluded), labelled e.g. `Avg $11.2M`. Greyed out on 100 % stacked bars and in Grouped display (each level has its own scale)
 
 ### Value label
 
@@ -381,7 +402,7 @@ Shown only when a [Compare to](#compare-to) field is bound.
 - **Click a legend member** — filters by that member across all bars
 - **Right-click** — Power BI's menu: Drill through, Include, Exclude, Copy. A bar passes its Axis value; a segment passes Axis + Legend
 - **Show all / Show top N** — the link under the bars (with Top N) expands and collapses the list
-- **Drill down** — with several Axis fields, use the drill buttons in the visual header, or turn on drill mode and click a bar
+- **Drill down** — with several Axis fields, use the drill buttons in the visual header, or turn on drill mode and click a bar. In Grouped display, clicking a parent filters by that parent
 - **Other visuals** — filter this card, or highlight it (bars fade and the matching part stays lit), per Format → Edit interactions
 - **Keyboard** — Tab to the bars (one tab stop), ↑ ↓ between bars, Enter or Space to select, Esc to clear, Shift+F10 for the menu. Legend members are separate tab stops: Enter or Space selects one
 
@@ -395,6 +416,8 @@ Shown only when a [Compare to](#compare-to) field is bound.
 - **"Showing the first 10,000 values"** → the Axis has more values than the visual loads. Use Top N or a filter.
 - **"Too small"** → the card needs at least 200 × 110 pixels.
 - **"A setting is greyed out"** → hover it for the reason. With a Legend field, Colour mode, Bar colour, Gradient and Positive / Negative labels don't apply (set colours in [Legend (format card)](#legend-format-card)). On 100 % stacked bars, Average line, Target and the Compare to outline don't apply because every bar is full width.
+- **"A parent's bar looks short next to its children"** → in Grouped display each level has its own scale: compare bars within a level, not across levels.
+- **"A parent shows no bar or value"** → Power BI sent no total for that group. Check the report hasn't turned subtotals off for the visual.
 - **"Rank movement shows = everywhere"** → the Compare to measure ranks the bars in the same order as Value. Check it returns the comparison period (e.g. last year), not the current one.
 
 > Looking for fx / DAX colour questions? They're inline in [Conditional formatting with DAX](#conditional-formatting-with-dax-advanced).

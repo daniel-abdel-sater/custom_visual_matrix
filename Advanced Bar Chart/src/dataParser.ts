@@ -52,6 +52,12 @@ export interface ParsedRow {
     path: Cell[];
     /** Matrix nodes from the top level down to this row, for selection ids. */
     nodes: DataViewMatrixNode[];
+    /** Axis level (0 = top). */
+    depth: number;
+    /** Key of the group row this row belongs to; null at the top level. */
+    parentKey: string | null;
+    /** A parent of an expanded hierarchy (cells = Power BI's subtotal for the group). */
+    isGroup: boolean;
     cells: Cells;
     /** fx colours Power BI evaluated for this row (rule, gradient, field value or constant). */
     fx: FxColors;
@@ -65,6 +71,8 @@ export interface ParsedRow {
 export interface ParsedData {
     /** Rows in Power BI's order (for a hierarchy: the leaves of the expanded levels). */
     rows: ParsedRow[];
+    /** Parents of an expanded hierarchy, in Power BI's order (empty for one level). */
+    groups: ParsedRow[];
     /** Grand-total cells from Power BI's own total node: exact for any measure. Null when the node is missing. */
     total: Cells | null;
     /** Column of the deepest Axis level shown. */
@@ -195,36 +203,52 @@ export function parseMatrix(dv: DataView): ParsedData | null {
         legendLeaves.map(l => ({ value: node.values?.[l.position]?.value ?? null, highlight: node.values?.[l.position]?.highlight ?? null }));
 
     const rows: ParsedRow[] = [];
+    const groups: ParsedRow[] = [];
     let total: Cells | null = null;
     let totalNode: DataViewMatrixNode | null = null;
     let hasHighlights = false;
+    const keyOf = (nodes: DataViewMatrixNode[]): string => JSON.stringify(nodes.map(n => axisKey(n.value ?? null)));
+    type RowMeta = Pick<ParsedRow, "key" | "raw" | "path" | "nodes" | "depth" | "parentKey" | "isGroup">;
+    /** Cells from `valuesNode` (a leaf, or a group's subtotal node); fx from the axis node itself. */
+    const rowOf = (valuesNode: DataViewMatrixNode, axisNode: DataViewMatrixNode, meta: RowMeta): ParsedRow => {
+        // Power BI adds a `highlight` property to every cell while another visual cross-highlights this one;
+        // null / 0 means "not part of the highlight" (parent §2.9, matrix form).
+        const valueCell = valueObject(valuesNode, measureIndex.value);
+        if (valueCell && "highlight" in valueCell) hasHighlights = true;
+        return {
+            ...meta, cells: cellsOf(valuesNode), fx: fxOf(axisNode),
+            highlight: valueCell?.highlight ?? null,
+            tooltips: tooltipIndexes.map(i => cell(valuesNode, i)),
+            segments: segmentsOf(valuesNode)
+        };
+    };
     const walk = (parent: DataViewMatrixNode, ancestors: DataViewMatrixNode[]): void => {
         for (const node of parent.children ?? []) {
             if (node.isSubtotal) {
-                // Top level: the grand total. Deeper subtotals are per-parent totals the bars don't use.
+                // Top level: the grand total. Deeper subtotals are read with their group below.
                 if (!ancestors.length) { total = cellsOf(node); totalNode = node; }
                 continue;
             }
-            if (node.children?.length) { walk(node, [...ancestors, node]); continue; }
-            const raw = node.value ?? null;
-            const path = ancestors.map(a => a.value ?? null);
-            // Power BI adds a `highlight` property to every cell while another visual cross-highlights this one;
-            // null / 0 means "not part of the highlight" (parent §2.9, matrix form).
-            const valueCell = valueObject(node, measureIndex.value);
-            if (valueCell && "highlight" in valueCell) hasHighlights = true;
-            rows.push({
-                key: path.length ? JSON.stringify([...path, raw].map(axisKey)) : axisKey(raw),
-                raw, path, nodes: [...ancestors, node], cells: cellsOf(node), fx: fxOf(node),
-                highlight: valueCell?.highlight ?? null,
-                tooltips: tooltipIndexes.map(i => cell(node, i)),
-                segments: segmentsOf(node)
-            });
+            const nodes = [...ancestors, node];
+            const meta = {
+                raw: node.value ?? null, path: ancestors.map(a => a.value ?? null), nodes,
+                depth: ancestors.length, parentKey: ancestors.length ? keyOf(ancestors) : null
+            };
+            const kids = node.children ?? [];
+            if (kids.length) {
+                // A parent of the expanded hierarchy: Power BI's subtotal row for the group holds its exact totals
+                // (right for any measure, not a sum). Without one the group is drawn as a header only.
+                groups.push(rowOf(kids.find(k => k.isSubtotal) ?? node, node, { ...meta, key: keyOf(nodes), isGroup: true }));
+                walk(node, nodes);
+                continue;
+            }
+            rows.push(rowOf(node, node, { ...meta, key: ancestors.length ? keyOf(nodes) : axisKey(meta.raw), isGroup: false }));
         }
     };
     if (matrix.rows?.root) walk(matrix.rows.root, []);
 
     return {
-        rows, total, axis, legend, measures,
+        rows, groups, total, axis, legend, measures,
         axisPath: axisLevels.slice(0, -1) as DataViewMetadataColumn[],
         tooltipColumns: tooltipIndexes.map(i => sources[i]),
         truncated: rows.length >= ROW_LIMIT,
