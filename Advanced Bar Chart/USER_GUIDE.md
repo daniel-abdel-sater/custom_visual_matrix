@@ -1,0 +1,382 @@
+# Ranked Bar Card — User Documentation
+
+## Contents
+
+- [Quick start](#quick-start)
+- [Glossary](#glossary)
+- [What it does](#what-it-does)
+- [Fields](#fields)
+  - [Axis](#axis)
+  - [Legend](#legend)
+  - [Value](#value)
+  - [Data label](#data-label)
+  - [Percent](#percent)
+  - [Detail](#detail)
+  - [Sort by](#sort-by)
+  - [Target](#target)
+  - [Tooltips](#tooltips)
+  - [Footer 1 and Footer 2](#footer-1-and-footer-2)
+- [Sample data model](#sample-data-model)
+- [Conditional formatting with DAX (Advanced)](#conditional-formatting-with-dax-advanced)
+  - [How it works](#how-it-works)
+  - [Bar colour](#bar-colour)
+  - [Text colours](#text-colours)
+- [Settings](#settings)
+  - [Card](#card)
+  - [Title](#title)
+  - [Legend (format card)](#legend-format-card)
+  - [Category](#category)
+  - [Bars](#bars)
+  - [Value label](#value-label)
+  - [Percent label](#percent-label)
+  - [Detail (format card)](#detail-format-card)
+  - [Target marker](#target-marker)
+  - [Footer](#footer)
+  - [Text tokens](#text-tokens)
+- [Interaction](#interaction)
+- [Common gotchas](#common-gotchas)
+- [Tips](#tips)
+- [Support](#support)
+
+---
+
+## Quick start
+
+Three steps to a working visual. Everything else is optional and explained below.
+
+1. Drag your **category column** (e.g. StoreName, Country, Channel) into the `Axis` field.
+2. Drag your **measure** (e.g. Total Sales Amount) into the `Value` field.
+3. That's it: one bar per category, sorted largest first, with the value, its % of total and a footer.
+
+> Want arrows like ▲ 8.2 %? Add a measure to [Detail](#detail). Want to split each bar? Add a [Legend](#legend). No helper tables or ranking DAX are needed: rank, Top N and % of total are built in.
+
+---
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| **Bar** | One row of the card: label, values and a bar for one Axis value |
+| **Track** | The faint full-width lane behind each bar |
+| **Segment** | One Legend member's part of a stacked bar |
+| **Other** | The bar that adds up everything beyond Top N, or the series that groups Legend members beyond the 8 largest |
+| **Detail chip** | The small value next to the main value, e.g. ▲ 8.2 %. It can show any measure |
+| **Target tick** | A thin mark on the track at the Target value |
+| **Token** | A placeholder such as `{total}` in the title or footer, replaced by a live value |
+| **fx** | Power BI's conditional formatting button: colours set by rules, a gradient or a field value |
+
+---
+
+## What it does
+
+- Ranks one bar per category and sorts it for you: by value, by name (dates and numbers sort naturally) or by any measure
+- Shows the value, its % of the grand total and an optional Detail chip with 37 indicator styles (▲▼, arrows, animated trend icons)
+- Top N with an "Other" bar, rank numbers, target ticks, negative values mirrored from a zero line
+- Stacked or 100 % stacked bars when a Legend field is bound
+- Cross-filters other visuals, is filtered and highlighted by them, supports drillthrough, tooltips, keyboard and high contrast
+
+---
+
+## Fields
+
+Bind these in the Visualizations pane. Required fields are marked ✅; everything else is optional.
+
+### Axis
+
+- **What it is**: the category to rank. One bar per unique value
+- **Required**: ✅
+- **How to use**: drag a column, e.g. `DimStore[StoreName]`. Field parameters work too: the default title (`{value} by {axis}`) follows the field the parameter selects
+
+### Legend
+
+- **What it is**: splits each bar into stacked segments, one per member
+- **Required**: ⚪
+- **How to use**: drag a column with few values, e.g. `DimStore[Channel]`
+- **Special treatment**: the 8 largest members (by grand total) keep their own colour; the rest are grouped as "Other". Each member gets a colour picker in [Legend (format card)](#legend-format-card). Segments can't stack negative values, so negative parts count as 0
+
+### Value
+
+- **What it is**: the number behind bar length, ranking and % of total
+- **Required**: ✅
+- **How to use**: bind a numeric measure. Its format string (`$#,0`, `0.0%`, …) is used everywhere
+- **Special treatment**: % of total uses Power BI's own grand total, so it stays exact for averages, distinct counts and ratios too
+- **DAX example**:
+  ```dax
+  Total Sales Amount = SUM(FactSales[SalesAmount])
+  ```
+
+### Data label
+
+- **What it is**: text shown as the value label instead of Value. Bars still scale on Value
+- **Required**: ⚪
+- **How to use**: bind a measure, e.g. units while bars scale on revenue
+- **DAX example**:
+  ```dax
+  Units Sold = SUM(FactSales[Quantity])
+  ```
+
+### Percent
+
+- **What it is**: replaces the calculated share with your own percentage
+- **Required**: ⚪
+- **How to use**: bind a measure formatted as a percentage, e.g. share of the store's country
+- **DAX example**:
+  ```dax
+  Share of Country = DIVIDE([Total Sales Amount], CALCULATE([Total Sales Amount], ALLEXCEPT(DimStore, DimStore[Country])))
+  ```
+
+### Detail
+
+- **What it is**: the Detail chip next to the value. Any measure works: growth %, orders, margin, rank change
+- **Required**: ⚪
+- **How to use**: bind a measure; it is shown in its own format string
+- **Special treatment**: the sign picks the indicator (▲ / ▼ / neutral) and, if [Colour by sign](#detail-format-card) is on, the good / bad colour. Turn the indicator to None for plain numbers
+- **DAX example**:
+  ```dax
+  Growth vs PY = DIVIDE([Total Sales Amount] - [Sales PY], [Sales PY])
+  ```
+
+### Sort by
+
+- **What it is**: ranks the bars (rank numbers and Top N) by this measure instead of Value
+- **Required**: ⚪
+- **How to use**: bind a measure, then set [Category](#category) → Sort by → Sort by field to also order the bars by it
+- **DAX example**:
+  ```dax
+  Orders = DISTINCTCOUNT(FactSales[OrderID])
+  ```
+
+### Target
+
+- **What it is**: draws a target tick on each track; the tooltip shows the gap, e.g. "+5.3 % vs target"
+- **Required**: ⚪
+- **How to use**: bind a measure on the same scale as Value
+- **Special treatment**: hidden on 100 % stacked bars, where a target has no meaning
+- **DAX example**:
+  ```dax
+  Sales Target = [Sales PY] * 1.05
+  ```
+
+### Tooltips
+
+- **What it is**: extra measures listed in the tooltip, each in its own format
+- **Required**: ⚪
+- **How to use**: drag up to 10 measures. Report-page tooltips work too: Format → General → Tooltips → Type → Report page
+
+### Footer 1 and Footer 2
+
+- **What it is**: totals you can place in the footer or title with the `{m1}` and `{m2}` tokens
+- **Required**: ⚪
+- **How to use**: bind a measure, then type e.g. `{n} stores · {m1} orders` in [Footer](#footer) → Left
+- **Special treatment**: the total comes from Power BI's grand total, so it is correct for any measure
+
+---
+
+## Sample data model
+
+Every DAX example in this guide uses this star schema:
+
+```
+   DimStore                                  DimDate
+  +------------+                            +------+
+  | StoreKey   | 1                        1 | Date |
+  | StoreName  |----+                  +----| Year |
+  | Country    |    |                  |    +------+
+  | Channel    |    *                  *
+  +------------+  +-------------------------------+
+                  |           FactSales           |
+                  | StoreKey | Date | OrderID     |
+                  | SalesAmount | Quantity        |
+                  +-------------------------------+
+```
+
+**Measures**
+
+```dax
+Total Sales Amount = SUM(FactSales[SalesAmount])
+Sales PY           = CALCULATE([Total Sales Amount], SAMEPERIODLASTYEAR(DimDate[Date]))
+Growth vs PY       = DIVIDE([Total Sales Amount] - [Sales PY], [Sales PY])
+Sales Target       = [Sales PY] * 1.05
+Orders             = DISTINCTCOUNT(FactSales[OrderID])
+Units Sold         = SUM(FactSales[Quantity])
+```
+
+Mental model: with `StoreName` on Axis, every measure is evaluated once per store, plus once for the grand total that drives % of total and the footer totals.
+
+---
+
+## Conditional formatting with DAX (Advanced)
+
+> **Advanced — skip unless you want data-driven colours.** [Bars](#bars) → Colour mode already covers single colour, theme palette and good / bad by Detail sign. Read on only if you need a rule or a DAX measure to pick colours.
+
+### How it works
+
+- **Where**: the **fx** button next to Bars → Bar colour, Category → Colour, Value label → Colour, Percent label → Colour and Detail → Colour (no sign)
+- **Per bar**: Power BI evaluates your rule once per Axis value, so every bar can get its own colour
+- **Field value**: the measure must return a hex string starting with `#`, e.g. `"#10B981"`
+- **Rules / gradient**: pick a measure from the model and set ranges or a colour scale in Power BI's dialog
+
+### Bar colour
+
+- **When it applies**: Colour mode = Single colour. Bars below zero keep the Negative colour, and with a Legend field the colours come from the Legend card instead
+- **DAX example** (field value):
+  ```dax
+  Bar Colour = IF([Total Sales Amount] >= [Sales Target], "#10B981", "#F59E0B")
+  ```
+- **Tip**: for green / red by growth, Colour mode → Detail sign gives the same result without DAX
+
+### Text colours
+
+- **What they do**: colour the category label, value label or percent label of each bar separately
+- **Detail colour**: the fx on Detail → Colour (no sign) applies only when Colour by sign is off
+- **DAX example** (field value, flags stores below target in red):
+  ```dax
+  Label Colour = IF([Total Sales Amount] < [Sales Target], "#EF4444", "#D3DAE3")
+  ```
+
+---
+
+## Settings
+
+> **Five settings you'll touch most**
+>
+> 1. **Category → Top N** and **"Other" bar**: show the top 10 and group the rest.
+> 2. **Bars → Colour mode**: Single colour, Theme palette or Detail sign (good / bad).
+> 3. **Detail (format card) → Sign indicator**: pick from 37 indicator styles.
+> 4. **Value label → Decimals**: e.g. 1 for `$36.2M`.
+> 5. **Card → Theme**: Dark, Light or Transparent.
+
+The format pane has 10 cards, in this order.
+
+### Card
+
+- **Theme** — Dark (default), Light, or Transparent (no background or border, for dark report backgrounds)
+- **Font** — font family for the whole card. Default Segoe UI
+- **Border** — show the card border. Default on
+- **Corner radius** — card corners in pixels. Default 14
+- **Padding** — inner spacing in pixels. Default 18
+
+### Title
+
+- **Title** — default `{value} by {axis}`. Accepts [tokens](#text-tokens); leave empty for no title
+- **Title size** — default 15
+- **Subtitle** — empty by default. Accepts tokens
+- **Subtitle size** — default 12
+
+### Legend (format card)
+
+- **Show** — show the legend in the card. Default on
+- **Position** — Header right, Below title or Above footer
+- **Positive label / Negative label** — legend text for Detail-sign colours (no Legend field). Default Growing / Declining
+- **Stack mode** — Stacked or 100 % stacked (Legend field bound)
+- **Segment gap** — pixels between segments. Default 1
+- **Member colours** — one picker per Legend member, seeded from the report theme
+
+### Category
+
+- **Label position** — Above bar (default) or Inline left
+- **Font size** — default 13. **Colour** — has fx
+- **Label width (inline)** — label column width in Inline left. Default 120
+- **Rank prefix** — show 1, 2, 3… before each label
+- **Sort by** — Value, Axis (A→Z, dates and numbers in natural order) or Sort by field. **Direction** — Descending or Ascending
+- **Top N** — show only the N largest (ranked by Sort by field, else Value). 0 shows all
+- **"Other" bar** — add up the rest into one bar. **"Other" label** — default Other
+
+### Bars
+
+- **Height** — default 10. **Corner radius** — default 3
+- **Row spacing** — Fit to height (spreads the rows, scrolls when they don't fit) or Fixed + scroll. **Row gap (fixed)** — default 10
+- **Colour mode** — Single colour, Theme palette or Detail sign. Disabled while a Legend field is bound
+- **Bar colour** — has fx. **Negative colour** — for bars below zero
+- **Scale** — Largest bar (default) or Total (100 % track, bars show their share of the whole)
+- **Track** / **Track colour** — the lane behind each bar
+- **Min visible width** — smallest bar in pixels so tiny values stay visible. Default 2
+
+### Value label
+
+- **Show** — default on
+- **Display units** — Auto, None, Thousands, Millions, Billions, Trillions
+- **Decimals** — Auto (from the format string) or 0–4
+- **Font size** — default 14. **Colour** — has fx
+
+### Percent label
+
+- **Show** — default on
+- **Base** — All rows (default: share of the grand total, filters respected) or Visible rows (shares of the bars shown add to 100 %)
+- **Decimals** — default 1. **Font size** — default 11. **Colour** — has fx
+
+### Detail (format card)
+
+- **Show** — default on. **Style** — Text or Tinted pill
+- **Sign indicator** — 37 styles: triangles, arrows, chevrons, plus / minus, check / cross, animated trend icons, None
+- **Colour by sign** — good / bad / neutral colours. **Higher is better** — turn off when lower values are good (e.g. costs)
+- **Neutral band ±** — values within this amount count as neutral, in the measure's own units (0.005 = ±0.5 % for a percentage)
+- **Decimals**, **Font size**, **Good / Bad / Neutral colours**, **Colour (no sign)** (has fx)
+
+### Target marker
+
+- **Show** — default on (only drawn when a Target field is bound)
+- **Colour** — default follows the theme
+- **Width** — tick width in pixels. Default 2
+
+### Footer
+
+- **Left** — default `{axis}: {count}`. **Right** — default `Total {total}`. Both accept [tokens](#text-tokens)
+- **Right in accent colour** — for a call to action such as "View details →"
+- **Divider line** — line above the footer. Default on
+- **Font size** — default 11
+
+### Text tokens
+
+| Token | Replaced by |
+|---|---|
+| `{axis}` / `{value}` / `{legend}` | Field names as shown in the field wells |
+| `{n}` / `{count}` | Bars shown (without "Other") / all Axis values |
+| `{total}` | Grand total of Value |
+| `{m1}` / `{m2}` | Grand total of Footer 1 / Footer 2 |
+| `{top:2}` / `{topShare:2}` | Names of the top 2 bars / their combined share (any number works) |
+
+---
+
+## Interaction
+
+- **Click a bar** — filters or highlights other visuals by that Axis value. Ctrl+click adds bars; click the same bar or empty space to clear
+- **Click a segment** — filters by Axis value **and** Legend member
+- **Click a legend member** — filters by that member across all bars
+- **Right-click** — Power BI's menu: Drill through, Include, Exclude, Copy. A bar passes its Axis value; a segment passes Axis + Legend
+- **Other visuals** — filter this card, or highlight it (bars fade and the matching part stays lit), per Format → Edit interactions
+- **Keyboard** — Tab to the card, ↑ ↓ between bars, Enter or Space to select, Esc to clear, Shift+F10 for the menu
+
+---
+
+## Common gotchas
+
+- **"Percentages don't add up to 100 %"** → Percent label → Base is All rows, which includes bars hidden by Top N. Turn on the "Other" bar or switch Base to Visible rows.
+- **"Some Legend members are grouped as Other"** → only the 8 largest members get their own segment and colour.
+- **"A scrollbar appeared"** → Fit to height switches to scrolling when the rows can't fit. Use Top N, a smaller bar height, or a taller visual.
+- **"Showing the first 10,000 values"** → the Axis has more values than the visual loads. Use Top N or a filter.
+- **"Too small"** → the card needs at least 200 × 110 pixels.
+- **"The Bars colour controls are greyed out"** → a Legend field is bound; set colours in [Legend (format card)](#legend-format-card).
+
+> Looking for fx / DAX colour questions? They're inline in [Conditional formatting with DAX](#conditional-formatting-with-dax-advanced).
+
+---
+
+## Tips
+
+- **Format strings** — `$#,0.00`, `0.0%`, `MMMM yyyy` are honoured in labels, footer and tooltips; Display units and Decimals override them
+- **Field parameters** — bind one to Axis and the default title follows the selected field
+- **Design card look** — Value label → Decimals 1, Bars → Colour mode Theme palette, Footer → `{n} channels · {m1} orders`
+- **Top countries look** — Top N 6, Detail = Growth vs PY, Colour mode Detail sign, Percent label off
+- **High contrast** — Windows high-contrast themes are applied automatically
+- **Bookmarks** — keep and restore the selection
+
+---
+
+## Support
+
+- **Email**: [support@danbistudio.com](mailto:support@danbistudio.com)
+- **Website**: [danbistudio.com](https://danbistudio.com)
+- **Response time**: within 2 business days
+
+> Ranked Bar Card is free: every feature is included.
