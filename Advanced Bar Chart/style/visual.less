@@ -1,25 +1,364 @@
+// Ranked Bar Card. Every colour and size comes from the --rb-* variables set in renderer.ts applyStyle().
+
 .rb {
     position: absolute;
     inset: 0;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
+    padding: var(--rb-pad) var(--rb-pad) calc(var(--rb-pad) * 0.78);
+    background: var(--rb-bg);
+    border: 1px solid var(--rb-border);
+    border-radius: var(--rb-radius);
+    font-family: var(--rb-font);
+    color: var(--rb-cat);
+    user-select: none;
+
+    *, *::before, *::after { box-sizing: border-box; }
+}
+
+/* ── Header ── */
+.rb-head {
+    flex: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+.rb-titles { min-width: 0; }
+.rb-title {
+    color: var(--rb-title);
+    font-size: var(--rb-title-size);
+    font-weight: 600;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.rb-sub {
+    margin-top: 2px;
+    color: var(--rb-sub);
+    font-size: var(--rb-sub-size);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ── Legend (Detail-sign colours) ── */
+.rb-legend {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px 12px;
+    padding-top: 3px;
+    color: var(--rb-sub);
+    font-size: 11px;
+
+    span { white-space: nowrap; }
+    i {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        margin-right: 5px;
+        border-radius: 2px;
+    }
+}
+.rb-legend-below, .rb-legend-bottom {
+    justify-content: flex-start;
+    margin-top: 10px;
+    padding-top: 0;
+}
+
+/* ── Rows ── */
+.rb-rows {
+    flex: 1;
+    min-height: 0;
+    margin-top: 14px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--rb-track) transparent;
+
+    &:first-child { margin-top: 0; }
+}
+.rb-rows.rb-above {
+    display: flex;
+    flex-direction: column;
+}
+.rb-rows.rb-inline {
+    display: grid;
+    column-gap: 10px;
+    align-items: center;
+}
+.rb-rows.rb-above.rb-fit { justify-content: space-evenly; }
+.rb-rows.rb-inline.rb-fit { align-content: space-evenly; }
+.rb-rows.rb-fixed,
+.rb-rows.rb-overflow {
+    overflow-y: auto;
+    row-gap: var(--rb-gap);
+    justify-content: flex-start;
+    align-content: start;
+}
+.rb-rows.rb-overflow { row-gap: 8px; }
+
+.rb-row {
+    flex: none;
+    border-radius: 6px;
+    outline: none;
+    cursor: default;
+    transition: opacity 0.18s;
+
+    &:focus-visible { box-shadow: 0 0 0 2px var(--rb-focus); }
+}
+.rb-inline .rb-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+}
+.rb-rhead {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: var(--rb-label-gap);
+}
+.rb-name {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--rb-cat);
+    font-size: var(--rb-cat-size);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.rb-rank {
+    display: inline-block;
+    min-width: 1.6em;
+    color: var(--rb-sub);
+    font-size: 0.92em;
+    font-variant-numeric: tabular-nums;
+}
+.rb-metrics {
+    flex: none;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    white-space: nowrap;
+}
+.rb-val {
+    color: var(--rb-val);
+    font-size: var(--rb-val-size);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.rb-inline .rb-val { justify-self: end; }
+.rb-pct {
+    min-width: 3.3em;
+    color: var(--rb-pct);
+    font-size: var(--rb-pct-size);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+.rb-inline .rb-pct { justify-self: end; }
+
+/* ── Detail chip ── */
+.rb-det {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3px;
+    min-width: 4.5em;
+    font-size: var(--rb-det-size);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.rb-inline .rb-det { justify-self: end; }
+.rb-det-good { color: var(--rb-good); }
+.rb-det-bad { color: var(--rb-bad); }
+.rb-det-neutral { color: var(--rb-neutral); }
+.rb-det-plain { color: var(--rb-plain); }
+.rb-det.rb-pill {
+    min-width: 0;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.rb-glyph {
+    display: inline-block;
+    font-size: 1.05em;
+    line-height: 1;
+}
+
+/* ── Track, bar, zero line, target ── */
+.rb-track {
+    position: relative;
+    min-width: 0;
+    height: var(--rb-bar-h);
+    border-radius: var(--rb-bar-r);
+    background: var(--rb-track);
+}
+.rb-bar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    overflow: hidden;
+    border-radius: var(--rb-bar-r);
+}
+.rb-zero {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 1px;
+    background: var(--rb-sub);
+    opacity: 0.55;
+}
+.rb-target {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: var(--rb-target-w);
+    border-radius: 1px;
+    background: var(--rb-target);
+    transform: translateX(-50%);
+}
+
+/* ── Footer, notice ── */
+.rb-notice {
+    flex: none;
+    margin-top: 8px;
+    color: var(--rb-sub);
+    font-size: 11px;
+}
+.rb-foot {
+    flex: none;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--rb-divider);
+    color: var(--rb-sub);
+    font-size: var(--rb-foot-size);
+
+    span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+.rb-foot.rb-nodiv {
+    padding-top: 4px;
+    border-top-color: transparent;
+}
+.rb-accent {
+    color: var(--rb-accent);
+    font-weight: 600;
+}
+
+/* ── Messages: landing, too small, no data, error ── */
+.rb-msg {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    font-family: "Segoe UI", wf_segoe-ui_normal, helvetica, arial, sans-serif;
+    gap: 8px;
+    color: var(--rb-sub);
     font-size: 12px;
-    color: #605e5c;
-}
-
-.rb-error {
-    max-width: 90%;
     text-align: center;
-    color: #a4262c;
-}
 
-.rb-scaffold-title {
+    ul {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 6px 0 0;
+        padding: 0;
+        list-style: none;
+        text-align: left;
+    }
+    li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--rb-cat);
+    }
+    li i {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 16px;
+        border: 1.5px dashed var(--rb-sub);
+        border-radius: 50%;
+        font-size: 10px;
+        font-style: normal;
+    }
+    li.rb-ok i {
+        border: 0;
+        background: var(--rb-good);
+        color: var(--rb-bg);
+    }
+    em {
+        color: var(--rb-accent);
+        font-size: 11px;
+        font-style: normal;
+    }
+}
+.rb-msg-title {
+    color: var(--rb-title);
     font-size: 14px;
     font-weight: 600;
-    color: #252423;
+}
+.rb-msg-opt {
+    max-width: 300px;
+    margin-top: 8px;
+    font-size: 11px;
+    line-height: 1.5;
+}
+.rb-error .rb-msg-title { color: var(--rb-bad); }
+
+/* ── Indicator library animations (DanBI card_system §A.4) ── */
+.sc-ind-icon {
+    display: block;
+    flex-shrink: 0;
+    width: 1.1em;
+    height: 1.1em;
+    overflow: visible;
+}
+@keyframes sc-bounce-up { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes sc-bounce-down { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+@keyframes sc-ind-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+@keyframes sc-ind-glow { 0%, 100% { filter: drop-shadow(0 0 0 currentColor); } 50% { filter: drop-shadow(0 0 4px currentColor); } }
+@keyframes sc-ind-draw { 0% { stroke-dashoffset: 80; } 70%, 100% { stroke-dashoffset: 0; } }
+@keyframes sc-ind-bar { 0%, 100% { transform: scaleY(0.6); } 50% { transform: scaleY(1); } }
+@keyframes sc-glow-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 5px currentColor) drop-shadow(0 0 14px currentColor); }
+    50% { opacity: 0.92; transform: scale(1.06); filter: drop-shadow(0 0 10px currentColor) drop-shadow(0 0 28px currentColor); }
+}
+@keyframes sc-neon-scan { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes sc-trend-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes sc-trend-bounce-up { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes sc-trend-bounce-down { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+@keyframes sc-trend-bounce-neut { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+.sc-anim-bounce-up { animation: sc-bounce-up 1.5s ease-in-out infinite; }
+.sc-anim-bounce-down { animation: sc-bounce-down 1.5s ease-in-out infinite; }
+.sc-anim-pulse { animation: sc-ind-pulse 1.8s ease-in-out infinite; }
+.sc-anim-glow { animation: sc-ind-glow 1.8s ease-in-out infinite; }
+.sc-anim-draw { stroke-dasharray: 80; animation: sc-ind-draw 2s ease-in-out infinite; }
+.sc-anim-glow-pulse { animation: sc-glow-pulse 2s ease-in-out infinite; }
+.sc-anim-neon-scan { stroke-dasharray: 100; stroke-dashoffset: 100; animation: sc-neon-scan 3s linear infinite; }
+.sc-anim-trend-up { stroke-dasharray: 100; stroke-dashoffset: 100; animation: sc-trend-draw 1.5s ease forwards, sc-trend-bounce-up 1.5s ease-in-out 1.5s infinite; }
+.sc-anim-trend-down { stroke-dasharray: 100; stroke-dashoffset: 100; animation: sc-trend-draw 1.5s ease forwards, sc-trend-bounce-down 1.5s ease-in-out 1.5s infinite; }
+.sc-anim-trend-neut { stroke-dasharray: 100; stroke-dashoffset: 100; animation: sc-trend-draw 1.5s ease forwards, sc-trend-bounce-neut 1.5s ease-in-out 1.5s infinite; }
+.sc-bar-b1, .sc-bar-b2, .sc-bar-b3 { transform-box: fill-box; transform-origin: bottom; animation: sc-ind-bar 1.5s ease-in-out infinite; }
+.sc-bar-b2 { animation-delay: 0.15s; }
+.sc-bar-b3 { animation-delay: 0.3s; }
+@media (prefers-reduced-motion: reduce) {
+    .sc-anim-bounce-up, .sc-anim-bounce-down, .sc-anim-pulse, .sc-anim-glow, .sc-anim-draw, .sc-anim-glow-pulse,
+    .sc-anim-neon-scan, .sc-anim-trend-up, .sc-anim-trend-down, .sc-anim-trend-neut, .sc-bar-b1, .sc-bar-b2, .sc-bar-b3 {
+        animation: none !important;
+    }
 }

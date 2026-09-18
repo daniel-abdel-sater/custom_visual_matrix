@@ -14,9 +14,11 @@
 - Source spec: Claude Design project `34904ad7-ac7e-41f4-a557-dbcf1e332419`, file `Ranked Bar Visual - Spec.dc.html`.
 - Design reference: `mockup-full-visual.html` (everything implemented, PBI-like frame) + `mockup-ranked-bar.html` (design cards + variants). Project root, not shipped.
 - Build: `npx pbiviz package` (the `pwsh` cert error is harmless). Check first: `npx tsc --noEmit -p .` and `npx eslint src`. Tooling: pbiviz 7.2.1, formattingmodel 7.1.0 (slices must be `new X({...})`), ESLint 9 + eslint-plugin-powerbi-visuals.
-- Status: design approved 2026-09-18. Phase 0 (scaffold) built and packaged; awaiting the user's Power BI Desktop smoke test before commit.
+- formattingutils is pinned to ~6.1.2 on purpose (7.0.0 fails `pbiviz package`, see L1). Always run a full package after dependency changes.
+- Status: Phase 0 committed (b4e7f08). Phase 1 (core card) built, tested in Node, packaged; awaiting the user's Power BI Desktop test before commit.
 
 ## Lesson Index
 <!-- Always read this table. Open claude-patterns/[file] only for matching rows. -->
 | ID | Topic | File | Relevant when... |
 |----|-------|------|-----------------|
+| L1 | formattingutils 7.0.0 breaks `pbiviz package` → pinned ~6.1.2 (shared lesson) | ../claude-patterns/formattingutils-7-breaks-package.md | Upgrading any powerbi-visuals-utils-* package |

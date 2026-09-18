@@ -4,28 +4,33 @@
 Power BI custom visual "Ranked Bar Card": sorted horizontal bars with value, % of total, Detail chip (any measure + indicator library), target tick, Top N + Other, legend segments, two-way cross-filtering and drillthrough. It replaces the helper-DAX "phantom bar" pattern. Free visual.
 
 ## Key files
-- capabilities.json — 11 data roles, matrix mapping (rows = axis, columns = legend), subtotals block, interaction flags
-- src/visual.ts — IVisual lifecycle; persists matrix subtotal switches on first load; Phase 0 renders a scaffold smoke test
-- src/settings.ts — formattingSettings model (hidden subTotals card so far)
-- style/visual.less — styles scoped under `.rb`
-- pbiviz.json — name `rankedBarCard`, API 5.11.1
-- mockup-full-visual.html — approved design: every feature on, Power BI-like frame (field wells + format pane); not shipped
-- mockup-ranked-bar.html — the two design cards, playground and state variants; not shipped
+- capabilities.json — 11 data roles, matrix mapping (rows = axis, columns = legend), format objects, subtotals block, interaction flags, suppressDefaultTitle
+- src/visual.ts — lifecycle: settings → CSS vars (always) → parse → view model → render gated by a key of everything drawn; persists matrix subtotal switches; hides format cards with no data
+- src/settings.ts — format cards, theme colour tokens (THEMES = the only source of default colours), readSettings() → plain Settings snapshot
+- src/dataParser.ts — matrix → rows + grand total; row totals from the column-subtotal leaf when a Legend is bound
+- src/model.ts — pure view model: rank, Top N + Other, sort, % base, scale (negatives), Detail state, colours, tokens
+- src/renderer.ts — DOM only (no innerHTML): card, landing, messages; applyStyle() sets --rb-* vars
+- src/format.ts — valueFormatter wrappers, axis type detection + natural sort
+- src/indicators.ts — 37-set indicator library (glyph + animated SVG via DOMParser)
+- style/visual.less — layout + indicator keyframes; all colours/sizes from --rb-* vars
+- mockup-full-visual.html / mockup-ranked-bar.html — approved design references (not shipped)
 
 ## Architecture
-Matrix dataView → dataParser (roles by valueSource index, row/column nodes, grand total + subtotals) → model (sort / Top N / % base / scale / detail state) → DOM renderer. Format pane via `getFormattingModel()`. FX via `node.objects`, highlights via `node.values[i].highlight`, selection via `withMatrixNode`.
+Matrix dataView → parseMatrix (cells per role, exact grand total) → buildViewModel (pure) → renderCard. Colours/sizes are CSS variables applied every update; the DOM is rebuilt only when the render key (view model + settings + viewport) changes, keeping scroll and focus.
 
 ## Current state
-- Done: design approved (2026-09-18); Phase 0 scaffold builds, lints and packages
-- In progress: Phase 0 smoke test in Power BI Desktop (user), then commit
-- Next: Phase 1 core card
-- Known issues: none
+- Done: Phase 0 scaffold (b4e7f08); Phase 1 core card built, Node-tested (both design cards reproduce), packaged
+- In progress: Phase 1 test in Power BI Desktop (user), then commit
+- Next: Phase 2 interaction (selection, cross-filter both ways, highlight, tooltips, drillthrough context menu, keyboard, high contrast)
+- Known issues: none open
 
 ## Gotchas
-- `npx pbiviz package` prints a `pwsh` certificate error: harmless, the package is still produced.
-- Static format objects are persisted with `STATIC_OBJECT` (`null` cast) in visual.ts: `null` is the proven runtime value; the typings reject it under `strict`.
-- formattingmodel 7.x: slices must be created with `new X({...})`; methods are required on the types.
-- Matrix subtotals need all 5 switches declared AND persisted once (parent §2.10); never use `window` data reduction.
+- `npx pbiviz package` prints a `pwsh` certificate error: harmless.
+- powerbi-visuals-utils-formattingutils is pinned ~6.1.2: 7.0.0 fails packaging (parent §1.5). Type-check and lint don't catch it; always run a full package.
+- Static format objects are persisted with `STATIC_OBJECT` (`null` cast) in visual.ts: proven runtime value; typings reject it under `strict`.
+- `matrix.columns.root.children` is never empty: without a Legend it holds one node per measure. Detect a legend by the column level's role, never by counting columns.
+- The API's `PrimitiveValue` excludes null; use `Cell` (dataParser.ts) for anything that can be blank.
+- formattingmodel 7.x: slices must be created with `new X({...})`.
 
 ## .claudeignore candidates
 - node_modules/, dist/, .tmp/, webpack.statistics.*.html

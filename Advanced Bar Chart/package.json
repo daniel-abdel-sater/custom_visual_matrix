@@ -12,7 +12,7 @@
     "core-js": "^3.38.0",
     "powerbi-visuals-api": "~5.11.1",
     "powerbi-visuals-utils-formattingmodel": "~7.1.0",
-    "powerbi-visuals-utils-formattingutils": "~7.0.0"
+    "powerbi-visuals-utils-formattingutils": "~6.1.2"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
