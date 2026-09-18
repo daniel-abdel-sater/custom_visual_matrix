@@ -1,0 +1,81 @@
+{
+  "dataRoles": [
+    { "name": "axis",      "displayName": "Axis",       "kind": "Grouping", "description": "The category to rank: one bar per value. Field parameters work." },
+    { "name": "legend",    "displayName": "Legend",     "kind": "Grouping", "description": "Optional. Splits each bar into stacked segments." },
+    { "name": "value",     "displayName": "Value",      "kind": "Measure",  "description": "Drives bar length, ranking and % of total." },
+    { "name": "dataLabel", "displayName": "Data label", "kind": "Measure",  "description": "Optional. Shown as the value label instead of Value; bars still scale on Value." },
+    { "name": "percent",   "displayName": "Percent",    "kind": "Measure",  "description": "Optional. Replaces the calculated % of total." },
+    { "name": "detail",    "displayName": "Detail",     "kind": "Measure",  "description": "Optional. Any number shown in the detail chip, e.g. growth %, orders or margin." },
+    { "name": "sortBy",    "displayName": "Sort by",    "kind": "Measure",  "description": "Optional. Ranks the bars by this measure instead of Value." },
+    { "name": "target",    "displayName": "Target",     "kind": "Measure",  "description": "Optional. Draws a target tick on each bar's track." },
+    { "name": "tooltips",  "displayName": "Tooltips",   "kind": "Measure",  "description": "Optional. Extra measures listed in the tooltip." },
+    { "name": "footer1",   "displayName": "Footer 1",   "kind": "Measure",  "description": "Optional. Total shown in the footer through the {m1} token." },
+    { "name": "footer2",   "displayName": "Footer 2",   "kind": "Measure",  "description": "Optional. Total shown in the footer through the {m2} token." }
+  ],
+  "dataViewMappings": [
+    {
+      "conditions": [
+        {
+          "axis": { "max": 1 }, "legend": { "max": 1 }, "value": { "max": 1 },
+          "dataLabel": { "max": 1 }, "percent": { "max": 1 }, "detail": { "max": 1 },
+          "sortBy": { "max": 1 }, "target": { "max": 1 }, "tooltips": { "max": 10 },
+          "footer1": { "max": 1 }, "footer2": { "max": 1 }
+        }
+      ],
+      "matrix": {
+        "rows": {
+          "for": { "in": "axis" },
+          "dataReductionAlgorithm": { "top": { "count": 10000 } }
+        },
+        "columns": {
+          "for": { "in": "legend" },
+          "dataReductionAlgorithm": { "top": { "count": 100 } }
+        },
+        "values": {
+          "select": [
+            { "for": { "in": "value" } },
+            { "for": { "in": "dataLabel" } },
+            { "for": { "in": "percent" } },
+            { "for": { "in": "detail" } },
+            { "for": { "in": "sortBy" } },
+            { "for": { "in": "target" } },
+            { "for": { "in": "tooltips" } },
+            { "for": { "in": "footer1" } },
+            { "for": { "in": "footer2" } }
+          ]
+        }
+      }
+    }
+  ],
+  "objects": {
+    "subTotals": {
+      "displayName": "Subtotals",
+      "properties": {
+        "rowSubtotals":         { "displayName": "Row subtotals",    "type": { "bool": true } },
+        "perRowLevel":          { "displayName": "Per row level",    "type": { "bool": true } },
+        "columnSubtotals":      { "displayName": "Column subtotals", "type": { "bool": true } },
+        "perColumnLevel":       { "displayName": "Per column level", "type": { "bool": true } },
+        "levelSubtotalEnabled": { "displayName": "Level subtotal",   "type": { "bool": true } }
+      }
+    }
+  },
+  "subtotals": {
+    "matrix": {
+      "rowSubtotals":            { "propertyIdentifier": { "objectName": "subTotals", "propertyName": "rowSubtotals" },         "defaultValue": true },
+      "rowSubtotalsPerLevel":    { "propertyIdentifier": { "objectName": "subTotals", "propertyName": "perRowLevel" },          "defaultValue": false },
+      "columnSubtotals":         { "propertyIdentifier": { "objectName": "subTotals", "propertyName": "columnSubtotals" },      "defaultValue": true },
+      "columnSubtotalsPerLevel": { "propertyIdentifier": { "objectName": "subTotals", "propertyName": "perColumnLevel" },       "defaultValue": false },
+      "levelSubtotalEnabled":    { "propertyIdentifier": { "objectName": "subTotals", "propertyName": "levelSubtotalEnabled" }, "defaultValue": true }
+    }
+  },
+  "tooltips": {
+    "supportedTypes": { "default": true, "canvas": true },
+    "roles": ["tooltips"],
+    "supportEnhancedTooltips": true
+  },
+  "privileges": [],
+  "supportsHighlight": true,
+  "supportsKeyboardFocus": true,
+  "supportsLandingPage": true,
+  "supportsMultiVisualSelection": true
+}

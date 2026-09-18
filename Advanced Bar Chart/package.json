@@ -1,0 +1,26 @@
+{
+  "name": "rankedbarcard",
+  "version": "1.0.0",
+  "description": "Ranked Bar Card: sorted horizontal bars with value, % of total, detail indicator, target and legend segments",
+  "scripts": {
+    "pbiviz": "pbiviz",
+    "start": "pbiviz start",
+    "package": "pbiviz package",
+    "lint": "eslint \"src/**/*.ts\""
+  },
+  "dependencies": {
+    "core-js": "^3.38.0",
+    "powerbi-visuals-api": "~5.11.1",
+    "powerbi-visuals-utils-formattingmodel": "~7.1.0",
+    "powerbi-visuals-utils-formattingutils": "~7.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@typescript-eslint/eslint-plugin": "^8.70.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-powerbi-visuals": "^1.1.1",
+    "less": "^4.2.0",
+    "powerbi-visuals-tools": "~7.2.1",
+    "typescript": "^5.5.0"
+  }
+}
