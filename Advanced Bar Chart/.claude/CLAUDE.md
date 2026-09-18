@@ -15,10 +15,13 @@
 - Design reference: `mockup-full-visual.html` (everything implemented, PBI-like frame) + `mockup-ranked-bar.html` (design cards + variants). Project root, not shipped.
 - Build: `npx pbiviz package` (the `pwsh` cert error is harmless). Check first: `npx tsc --noEmit -p .` and `npx eslint src`. Tooling: pbiviz 7.2.1, formattingmodel 7.1.0 (slices must be `new X({...})`), ESLint 9 + eslint-plugin-powerbi-visuals.
 - formattingutils is pinned to ~6.1.2 on purpose (7.0.0 fails `pbiviz package`, see L1). Always run a full package after dependency changes.
-- Status: Phases 0–4 committed (scaffold, core card, interaction, fx, legend). Next: Phase 5 ship readiness. Power BI confirmation still pending for fx delivery on matrix and per-member legend colours.
+- Status (2026-09-18): Phases 0–5 committed. AppSource audit FAILs fixed; npm audit, eslint and pbiviz certification audit clean. Still to confirm in Power BI Desktop: fx delivery on matrix and per-member legend colours; plus the manual AppSource test pass and listing assets.
 
 ## Lesson Index
 <!-- Always read this table. Open claude-patterns/[file] only for matching rows. -->
 | ID | Topic | File | Relevant when... |
 |----|-------|------|-----------------|
 | L1 | formattingutils 7.0.0 breaks `pbiviz package` → pinned ~6.1.2 (shared lesson) | ../claude-patterns/formattingutils-7-breaks-package.md | Upgrading any powerbi-visuals-utils-* package |
+| L2 | npm audit clean via `overrides: { uuid: "^11.1.1" }` (shared lesson) | ../claude-patterns/npm-audit-pbiviz-uuid.md | Upgrading powerbi-visuals-tools or before certification |
+| L3 | Token templates: own-property lookup (shared lesson) | ../claude-patterns/token-templates-own-property.md | Adding tokens to title / subtitle / footer |
+| L4 | Lazy selection ids + tooltips for 10k rows (shared lesson) | ../claude-patterns/lazy-ids-and-tooltips.md | Anything that adds per-row work to update() |

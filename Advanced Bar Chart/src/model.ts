@@ -31,7 +31,8 @@ export interface ViewSegment {
     color: string;
     /** Highlighted share of the segment while another visual cross-highlights this one. */
     highlight: number | null;
-    tooltip: TooltipLine[];
+    /** Built on hover only (formatting every row up front is the main cost with thousands of rows). */
+    tooltip: () => TooltipLine[];
 }
 
 export interface ViewDetail {
@@ -59,7 +60,8 @@ export interface ViewRow {
     /** Highlighted share of the bar (0–1) while another visual cross-highlights this one; null otherwise. */
     highlight: number | null;
     ariaLabel: string;
-    tooltip: TooltipLine[];
+    /** Built on hover only (formatting every row up front is the main cost with thousands of rows). */
+    tooltip: () => TooltipLine[];
     /** Per-row text colours from fx (CSS variable overrides on the row). */
     textColors: { cat?: string; val?: string; pct?: string; plain?: string };
     /** Stacked segments when a Legend field is bound; null otherwise. */
@@ -299,42 +301,49 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
 
         const valueText = r.label === null ? "" : valueFmt(r.label);
 
-        const tooltip: TooltipLine[] = [
-            { displayName: data.axis.displayName ?? "", value: label },
-            { displayName: m.value?.displayName ?? "", value: tipValue(r.value) }
-        ];
-        if (r.highlight !== null) tooltip.push({ displayName: "Highlighted", value: tipValue(r.highlight) });
-        if (share !== null) tooltip.push({ displayName: m.percent?.displayName ?? "% of total", value: percentText });
-        if (m.dataLabel && r.label !== null) tooltip.push({ displayName: m.dataLabel.displayName ?? "", value: tipLabel(r.label) });
-        if (m.detail && r.detail !== null) tooltip.push({ displayName: m.detail.displayName ?? "", value: detailFmt(r.detail) });
-        if (m.target && r.target !== null) {
-            const gap = r.target ? r.value / r.target - 1 : null;
-            tooltip.push({ displayName: m.target.displayName ?? "", value: tipTarget(r.target) + (gap === null ? "" : ` (${gap >= 0 ? "+" : ""}${gapFmt(gap)} vs target)`) });
-        }
-        if (m.sortBy && r.sortValue !== null) tooltip.push({ displayName: m.sortBy.displayName ?? "", value: tipSort(r.sortValue) });
-        r.tooltips.forEach((v, i) => { if (v !== null) tooltip.push({ displayName: data.tooltipColumns[i].displayName ?? "", value: tipExtra[i](v) }); });
-        if (r.isOther) {
-            const shown = r.memberLabels.slice(0, 5).join(", ");
-            tooltip.push({ displayName: "Includes", value: r.memberLabels.length > 5 ? `${shown} +${r.memberLabels.length - 5} more` : shown });
-        }
+        const tooltip = (): TooltipLine[] => {
+            const lines: TooltipLine[] = [
+                { displayName: data.axis.displayName ?? "", value: label },
+                { displayName: m.value?.displayName ?? "", value: tipValue(r.value) }
+            ];
+            if (r.highlight !== null) lines.push({ displayName: "Highlighted", value: tipValue(r.highlight) });
+            if (share !== null) lines.push({ displayName: m.percent?.displayName ?? "% of total", value: percentText });
+            if (m.dataLabel && r.label !== null) lines.push({ displayName: m.dataLabel.displayName ?? "", value: tipLabel(r.label) });
+            if (m.detail && r.detail !== null) lines.push({ displayName: m.detail.displayName ?? "", value: detailFmt(r.detail) });
+            if (m.target && r.target !== null) {
+                const gap = r.target ? r.value / r.target - 1 : null;
+                lines.push({ displayName: m.target.displayName ?? "", value: tipTarget(r.target) + (gap === null ? "" : ` (${gap >= 0 ? "+" : ""}${gapFmt(gap)} vs target)`) });
+            }
+            if (m.sortBy && r.sortValue !== null) lines.push({ displayName: m.sortBy.displayName ?? "", value: tipSort(r.sortValue) });
+            r.tooltips.forEach((v, i) => { if (v !== null) lines.push({ displayName: data.tooltipColumns[i].displayName ?? "", value: tipExtra[i](v) }); });
+            if (r.isOther) {
+                const shown = r.memberLabels.slice(0, 5).join(", ");
+                lines.push({ displayName: "Includes", value: r.memberLabels.length > 5 ? `${shown} +${r.memberLabels.length - 5} more` : shown });
+            }
+            return lines;
+        };
 
         let segments: ViewSegment[] | null = null;
         if (hasLegend && !r.hasNegativeSegment) {
             const stackTotal = sum(r.segments);
-            const rowLines = tooltip.slice(2).filter(line => line.displayName !== "Highlighted");
             segments = series.map((sr, j) => {
                 const v = r.segments[j] ?? 0;
                 const lit = r.segmentHighlights ? r.segmentHighlights[j] ?? 0 : null;
                 const frac = stackTotal ? v / stackTotal : 0;
-                const lines: TooltipLine[] = [
-                    tooltip[0],
-                    { displayName: data.legend?.displayName ?? "", value: sr.label },
-                    { displayName: m.value?.displayName ?? "", value: tipValue(v) },
-                    { displayName: "Share of bar", value: gapFmt(frac) }
-                ];
-                if (lit !== null) lines.push({ displayName: "Highlighted", value: tipValue(lit) });
-                lines.push({ displayName: `${m.value?.displayName ?? ""} (bar total)`, value: tipValue(r.value) }, ...rowLines);
-                return { seriesKey: sr.key, alt: j % 2 === 1, frac, color: sr.color, highlight: lit === null ? null : (v ? clamp01(lit / v) : 0), tooltip: lines };
+                const segmentTooltip = (): TooltipLine[] => {
+                    const rowTip = tooltip();
+                    const lines: TooltipLine[] = [
+                        rowTip[0],
+                        { displayName: data.legend?.displayName ?? "", value: sr.label },
+                        { displayName: m.value?.displayName ?? "", value: tipValue(v) },
+                        { displayName: "Share of bar", value: gapFmt(frac) }
+                    ];
+                    if (lit !== null) lines.push({ displayName: "Highlighted", value: tipValue(lit) });
+                    lines.push({ displayName: `${m.value?.displayName ?? ""} (bar total)`, value: tipValue(r.value) },
+                        ...rowTip.slice(2).filter(line => line.displayName !== "Highlighted"));
+                    return lines;
+                };
+                return { seriesKey: sr.key, alt: j % 2 === 1, frac, color: sr.color, highlight: lit === null ? null : (v ? clamp01(lit / v) : 0), tooltip: segmentTooltip };
             }).filter(sg => sg.frac > 0);
         }
 

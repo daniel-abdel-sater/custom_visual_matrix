@@ -127,12 +127,6 @@ export class Visual implements IVisual {
             } else if (width < MIN_WIDTH || height < MIN_HEIGHT) {
                 this.renderIfChanged("small", () => renderMessage(this.root, "Too small", "Enlarge the visual to show the bars"));
             } else {
-                for (const row of parsed.rows) {
-                    this.idsByKey.set(row.key, this.host.createSelectionIdBuilder().withMatrixNode(row.node, parsed.rowLevels).createSelectionId());
-                }
-                for (const sr of parsed.series) {
-                    this.seriesIdByKey.set(sr.key, this.host.createSelectionIdBuilder().withMatrixNode(sr.node, parsed.columnLevels).createSelectionId());
-                }
                 const paletteColor = highContrast
                     ? (): string => palette.foreground.value
                     : (key: string): string => this.host.colorPalette.getColor(key).value;
@@ -145,10 +139,11 @@ export class Visual implements IVisual {
                     if (hasLegend) {
                         // One colour picker per drawn member, keyed by the member's own selector.
                         this.formattingSettings.legend.setSeries(true, vm.series.flatMap(sr => {
-                            const id = this.seriesIdByKey.get(sr.key);
+                            const id = this.seriesId(sr.key);
                             return sr.isOther || !id ? [] : [{ displayName: sr.label, selector: id.getSelector(), color: sr.color }];
                         }));
                     }
+                    // Tooltip builders are functions, which JSON.stringify skips: they never reach the DOM.
                     this.renderIfChanged(JSON.stringify([vm, s, width, height]), () => renderCard(this.root, vm, s));
                 }
             }
@@ -206,6 +201,28 @@ export class Visual implements IVisual {
         return !series ? [] : series.isOther ? series.memberKeys : [seriesKey];
     }
 
+    /** Axis identity of one bar (built on demand, cached per update). */
+    private rowId(rowKey: string): ISelectionId | undefined {
+        let id = this.idsByKey.get(rowKey);
+        const node = this.rowNodes.get(rowKey);
+        if (!id && node) {
+            id = this.host.createSelectionIdBuilder().withMatrixNode(node, this.rowLevels).createSelectionId();
+            this.idsByKey.set(rowKey, id);
+        }
+        return id;
+    }
+
+    /** Legend identity of one member (built on demand, cached per update). */
+    private seriesId(seriesKey: string): ISelectionId | undefined {
+        let id = this.seriesIdByKey.get(seriesKey);
+        const node = this.seriesNodes.get(seriesKey);
+        if (!id && node) {
+            id = this.host.createSelectionIdBuilder().withMatrixNode(node, this.columnLevels).createSelectionId();
+            this.seriesIdByKey.set(seriesKey, id);
+        }
+        return id;
+    }
+
     /** Axis + Legend identity of one segment (built on demand, cached per update). */
     private segmentId(rowKey: string, seriesKey: string): ISelectionId | undefined {
         const cacheKey = JSON.stringify([rowKey, seriesKey]);
@@ -223,8 +240,8 @@ export class Visual implements IVisual {
 
     private idsFor(t: Target): ISelectionId[] {
         let ids: (ISelectionId | undefined)[];
-        if (t.kind === "row") ids = this.rowMembers(t.rowKey).map(k => this.idsByKey.get(k));
-        else if (t.kind === "series") ids = this.seriesMembers(t.seriesKey).map(k => this.seriesIdByKey.get(k));
+        if (t.kind === "row") ids = this.rowMembers(t.rowKey).map(k => this.rowId(k));
+        else if (t.kind === "series") ids = this.seriesMembers(t.seriesKey).map(k => this.seriesId(k));
         else ids = this.rowMembers(t.rowKey).flatMap(r => this.seriesMembers(t.seriesKey).map(sk => this.segmentId(r, sk)));
         return ids.filter((id): id is ISelectionId => !!id);
     }
@@ -299,10 +316,10 @@ export class Visual implements IVisual {
         if (!t) return undefined;
         const rowIsOther = t.kind !== "series" && !!this.rowsByKey.get(t.rowKey)?.isOther;
         const seriesIsOther = t.kind !== "row" && !!this.seriesByKey.get(t.seriesKey)?.isOther;
-        if (t.kind === "row") return rowIsOther ? undefined : this.idsByKey.get(t.rowKey);
-        if (t.kind === "series") return seriesIsOther ? undefined : this.seriesIdByKey.get(t.seriesKey);
+        if (t.kind === "row") return rowIsOther ? undefined : this.rowId(t.rowKey);
+        if (t.kind === "series") return seriesIsOther ? undefined : this.seriesId(t.seriesKey);
         if (rowIsOther) return undefined;
-        return seriesIsOther ? this.idsByKey.get(t.rowKey) : this.segmentId(t.rowKey, t.seriesKey);
+        return seriesIsOther ? this.rowId(t.rowKey) : this.segmentId(t.rowKey, t.seriesKey);
     }
 
     private showContextMenu(t: Target | null, x: number, y: number): void {
@@ -316,8 +333,8 @@ export class Visual implements IVisual {
         if (t.kind === "series") return null;
         const row = this.rowsByKey.get(t.rowKey);
         if (!row) return null;
-        if (t.kind === "row") return row.tooltip;
-        return row.segments?.find(sg => sg.seriesKey === t.seriesKey)?.tooltip ?? row.tooltip;
+        if (t.kind === "row") return row.tooltip();
+        return (row.segments?.find(sg => sg.seriesKey === t.seriesKey)?.tooltip ?? row.tooltip)();
     }
 
     private tooltipOptions(t: Target, e: PointerEvent): powerbi.extensibility.TooltipShowOptions | null {

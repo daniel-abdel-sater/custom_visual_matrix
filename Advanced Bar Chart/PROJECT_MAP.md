@@ -14,14 +14,16 @@ Power BI custom visual "Ranked Bar Card": sorted horizontal bars with value, % o
 - src/indicators.ts — 37-set indicator library (glyph + animated SVG via DOMParser)
 - style/visual.less — layout + indicator keyframes; all colours/sizes from --rb-* vars
 - mockup-full-visual.html / mockup-ranked-bar.html — approved design references (not shipped)
+- USER_GUIDE.md / PRIVACY_POLICY.md — end-user guide and AppSource privacy policy (claims validated against the code)
+- assets/icon.svg + icon.png — 20×20 icon (ranked bars + target tick)
 
 ## Architecture
 Matrix dataView → parseMatrix (cells per role, exact grand total) → buildViewModel (pure) → renderCard. Colours/sizes are CSS variables applied every update; the DOM is rebuilt only when the render key (view model + settings + viewport) changes, keeping scroll and focus.
 
 ## Current state
-- Done: Phase 0 scaffold (b4e7f08), Phase 1 core card (d4f5ca6), Phase 2 interaction (f033768), Phase 3 fx (387e26e), Phase 4 legend (this commit); all Node-tested, packaged
-- In progress: user testing Phases 2–4 in Power BI Desktop (fx delivery on matrix and per-member legend colours are the two behaviours only Power BI can confirm)
-- Next: Phase 5 ship readiness (AppSource audit, analyse-visual, icon, user guide, privacy policy, localization decision)
+- Done: Phases 0–4 (b4e7f08 … 86a630f); Phase 5: icon, USER_GUIDE.md, PRIVACY_POLICY.md (284b3bc), AppSource audit fixes (f263e53), lazy ids + tooltips for 10k rows (this commit)
+- In progress: user testing in Power BI Desktop (fx delivery on matrix and per-member legend colours are the two behaviours only Power BI can confirm), then the AppSource manual test pass
+- Next: listing assets (300×300 logo, screenshots, sample .pbix), host privacy + support pages, optional certification (standalone repo + `certification` branch). English only (owner decision).
 - Known issues: none open
 
 ## Gotchas
