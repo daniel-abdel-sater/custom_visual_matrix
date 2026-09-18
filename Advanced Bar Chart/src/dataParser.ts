@@ -27,6 +27,23 @@ export const FX_PROPERTIES: Record<FxTarget, [card: string, property: string]> =
 };
 export type FxColors = Partial<Record<FxTarget, string>>;
 
+/** One Legend member (a column of the matrix). */
+export interface ParsedSeries {
+    key: string;
+    raw: Cell;
+    /** Column node, for selection ids (withMatrixNode on the column levels). */
+    node: DataViewMatrixNode;
+    /** Colour saved for this member in Format → Legend (column node objects); null = theme colour. */
+    color: string | null;
+    /** Grand total of Value for this member, used to rank members. */
+    total: Cell;
+}
+
+export interface ParsedSegment {
+    value: Cell;
+    highlight: Cell;
+}
+
 export interface ParsedRow {
     /** Stable key for the axis member (used for selection, focus and diffing). */
     key: string;
@@ -38,6 +55,8 @@ export interface ParsedRow {
     /** Highlighted part of Value when another visual cross-highlights this one (only meaningful when hasHighlights). */
     highlight: Cell;
     tooltips: Cell[];
+    /** Value per Legend member, aligned with ParsedData.series (empty without a Legend). */
+    segments: ParsedSegment[];
 }
 
 export interface ParsedData {
@@ -53,6 +72,10 @@ export interface ParsedData {
     rowLevels: DataViewHierarchyLevel[];
     /** True while another visual cross-highlights this one. */
     hasHighlights: boolean;
+    /** Legend members in Power BI's order (empty without a Legend). */
+    series: ParsedSeries[];
+    /** Column hierarchy levels, for series / segment selection ids. */
+    columnLevels: DataViewHierarchyLevel[];
 }
 
 /** Roles that currently have a field bound, from the metadata columns (works before any rows arrive). */
@@ -89,6 +112,23 @@ function totalLeafByMeasure(matrix: DataViewMatrix, hasLegend: boolean): Map<num
     };
     for (const top of matrix.columns?.root?.children ?? []) walk(top, !!top.isSubtotal);
     return result;
+}
+
+/** The column leaf holding Value for each Legend member (skips the column-subtotal node). */
+function legendValueLeaves(matrix: DataViewMatrix, valueMeasure: number): { top: DataViewMatrixNode; position: number }[] {
+    const out: { top: DataViewMatrixNode; position: number }[] = [];
+    let position = 0;
+    const walk = (node: DataViewMatrixNode, top: DataViewMatrixNode): void => {
+        const kids = node.children ?? [];
+        if (!kids.length) {
+            if (!top.isSubtotal && (node.levelSourceIndex ?? 0) === valueMeasure) out.push({ top, position });
+            position++;
+            return;
+        }
+        for (const kid of kids) walk(kid, top);
+    };
+    for (const top of matrix.columns?.root?.children ?? []) walk(top, top);
+    return out;
 }
 
 export function parseMatrix(dv: DataView): ParsedData | null {
@@ -141,12 +181,18 @@ export function parseMatrix(dv: DataView): ParsedData | null {
         return out;
     };
 
+    const legendLeaves = legend && measureIndex.value >= 0 ? legendValueLeaves(matrix, measureIndex.value) : [];
+    const segmentsOf = (node: DataViewMatrixNode): ParsedSegment[] =>
+        legendLeaves.map(l => ({ value: node.values?.[l.position]?.value ?? null, highlight: node.values?.[l.position]?.highlight ?? null }));
+
     const rows: ParsedRow[] = [];
     let total: Cells | null = null;
+    let totalNode: DataViewMatrixNode | null = null;
     let hasHighlights = false;
     for (const node of matrix.rows?.root?.children ?? []) {
         if (node.isSubtotal) {
             total = cellsOf(node);
+            totalNode = node;
             continue;
         }
         const raw = node.value ?? null;
@@ -157,7 +203,8 @@ export function parseMatrix(dv: DataView): ParsedData | null {
         rows.push({
             key: axisKey(raw), raw, node, cells: cellsOf(node), fx: fxOf(node),
             highlight: valueCell?.highlight ?? null,
-            tooltips: tooltipIndexes.map(i => cell(node, i))
+            tooltips: tooltipIndexes.map(i => cell(node, i)),
+            segments: segmentsOf(node)
         });
     }
 
@@ -166,6 +213,14 @@ export function parseMatrix(dv: DataView): ParsedData | null {
         tooltipColumns: tooltipIndexes.map(i => sources[i]),
         truncated: rows.length >= ROW_LIMIT,
         rowLevels: matrix.rows?.levels ?? [],
-        hasHighlights
+        hasHighlights,
+        series: legendLeaves.map(l => ({
+            key: axisKey(l.top.value ?? null),
+            raw: l.top.value ?? null,
+            node: l.top,
+            color: (l.top.objects?.["legend"]?.["seriesColor"] as { solid?: { color?: string } } | undefined)?.solid?.color ?? null,
+            total: totalNode?.values?.[l.position]?.value ?? null
+        })),
+        columnLevels: matrix.columns?.levels ?? []
     };
 }

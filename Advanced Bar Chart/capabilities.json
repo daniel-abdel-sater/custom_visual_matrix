@@ -272,6 +272,28 @@
           "type": {
             "text": true
           }
+        },
+        "stackMode": {
+          "displayName": "Stack mode",
+          "type": {
+            "text": true
+          }
+        },
+        "segmentGap": {
+          "displayName": "Segment gap",
+          "type": {
+            "integer": true
+          }
+        },
+        "seriesColor": {
+          "displayName": "Series colour",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
         }
       }
     },

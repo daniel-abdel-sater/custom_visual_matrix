@@ -105,6 +105,12 @@ class HeaderCard extends fs.SimpleCard {
     slices = [this.title, this.titleSize, this.subtitle, this.subtitleSize];
 }
 
+export interface SeriesPicker {
+    displayName: string;
+    selector: powerbi.data.Selector;
+    color: string;
+}
+
 class LegendCard extends fs.SimpleCard {
     show = toggle("show", "Show", true);
     position = dropdown("position", "Position",
@@ -112,11 +118,25 @@ class LegendCard extends fs.SimpleCard {
         "right");
     positiveLabel = text("positiveLabel", "Positive label", "Growing", "Positive");
     negativeLabel = text("negativeLabel", "Negative label", "Declining", "Negative");
+    stackMode = dropdown("stackMode", "Stack mode",
+        [{ value: "stacked", displayName: "Stacked" }, { value: "percent", displayName: "100 % stacked" }], "stacked",
+        "100 % stacked draws every bar full width, split by each member's share.");
+    segmentGap = num("segmentGap", "Segment gap", 1, 0, 6);
 
     name = "legend";
     displayName = "Legend";
-    description = "Explains the colours when Bars → Colour mode is Detail sign.";
-    slices = [this.show, this.position, this.positiveLabel, this.negativeLabel];
+    description = "With a Legend field: one colour per member (more than 8 fold into \"Other\"). Without one: explains the Detail-sign colours.";
+    slices: fs.Slice[] = [this.show, this.position, this.positiveLabel, this.negativeLabel, this.stackMode, this.segmentGap];
+
+    /** Shows the Legend-field controls and one colour picker per member (keyed by the member's selector). */
+    setSeries(hasLegend: boolean, series: SeriesPicker[]): void {
+        this.positiveLabel.visible = !hasLegend;
+        this.negativeLabel.visible = !hasLegend;
+        this.stackMode.visible = hasLegend;
+        this.segmentGap.visible = hasLegend;
+        const pickers = series.map(s => new fs.ColorPicker({ name: "seriesColor", displayName: s.displayName, value: { value: s.color }, selector: s.selector }));
+        this.slices = [this.show, this.position, this.positiveLabel, this.negativeLabel, this.stackMode, this.segmentGap, ...pickers];
+    }
 }
 
 class CategoryCard extends fs.SimpleCard {
@@ -161,6 +181,14 @@ class BarsCard extends fs.SimpleCard {
 
     name = "bars";
     displayName = "Bars";
+
+    setLegendBound(bound: boolean): void {
+        const reason = "A Legend field is bound: bar colours come from Format → Legend.";
+        for (const slice of [this.colorMode, this.color]) {
+            slice.disabled = bound;
+            slice.disabledReason = bound ? reason : undefined;
+        }
+    }
     slices = [this.height, this.radius, this.spacing, this.rowGap, this.colorMode, this.color, this.negativeColor,
         this.scale, this.showTrack, this.trackColor, this.minWidth];
 }
@@ -280,7 +308,10 @@ export interface Settings {
     radius: number;
     padding: number;
     title: string; titleSize: number; subtitle: string; subtitleSize: number;
-    legend: { show: boolean; position: "right" | "below" | "bottom"; positiveLabel: string; negativeLabel: string };
+    legend: {
+        show: boolean; position: "right" | "below" | "bottom"; positiveLabel: string; negativeLabel: string;
+        stackMode: "stacked" | "percent"; segmentGap: number;
+    };
     category: {
         labelPosition: "above" | "inline"; fontSize: number; labelWidth: number; rank: boolean;
         sortBy: "value" | "axis" | "sortBy"; sortDirection: "asc" | "desc"; topN: number; showOther: boolean; otherLabel: string;
@@ -343,7 +374,8 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
         subtitleSize: m.header.subtitleSize.value,
         legend: {
             show: m.legend.show.value, position: pick(m.legend.position),
-            positiveLabel: m.legend.positiveLabel.value, negativeLabel: m.legend.negativeLabel.value
+            positiveLabel: m.legend.positiveLabel.value, negativeLabel: m.legend.negativeLabel.value,
+            stackMode: pick(m.legend.stackMode), segmentGap: m.legend.segmentGap.value
         },
         category: {
             labelPosition: pick(m.category.labelPosition), fontSize: m.category.fontSize.value, labelWidth: m.category.labelWidth.value,

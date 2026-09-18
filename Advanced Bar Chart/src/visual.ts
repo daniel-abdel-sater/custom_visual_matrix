@@ -6,7 +6,7 @@ import powerbi from "powerbi-visuals-api";
 import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
 import { Settings, VisualSettings, readSettings, showThemeDefaults, withHighContrast } from "./settings";
 import { FxColors, boundRoles, parseMatrix } from "./dataParser";
-import { ViewRow, buildViewModel } from "./model";
+import { TooltipLine, ViewRow, ViewSeries, buildViewModel } from "./model";
 import { applyStyle, renderCard, renderLanding, renderMessage } from "./renderer";
 
 import VisualConstructorOptions = powerbi.extensibility.visual.VisualConstructorOptions;
@@ -17,6 +17,14 @@ import ISelectionManager = powerbi.extensibility.ISelectionManager;
 import ISelectionId = powerbi.visuals.ISelectionId;
 import ISandboxExtendedColorPalette = powerbi.extensibility.ISandboxExtendedColorPalette;
 import DataView = powerbi.DataView;
+import DataViewMatrixNode = powerbi.DataViewMatrixNode;
+import DataViewHierarchyLevel = powerbi.DataViewHierarchyLevel;
+
+/** What a click, key or hover points at. */
+type Target =
+    | { kind: "row"; rowKey: string }
+    | { kind: "segment"; rowKey: string; seriesKey: string }
+    | { kind: "series"; seriesKey: string };
 
 /** Static (not data-bound) format object. Power BI expects `null` here; the API typings don't allow it. */
 const STATIC_OBJECT = null as unknown as powerbi.data.Selector;
@@ -42,6 +50,13 @@ export class Visual implements IVisual {
     private renderedKey = "";
     private idsByKey = new Map<string, ISelectionId>();
     private rowsByKey = new Map<string, ViewRow>();
+    private seriesIdByKey = new Map<string, ISelectionId>();
+    private seriesByKey = new Map<string, ViewSeries>();
+    private rowNodes = new Map<string, DataViewMatrixNode>();
+    private seriesNodes = new Map<string, DataViewMatrixNode>();
+    private segmentIds = new Map<string, ISelectionId>();
+    private rowLevels: DataViewHierarchyLevel[] = [];
+    private columnLevels: DataViewHierarchyLevel[] = [];
     private allowInteractions = true;
     private clearedAt = 0;
     private tooltipKey: string | null = null;
@@ -95,6 +110,16 @@ export class Visual implements IVisual {
             this.fxSample = parsed && !highContrast ? parsed.rows[0]?.fx ?? {} : {};
             this.idsByKey = new Map();
             this.rowsByKey = new Map();
+            this.seriesIdByKey = new Map();
+            this.seriesByKey = new Map();
+            this.segmentIds = new Map();
+            this.rowNodes = new Map(parsed?.rows.map(r => [r.key, r.node]) ?? []);
+            this.seriesNodes = new Map(parsed?.series.map(sr => [sr.key, sr.node]) ?? []);
+            this.rowLevels = parsed?.rowLevels ?? [];
+            this.columnLevels = parsed?.columnLevels ?? [];
+            const hasLegend = !!parsed?.series.length;
+            this.formattingSettings.legend.setSeries(hasLegend, []);
+            this.formattingSettings.bars.setLegendBound(hasLegend);
             const { width, height } = options.viewport;
 
             if (!parsed) {
@@ -105,6 +130,9 @@ export class Visual implements IVisual {
                 for (const row of parsed.rows) {
                     this.idsByKey.set(row.key, this.host.createSelectionIdBuilder().withMatrixNode(row.node, parsed.rowLevels).createSelectionId());
                 }
+                for (const sr of parsed.series) {
+                    this.seriesIdByKey.set(sr.key, this.host.createSelectionIdBuilder().withMatrixNode(sr.node, parsed.columnLevels).createSelectionId());
+                }
                 const paletteColor = highContrast
                     ? (): string => palette.foreground.value
                     : (key: string): string => this.host.colorPalette.getColor(key).value;
@@ -113,6 +141,14 @@ export class Visual implements IVisual {
                     this.renderIfChanged("empty", () => renderMessage(this.root, "No data", "The current filters leave no values to show"));
                 } else {
                     this.rowsByKey = new Map(vm.rows.map(r => [r.key, r]));
+                    this.seriesByKey = new Map(vm.series.map(sr => [sr.key, sr]));
+                    if (hasLegend) {
+                        // One colour picker per drawn member, keyed by the member's own selector.
+                        this.formattingSettings.legend.setSeries(true, vm.series.flatMap(sr => {
+                            const id = this.seriesIdByKey.get(sr.key);
+                            return sr.isOther || !id ? [] : [{ displayName: sr.label, selector: id.getSelector(), color: sr.color }];
+                        }));
+                    }
                     this.renderIfChanged(JSON.stringify([vm, s, width, height]), () => renderCard(this.root, vm, s));
                 }
             }
@@ -158,32 +194,87 @@ export class Visual implements IVisual {
 
     /* ───────────── Selection, cross-filtering, drillthrough ───────────── */
 
-    /** Selection ids for a row; "Other" stands for all the rows folded into it. */
-    private idsFor(key: string): ISelectionId[] {
-        const row = this.rowsByKey.get(key);
-        if (!row) return [];
-        const keys = row.isOther ? row.memberKeys : [key];
-        return keys.map(k => this.idsByKey.get(k)).filter((id): id is ISelectionId => !!id);
+    /** Axis keys a bar stands for; "Other" stands for every row folded into it. */
+    private rowMembers(rowKey: string): string[] {
+        const row = this.rowsByKey.get(rowKey);
+        return !row ? [] : row.isOther ? row.memberKeys : [rowKey];
     }
 
-    /** Dims rows outside the current selection. Power BI's selection manager is the source of truth. */
+    /** Legend keys a series stands for; the "Other" series stands for every member folded into it. */
+    private seriesMembers(seriesKey: string): string[] {
+        const series = this.seriesByKey.get(seriesKey);
+        return !series ? [] : series.isOther ? series.memberKeys : [seriesKey];
+    }
+
+    /** Axis + Legend identity of one segment (built on demand, cached per update). */
+    private segmentId(rowKey: string, seriesKey: string): ISelectionId | undefined {
+        const cacheKey = JSON.stringify([rowKey, seriesKey]);
+        const cached = this.segmentIds.get(cacheKey);
+        if (cached) return cached;
+        const rowNode = this.rowNodes.get(rowKey), seriesNode = this.seriesNodes.get(seriesKey);
+        if (!rowNode || !seriesNode) return undefined;
+        const id = this.host.createSelectionIdBuilder()
+            .withMatrixNode(rowNode, this.rowLevels)
+            .withMatrixNode(seriesNode, this.columnLevels)
+            .createSelectionId();
+        this.segmentIds.set(cacheKey, id);
+        return id;
+    }
+
+    private idsFor(t: Target): ISelectionId[] {
+        let ids: (ISelectionId | undefined)[];
+        if (t.kind === "row") ids = this.rowMembers(t.rowKey).map(k => this.idsByKey.get(k));
+        else if (t.kind === "series") ids = this.seriesMembers(t.seriesKey).map(k => this.seriesIdByKey.get(k));
+        else ids = this.rowMembers(t.rowKey).flatMap(r => this.seriesMembers(t.seriesKey).map(sk => this.segmentId(r, sk)));
+        return ids.filter((id): id is ISelectionId => !!id);
+    }
+
+    /** What an event points at: a legend member in the header, one segment of a bar, or a bar. */
+    private targetOf(node: EventTarget | null): Target | null {
+        if (!(node instanceof Element)) return null;
+        const legendItem = node.closest<HTMLElement>(".rb-legend-item");
+        if (legendItem?.dataset.series) return { kind: "series", seriesKey: legendItem.dataset.series };
+        const row = node.closest<HTMLElement>(".rb-row");
+        if (!row?.dataset.key) return null;
+        const segment = node.closest<HTMLElement>(".rb-seg");
+        if (segment?.dataset.series) return { kind: "segment", rowKey: row.dataset.key, seriesKey: segment.dataset.series };
+        return { kind: "row", rowKey: row.dataset.key };
+    }
+
+    /** Dims bars, segments and legend items outside the selection. Power BI's selection manager is the source of truth. */
     private applySelection(): void {
         const selected = new Set((this.selectionManager.getSelectionIds() as ISelectionId[]).map(id => id.getKey()));
-        const rows = Array.from(this.root.querySelectorAll<HTMLElement>(".rb-row"));
-        const isSelected = (el: HTMLElement): boolean => {
-            const ids = this.idsFor(el.dataset.key ?? "");
-            return ids.length > 0 && ids.every(id => selected.has(id.getKey()));
+        const allSelected = (ids: ISelectionId[]): boolean => ids.length > 0 && ids.every(id => selected.has(id.getKey()));
+        const seriesOn = new Map<string, boolean>();
+        const isSeriesOn = (sk: string): boolean => {
+            if (!seriesOn.has(sk)) seriesOn.set(sk, selected.size > 0 && allSelected(this.idsFor({ kind: "series", seriesKey: sk })));
+            return seriesOn.get(sk) === true;
         };
-        const states = rows.map(isSelected);
-        const anySelected = states.some(Boolean);
-        rows.forEach((el, i) => {
-            el.classList.toggle("rb-dim", anySelected && !states[i]);
-            el.setAttribute("aria-selected", String(states[i]));
+
+        const rows = Array.from(this.root.querySelectorAll<HTMLElement>(".rb-row")).map(el => {
+            const rowKey = el.dataset.key ?? "";
+            const rowOn = selected.size > 0 && allSelected(this.idsFor({ kind: "row", rowKey }));
+            const segments = Array.from(el.querySelectorAll<HTMLElement>(".rb-seg")).map(seg => {
+                const sk = seg.dataset.series ?? "";
+                const on = rowOn || (selected.size > 0 && (isSeriesOn(sk) || allSelected(this.idsFor({ kind: "segment", rowKey, seriesKey: sk }))));
+                return { seg, on };
+            });
+            return { el, rowOn, segments, anyOn: rowOn || segments.some(s => s.on) };
         });
+        const anySelected = rows.some(r => r.anyOn);
+        for (const r of rows) {
+            r.el.classList.toggle("rb-dim", anySelected && !r.anyOn);
+            r.el.setAttribute("aria-selected", String(r.rowOn));
+            for (const s of r.segments) s.seg.classList.toggle("rb-dim", anySelected && r.anyOn && !s.on);
+        }
+
+        const legendItems = Array.from(this.root.querySelectorAll<HTMLElement>(".rb-legend-item"));
+        const anySeries = legendItems.some(li => isSeriesOn(li.dataset.series ?? ""));
+        for (const li of legendItems) li.classList.toggle("rb-dim", anySeries && !isSeriesOn(li.dataset.series ?? ""));
     }
 
-    private selectRow(key: string, multi: boolean): void {
-        const ids = this.idsFor(key);
+    private select(t: Target, multi: boolean): void {
+        const ids = this.idsFor(t);
         if (!ids.length) return;
         const current = new Set((this.selectionManager.getSelectionIds() as ISelectionId[]).map(id => id.getKey()));
         const onlyThis = !multi && current.size === ids.length && ids.every(id => current.has(id.getKey()));
@@ -200,24 +291,44 @@ export class Visual implements IVisual {
         this.selectionManager.clear().then(() => this.applySelection());
     }
 
-    private showContextMenu(key: string | null, x: number, y: number): void {
-        const row = key ? this.rowsByKey.get(key) : undefined;
-        // A bar passes its Axis value (drillthrough filters on Axis only). "Other" and empty space get the visual-level menu.
-        const id = row && !row.isOther ? this.idsByKey.get(row.key) : undefined;
-        this.selectionManager.showContextMenu(id ?? this.host.createSelectionIdBuilder().createSelectionId(), { x, y });
+    /**
+     * Drillthrough scope (user-confirmed): a bar passes its Axis value; a segment passes Axis + Legend value;
+     * a legend item passes its Legend value. "Other" and empty space get the visual-level menu.
+     */
+    private contextMenuId(t: Target | null): ISelectionId | undefined {
+        if (!t) return undefined;
+        const rowIsOther = t.kind !== "series" && !!this.rowsByKey.get(t.rowKey)?.isOther;
+        const seriesIsOther = t.kind !== "row" && !!this.seriesByKey.get(t.seriesKey)?.isOther;
+        if (t.kind === "row") return rowIsOther ? undefined : this.idsByKey.get(t.rowKey);
+        if (t.kind === "series") return seriesIsOther ? undefined : this.seriesIdByKey.get(t.seriesKey);
+        if (rowIsOther) return undefined;
+        return seriesIsOther ? this.idsByKey.get(t.rowKey) : this.segmentId(t.rowKey, t.seriesKey);
+    }
+
+    private showContextMenu(t: Target | null, x: number, y: number): void {
+        const id = this.contextMenuId(t) ?? this.host.createSelectionIdBuilder().createSelectionId();
+        this.selectionManager.showContextMenu(id, { x, y });
     }
 
     /* ───────────── Tooltips ───────────── */
 
-    private tooltipOptions(key: string, e: PointerEvent): powerbi.extensibility.TooltipShowOptions | null {
-        const row = this.rowsByKey.get(key);
+    private tooltipLines(t: Target): TooltipLine[] | null {
+        if (t.kind === "series") return null;
+        const row = this.rowsByKey.get(t.rowKey);
         if (!row) return null;
+        if (t.kind === "row") return row.tooltip;
+        return row.segments?.find(sg => sg.seriesKey === t.seriesKey)?.tooltip ?? row.tooltip;
+    }
+
+    private tooltipOptions(t: Target, e: PointerEvent): powerbi.extensibility.TooltipShowOptions | null {
+        const lines = this.tooltipLines(t);
+        if (!lines) return null;
         const rect = this.element.getBoundingClientRect();
         return {
             coordinates: [e.clientX - rect.left, e.clientY - rect.top],
             isTouchEvent: e.pointerType === "touch",
-            dataItems: row.tooltip,
-            identities: this.idsFor(key)
+            dataItems: lines,
+            identities: this.idsFor(t)
         };
     }
 
@@ -231,13 +342,10 @@ export class Visual implements IVisual {
     /* ───────────── Events (delegated on the root, so they survive rebuilds) ───────────── */
 
     private bindEvents(): void {
-        const rowOf = (target: EventTarget | null): HTMLElement | null =>
-            target instanceof Element ? target.closest<HTMLElement>(".rb-row") : null;
-
         this.root.addEventListener("click", e => {
             if (!this.allowInteractions) return;
-            const row = rowOf(e.target);
-            if (row?.dataset.key) this.selectRow(row.dataset.key, e.ctrlKey || e.metaKey);
+            const t = this.targetOf(e.target);
+            if (t) this.select(t, e.ctrlKey || e.metaKey);
             else this.clearSelection();
         });
 
@@ -245,15 +353,16 @@ export class Visual implements IVisual {
             if (!this.allowInteractions) return;
             e.preventDefault();
             this.hideTooltip();
-            this.showContextMenu(rowOf(e.target)?.dataset.key ?? null, e.clientX, e.clientY);
+            this.showContextMenu(this.targetOf(e.target), e.clientX, e.clientY);
         });
 
         this.root.addEventListener("keydown", e => {
-            const row = rowOf(e.target);
+            const row = e.target instanceof Element ? e.target.closest<HTMLElement>(".rb-row") : null;
             if (!row?.dataset.key || !this.allowInteractions) return;
+            const t: Target = { kind: "row", rowKey: row.dataset.key };
             if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                this.selectRow(row.dataset.key, e.ctrlKey || e.metaKey);
+                this.select(t, e.ctrlKey || e.metaKey);
             } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();
                 const next = e.key === "ArrowDown" ? row.nextElementSibling : row.previousElementSibling;
@@ -263,18 +372,19 @@ export class Visual implements IVisual {
             } else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
                 e.preventDefault();
                 const rect = row.getBoundingClientRect();
-                this.showContextMenu(row.dataset.key, rect.left + 16, rect.bottom);
+                this.showContextMenu(t, rect.left + 16, rect.bottom);
             }
         });
 
         this.root.addEventListener("pointermove", e => {
-            const key = rowOf(e.target)?.dataset.key ?? null;
-            if (!key || !this.host.tooltipService.enabled()) {
+            const t = this.targetOf(e.target);
+            if (!t || t.kind === "series" || !this.host.tooltipService.enabled()) {
                 this.hideTooltip();
                 return;
             }
+            const key = JSON.stringify(t);
             if (key !== this.tooltipKey) {
-                const opts = this.tooltipOptions(key, e);
+                const opts = this.tooltipOptions(t, e);
                 if (!opts) return;
                 this.tooltipKey = key;
                 this.host.tooltipService.show(opts);
@@ -282,7 +392,7 @@ export class Visual implements IVisual {
             }
             cancelAnimationFrame(this.tooltipFrame); // one move per frame (parent §P13)
             this.tooltipFrame = requestAnimationFrame(() => {
-                const opts = this.tooltipOptions(key, e);
+                const opts = this.tooltipOptions(t, e);
                 if (opts && this.tooltipKey === key) this.host.tooltipService.move(opts);
             });
         });

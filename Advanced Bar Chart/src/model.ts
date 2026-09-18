@@ -1,7 +1,7 @@
 "use strict";
 
 import powerbi from "powerbi-visuals-api";
-import { Cell, FxColors, ParsedData, ROW_LIMIT } from "./dataParser";
+import { Cell, FxColors, ParsedData, ParsedSegment, ROW_LIMIT } from "./dataParser";
 import { Settings } from "./settings";
 import {
     AxisType, Formatter, axisSortKey, columnFormatter, compareAxisKeys, detectAxisType, percentFormatter, toNumber
@@ -9,6 +9,28 @@ import {
 import { Direction, indicatorMark, indicatorShowsDirection } from "./indicators";
 
 export type DetailState = "good" | "bad" | "neutral" | "plain";
+
+/** Legend members beyond this many (ranked by grand total) fold into one "Other" series. */
+export const MAX_SERIES = 8;
+
+export interface ViewSeries {
+    key: string;
+    label: string;
+    color: string;
+    isOther: boolean;
+    /** Keys of the members folded into the "Other" series. */
+    memberKeys: string[];
+}
+
+export interface ViewSegment {
+    seriesKey: string;
+    /** Share of the bar (0–1). */
+    frac: number;
+    color: string;
+    /** Highlighted share of the segment while another visual cross-highlights this one. */
+    highlight: number | null;
+    tooltip: TooltipLine[];
+}
 
 export interface ViewDetail {
     text: string;
@@ -38,6 +60,8 @@ export interface ViewRow {
     tooltip: TooltipLine[];
     /** Per-row text colours from fx (CSS variable overrides on the row). */
     textColors: { cat?: string; val?: string; pct?: string; plain?: string };
+    /** Stacked segments when a Legend field is bound; null otherwise. */
+    segments: ViewSegment[] | null;
 }
 
 export interface TooltipLine {
@@ -55,9 +79,11 @@ export interface ViewModel {
     subtitle: string;
     footerLeft: string;
     footerRight: string;
-    legend: { label: string; color: string }[];
+    legend: { label: string; color: string; seriesKey?: string }[];
     notice: string;
     hasHighlights: boolean;
+    /** Legend members as drawn (kept members in Power BI's order, then "Other"). */
+    series: ViewSeries[];
 }
 
 interface WorkRow {
@@ -77,9 +103,15 @@ interface WorkRow {
     tooltips: Cell[];
     memberLabels: string[];
     fx: FxColors;
+    /** Value per drawn series (negatives count as 0: they can't be stacked). */
+    segments: number[];
+    segmentHighlights: number[] | null;
 }
 
 const sum = (values: (number | null)[]): number => values.reduce<number>((a, v) => a + (v ?? 0), 0);
+const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
+const sumVectors = (vectors: number[][], length: number): number[] =>
+    Array.from({ length }, (_, j) => sum(vectors.map(v => v[j] ?? 0)));
 
 function maxAbs(values: (number | null)[]): number {
     return values.reduce<number>((m, v) => (v === null ? m : Math.max(m, Math.abs(v))), 0);
@@ -107,6 +139,20 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     const m = data.measures;
     const hasSortBy = !!m.sortBy;
 
+    /* ── Legend members: keep the MAX_SERIES largest by grand total (in Power BI's order), fold the rest into "Other" ── */
+    const hasLegend = data.series.length > 0;
+    const biggest = new Set(data.series.map((sr, i) => ({ i, size: Math.abs(toNumber(sr.total) ?? 0) }))
+        .sort((a, b) => b.size - a.size).slice(0, MAX_SERIES).map(x => x.i));
+    const kept = data.series.map((_, i) => i).filter(i => biggest.has(i));
+    const folded = data.series.map((_, i) => i).filter(i => !biggest.has(i));
+    const seriesCount = kept.length + (folded.length ? 1 : 0);
+    const stackValues = (segs: ParsedSegment[], pick: (sg: ParsedSegment) => Cell): number[] => {
+        const positive = (i: number): number => Math.max(0, toNumber(pick(segs[i])) ?? 0);
+        const out = kept.map(positive);
+        if (folded.length) out.push(sum(folded.map(positive)));
+        return out;
+    };
+
     const all: WorkRow[] = [];
     for (const r of data.rows) {
         const value = toNumber(r.cells.value);
@@ -122,7 +168,9 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             highlight: data.hasHighlights ? (toNumber(r.highlight) ?? 0) : null,
             tooltips: r.tooltips,
             memberLabels: [],
-            fx: s.highContrast ? {} : r.fx // high contrast uses the Power BI palette only
+            fx: s.highContrast ? {} : r.fx, // high contrast uses the Power BI palette only
+            segments: hasLegend ? stackValues(r.segments, sg => sg.value) : [],
+            segmentHighlights: hasLegend && data.hasHighlights ? stackValues(r.segments, sg => sg.highlight) : null
         });
     }
     if (!all.length) return null;
@@ -162,9 +210,27 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             highlight: data.hasHighlights ? sum(rest.map(r => r.highlight)) : null,
             tooltips: [], // tooltip measures may not be additive, so "Other" lists its members instead
             memberLabels: rest.map(r => axisLabel(r.raw)),
-            fx: sharedFx(rest.map(r => r.fx))
+            fx: sharedFx(rest.map(r => r.fx)),
+            segments: sumVectors(rest.map(r => r.segments), seriesCount),
+            segmentHighlights: hasLegend && data.hasHighlights ? sumVectors(rest.map(r => r.segmentHighlights ?? []), seriesCount) : null
         });
     }
+
+    const legendFmt = columnFormatter(data.legend ?? undefined, culture);
+    const series: ViewSeries[] = kept.map(i => {
+        const sr = data.series[i];
+        return {
+            key: sr.key,
+            label: sr.raw === null || sr.raw === "" ? "(Blank)" : legendFmt(sr.raw),
+            color: s.highContrast ? paletteColor(sr.key) : (sr.color ?? paletteColor(`legend|${sr.key}`)),
+            isOther: false, memberKeys: []
+        };
+    });
+    if (folded.length) {
+        series.push({ key: "series-other", label: `${s.category.otherLabel} (${folded.length})`, color: "var(--rb-other)", isOther: true,
+            memberKeys: folded.map(i => data.series[i].key) });
+    }
+    const fullWidth = hasLegend && s.legend.stackMode === "percent";
 
     /* ── Formatters ── */
     const labelCol = m.dataLabel ?? m.value;
@@ -187,18 +253,18 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     const shareOf = (r: WorkRow): number | null => (m.percent ? r.percent : base ? r.value / base : null);
 
     /* ── Scale (negative values mirror from a zero baseline) ── */
-    const showTarget = !!m.target && s.target.show;
+    const showTarget = !!m.target && s.target.show && !fullWidth; // a target means nothing on 100 % bars
     const targetOf = (r: WorkRow): number => (showTarget && r.target !== null ? r.target : 0);
     const maxPos = Math.max(0, ...list.map(r => Math.max(r.value, targetOf(r))));
     const minNeg = Math.min(0, ...list.map(r => Math.min(r.value, targetOf(r))));
     const top = s.bars.scale === "total" && grandTotal !== null ? Math.max(Math.abs(grandTotal), maxPos) : maxPos;
     const span = top - minNeg || 1;
-    const zero = -minNeg / span;
+    const zero = fullWidth ? 0 : -minNeg / span;
 
     const detailShowsDirection = indicatorShowsDirection(s.detail.indicator);
     const rows: ViewRow[] = list.map(r => {
         const label = r.isOther ? `${s.category.otherLabel} (${r.memberKeys.length})` : axisLabel(r.raw);
-        const width = Math.abs(r.value) / span;
+        const width = fullWidth ? 1 : Math.abs(r.value) / span;
         const share = shareOf(r);
         const percentText = share === null ? "" : pctFmt(share);
 
@@ -243,10 +309,31 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             tooltip.push({ displayName: "Includes", value: r.memberLabels.length > 5 ? `${shown} +${r.memberLabels.length - 5} more` : shown });
         }
 
+        let segments: ViewSegment[] | null = null;
+        if (hasLegend) {
+            const stackTotal = sum(r.segments);
+            const rowLines = tooltip.slice(2).filter(line => line.displayName !== "Highlighted");
+            segments = series.map((sr, j) => {
+                const v = r.segments[j] ?? 0;
+                const lit = r.segmentHighlights ? r.segmentHighlights[j] ?? 0 : null;
+                const frac = stackTotal ? v / stackTotal : 0;
+                const lines: TooltipLine[] = [
+                    tooltip[0],
+                    { displayName: data.legend?.displayName ?? "", value: sr.label },
+                    { displayName: m.value?.displayName ?? "", value: tipValue(v) },
+                    { displayName: "Share of bar", value: gapFmt(frac) }
+                ];
+                if (lit !== null) lines.push({ displayName: "Highlighted", value: tipValue(lit) });
+                lines.push({ displayName: `${m.value?.displayName ?? ""} (bar total)`, value: tipValue(r.value) }, ...rowLines);
+                return { seriesKey: sr.key, frac, color: sr.color, highlight: lit === null ? null : (v ? clamp01(lit / v) : 0), tooltip: lines };
+            }).filter(sg => sg.frac > 0);
+        }
+
         return {
+            segments,
             key: r.key, label, rank: r.rank, isOther: r.isOther, memberKeys: r.memberKeys,
             valueText, percentText, detail,
-            barLeft: r.value >= 0 ? zero : zero - width, barWidth: width, barColor,
+            barLeft: fullWidth || r.value >= 0 ? zero : zero - width, barWidth: width, barColor,
             targetPos: showTarget && r.target !== null ? zero + r.target / span : null,
             highlight: r.highlight === null ? null : (r.value ? Math.max(0, Math.min(1, r.highlight / r.value)) : 0),
             tooltip,
@@ -279,12 +366,15 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         template.replace(/\{(\w+)(?::(\d+))?\}/g, (whole, name: string, arg?: string) =>
             tokens[name] ? tokens[name](arg ? Math.max(1, +arg) : 2) : whole).trim();
 
-    const legend = s.legend.show && s.bars.colorMode === "detailSign" && m.detail
-        ? [{ label: s.legend.positiveLabel, color: "var(--rb-good)" }, { label: s.legend.negativeLabel, color: "var(--rb-bad)" }]
-        : [];
+    // With a Legend field the header lists its members; without one it explains the Detail-sign colours.
+    const legend = !s.legend.show ? []
+        : hasLegend ? series.map(sr => ({ label: sr.label, color: sr.color, seriesKey: sr.key }))
+            : s.bars.colorMode === "detailSign" && m.detail
+                ? [{ label: s.legend.positiveLabel, color: "var(--rb-good)" }, { label: s.legend.negativeLabel, color: "var(--rb-bad)" }]
+                : [];
 
     return {
-        rows, zero, hasDetail: !!m.detail, hasHighlights: data.hasHighlights,
+        rows, zero, hasDetail: !!m.detail, hasHighlights: data.hasHighlights, series,
         title: fill(s.title), subtitle: fill(s.subtitle),
         footerLeft: fill(s.footer.left), footerRight: fill(s.footer.right),
         legend,

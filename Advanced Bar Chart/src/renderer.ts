@@ -30,7 +30,7 @@ export function applyStyle(root: HTMLElement, s: Settings): void {
         "--rb-det-size": `${s.detail.fontSize}px`, "--rb-foot-size": `${s.footer.fontSize}px`,
         "--rb-bar-h": `${s.bars.height}px`, "--rb-bar-r": `${s.bars.radius}px`, "--rb-gap": `${s.bars.rowGap}px`,
         "--rb-label-w": `${s.category.labelWidth}px`, "--rb-target-w": `${s.target.width}px`, "--rb-min-w": `${s.bars.minWidth}px`,
-        "--rb-label-gap": `${Math.round(4 + s.bars.height * 0.25)}px`
+        "--rb-label-gap": `${Math.round(4 + s.bars.height * 0.25)}px`, "--rb-seg-gap": `${s.legend.segmentGap}px`
     };
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
 }
@@ -42,6 +42,10 @@ function buildLegend(items: ViewModel["legend"], position: string): HTMLElement 
         const swatch = el("i");
         swatch.style.background = item.color;
         entry.append(swatch, item.label);
+        if (item.seriesKey) {
+            entry.className = "rb-legend-item"; // clickable: selects the Legend member
+            entry.dataset.series = item.seriesKey;
+        }
         legend.append(entry);
     }
     return legend;
@@ -65,7 +69,23 @@ function buildTrack(row: ViewRow, vm: ViewModel): HTMLElement {
     bar.style.left = `${row.barLeft * 100}%`;
     bar.style.width = `max(var(--rb-min-w), ${row.barWidth * 100}%)`;
     bar.style.setProperty("--rb-c", row.barColor);
-    if (row.highlight !== null) {
+    if (row.segments) {
+        // Legend bound: the bar is a stack of member segments, each with its own colour and highlight.
+        bar.classList.add("rb-stack");
+        for (const sg of row.segments) {
+            const seg = el("div", "rb-seg");
+            seg.dataset.series = sg.seriesKey;
+            seg.style.flexGrow = String(sg.frac);
+            seg.style.setProperty("--rb-c", sg.color);
+            if (sg.highlight !== null) {
+                seg.classList.add("rb-ghost");
+                const lit = el("div", "rb-lit");
+                lit.style.width = `${sg.highlight * 100}%`;
+                seg.append(lit);
+            }
+            bar.append(seg);
+        }
+    } else if (row.highlight !== null) {
         // Cross-highlight from another visual: full bar fades, the highlighted part keeps the bar colour.
         bar.classList.add("rb-ghost");
         const lit = el("div", row.barLeft < vm.zero ? "rb-lit rb-lit-neg" : "rb-lit");

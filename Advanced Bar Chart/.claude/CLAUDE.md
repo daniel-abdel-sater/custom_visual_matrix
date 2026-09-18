@@ -15,7 +15,7 @@
 - Design reference: `mockup-full-visual.html` (everything implemented, PBI-like frame) + `mockup-ranked-bar.html` (design cards + variants). Project root, not shipped.
 - Build: `npx pbiviz package` (the `pwsh` cert error is harmless). Check first: `npx tsc --noEmit -p .` and `npx eslint src`. Tooling: pbiviz 7.2.1, formattingmodel 7.1.0 (slices must be `new X({...})`), ESLint 9 + eslint-plugin-powerbi-visuals.
 - formattingutils is pinned to ~6.1.2 on purpose (7.0.0 fails `pbiviz package`, see L1). Always run a full package after dependency changes.
-- Status: Phase 0 (b4e7f08) and Phase 1 (d4f5ca6) committed. Phase 2 (interaction) built, Node-tested, packaged; awaiting the user's Power BI Desktop test before commit.
+- Status: Phases 0–4 committed (scaffold, core card, interaction, fx, legend). Next: Phase 5 ship readiness. Power BI confirmation still pending for fx delivery on matrix and per-member legend colours.
 
 ## Lesson Index
 <!-- Always read this table. Open claude-patterns/[file] only for matching rows. -->

@@ -228,6 +228,25 @@
     background: var(--rb-c);
 }
 .rb-lit.rb-lit-neg { left: auto; right: 0; }
+
+// Legend bound: member segments stacked inside the bar.
+.rb-bar.rb-stack {
+    display: flex;
+    gap: var(--rb-seg-gap);
+    background: transparent;
+}
+.rb-seg {
+    position: relative;
+    flex: 0 1 0;
+    min-width: 0;
+    height: 100%;
+    background: var(--rb-c);
+    transition: opacity 0.18s;
+}
+.rb-seg.rb-ghost { background: color-mix(in srgb, var(--rb-c) 28%, transparent); }
+.rb-seg.rb-dim { opacity: 0.25; }
+.rb-legend span[data-series] { cursor: pointer; transition: opacity 0.15s; }
+.rb-legend span.rb-dim { opacity: 0.35; }
 .rb-zero {
     position: absolute;
     top: -4px;
