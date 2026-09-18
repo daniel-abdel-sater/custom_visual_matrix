@@ -92,7 +92,7 @@ Bind these in the Visualizations pane. Required fields are marked ✅; everythin
 - **What it is**: splits each bar into stacked segments, one per member
 - **Required**: ⚪
 - **How to use**: drag a column with few values, e.g. `DimStore[Channel]`
-- **Special treatment**: the 8 largest members (by grand total) keep their own colour; the rest are grouped as "Other". Each member gets a colour picker in [Legend (format card)](#legend-format-card). Segments can't stack negative values, so negative parts count as 0
+- **Special treatment**: the 8 largest members (by grand total) keep their own colour; the rest are grouped as "Other". Each member gets a colour picker in [Legend (format card)](#legend-format-card). Negative values can't be stacked: a bar with a negative member is drawn as one bar for its total, in the Negative colour when the total is below zero
 
 ### Value
 
@@ -345,7 +345,7 @@ The format pane has 10 cards, in this order.
 - **Click a legend member** — filters by that member across all bars
 - **Right-click** — Power BI's menu: Drill through, Include, Exclude, Copy. A bar passes its Axis value; a segment passes Axis + Legend
 - **Other visuals** — filter this card, or highlight it (bars fade and the matching part stays lit), per Format → Edit interactions
-- **Keyboard** — Tab to the card, ↑ ↓ between bars, Enter or Space to select, Esc to clear, Shift+F10 for the menu
+- **Keyboard** — Tab to the bars (one tab stop), ↑ ↓ between bars, Enter or Space to select, Esc to clear, Shift+F10 for the menu. Legend members are separate tab stops: Enter or Space selects one
 
 ---
 
@@ -368,7 +368,7 @@ The format pane has 10 cards, in this order.
 - **Field parameters** — bind one to Axis and the default title follows the selected field
 - **Design card look** — Value label → Decimals 1, Bars → Colour mode Theme palette, Footer → `{n} channels · {m1} orders`
 - **Top countries look** — Top N 6, Detail = Growth vs PY, Colour mode Detail sign, Percent label off
-- **High contrast** — Windows high-contrast themes are applied automatically
+- **High contrast** — Windows high-contrast themes are applied automatically; Legend members alternate between filled and outlined so neighbours stay distinguishable
 - **Bookmarks** — keep and restore the selection
 
 ---

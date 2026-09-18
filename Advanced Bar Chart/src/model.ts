@@ -24,6 +24,8 @@ export interface ViewSeries {
 
 export interface ViewSegment {
     seriesKey: string;
+    /** Member position is odd: drawn as an outline in high contrast so neighbours stay distinguishable. */
+    alt: boolean;
     /** Share of the bar (0–1). */
     frac: number;
     color: string;
@@ -79,7 +81,7 @@ export interface ViewModel {
     subtitle: string;
     footerLeft: string;
     footerRight: string;
-    legend: { label: string; color: string; seriesKey?: string }[];
+    legend: { label: string; color: string; seriesKey?: string; alt?: boolean }[];
     notice: string;
     hasHighlights: boolean;
     /** Legend members as drawn (kept members in Power BI's order, then "Other"). */
@@ -106,6 +108,8 @@ interface WorkRow {
     /** Value per drawn series (negatives count as 0: they can't be stacked). */
     segments: number[];
     segmentHighlights: number[] | null;
+    /** A Legend member of this row is negative: the row is drawn as one bar instead of a stack. */
+    hasNegativeSegment: boolean;
 }
 
 const sum = (values: (number | null)[]): number => values.reduce<number>((a, v) => a + (v ?? 0), 0);
@@ -170,6 +174,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             memberLabels: [],
             fx: s.highContrast ? {} : r.fx, // high contrast uses the Power BI palette only
             segments: hasLegend ? stackValues(r.segments, sg => sg.value) : [],
+            hasNegativeSegment: r.segments.some(sg => (toNumber(sg.value) ?? 0) < 0),
             segmentHighlights: hasLegend && data.hasHighlights ? stackValues(r.segments, sg => sg.highlight) : null
         });
     }
@@ -212,6 +217,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             memberLabels: rest.map(r => axisLabel(r.raw)),
             fx: sharedFx(rest.map(r => r.fx)),
             segments: sumVectors(rest.map(r => r.segments), seriesCount),
+            hasNegativeSegment: rest.some(r => r.hasNegativeSegment),
             segmentHighlights: hasLegend && data.hasHighlights ? sumVectors(rest.map(r => r.segmentHighlights ?? []), seriesCount) : null
         });
     }
@@ -264,7 +270,9 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     const detailShowsDirection = indicatorShowsDirection(s.detail.indicator);
     const rows: ViewRow[] = list.map(r => {
         const label = r.isOther ? `${s.category.otherLabel} (${r.memberKeys.length})` : axisLabel(r.raw);
-        const width = fullWidth ? 1 : Math.abs(r.value) / span;
+        // 100 % stacked: every bar starts at the left edge; a row that cannot stack keeps its real length there.
+        const fullRow = fullWidth && !r.hasNegativeSegment;
+        const width = fullRow ? 1 : Math.abs(r.value) / span;
         const share = shareOf(r);
         const percentText = share === null ? "" : pctFmt(share);
 
@@ -283,7 +291,8 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         }
 
         let barColor: string;
-        if (r.isOther) barColor = "var(--rb-other)";
+        if (hasLegend) barColor = r.value < 0 ? "var(--rb-negative)" : "var(--rb-bar)"; // only seen when a row can't stack
+        else if (r.isOther) barColor = "var(--rb-other)";
         else if (s.bars.colorMode === "detailSign" && m.detail) barColor = r.detail === null ? "var(--rb-neutral)" : `var(--rb-${sign})`;
         else if (r.value < 0) barColor = "var(--rb-negative)";
         else barColor = s.bars.colorMode === "palette" ? paletteColor(r.key) : (r.fx.bar ?? "var(--rb-bar)");
@@ -310,7 +319,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         }
 
         let segments: ViewSegment[] | null = null;
-        if (hasLegend) {
+        if (hasLegend && !r.hasNegativeSegment) {
             const stackTotal = sum(r.segments);
             const rowLines = tooltip.slice(2).filter(line => line.displayName !== "Highlighted");
             segments = series.map((sr, j) => {
@@ -325,7 +334,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
                 ];
                 if (lit !== null) lines.push({ displayName: "Highlighted", value: tipValue(lit) });
                 lines.push({ displayName: `${m.value?.displayName ?? ""} (bar total)`, value: tipValue(r.value) }, ...rowLines);
-                return { seriesKey: sr.key, frac, color: sr.color, highlight: lit === null ? null : (v ? clamp01(lit / v) : 0), tooltip: lines };
+                return { seriesKey: sr.key, alt: j % 2 === 1, frac, color: sr.color, highlight: lit === null ? null : (v ? clamp01(lit / v) : 0), tooltip: lines };
             }).filter(sg => sg.frac > 0);
         }
 
@@ -364,11 +373,11 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     };
     const fill = (template: string): string =>
         template.replace(/\{(\w+)(?::(\d+))?\}/g, (whole, name: string, arg?: string) =>
-            tokens[name] ? tokens[name](arg ? Math.max(1, +arg) : 2) : whole).trim();
+            Object.prototype.hasOwnProperty.call(tokens, name) ? tokens[name](arg ? Math.max(1, +arg) : 2) : whole).trim();
 
     // With a Legend field the header lists its members; without one it explains the Detail-sign colours.
     const legend = !s.legend.show ? []
-        : hasLegend ? series.map(sr => ({ label: sr.label, color: sr.color, seriesKey: sr.key }))
+        : hasLegend ? series.map((sr, j) => ({ label: sr.label, color: sr.color, seriesKey: sr.key, alt: j % 2 === 1 }))
             : s.bars.colorMode === "detailSign" && m.detail
                 ? [{ label: s.legend.positiveLabel, color: "var(--rb-good)" }, { label: s.legend.negativeLabel, color: "var(--rb-bad)" }]
                 : [];

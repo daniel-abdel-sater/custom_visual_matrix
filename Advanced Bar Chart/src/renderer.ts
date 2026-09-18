@@ -40,11 +40,14 @@ function buildLegend(items: ViewModel["legend"], position: string): HTMLElement 
     for (const item of items) {
         const entry = el("span");
         const swatch = el("i");
-        swatch.style.background = item.color;
+        swatch.style.setProperty("--rb-c", item.color);
         entry.append(swatch, item.label);
         if (item.seriesKey) {
-            entry.className = "rb-legend-item"; // clickable: selects the Legend member
+            entry.className = item.alt ? "rb-legend-item rb-alt" : "rb-legend-item"; // selects the Legend member
             entry.dataset.series = item.seriesKey;
+            entry.tabIndex = 0;
+            entry.setAttribute("role", "button");
+            entry.setAttribute("aria-label", `Select ${item.label}`);
         }
         legend.append(entry);
     }
@@ -73,7 +76,7 @@ function buildTrack(row: ViewRow, vm: ViewModel): HTMLElement {
         // Legend bound: the bar is a stack of member segments, each with its own colour and highlight.
         bar.classList.add("rb-stack");
         for (const sg of row.segments) {
-            const seg = el("div", "rb-seg");
+            const seg = el("div", sg.alt ? "rb-seg rb-alt" : "rb-seg");
             seg.dataset.series = sg.seriesKey;
             seg.style.flexGrow = String(sg.frac);
             seg.style.setProperty("--rb-c", sg.color);
@@ -108,9 +111,9 @@ function buildTrack(row: ViewRow, vm: ViewModel): HTMLElement {
 
 function buildRow(row: ViewRow, vm: ViewModel, s: Settings): HTMLElement {
     const r = el("div", row.isOther ? "rb-row rb-other" : "rb-row");
-    r.tabIndex = 0;
+    r.tabIndex = -1;
     r.dataset.key = row.key;
-    r.setAttribute("role", "listitem");
+    r.setAttribute("role", "option");
     r.setAttribute("aria-label", row.ariaLabel);
     // fx text colours override the card-level variables for this row only.
     const tc = row.textColors;
@@ -164,7 +167,9 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings): void 
 
     const inline = s.category.labelPosition === "inline";
     const rows = el("div", `rb-rows rb-${s.bars.spacing} ${inline ? "rb-inline" : "rb-above"}`);
-    rows.setAttribute("role", "list");
+    rows.setAttribute("role", "listbox");
+    rows.setAttribute("aria-multiselectable", "true");
+    rows.setAttribute("aria-label", vm.title || "Ranked bars");
     if (inline) {
         const cols = ["minmax(0, var(--rb-label-w))", "minmax(0, 1fr)"];
         if (s.valueLabel.show) cols.push("auto");
@@ -189,7 +194,12 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings): void 
     // Fit to height: fall back to scrolling when the rows can't fit.
     if (s.bars.spacing === "fit" && rows.scrollHeight > rows.clientHeight + 1) rows.classList.add("rb-overflow");
     rows.scrollTop = scrollTop;
-    if (focusKey) rows.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey)}"]`)?.focus();
+    const focusRow = (focusKey ? rows.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey)}"]`) : null)
+        ?? rows.querySelector<HTMLElement>(".rb-row");
+    if (focusRow) {
+        focusRow.tabIndex = 0;
+        if (focusKey) focusRow.focus();
+    }
 }
 
 /** Centered message: too small, no data, render error. */

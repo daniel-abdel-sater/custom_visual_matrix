@@ -174,7 +174,7 @@ export class Visual implements IVisual {
     }
 
     private renderIfChanged(key: string, render: () => void): void {
-        if (key === this.renderedKey) return;
+        if (key === this.renderedKey && this.root.isConnected && this.root.firstChild) return;
         render();
         this.renderedKey = key;
     }
@@ -282,13 +282,13 @@ export class Visual implements IVisual {
             this.clearSelection();
             return;
         }
-        this.selectionManager.select(ids, multi).then(() => this.applySelection());
+        this.selectionManager.select(ids, multi).then(() => this.applySelection(), () => this.applySelection());
     }
 
     private clearSelection(): void {
         if (!this.selectionManager.hasSelection()) return;
         this.clearedAt = Date.now();
-        this.selectionManager.clear().then(() => this.applySelection());
+        this.selectionManager.clear().then(() => this.applySelection(), () => this.applySelection());
     }
 
     /**
@@ -357,6 +357,12 @@ export class Visual implements IVisual {
         });
 
         this.root.addEventListener("keydown", e => {
+            const legendItem = e.target instanceof Element ? e.target.closest<HTMLElement>(".rb-legend-item") : null;
+            if (legendItem?.dataset.series && this.allowInteractions && (e.key === "Enter" || e.key === " ")) {
+                e.preventDefault();
+                this.select({ kind: "series", seriesKey: legendItem.dataset.series }, e.ctrlKey || e.metaKey);
+                return;
+            }
             const row = e.target instanceof Element ? e.target.closest<HTMLElement>(".rb-row") : null;
             if (!row?.dataset.key || !this.allowInteractions) return;
             const t: Target = { kind: "row", rowKey: row.dataset.key };
@@ -366,7 +372,11 @@ export class Visual implements IVisual {
             } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();
                 const next = e.key === "ArrowDown" ? row.nextElementSibling : row.previousElementSibling;
-                if (next instanceof HTMLElement) next.focus();
+                if (next instanceof HTMLElement) {
+                    row.tabIndex = -1;
+                    next.tabIndex = 0;
+                    next.focus();
+                }
             } else if (e.key === "Escape") {
                 this.clearSelection();
             } else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
