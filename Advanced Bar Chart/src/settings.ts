@@ -3,6 +3,7 @@
 import powerbi from "powerbi-visuals-api";
 import { formattingSettings as fs } from "powerbi-visuals-utils-formattingmodel";
 import { INDICATOR_ITEMS } from "./indicators";
+import { FX_PROPERTIES, FxColors, FxTarget } from "./dataParser";
 
 import DataView = powerbi.DataView;
 import ValidatorType = powerbi.visuals.ValidatorType;
@@ -32,6 +33,16 @@ const text = (name: string, displayName: string, value: string, placeholder: str
 
 const color = (name: string, displayName: string, value: string, description?: string): fs.ColorPicker =>
     new fs.ColorPicker({ name, displayName, value: { value }, description });
+
+/** Wildcard data selector: makes Power BI evaluate an fx rule once per Axis row (parent §11.0d, piece 3). */
+const FX_SELECTOR = { data: [{ dataViewWildcard: { matchingOption: 0 } }] } as unknown as powerbi.data.Selector;
+
+/** Colour picker with the fx button (rules / gradient / field value), evaluated per bar. Needs a "rule" block in capabilities. */
+const fxColor = (name: string, displayName: string, value: string, description?: string): fs.ColorPicker =>
+    new fs.ColorPicker({
+        name, displayName, value: { value }, description,
+        instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule, selector: FX_SELECTOR
+    });
 
 const DECIMALS: Item[] = [
     { value: "auto", displayName: "Auto" }, { value: "0", displayName: "0" }, { value: "1", displayName: "1" },
@@ -112,7 +123,7 @@ class CategoryCard extends fs.SimpleCard {
     labelPosition = dropdown("labelPosition", "Label position",
         [{ value: "above", displayName: "Above bar" }, { value: "inline", displayName: "Inline left" }], "above");
     fontSize = num("fontSize", "Font size", 13, 11, 40);
-    color = color("color", "Colour", DARK.cat);
+    color = fxColor("color", "Colour", DARK.cat, "fx: colour each category label by rule, gradient or field value.");
     labelWidth = num("labelWidth", "Label width (inline)", 120, 40, 400);
     rank = toggle("rank", "Rank prefix", false);
     sortBy = dropdown("sortBy", "Sort by",
@@ -140,7 +151,7 @@ class BarsCard extends fs.SimpleCard {
     colorMode = dropdown("colorMode", "Colour mode",
         [{ value: "single", displayName: "Single colour" }, { value: "palette", displayName: "Theme palette" }, { value: "detailSign", displayName: "Detail sign" }],
         "single", "Detail sign colours each bar good / bad / neutral from the Detail field.");
-    color = color("color", "Bar colour", DARK.bar);
+    color = fxColor("color", "Bar colour", DARK.bar, "Used in Single colour mode. fx: colour each bar by rule, gradient or field value.");
     negativeColor = color("negativeColor", "Negative colour", "#e25c5c");
     scale = dropdown("scale", "Scale",
         [{ value: "max", displayName: "Largest bar" }, { value: "total", displayName: "Total (100 % track)" }], "max");
@@ -159,7 +170,7 @@ class ValueLabelCard extends fs.SimpleCard {
     displayUnits = new fs.AutoDropdown({ name: "displayUnits", displayName: "Display units", value: 0 });
     decimals = dropdown("decimals", "Decimals", DECIMALS, "auto");
     fontSize = num("fontSize", "Font size", 14, 11, 40);
-    color = color("color", "Colour", DARK.val);
+    color = fxColor("color", "Colour", DARK.val, "fx: colour each value label by rule, gradient or field value.");
 
     name = "valueLabel";
     displayName = "Value label";
@@ -174,7 +185,7 @@ class PercentLabelCard extends fs.SimpleCard {
         "The Percent field, when bound, replaces the calculated share.");
     decimals = dropdown("decimals", "Decimals", DECIMALS.slice(1), "1");
     fontSize = num("fontSize", "Font size", 11, 11, 30);
-    color = color("color", "Colour", DARK.pct);
+    color = fxColor("color", "Colour", DARK.pct, "fx: colour each percent label by rule, gradient or field value.");
 
     name = "percentLabel";
     displayName = "Percent label";
@@ -194,7 +205,7 @@ class DetailCard extends fs.SimpleCard {
     goodColor = color("goodColor", "Good colour", DARK.good);
     badColor = color("badColor", "Bad colour", DARK.bad);
     neutralColor = color("neutralColor", "Neutral colour", DARK.neutral);
-    color = color("color", "Colour (no sign)", DARK.plain, "Used when Colour by sign is off.");
+    color = fxColor("color", "Colour (no sign)", DARK.plain, "Used when Colour by sign is off. fx: colour each detail by rule, gradient or field value.");
 
     name = "detail";
     displayName = "Detail";
@@ -262,6 +273,8 @@ export class VisualSettings extends fs.Model {
 
 export interface Settings {
     theme: ThemeName;
+    /** Power BI high-contrast mode: palette colours only, fx colours ignored. */
+    highContrast: boolean;
     font: string;
     border: boolean;
     radius: number;
@@ -319,6 +332,7 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
     }
     return {
         theme,
+        highContrast: false,
         font: m.card.fontFamily.value || DEFAULT_FONT,
         border: m.card.border.value,
         radius: m.card.radius.value,
@@ -373,16 +387,22 @@ export function withHighContrast(s: Settings, palette: { foreground: string; bac
     colors.track = palette.background;
     colors.accent = palette.hyperlink;
     colors.focus = palette.selected;
-    return { ...s, border: true, colors };
+    return { ...s, highContrast: true, border: true, colors };
 }
 
 /**
  * Shows the theme colour in pickers the user hasn't set, so the format pane matches what is drawn.
  * Only unset (default) pickers are touched; a value the user picked is never changed.
  */
-export function showThemeDefaults(m: VisualSettings, dv: DataView | undefined, theme: ThemeName): void {
+export function showThemeDefaults(m: VisualSettings, dv: DataView | undefined, theme: ThemeName, fxSample: FxColors): void {
+    const fxEntries = Object.entries(FX_PROPERTIES) as [FxTarget, [string, string]][];
     for (const [card, prop, token] of THEME_COLOR_SLICES) {
+        const slice = (m[card] as unknown as Record<string, fs.ColorPicker>)[prop];
+        // fx pickers: a constant pick can reach the rows without appearing in metadata, so show what the rows got.
+        const target = fxEntries.find(([, [c, p]]) => c === card && p === prop)?.[0];
+        const fromRows = target ? fxSample[target] : undefined;
+        if (fromRows) { slice.value = { value: fromRows }; continue; }
         if (isSet(dv, card, prop)) continue;
-        (m[card] as unknown as Record<string, fs.ColorPicker>)[prop].value = { value: THEMES[theme][token] };
+        slice.value = { value: THEMES[theme][token] };
     }
 }

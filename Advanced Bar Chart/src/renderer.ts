@@ -92,6 +92,12 @@ function buildRow(row: ViewRow, vm: ViewModel, s: Settings): HTMLElement {
     r.dataset.key = row.key;
     r.setAttribute("role", "listitem");
     r.setAttribute("aria-label", row.ariaLabel);
+    // fx text colours override the card-level variables for this row only.
+    const tc = row.textColors;
+    if (tc.cat) r.style.setProperty("--rb-cat", tc.cat);
+    if (tc.val) r.style.setProperty("--rb-val", tc.val);
+    if (tc.pct) r.style.setProperty("--rb-pct", tc.pct);
+    if (tc.plain) r.style.setProperty("--rb-plain", tc.plain);
 
     const name = el("span", "rb-name");
     if (s.category.rank && row.rank !== null) name.append(el("span", "rb-rank", String(row.rank)));

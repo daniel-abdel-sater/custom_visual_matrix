@@ -5,7 +5,7 @@ import "./../style/visual.less";
 import powerbi from "powerbi-visuals-api";
 import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
 import { Settings, VisualSettings, readSettings, showThemeDefaults, withHighContrast } from "./settings";
-import { boundRoles, parseMatrix } from "./dataParser";
+import { FxColors, boundRoles, parseMatrix } from "./dataParser";
 import { ViewRow, buildViewModel } from "./model";
 import { applyStyle, renderCard, renderLanding, renderMessage } from "./renderer";
 
@@ -46,6 +46,8 @@ export class Visual implements IVisual {
     private clearedAt = 0;
     private tooltipKey: string | null = null;
     private tooltipFrame = 0;
+    /** First row's fx colours, shown in the format pane swatches. */
+    private fxSample: FxColors = {};
 
     constructor(options?: VisualConstructorOptions) {
         if (!options) throw new Error("Ranked Bar Card: constructor options missing");
@@ -90,6 +92,7 @@ export class Visual implements IVisual {
             const bound = boundRoles(dv);
             const parsed = dv && bound.has("axis") && bound.has("value") ? parseMatrix(dv) : null;
             this.hasData = parsed !== null;
+            this.fxSample = parsed && !highContrast ? parsed.rows[0]?.fx ?? {} : {};
             this.idsByKey = new Map();
             this.rowsByKey = new Map();
             const { width, height } = options.viewport;
@@ -130,7 +133,7 @@ export class Visual implements IVisual {
         for (const card of model.cards) {
             if (card !== model.subTotals) card.visible = this.hasData;
         }
-        if (this.settings) showThemeDefaults(model, this.dataView, this.settings.theme);
+        if (this.settings) showThemeDefaults(model, this.dataView, this.settings.theme, this.fxSample);
         return this.formattingSettingsService.buildFormattingModel(model);
     }
 

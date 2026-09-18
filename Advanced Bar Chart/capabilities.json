@@ -298,6 +298,15 @@
                 "color": true
               }
             }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "color",
+              "selector": [
+                "axis"
+              ]
+            }
           }
         },
         "labelWidth": {
@@ -385,6 +394,15 @@
                 "color": true
               }
             }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "color",
+              "selector": [
+                "axis"
+              ]
+            }
           }
         },
         "negativeColor": {
@@ -464,6 +482,15 @@
                 "color": true
               }
             }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "color",
+              "selector": [
+                "axis"
+              ]
+            }
           }
         }
       }
@@ -502,6 +529,15 @@
               "solid": {
                 "color": true
               }
+            }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "color",
+              "selector": [
+                "axis"
+              ]
             }
           }
         }
@@ -595,6 +631,15 @@
               "solid": {
                 "color": true
               }
+            }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "color",
+              "selector": [
+                "axis"
+              ]
             }
           }
         }

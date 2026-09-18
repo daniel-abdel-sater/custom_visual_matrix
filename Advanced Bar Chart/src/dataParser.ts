@@ -20,12 +20,21 @@ export const ROW_LIMIT = 10000;
 
 export type Cells = Record<MeasureRole, Cell>;
 
+/** Colour properties with fx (conditional formatting), evaluated per Axis row. */
+export type FxTarget = "bar" | "cat" | "val" | "pct" | "detail";
+export const FX_PROPERTIES: Record<FxTarget, [card: string, property: string]> = {
+    bar: ["bars", "color"], cat: ["category", "color"], val: ["valueLabel", "color"], pct: ["percentLabel", "color"], detail: ["detail", "color"]
+};
+export type FxColors = Partial<Record<FxTarget, string>>;
+
 export interface ParsedRow {
     /** Stable key for the axis member (used for selection, focus and diffing). */
     key: string;
     raw: Cell;
     node: DataViewMatrixNode;
     cells: Cells;
+    /** fx colours Power BI evaluated for this row (rule, gradient, field value or constant). */
+    fx: FxColors;
     /** Highlighted part of Value when another visual cross-highlights this one (only meaningful when hasHighlights). */
     highlight: Cell;
     tooltips: Cell[];
@@ -106,6 +115,26 @@ export function parseMatrix(dv: DataView): ParsedData | null {
         return leaf === undefined ? undefined : node.values?.[leaf];
     };
     const cell = (node: DataViewMatrixNode, measure: number): Cell => valueObject(node, measure)?.value ?? null;
+    // Per-row fx output can arrive in two places; read both (parent §11.0d / §11.0b):
+    //  1. the row node's objects (wildcard-selector protocol),
+    //  2. a synthetic value source Power BI adds per active rule, identified by relatedObjects (never by name).
+    const fxSource: Partial<Record<FxTarget, number>> = {};
+    for (const [target, [card, prop]] of Object.entries(FX_PROPERTIES) as [FxTarget, [string, string]][]) {
+        const i = sources.findIndex(s => (s as { relatedObjects?: Record<string, Record<string, unknown>> }).relatedObjects?.[card]?.[prop] !== undefined);
+        if (i >= 0) fxSource[target] = i;
+    }
+    const fxOf = (node: DataViewMatrixNode): FxColors => {
+        const out: FxColors = {};
+        for (const [target, [card, prop]] of Object.entries(FX_PROPERTIES) as [FxTarget, [string, string]][]) {
+            const fromObjects = (node.objects?.[card]?.[prop] as { solid?: { color?: string } } | undefined)?.solid?.color;
+            const column = fxSource[target];
+            const fromColumn = column === undefined ? null : cell(node, column);
+            const color = fromObjects || (typeof fromColumn === "string" ? fromColumn : "");
+            if (color) out[target] = color;
+        }
+        return out;
+    };
+
     const cellsOf = (node: DataViewMatrixNode): Cells => {
         const out = {} as Cells;
         for (const role of MEASURE_ROLES) out[role] = cell(node, measureIndex[role]);
@@ -126,7 +155,7 @@ export function parseMatrix(dv: DataView): ParsedData | null {
         const valueCell = valueObject(node, measureIndex.value);
         if (valueCell && "highlight" in valueCell) hasHighlights = true;
         rows.push({
-            key: axisKey(raw), raw, node, cells: cellsOf(node),
+            key: axisKey(raw), raw, node, cells: cellsOf(node), fx: fxOf(node),
             highlight: valueCell?.highlight ?? null,
             tooltips: tooltipIndexes.map(i => cell(node, i))
         });

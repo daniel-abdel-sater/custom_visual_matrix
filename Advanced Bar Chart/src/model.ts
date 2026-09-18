@@ -1,7 +1,7 @@
 "use strict";
 
 import powerbi from "powerbi-visuals-api";
-import { Cell, ParsedData, ROW_LIMIT } from "./dataParser";
+import { Cell, FxColors, ParsedData, ROW_LIMIT } from "./dataParser";
 import { Settings } from "./settings";
 import {
     AxisType, Formatter, axisSortKey, columnFormatter, compareAxisKeys, detectAxisType, percentFormatter, toNumber
@@ -36,6 +36,8 @@ export interface ViewRow {
     highlight: number | null;
     ariaLabel: string;
     tooltip: TooltipLine[];
+    /** Per-row text colours from fx (CSS variable overrides on the row). */
+    textColors: { cat?: string; val?: string; pct?: string; plain?: string };
 }
 
 export interface TooltipLine {
@@ -74,12 +76,23 @@ interface WorkRow {
     highlight: number | null;
     tooltips: Cell[];
     memberLabels: string[];
+    fx: FxColors;
 }
 
 const sum = (values: (number | null)[]): number => values.reduce<number>((a, v) => a + (v ?? 0), 0);
 
 function maxAbs(values: (number | null)[]): number {
     return values.reduce<number>((m, v) => (v === null ? m : Math.max(m, Math.abs(v))), 0);
+}
+
+/** "Other" has no row of its own: it keeps an fx colour only when every folded row has the same one. */
+function sharedFx(all: FxColors[]): FxColors {
+    const out: FxColors = {};
+    for (const target of ["cat", "val", "pct", "detail"] as const) {
+        const first = all[0]?.[target];
+        if (first && all.every(fx => fx[target] === first)) out[target] = first;
+    }
+    return out;
 }
 
 /** Descending rank order; rows without a rank key go last in their original order. */
@@ -108,7 +121,8 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             sortValue: r.cells.sortBy,
             highlight: data.hasHighlights ? (toNumber(r.highlight) ?? 0) : null,
             tooltips: r.tooltips,
-            memberLabels: []
+            memberLabels: [],
+            fx: s.highContrast ? {} : r.fx // high contrast uses the Power BI palette only
         });
     }
     if (!all.length) return null;
@@ -147,7 +161,8 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             detail: null, target: null, sortValue: null,
             highlight: data.hasHighlights ? sum(rest.map(r => r.highlight)) : null,
             tooltips: [], // tooltip measures may not be additive, so "Other" lists its members instead
-            memberLabels: rest.map(r => axisLabel(r.raw))
+            memberLabels: rest.map(r => axisLabel(r.raw)),
+            fx: sharedFx(rest.map(r => r.fx))
         });
     }
 
@@ -205,7 +220,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         if (r.isOther) barColor = "var(--rb-other)";
         else if (s.bars.colorMode === "detailSign" && m.detail) barColor = r.detail === null ? "var(--rb-neutral)" : `var(--rb-${sign})`;
         else if (r.value < 0) barColor = "var(--rb-negative)";
-        else barColor = s.bars.colorMode === "palette" ? paletteColor(r.key) : "var(--rb-bar)";
+        else barColor = s.bars.colorMode === "palette" ? paletteColor(r.key) : (r.fx.bar ?? "var(--rb-bar)");
 
         const valueText = r.label === null ? "" : valueFmt(r.label);
 
@@ -235,6 +250,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             targetPos: showTarget && r.target !== null ? zero + r.target / span : null,
             highlight: r.highlight === null ? null : (r.value ? Math.max(0, Math.min(1, r.highlight / r.value)) : 0),
             tooltip,
+            textColors: { cat: r.fx.cat, val: r.fx.val, pct: r.fx.pct, plain: s.detail.colorBySign ? undefined : r.fx.detail },
             // Screen readers get the signed Detail value: the visual chip may show it unsigned next to ▲ / ▼.
             ariaLabel: [label, valueText, percentText && `${percentText} of total`, r.detail !== null && `${m.detail?.displayName}: ${detailFmt(r.detail)}`]
                 .filter(Boolean).join(", ")
