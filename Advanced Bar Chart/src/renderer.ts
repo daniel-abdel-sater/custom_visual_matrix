@@ -64,7 +64,14 @@ function buildTrack(row: ViewRow, vm: ViewModel): HTMLElement {
     const bar = el("div", "rb-bar");
     bar.style.left = `${row.barLeft * 100}%`;
     bar.style.width = `max(var(--rb-min-w), ${row.barWidth * 100}%)`;
-    bar.style.background = row.barColor;
+    bar.style.setProperty("--rb-c", row.barColor);
+    if (row.highlight !== null) {
+        // Cross-highlight from another visual: full bar fades, the highlighted part keeps the bar colour.
+        bar.classList.add("rb-ghost");
+        const lit = el("div", row.barLeft < vm.zero ? "rb-lit rb-lit-neg" : "rb-lit");
+        lit.style.width = `${row.highlight * 100}%`;
+        bar.append(lit);
+    }
     track.append(bar);
     if (vm.zero > 0) {
         const zero = el("div", "rb-zero");
@@ -151,7 +158,6 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings): void 
         parts.push(foot);
     }
 
-    root.className = "rb";
     root.replaceChildren(...parts);
 
     // Fit to height: fall back to scrolling when the rows can't fit.
@@ -164,7 +170,6 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings): void 
 export function renderMessage(root: HTMLElement, title: string, detail: string, isError = false): void {
     const box = el("div", isError ? "rb-msg rb-error" : "rb-msg");
     box.append(el("div", "rb-msg-title", title), el("div", "rb-msg-text", detail));
-    root.className = "rb";
     root.replaceChildren(box);
 }
 
@@ -203,6 +208,5 @@ export function renderLanding(root: HTMLElement, bound: Set<string>): void {
         list.append(item);
     }
     box.append(list, el("div", "rb-msg-opt", "Optional: Legend · Data label · Percent · Detail · Sort by · Target · Tooltips · Footer 1–2"));
-    root.className = "rb";
     root.replaceChildren(box);
 }

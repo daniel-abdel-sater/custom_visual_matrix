@@ -1,5 +1,6 @@
 "use strict";
 
+import powerbi from "powerbi-visuals-api";
 import { Cell, ParsedData, ROW_LIMIT } from "./dataParser";
 import { Settings } from "./settings";
 import {
@@ -31,7 +32,15 @@ export interface ViewRow {
     barWidth: number;
     barColor: string;
     targetPos: number | null;
+    /** Highlighted share of the bar (0–1) while another visual cross-highlights this one; null otherwise. */
+    highlight: number | null;
     ariaLabel: string;
+    tooltip: TooltipLine[];
+}
+
+export interface TooltipLine {
+    displayName: string;
+    value: string;
 }
 
 export interface ViewModel {
@@ -46,6 +55,7 @@ export interface ViewModel {
     footerRight: string;
     legend: { label: string; color: string }[];
     notice: string;
+    hasHighlights: boolean;
 }
 
 interface WorkRow {
@@ -60,6 +70,10 @@ interface WorkRow {
     percent: number | null;
     detail: number | null;
     target: number | null;
+    sortValue: Cell;
+    highlight: number | null;
+    tooltips: Cell[];
+    memberLabels: string[];
 }
 
 const sum = (values: (number | null)[]): number => values.reduce<number>((a, v) => a + (v ?? 0), 0);
@@ -90,7 +104,11 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             label: m.dataLabel ? r.cells.dataLabel : value,
             percent: m.percent ? toNumber(r.cells.percent) : null,
             detail: m.detail ? toNumber(r.cells.detail) : null,
-            target: m.target ? toNumber(r.cells.target) : null
+            target: m.target ? toNumber(r.cells.target) : null,
+            sortValue: r.cells.sortBy,
+            highlight: data.hasHighlights ? (toNumber(r.highlight) ?? 0) : null,
+            tooltips: r.tooltips,
+            memberLabels: []
         });
     }
     if (!all.length) return null;
@@ -116,6 +134,9 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         return dir * (va - vb);
     });
 
+    const axisFmt = columnFormatter(data.axis, culture);
+    const axisLabel = (raw: Cell): string => (raw === null || raw === undefined || raw === "" ? "(Blank)" : axisFmt(raw));
+
     if (rest.length && s.category.showOther) {
         const labels = rest.map(r => toNumber(r.label));
         list.push({
@@ -123,12 +144,14 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             isOther: true, memberKeys: rest.map(r => r.key),
             label: labels.every(v => v !== null) ? sum(labels) : null,
             percent: m.percent ? sum(rest.map(r => r.percent)) : null,
-            detail: null, target: null
+            detail: null, target: null, sortValue: null,
+            highlight: data.hasHighlights ? sum(rest.map(r => r.highlight)) : null,
+            tooltips: [], // tooltip measures may not be additive, so "Other" lists its members instead
+            memberLabels: rest.map(r => axisLabel(r.raw))
         });
     }
 
     /* ── Formatters ── */
-    const axisFmt = columnFormatter(data.axis, culture);
     const labelCol = m.dataLabel ?? m.value;
     const valueFmt: Formatter = columnFormatter(labelCol, culture, s.valueLabel.displayUnits, s.valueLabel.decimals,
         maxAbs(list.map(r => toNumber(r.label))));
@@ -137,6 +160,11 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         ? columnFormatter(m.percent, culture, 1, s.percentLabel.decimals)
         : percentFormatter(s.percentLabel.decimals, culture);
     const detailFmt = columnFormatter(m.detail, culture, 1, s.detail.decimals);
+    // Tooltips show full values in each measure's own format string (no display units), like Power BI's own tooltips.
+    const tipFmt = (col: powerbi.DataViewMetadataColumn | undefined): Formatter => columnFormatter(col, culture);
+    const tipValue = tipFmt(m.value), tipLabel = tipFmt(m.dataLabel), tipSort = tipFmt(m.sortBy), tipTarget = tipFmt(m.target);
+    const tipExtra = data.tooltipColumns.map(tipFmt);
+    const gapFmt = percentFormatter(1, culture);
 
     /* ── Percent base ── */
     const grandTotal = toNumber(data.total?.value ?? null);
@@ -154,8 +182,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
 
     const detailShowsDirection = indicatorShowsDirection(s.detail.indicator);
     const rows: ViewRow[] = list.map(r => {
-        const label = r.isOther ? `${s.category.otherLabel} (${r.memberKeys.length})`
-            : (r.raw === null || r.raw === undefined || r.raw === "" ? "(Blank)" : axisFmt(r.raw));
+        const label = r.isOther ? `${s.category.otherLabel} (${r.memberKeys.length})` : axisLabel(r.raw);
         const width = Math.abs(r.value) / span;
         const share = shareOf(r);
         const percentText = share === null ? "" : pctFmt(share);
@@ -181,11 +208,33 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         else barColor = s.bars.colorMode === "palette" ? paletteColor(r.key) : "var(--rb-bar)";
 
         const valueText = r.label === null ? "" : valueFmt(r.label);
+
+        const tooltip: TooltipLine[] = [
+            { displayName: data.axis.displayName ?? "", value: label },
+            { displayName: m.value?.displayName ?? "", value: tipValue(r.value) }
+        ];
+        if (r.highlight !== null) tooltip.push({ displayName: "Highlighted", value: tipValue(r.highlight) });
+        if (share !== null) tooltip.push({ displayName: m.percent?.displayName ?? "% of total", value: percentText });
+        if (m.dataLabel && r.label !== null) tooltip.push({ displayName: m.dataLabel.displayName ?? "", value: tipLabel(r.label) });
+        if (m.detail && r.detail !== null) tooltip.push({ displayName: m.detail.displayName ?? "", value: detailFmt(r.detail) });
+        if (m.target && r.target !== null) {
+            const gap = r.target ? r.value / r.target - 1 : null;
+            tooltip.push({ displayName: m.target.displayName ?? "", value: tipTarget(r.target) + (gap === null ? "" : ` (${gap >= 0 ? "+" : ""}${gapFmt(gap)} vs target)`) });
+        }
+        if (m.sortBy && r.sortValue !== null) tooltip.push({ displayName: m.sortBy.displayName ?? "", value: tipSort(r.sortValue) });
+        r.tooltips.forEach((v, i) => { if (v !== null) tooltip.push({ displayName: data.tooltipColumns[i].displayName ?? "", value: tipExtra[i](v) }); });
+        if (r.isOther) {
+            const shown = r.memberLabels.slice(0, 5).join(", ");
+            tooltip.push({ displayName: "Includes", value: r.memberLabels.length > 5 ? `${shown} +${r.memberLabels.length - 5} more` : shown });
+        }
+
         return {
             key: r.key, label, rank: r.rank, isOther: r.isOther, memberKeys: r.memberKeys,
             valueText, percentText, detail,
             barLeft: r.value >= 0 ? zero : zero - width, barWidth: width, barColor,
             targetPos: showTarget && r.target !== null ? zero + r.target / span : null,
+            highlight: r.highlight === null ? null : (r.value ? Math.max(0, Math.min(1, r.highlight / r.value)) : 0),
+            tooltip,
             // Screen readers get the signed Detail value: the visual chip may show it unsigned next to ▲ / ▼.
             ariaLabel: [label, valueText, percentText && `${percentText} of total`, r.detail !== null && `${m.detail?.displayName}: ${detailFmt(r.detail)}`]
                 .filter(Boolean).join(", ")
@@ -207,7 +256,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         total: () => (grandTotal === null ? "" : totalFmt(grandTotal)),
         m1: () => footerFmt("footer1"),
         m2: () => footerFmt("footer2"),
-        top: k => ranked.slice(0, k).map(r => axisFmt(r.raw)).join(" + "),
+        top: k => ranked.slice(0, k).map(r => axisLabel(r.raw)).join(" + "),
         topShare: k => (base ? percentFormatter(s.percentLabel.decimals, culture)(sum(ranked.slice(0, k).map(r => r.value)) / base) : "")
     };
     const fill = (template: string): string =>
@@ -219,7 +268,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         : [];
 
     return {
-        rows, zero, hasDetail: !!m.detail,
+        rows, zero, hasDetail: !!m.detail, hasHighlights: data.hasHighlights,
         title: fill(s.title), subtitle: fill(s.subtitle),
         footerLeft: fill(s.footer.left), footerRight: fill(s.footer.right),
         legend,

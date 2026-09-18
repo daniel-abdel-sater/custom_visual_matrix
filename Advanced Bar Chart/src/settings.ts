@@ -363,6 +363,20 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
 }
 
 /**
+ * High-contrast mode: every colour comes from Power BI's high-contrast palette (foreground on background),
+ * and the border stays on so tracks and bars keep visible outlines. Direction is still carried by the indicator glyphs.
+ */
+export function withHighContrast(s: Settings, palette: { foreground: string; background: string; selected: string; hyperlink: string }): Settings {
+    const colors = { ...s.colors };
+    for (const key of Object.keys(colors) as (keyof Settings["colors"])[]) colors[key] = palette.foreground;
+    colors.bg = palette.background;
+    colors.track = palette.background;
+    colors.accent = palette.hyperlink;
+    colors.focus = palette.selected;
+    return { ...s, border: true, colors };
+}
+
+/**
  * Shows the theme colour in pickers the user hasn't set, so the format pane matches what is drawn.
  * Only unset (default) pickers are touched; a value the user picked is never changed.
  */

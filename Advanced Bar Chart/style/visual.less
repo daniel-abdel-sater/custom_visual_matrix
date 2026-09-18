@@ -110,6 +110,16 @@
 
     &:focus-visible { box-shadow: 0 0 0 2px var(--rb-focus); }
 }
+.rb-interactive .rb-row { cursor: pointer; }
+// Local selection: rows outside the selection fade (selection wins over incoming highlights).
+.rb-row.rb-dim { opacity: 0.3; }
+
+// High contrast: Power BI's palette replaces every colour; outlines keep tracks and bars readable.
+.rb-hc {
+    .rb-track { outline: 1px solid var(--rb-border); }
+    .rb-bar.rb-ghost { outline: 1px solid var(--rb-c); }
+    .rb-row.rb-dim { opacity: 0.45; }
+}
 .rb-inline .rb-row {
     grid-column: 1 / -1;
     display: grid;
@@ -206,7 +216,18 @@
     bottom: 0;
     overflow: hidden;
     border-radius: var(--rb-bar-r);
+    background: var(--rb-c);
 }
+// Cross-highlight from another visual: the whole bar fades, the highlighted part keeps full colour.
+.rb-bar.rb-ghost { background: color-mix(in srgb, var(--rb-c) 28%, transparent); }
+.rb-lit {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    background: var(--rb-c);
+}
+.rb-lit.rb-lit-neg { left: auto; right: 0; }
 .rb-zero {
     position: absolute;
     top: -4px;

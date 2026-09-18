@@ -10,12 +10,12 @@
 - Naming (user decision 2026-09-18): the secondary chip role is **"Detail"**, never "Delta". It takes ANY measure (growth %, orders, margin…) shown with its own format string; sign arrows + good/bad colours are optional settings.
 - In scope (user-confirmed): Detail, Target, Tooltips, **two-way cross-filtering** (this visual filters/highlights others via selectionManager; others filter/highlight this one), **drillthrough** (native context menu via `selectionManager.showContextMenu`).
 - Detail sign indicator = the shared indicator library (37 sets: 25 glyph + 11 animated SVG + None). TS port to copy: `../Rich KPI Card/src/visual.ts` (`ARROW_GLYPHS`, `SVG_ARROW_ICONS`) + `settings.ts` (`ARROW_STYLE_ITEMS`). Source of truth: `~/.claude/skills/danbi-pbi-global-theme/scripts/card_system.py` §A.4 (keyframes) + §B (sets).
-- FX: table synthetic-column protocol (parent §11.0b) — `rule` block in capabilities + match synthetic columns by `col.relatedObjects`, never by name. Categorical `objects` route is dead under `getFormattingModel()` (parent §11.0g).
+- FX (Phase 3): matrix route as in KPI Hub (`../Rich KPI Card`): capability property with a `rule` block (`inputRole`/`output.selector` = axis role) + `instanceKind: ConstantOrRule`, per-row colour read from the row node's `node.objects`. The table synthetic-column protocol (§11.0b) does not apply (we are on matrix); the categorical `catCol.objects` route is dead under `getFormattingModel()` (§11.0g).
 - Source spec: Claude Design project `34904ad7-ac7e-41f4-a557-dbcf1e332419`, file `Ranked Bar Visual - Spec.dc.html`.
 - Design reference: `mockup-full-visual.html` (everything implemented, PBI-like frame) + `mockup-ranked-bar.html` (design cards + variants). Project root, not shipped.
 - Build: `npx pbiviz package` (the `pwsh` cert error is harmless). Check first: `npx tsc --noEmit -p .` and `npx eslint src`. Tooling: pbiviz 7.2.1, formattingmodel 7.1.0 (slices must be `new X({...})`), ESLint 9 + eslint-plugin-powerbi-visuals.
 - formattingutils is pinned to ~6.1.2 on purpose (7.0.0 fails `pbiviz package`, see L1). Always run a full package after dependency changes.
-- Status: Phase 0 committed (b4e7f08). Phase 1 (core card) built, tested in Node, packaged; awaiting the user's Power BI Desktop test before commit.
+- Status: Phase 0 (b4e7f08) and Phase 1 (d4f5ca6) committed. Phase 2 (interaction) built, Node-tested, packaged; awaiting the user's Power BI Desktop test before commit.
 
 ## Lesson Index
 <!-- Always read this table. Open claude-patterns/[file] only for matching rows. -->

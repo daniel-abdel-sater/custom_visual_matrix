@@ -5,6 +5,7 @@ import powerbi from "powerbi-visuals-api";
 import DataView = powerbi.DataView;
 import DataViewMatrix = powerbi.DataViewMatrix;
 import DataViewMatrixNode = powerbi.DataViewMatrixNode;
+import DataViewHierarchyLevel = powerbi.DataViewHierarchyLevel;
 import DataViewMetadataColumn = powerbi.DataViewMetadataColumn;
 import PrimitiveValue = powerbi.PrimitiveValue;
 
@@ -25,6 +26,8 @@ export interface ParsedRow {
     raw: Cell;
     node: DataViewMatrixNode;
     cells: Cells;
+    /** Highlighted part of Value when another visual cross-highlights this one (only meaningful when hasHighlights). */
+    highlight: Cell;
     tooltips: Cell[];
 }
 
@@ -37,6 +40,10 @@ export interface ParsedData {
     measures: Partial<Record<MeasureRole, DataViewMetadataColumn>>;
     tooltipColumns: DataViewMetadataColumn[];
     truncated: boolean;
+    /** Row hierarchy levels, needed to build selection ids with withMatrixNode. */
+    rowLevels: DataViewHierarchyLevel[];
+    /** True while another visual cross-highlights this one. */
+    hasHighlights: boolean;
 }
 
 /** Roles that currently have a field bound, from the metadata columns (works before any rows arrive). */
@@ -94,11 +101,11 @@ export function parseMatrix(dv: DataView): ParsedData | null {
     const tooltipIndexes = sources.map((s, i) => (s.roles?.["tooltips"] ? i : -1)).filter(i => i >= 0);
 
     const leafOf = totalLeafByMeasure(matrix, !!legend);
-    const cell = (node: DataViewMatrixNode, measure: number): Cell => {
-        if (measure < 0) return null;
-        const leaf = leafOf.get(measure);
-        return leaf === undefined ? null : (node.values?.[leaf]?.value ?? null);
+    const valueObject = (node: DataViewMatrixNode, measure: number): powerbi.DataViewMatrixNodeValue | undefined => {
+        const leaf = measure < 0 ? undefined : leafOf.get(measure);
+        return leaf === undefined ? undefined : node.values?.[leaf];
     };
+    const cell = (node: DataViewMatrixNode, measure: number): Cell => valueObject(node, measure)?.value ?? null;
     const cellsOf = (node: DataViewMatrixNode): Cells => {
         const out = {} as Cells;
         for (const role of MEASURE_ROLES) out[role] = cell(node, measureIndex[role]);
@@ -107,18 +114,29 @@ export function parseMatrix(dv: DataView): ParsedData | null {
 
     const rows: ParsedRow[] = [];
     let total: Cells | null = null;
+    let hasHighlights = false;
     for (const node of matrix.rows?.root?.children ?? []) {
         if (node.isSubtotal) {
             total = cellsOf(node);
             continue;
         }
         const raw = node.value ?? null;
-        rows.push({ key: axisKey(raw), raw, node, cells: cellsOf(node), tooltips: tooltipIndexes.map(i => cell(node, i)) });
+        // Power BI adds a `highlight` property to every cell while another visual cross-highlights this one;
+        // null / 0 means "not part of the highlight" (parent §2.9, matrix form).
+        const valueCell = valueObject(node, measureIndex.value);
+        if (valueCell && "highlight" in valueCell) hasHighlights = true;
+        rows.push({
+            key: axisKey(raw), raw, node, cells: cellsOf(node),
+            highlight: valueCell?.highlight ?? null,
+            tooltips: tooltipIndexes.map(i => cell(node, i))
+        });
     }
 
     return {
         rows, total, axis, legend, measures,
         tooltipColumns: tooltipIndexes.map(i => sources[i]),
-        truncated: rows.length >= ROW_LIMIT
+        truncated: rows.length >= ROW_LIMIT,
+        rowLevels: matrix.rows?.levels ?? [],
+        hasHighlights
     };
 }
