@@ -66,6 +66,10 @@ export interface ViewRow {
     textColors: { cat?: string; val?: string; pct?: string; plain?: string };
     /** Stacked segments when a Legend field is bound; null otherwise. */
     segments: ViewSegment[] | null;
+    /** Places moved against the ranking by Compare to (▲2 / ▼1 / =); null without Compare to. */
+    rankMove: { text: string; state: "good" | "bad" | "neutral" } | null;
+    /** Dashed outline at the Compare to value, as fractions of the track width. */
+    outline: { left: number; width: number } | null;
 }
 
 export interface TooltipLine {
@@ -88,12 +92,30 @@ export interface ViewModel {
     hasHighlights: boolean;
     /** Legend members as drawn (kept members in Power BI's order, then "Other"). */
     series: ViewSeries[];
+    /** Average line position (fraction of the track) and label; null when off. */
+    average: { pos: number; text: string } | null;
+    /** "Show all" link under the bars; null when Top N cuts nothing or the link is off. */
+    more: { expanded: boolean; label: string } | null;
+}
+
+/** In-visual state that isn't a format setting. */
+export interface ViewState {
+    /** The user clicked "Show all": Top N is lifted until they click "Show top N". */
+    expanded: boolean;
+    /** Clicks reach the visual (false in dashboard tiles and some embeds). */
+    interactive: boolean;
 }
 
 interface WorkRow {
     key: string;
     raw: Cell;
+    path: Cell[];
+    /** Position in Power BI's row order. */
+    order: number;
     value: number;
+    compare: number | null;
+    /** Rank by Compare to (same direction as the ranking). */
+    prevRank: number | null;
     rankKey: number | null;
     rank: number | null;
     isOther: boolean;
@@ -116,6 +138,8 @@ interface WorkRow {
 
 const sum = (values: (number | null)[]): number => values.reduce<number>((a, v) => a + (v ?? 0), 0);
 const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
+/** Change from Compare to, as a fraction (0.084 = +8.4 %); null when there is nothing to compare with. */
+const change = (value: number, base: number | null): number | null => (base ? (value - base) / Math.abs(base) : null);
 const sumVectors = (vectors: number[][], length: number): number[] =>
     Array.from({ length }, (_, j) => sum(vectors.map(v => v[j] ?? 0)));
 
@@ -141,9 +165,13 @@ function byRankKey(a: WorkRow, b: WorkRow): number {
     return b.rankKey - a.rankKey;
 }
 
-export function buildViewModel(data: ParsedData, s: Settings, culture: string, paletteColor: (key: string) => string): ViewModel | null {
+export function buildViewModel(data: ParsedData, s: Settings, culture: string, paletteColor: (key: string) => string, view: ViewState): ViewModel | null {
     const m = data.measures;
     const hasSortBy = !!m.sortBy;
+    // Without a Detail field, Detail can show the change from Compare to.
+    const autoDetail = !m.detail && !!m.compare && s.compare.fillDetail;
+    const detailBound = !!m.detail || autoDetail;
+    const detailName = m.detail?.displayName ?? `vs ${m.compare?.displayName ?? ""}`;
 
     /* ── Legend members: keep the MAX_SERIES largest by grand total (in Power BI's order), fold the rest into "Other" ── */
     const hasLegend = data.series.length > 0;
@@ -160,15 +188,16 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     };
 
     const all: WorkRow[] = [];
-    for (const r of data.rows) {
+    for (const [order, r] of data.rows.entries()) {
         const value = toNumber(r.cells.value);
         if (value === null) continue; // blank Value → no bar, like Power BI's own bar chart
+        const compare = m.compare ? toNumber(r.cells.compare) : null;
         all.push({
-            key: r.key, raw: r.raw, value,
+            key: r.key, raw: r.raw, path: r.path, order, value, compare, prevRank: null,
             rankKey: hasSortBy ? toNumber(r.cells.sortBy) : value, rank: null, isOther: false, memberKeys: [],
             label: m.dataLabel ? r.cells.dataLabel : value,
             percent: m.percent ? toNumber(r.cells.percent) : null,
-            detail: m.detail ? toNumber(r.cells.detail) : null,
+            detail: m.detail ? toNumber(r.cells.detail) : autoDetail ? change(value, compare) : null,
             target: m.target ? toNumber(r.cells.target) : null,
             sortValue: r.cells.sortBy,
             highlight: data.hasHighlights ? (toNumber(r.highlight) ?? 0) : null,
@@ -184,8 +213,12 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
 
     const ranked = [...all].sort(byRankKey);
     ranked.forEach((r, i) => { r.rank = r.rankKey === null ? null : i + 1; });
+    // Ranking by Compare to, in the same (descending) direction: the difference is the rank movement.
+    all.filter(r => r.compare !== null).sort((a, b) => (b.compare ?? 0) - (a.compare ?? 0)).forEach((r, i) => { r.prevRank = i + 1; });
 
-    const topN = s.category.topN;
+    // "Show all" only counts while its link can be used (link on, clicks reach the visual).
+    const expanded = view.expanded && s.category.showAll && view.interactive;
+    const topN = expanded ? 0 : s.category.topN;
     const keep = topN > 0 ? ranked.slice(0, topN) : ranked;
     const rest = topN > 0 ? ranked.slice(topN) : [];
 
@@ -194,6 +227,8 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     const sortField = s.category.sortBy === "sortBy" && !hasSortBy ? "value" : s.category.sortBy;
     const list = [...keep].sort((a, b) => {
         if (sortField === "axis") {
+            // Expanded hierarchy: Power BI's own order already follows each level's sort.
+            if (data.axisPath.length) return dir * (a.order - b.order);
             const ka = axisSortKey(a.raw, axisType), kb = axisSortKey(b.raw, axisType);
             if (ka === undefined || kb === undefined) return compareAxisKeys(ka, kb); // blanks stay last
             return dir * compareAxisKeys(ka, kb);
@@ -203,20 +238,25 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         return dir * (va - vb);
     });
 
-    const axisFmt = columnFormatter(data.axis, culture);
-    const axisLabel = (raw: Cell): string => (raw === null || raw === undefined || raw === "" ? "(Blank)" : axisFmt(raw));
+    const axisFmts = [...data.axisPath, data.axis].map(col => columnFormatter(col, culture));
+    const blankOr = (raw: Cell, fmt: Formatter): string => (raw === null || raw === undefined || raw === "" ? "(Blank)" : fmt(raw));
+    /** Category label; an expanded hierarchy shows the whole path ("Europe › France"). */
+    const axisLabel = (r: WorkRow): string => [...r.path, r.raw].map((v, i) => blankOr(v, axisFmts[i])).join(" › ");
 
     if (rest.length && s.category.showOther) {
         const labels = rest.map(r => toNumber(r.label));
+        const value = sum(rest.map(r => r.value));
+        const compare = m.compare ? sum(rest.map(r => r.compare)) : null;
         list.push({
-            key: "other", raw: null, value: sum(rest.map(r => r.value)), rankKey: null, rank: null,
+            key: "other", raw: null, path: [], order: -1, value, compare, prevRank: null, rankKey: null, rank: null,
             isOther: true, memberKeys: rest.map(r => r.key),
             label: labels.every(v => v !== null) ? sum(labels) : null,
             percent: m.percent ? sum(rest.map(r => r.percent)) : null,
-            detail: null, target: null, sortValue: null,
+            // A Detail measure may not be additive; the change from Compare to is (both sums are drawn).
+            detail: autoDetail ? change(value, compare) : null, target: null, sortValue: null,
             highlight: data.hasHighlights ? sum(rest.map(r => r.highlight)) : null,
             tooltips: [], // tooltip measures may not be additive, so "Other" lists its members instead
-            memberLabels: rest.map(r => axisLabel(r.raw)),
+            memberLabels: rest.map(axisLabel),
             fx: sharedFx(rest.map(r => r.fx)),
             segments: sumVectors(rest.map(r => r.segments), seriesCount),
             hasNegativeSegment: rest.some(r => r.hasNegativeSegment),
@@ -248,10 +288,10 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     const pctFmt: Formatter = m.percent
         ? columnFormatter(m.percent, culture, 1, s.percentLabel.decimals)
         : percentFormatter(s.percentLabel.decimals, culture);
-    const detailFmt = columnFormatter(m.detail, culture, 1, s.detail.decimals);
+    const detailFmt = m.detail ? columnFormatter(m.detail, culture, 1, s.detail.decimals) : percentFormatter(s.detail.decimals ?? 1, culture);
     // Tooltips show full values in each measure's own format string (no display units), like Power BI's own tooltips.
     const tipFmt = (col: powerbi.DataViewMetadataColumn | undefined): Formatter => columnFormatter(col, culture);
-    const tipValue = tipFmt(m.value), tipLabel = tipFmt(m.dataLabel), tipSort = tipFmt(m.sortBy), tipTarget = tipFmt(m.target);
+    const tipValue = tipFmt(m.value), tipLabel = tipFmt(m.dataLabel), tipSort = tipFmt(m.sortBy), tipTarget = tipFmt(m.target), tipCompare = tipFmt(m.compare);
     const tipExtra = data.tooltipColumns.map(tipFmt);
     const gapFmt = percentFormatter(1, culture);
 
@@ -263,15 +303,17 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     /* ── Scale (negative values mirror from a zero baseline) ── */
     const showTarget = !!m.target && s.target.show && !fullWidth; // a target means nothing on 100 % bars
     const targetOf = (r: WorkRow): number => (showTarget && r.target !== null ? r.target : 0);
-    const maxPos = Math.max(0, ...list.map(r => Math.max(r.value, targetOf(r))));
-    const minNeg = Math.min(0, ...list.map(r => Math.min(r.value, targetOf(r))));
+    const showOutline = !!m.compare && s.compare.showOutline && !fullWidth;
+    const outlineOf = (r: WorkRow): number => (showOutline && r.compare !== null ? r.compare : 0);
+    const maxPos = Math.max(0, ...list.map(r => Math.max(r.value, targetOf(r), outlineOf(r))));
+    const minNeg = Math.min(0, ...list.map(r => Math.min(r.value, targetOf(r), outlineOf(r))));
     const top = s.bars.scale === "total" && grandTotal !== null ? Math.max(Math.abs(grandTotal), maxPos) : maxPos;
     const span = top - minNeg || 1;
     const zero = fullWidth ? 0 : -minNeg / span;
 
     const detailShowsDirection = indicatorShowsDirection(s.detail.indicator);
     const rows: ViewRow[] = list.map(r => {
-        const label = r.isOther ? `${s.category.otherLabel} (${r.memberKeys.length})` : axisLabel(r.raw);
+        const label = r.isOther ? `${s.category.otherLabel} (${r.memberKeys.length})` : axisLabel(r);
         // 100 % stacked: every bar starts at the left edge; a row that cannot stack keeps its real length there.
         const fullRow = fullWidth && !r.hasNegativeSegment;
         const width = fullRow ? 1 : Math.abs(r.value) / span;
@@ -295,7 +337,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         let barColor: string;
         if (hasLegend) barColor = r.value < 0 ? "var(--rb-negative)" : "var(--rb-bar)"; // only seen when a row can't stack
         else if (r.isOther) barColor = "var(--rb-other)";
-        else if (s.bars.colorMode === "detailSign" && m.detail) barColor = r.detail === null ? "var(--rb-neutral)" : `var(--rb-${sign})`;
+        else if (s.bars.colorMode === "detailSign" && detailBound) barColor = r.detail === null ? "var(--rb-neutral)" : `var(--rb-${sign})`;
         else if (r.value < 0) barColor = "var(--rb-negative)";
         else barColor = s.bars.colorMode === "palette" ? paletteColor(r.key) : (r.fx.bar ?? "var(--rb-bar)");
 
@@ -310,6 +352,11 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             if (share !== null) lines.push({ displayName: m.percent?.displayName ?? "% of total", value: percentText });
             if (m.dataLabel && r.label !== null) lines.push({ displayName: m.dataLabel.displayName ?? "", value: tipLabel(r.label) });
             if (m.detail && r.detail !== null) lines.push({ displayName: m.detail.displayName ?? "", value: detailFmt(r.detail) });
+            if (m.compare && r.compare !== null) {
+                const diff = change(r.value, r.compare);
+                lines.push({ displayName: m.compare.displayName ?? "", value: tipCompare(r.compare) + (diff === null ? "" : ` (${diff >= 0 ? "+" : ""}${gapFmt(diff)})`) });
+            }
+            if (r.rank !== null && r.prevRank !== null) lines.push({ displayName: `Rank by ${m.compare?.displayName ?? ""}`, value: `#${r.prevRank} → #${r.rank}` });
             if (m.target && r.target !== null) {
                 const gap = r.target ? r.value / r.target - 1 : null;
                 lines.push({ displayName: m.target.displayName ?? "", value: tipTarget(r.target) + (gap === null ? "" : ` (${gap >= 0 ? "+" : ""}${gapFmt(gap)} vs target)`) });
@@ -347,8 +394,14 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             }).filter(sg => sg.frac > 0);
         }
 
+        const moveBy = s.compare.rankMovement && r.rank !== null && r.prevRank !== null ? r.prevRank - r.rank : null;
+        const rankMove = moveBy === null ? null
+            : { text: moveBy > 0 ? `▲${moveBy}` : moveBy < 0 ? `▼${-moveBy}` : "=", state: moveBy > 0 ? "good" as const : moveBy < 0 ? "bad" as const : "neutral" as const };
+        const outlineWidth = showOutline && r.compare !== null ? Math.abs(r.compare) / span : null;
+
         return {
-            segments,
+            segments, rankMove,
+            outline: outlineWidth === null ? null : { left: (r.compare ?? 0) >= 0 ? zero : zero - outlineWidth, width: outlineWidth },
             key: r.key, label, rank: r.rank, isOther: r.isOther, memberKeys: r.memberKeys,
             valueText, percentText, detail,
             barLeft: fullWidth || r.value >= 0 ? zero : zero - width, barWidth: width, barColor,
@@ -357,7 +410,9 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             tooltip,
             textColors: { cat: r.fx.cat, val: r.fx.val, pct: r.fx.pct, plain: s.detail.colorBySign ? undefined : r.fx.detail },
             // Screen readers get the signed Detail value: the visual chip may show it unsigned next to ▲ / ▼.
-            ariaLabel: [label, valueText, percentText && `${percentText} of total`, r.detail !== null && `${m.detail?.displayName}: ${detailFmt(r.detail)}`]
+            ariaLabel: [s.category.rankStyle !== "off" && r.rank !== null && `Rank ${r.rank}`, label, valueText, percentText && `${percentText} of total`,
+                r.detail !== null && `${detailName}: ${detailFmt(r.detail)}`,
+                rankMove && moveBy && `${moveBy > 0 ? "up" : "down"} ${Math.abs(moveBy)} vs ${m.compare?.displayName ?? ""}`]
                 .filter(Boolean).join(", ")
         };
     });
@@ -372,12 +427,13 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         axis: () => data.axis.displayName ?? "",
         value: () => m.value?.displayName ?? "",
         legend: () => data.legend?.displayName ?? "",
+        compare: () => m.compare?.displayName ?? "",
         n: () => String(list.filter(r => !r.isOther).length),
         count: () => String(all.length),
         total: () => (grandTotal === null ? "" : totalFmt(grandTotal)),
         m1: () => footerFmt("footer1"),
         m2: () => footerFmt("footer2"),
-        top: k => ranked.slice(0, k).map(r => axisLabel(r.raw)).join(" + "),
+        top: k => ranked.slice(0, k).map(axisLabel).join(" + "),
         topShare: k => (base ? percentFormatter(s.percentLabel.decimals, culture)(sum(ranked.slice(0, k).map(r => r.value)) / base) : "")
     };
     const fill = (template: string): string =>
@@ -387,12 +443,23 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     // With a Legend field the header lists its members; without one it explains the Detail-sign colours.
     const legend = !s.legend.show ? []
         : hasLegend ? series.map((sr, j) => ({ label: sr.label, color: sr.color, seriesKey: sr.key, alt: j % 2 === 1 }))
-            : s.bars.colorMode === "detailSign" && m.detail
+            : s.bars.colorMode === "detailSign" && detailBound
                 ? [{ label: s.legend.positiveLabel, color: "var(--rb-good)" }, { label: s.legend.negativeLabel, color: "var(--rb-bad)" }]
                 : [];
 
+    /* ── Average line (bars shown, "Other" excluded) and the "Show all" link ── */
+    const shown = list.filter(r => !r.isOther);
+    const average = s.bars.averageLine && !fullWidth && shown.length ? sum(shown.map(r => r.value)) / shown.length : null;
+    const averageFmt = columnFormatter(m.value, culture, s.valueLabel.displayUnits, s.valueLabel.decimals, maxAbs(shown.map(r => r.value)));
+    const topNCuts = s.category.topN > 0 && all.length > s.category.topN;
+    const more = s.category.showAll && view.interactive && topNCuts
+        ? { expanded, label: expanded ? `Show top ${s.category.topN} ↑` : `Show all ${all.length.toLocaleString(culture)} ↓` }
+        : null;
+
     return {
-        rows, zero, hasDetail: !!m.detail, hasHighlights: data.hasHighlights, series,
+        rows, zero, hasDetail: detailBound, hasHighlights: data.hasHighlights, series,
+        average: average === null ? null : { pos: zero + average / span, text: `Avg ${averageFmt(average)}` },
+        more,
         title: fill(s.title), subtitle: fill(s.subtitle),
         footerLeft: fill(s.footer.left), footerRight: fill(s.footer.right),
         legend,

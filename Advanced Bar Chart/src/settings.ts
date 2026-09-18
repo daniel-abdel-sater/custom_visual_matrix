@@ -3,6 +3,7 @@
 import powerbi from "powerbi-visuals-api";
 import { formattingSettings as fs } from "powerbi-visuals-utils-formattingmodel";
 import { INDICATOR_ITEMS } from "./indicators";
+import { RANK_STYLE_ITEMS } from "./rankStyles";
 import { FX_PROPERTIES, FxColors, FxTarget } from "./dataParser";
 
 import DataView = powerbi.DataView;
@@ -49,7 +50,18 @@ const DECIMALS: Item[] = [
     { value: "2", displayName: "2" }, { value: "3", displayName: "3" }, { value: "4", displayName: "4" }
 ];
 
-const TOKEN_HELP = "Tokens: {axis} {value} {legend} {n} {count} {total} {m1} {m2} {top:2} {topShare:2}";
+const TOKEN_HELP = "Tokens: {axis} {value} {legend} {compare} {n} {count} {total} {m1} {m2} {top:2} {topShare:2}";
+
+/** Reasons shown on settings that can't apply to the current fields. */
+const LEGEND_OFF = "Remove Legend to enable the feature.";
+const STACKED_ONLY = "Switch Legend → Stack mode to Stacked to enable the feature.";
+
+function setDisabled(slices: fs.SimpleSlice[], reason: string | null): void {
+    for (const slice of slices) {
+        slice.disabled = reason !== null;
+        slice.disabledReason = reason ?? undefined;
+    }
+}
 
 /* ───────────── Theme colour tokens: the single source of every default colour ───────────── */
 
@@ -58,13 +70,13 @@ export type ThemeName = "dark" | "light" | "transparent";
 export interface ThemeTokens {
     bg: string; border: string; title: string; sub: string; divider: string; other: string; accent: string; focus: string;
     cat: string; val: string; pct: string; track: string; bar: string;
-    good: string; bad: string; neutral: string; plain: string; target: string;
+    good: string; bad: string; neutral: string; plain: string; target: string; avg: string;
 }
 
 const DARK: ThemeTokens = {
     bg: "#19212b", border: "#29323f", title: "#e8edf3", sub: "#8593a3", divider: "#29323f", other: "#4b5566", accent: "#4cc3f5", focus: "#67e8f9",
     cat: "#d3dae3", val: "#f1f5f9", pct: "#8593a3", track: "#242e3b", bar: "#5dd0f5",
-    good: "#56c28a", bad: "#e25c5c", neutral: "#8f9bab", plain: "#9aa6b5", target: "#f1f5f9"
+    good: "#56c28a", bad: "#e25c5c", neutral: "#8f9bab", plain: "#9aa6b5", target: "#f1f5f9", avg: "#f5b34b"
 };
 
 export const THEMES: Record<ThemeName, ThemeTokens> = {
@@ -72,7 +84,7 @@ export const THEMES: Record<ThemeName, ThemeTokens> = {
     light: {
         bg: "#ffffff", border: "#e2e8f0", title: "#162030", sub: "#6b7888", divider: "#e6ebf1", other: "#b8c1cc", accent: "#1e6bff", focus: "#1e6bff",
         cat: "#243044", val: "#0f1723", pct: "#6b7888", track: "#edf1f6", bar: "#1e6bff",
-        good: "#2f9e63", bad: "#d64545", neutral: "#7b8795", plain: "#6b7888", target: "#0f1723"
+        good: "#2f9e63", bad: "#d64545", neutral: "#7b8795", plain: "#6b7888", target: "#0f1723", avg: "#c27c0e"
     },
     // Transparent keeps the dark text tokens: it is meant for dark report backgrounds / SVG templates.
     transparent: { ...DARK, bg: "transparent", border: "transparent" }
@@ -88,10 +100,11 @@ class CardCard extends fs.SimpleCard {
     border = toggle("border", "Border", true);
     radius = num("radius", "Corner radius", 14, 0, 40);
     padding = num("padding", "Padding", 18, 0, 60);
+    animate = toggle("animate", "Animate changes", true, "Bars grow in on load and slide to their new rank when the data changes.");
 
     name = "card";
     displayName = "Card";
-    slices = [this.theme, this.fontFamily, this.border, this.radius, this.padding];
+    slices = [this.theme, this.fontFamily, this.border, this.radius, this.padding, this.animate];
 }
 
 class HeaderCard extends fs.SimpleCard {
@@ -130,8 +143,7 @@ class LegendCard extends fs.SimpleCard {
 
     /** Shows the Legend-field controls and one colour picker per member (keyed by the member's selector). */
     setSeries(hasLegend: boolean, series: SeriesPicker[]): void {
-        this.positiveLabel.visible = !hasLegend;
-        this.negativeLabel.visible = !hasLegend;
+        setDisabled([this.positiveLabel, this.negativeLabel], hasLegend ? LEGEND_OFF : null);
         this.stackMode.visible = hasLegend;
         this.segmentGap.visible = hasLegend;
         const pickers = series.map(s => new fs.ColorPicker({ name: "seriesColor", displayName: s.displayName, value: { value: s.color }, selector: s.selector }));
@@ -145,7 +157,7 @@ class CategoryCard extends fs.SimpleCard {
     fontSize = num("fontSize", "Font size", 13, 11, 40);
     color = fxColor("color", "Colour", DARK.cat, "fx: colour each category label by rule, gradient or field value.");
     labelWidth = num("labelWidth", "Label width (inline)", 120, 40, 400);
-    rank = toggle("rank", "Rank prefix", false);
+    rankStyle = dropdown("rankStyle", "Rank style", RANK_STYLE_ITEMS, "off", "Icon styles decorate the top ranks; the rest show their number.");
     sortBy = dropdown("sortBy", "Sort by",
         [{ value: "value", displayName: "Value" }, { value: "axis", displayName: "Axis" }, { value: "sortBy", displayName: "Sort by field" }],
         "value", "Sort by field uses the Sort by well; it falls back to Value when that well is empty.");
@@ -154,11 +166,12 @@ class CategoryCard extends fs.SimpleCard {
     topN = num("topN", "Top N", 0, 0, 10000, "Show only the top N bars, ranked by Sort by field or Value. 0 shows all.");
     showOther = toggle("showOther", "\"Other\" bar", false, "Adds the bars beyond Top N together into one bar.");
     otherLabel = text("otherLabel", "\"Other\" label", "Other", "Other");
+    showAll = toggle("showAll", "\"Show all\" link", true, "With Top N: a link under the bars shows every row, and back to the top N.");
 
     name = "category";
     displayName = "Category";
-    slices = [this.labelPosition, this.fontSize, this.color, this.labelWidth, this.rank, this.sortBy,
-        this.sortDirection, this.topN, this.showOther, this.otherLabel];
+    slices = [this.labelPosition, this.fontSize, this.color, this.labelWidth, this.rankStyle, this.sortBy,
+        this.sortDirection, this.topN, this.showOther, this.otherLabel, this.showAll];
 }
 
 class BarsCard extends fs.SimpleCard {
@@ -178,19 +191,21 @@ class BarsCard extends fs.SimpleCard {
     showTrack = toggle("showTrack", "Track", true);
     trackColor = color("trackColor", "Track colour", DARK.track);
     minWidth = num("minWidth", "Min visible width", 2, 0, 10, "Smallest bar width in pixels, so tiny values stay visible.");
+    gradient = toggle("gradient", "Gradient", false, "Bars fade in from their start.");
+    glow = toggle("glow", "Glow", false, "A soft halo in each bar's colour.");
+    averageLine = toggle("averageLine", "Average line", false, "A dashed line at the average of the bars shown (\"Other\" excluded).");
+    averageColor = color("averageColor", "Average line colour", DARK.avg);
 
     name = "bars";
     displayName = "Bars";
 
-    setLegendBound(bound: boolean): void {
-        const reason = "A Legend field is bound: bar colours come from Format → Legend.";
-        for (const slice of [this.colorMode, this.color]) {
-            slice.disabled = bound;
-            slice.disabledReason = bound ? reason : undefined;
-        }
+    /** Legend members bring their own colours; 100 % stacked bars have no common scale for an average. */
+    setLegendState(hasLegend: boolean, percent: boolean): void {
+        setDisabled([this.colorMode, this.color, this.gradient], hasLegend ? LEGEND_OFF : null);
+        setDisabled([this.averageLine], percent ? STACKED_ONLY : null);
     }
     slices = [this.height, this.radius, this.spacing, this.rowGap, this.colorMode, this.color, this.negativeColor,
-        this.scale, this.showTrack, this.trackColor, this.minWidth];
+        this.scale, this.showTrack, this.trackColor, this.minWidth, this.gradient, this.glow, this.averageLine, this.averageColor];
 }
 
 class ValueLabelCard extends fs.SimpleCard {
@@ -250,6 +265,29 @@ class TargetCard extends fs.SimpleCard {
     name = "target";
     displayName = "Target marker";
     slices = [this.show, this.color, this.width];
+
+    setPercent(percent: boolean): void {
+        setDisabled([this.show], percent ? STACKED_ONLY : null);
+    }
+}
+
+class CompareCard extends fs.SimpleCard {
+    showOutline = toggle("showOutline", "Outline at its value", true, "A dashed outline on each bar at the Compare to value.");
+    rankMovement = toggle("rankMovement", "Rank movement", true, "▲ / ▼ places moved against the ranking by Compare to.");
+    fillDetail = toggle("fillDetail", "Fill Detail when empty", true, "Without a Detail field, Detail shows the % difference from Compare to.");
+
+    name = "compare";
+    displayName = "Compare to";
+    description = "Settings for the Compare to field: any measure (previous period, budget, forecast…).";
+    /** A Compare to field is bound (the card is hidden otherwise). */
+    bound = false;
+    slices = [this.showOutline, this.rankMovement, this.fillDetail];
+
+    setState(bound: boolean, detailBound: boolean, percent: boolean): void {
+        this.bound = bound;
+        setDisabled([this.showOutline], percent ? STACKED_ONLY : null);
+        setDisabled([this.fillDetail], detailBound ? "Remove the Detail field to show the difference from Compare to instead." : null);
+    }
 }
 
 class FooterCard extends fs.SimpleCard {
@@ -291,10 +329,11 @@ export class VisualSettings extends fs.Model {
     percentLabel = new PercentLabelCard();
     detail = new DetailCard();
     target = new TargetCard();
+    compare = new CompareCard();
     footer = new FooterCard();
     subTotals = new SubTotalsCard();
     cards: fs.SimpleCard[] = [this.card, this.header, this.legend, this.category, this.bars, this.valueLabel,
-        this.percentLabel, this.detail, this.target, this.footer, this.subTotals];
+        this.percentLabel, this.detail, this.target, this.compare, this.footer, this.subTotals];
 }
 
 /* ───────────── Plain settings snapshot (read-only for the rest of the visual, §15.28) ───────────── */
@@ -307,18 +346,19 @@ export interface Settings {
     border: boolean;
     radius: number;
     padding: number;
+    animate: boolean;
     title: string; titleSize: number; subtitle: string; subtitleSize: number;
     legend: {
         show: boolean; position: "right" | "below" | "bottom"; positiveLabel: string; negativeLabel: string;
         stackMode: "stacked" | "percent"; segmentGap: number;
     };
     category: {
-        labelPosition: "above" | "inline"; fontSize: number; labelWidth: number; rank: boolean;
-        sortBy: "value" | "axis" | "sortBy"; sortDirection: "asc" | "desc"; topN: number; showOther: boolean; otherLabel: string;
+        labelPosition: "above" | "inline"; fontSize: number; labelWidth: number; rankStyle: string;
+        sortBy: "value" | "axis" | "sortBy"; sortDirection: "asc" | "desc"; topN: number; showOther: boolean; otherLabel: string; showAll: boolean;
     };
     bars: {
         height: number; radius: number; spacing: "fit" | "fixed"; rowGap: number; colorMode: "single" | "palette" | "detailSign";
-        scale: "max" | "total"; showTrack: boolean; minWidth: number;
+        scale: "max" | "total"; showTrack: boolean; minWidth: number; gradient: boolean; glow: boolean; averageLine: boolean;
     };
     valueLabel: { show: boolean; displayUnits: number; decimals: number | null; fontSize: number };
     percentLabel: { show: boolean; base: "all" | "visible"; decimals: number; fontSize: number };
@@ -327,6 +367,7 @@ export interface Settings {
         neutralBand: number; decimals: number | null; fontSize: number;
     };
     target: { show: boolean; width: number };
+    compare: { showOutline: boolean; rankMovement: boolean; fillDetail: boolean };
     footer: { left: string; right: string; accentRight: boolean; divider: boolean; fontSize: number };
     /** Effective colours: the picked value when the user set one, else the theme token. */
     colors: ThemeTokens & { negative: string };
@@ -336,7 +377,8 @@ export interface Settings {
 const THEME_COLOR_SLICES: [keyof VisualSettings & string, string, keyof ThemeTokens][] = [
     ["category", "color", "cat"], ["bars", "color", "bar"], ["bars", "trackColor", "track"],
     ["valueLabel", "color", "val"], ["percentLabel", "color", "pct"], ["detail", "goodColor", "good"],
-    ["detail", "badColor", "bad"], ["detail", "neutralColor", "neutral"], ["detail", "color", "plain"], ["target", "color", "target"]
+    ["detail", "badColor", "bad"], ["detail", "neutralColor", "neutral"], ["detail", "color", "plain"], ["target", "color", "target"],
+    ["bars", "averageColor", "avg"]
 ];
 
 /** A property absent from metadata.objects is at its default (parent §3.0). */
@@ -368,6 +410,7 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
         border: m.card.border.value,
         radius: m.card.radius.value,
         padding: m.card.padding.value,
+        animate: m.card.animate.value,
         title: m.header.title.value,
         titleSize: m.header.titleSize.value,
         subtitle: m.header.subtitle.value,
@@ -379,12 +422,14 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
         },
         category: {
             labelPosition: pick(m.category.labelPosition), fontSize: m.category.fontSize.value, labelWidth: m.category.labelWidth.value,
-            rank: m.category.rank.value, sortBy: pick(m.category.sortBy), sortDirection: pick(m.category.sortDirection),
-            topN: Math.max(0, Math.floor(m.category.topN.value)), showOther: m.category.showOther.value, otherLabel: m.category.otherLabel.value
+            rankStyle: pick(m.category.rankStyle), sortBy: pick(m.category.sortBy), sortDirection: pick(m.category.sortDirection),
+            topN: Math.max(0, Math.floor(m.category.topN.value)), showOther: m.category.showOther.value, otherLabel: m.category.otherLabel.value,
+            showAll: m.category.showAll.value
         },
         bars: {
             height: m.bars.height.value, radius: m.bars.radius.value, spacing: pick(m.bars.spacing), rowGap: m.bars.rowGap.value,
-            colorMode: pick(m.bars.colorMode), scale: pick(m.bars.scale), showTrack: m.bars.showTrack.value, minWidth: m.bars.minWidth.value
+            colorMode: pick(m.bars.colorMode), scale: pick(m.bars.scale), showTrack: m.bars.showTrack.value, minWidth: m.bars.minWidth.value,
+            gradient: m.bars.gradient.value, glow: m.bars.glow.value, averageLine: m.bars.averageLine.value
         },
         valueLabel: {
             show: m.valueLabel.show.value, displayUnits: Number(m.valueLabel.displayUnits.value) || 0,
@@ -400,6 +445,7 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
             neutralBand: Math.abs(m.detail.neutralBand.value), decimals: decimalsOf(m.detail.decimals), fontSize: m.detail.fontSize.value
         },
         target: { show: m.target.show.value, width: m.target.width.value },
+        compare: { showOutline: m.compare.showOutline.value, rankMovement: m.compare.rankMovement.value, fillDetail: m.compare.fillDetail.value },
         footer: {
             left: m.footer.left.value, right: m.footer.right.value, accentRight: m.footer.accentRight.value,
             divider: m.footer.divider.value, fontSize: m.footer.fontSize.value

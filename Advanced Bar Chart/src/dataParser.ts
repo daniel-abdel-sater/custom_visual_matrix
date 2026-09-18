@@ -12,8 +12,8 @@ import PrimitiveValue = powerbi.PrimitiveValue;
 /** A cell value; null when the measure is blank for that row. */
 export type Cell = PrimitiveValue | null;
 
-export type MeasureRole = "value" | "dataLabel" | "percent" | "detail" | "sortBy" | "target" | "footer1" | "footer2";
-export const MEASURE_ROLES: MeasureRole[] = ["value", "dataLabel", "percent", "detail", "sortBy", "target", "footer1", "footer2"];
+export type MeasureRole = "value" | "dataLabel" | "percent" | "detail" | "sortBy" | "target" | "compare" | "footer1" | "footer2";
+export const MEASURE_ROLES: MeasureRole[] = ["value", "dataLabel", "percent", "detail", "sortBy", "target", "compare", "footer1", "footer2"];
 
 /** Must match the Axis row limit in capabilities.json (dataReductionAlgorithm.top.count). */
 export const ROW_LIMIT = 10000;
@@ -48,7 +48,10 @@ export interface ParsedRow {
     /** Stable key for the axis member (used for selection, focus and diffing). */
     key: string;
     raw: Cell;
-    node: DataViewMatrixNode;
+    /** Values of the parent levels when Axis is an expanded hierarchy (empty for one level). */
+    path: Cell[];
+    /** Matrix nodes from the top level down to this row, for selection ids. */
+    nodes: DataViewMatrixNode[];
     cells: Cells;
     /** fx colours Power BI evaluated for this row (rule, gradient, field value or constant). */
     fx: FxColors;
@@ -60,10 +63,14 @@ export interface ParsedRow {
 }
 
 export interface ParsedData {
+    /** Rows in Power BI's order (for a hierarchy: the leaves of the expanded levels). */
     rows: ParsedRow[];
     /** Grand-total cells from Power BI's own total node: exact for any measure. Null when the node is missing. */
     total: Cells | null;
+    /** Column of the deepest Axis level shown. */
     axis: DataViewMetadataColumn;
+    /** Columns of the parent Axis levels when the hierarchy is expanded. */
+    axisPath: DataViewMetadataColumn[];
     legend: DataViewMetadataColumn | null;
     measures: Partial<Record<MeasureRole, DataViewMetadataColumn>>;
     tooltipColumns: DataViewMetadataColumn[];
@@ -133,8 +140,10 @@ function legendValueLeaves(matrix: DataViewMatrix, valueMeasure: number): { top:
 
 export function parseMatrix(dv: DataView): ParsedData | null {
     const matrix = dv.matrix;
-    const axis = matrix?.rows?.levels?.[0]?.sources?.find(s => s.roles?.["axis"]);
-    if (!matrix || !axis) return null;
+    // Drill down: one level per Axis field on screen; "expand all" adds a level, "drill down" replaces it.
+    const axisLevels = (matrix?.rows?.levels ?? []).map(level => level.sources?.find(s => s.roles?.["axis"]));
+    const axis = axisLevels[axisLevels.length - 1];
+    if (!matrix || !axis || axisLevels.some(col => !col)) return null;
 
     const sources = matrix.valueSources ?? [];
     const legend = (matrix.columns?.levels ?? [])
@@ -189,27 +198,34 @@ export function parseMatrix(dv: DataView): ParsedData | null {
     let total: Cells | null = null;
     let totalNode: DataViewMatrixNode | null = null;
     let hasHighlights = false;
-    for (const node of matrix.rows?.root?.children ?? []) {
-        if (node.isSubtotal) {
-            total = cellsOf(node);
-            totalNode = node;
-            continue;
+    const walk = (parent: DataViewMatrixNode, ancestors: DataViewMatrixNode[]): void => {
+        for (const node of parent.children ?? []) {
+            if (node.isSubtotal) {
+                // Top level: the grand total. Deeper subtotals are per-parent totals the bars don't use.
+                if (!ancestors.length) { total = cellsOf(node); totalNode = node; }
+                continue;
+            }
+            if (node.children?.length) { walk(node, [...ancestors, node]); continue; }
+            const raw = node.value ?? null;
+            const path = ancestors.map(a => a.value ?? null);
+            // Power BI adds a `highlight` property to every cell while another visual cross-highlights this one;
+            // null / 0 means "not part of the highlight" (parent §2.9, matrix form).
+            const valueCell = valueObject(node, measureIndex.value);
+            if (valueCell && "highlight" in valueCell) hasHighlights = true;
+            rows.push({
+                key: path.length ? JSON.stringify([...path, raw].map(axisKey)) : axisKey(raw),
+                raw, path, nodes: [...ancestors, node], cells: cellsOf(node), fx: fxOf(node),
+                highlight: valueCell?.highlight ?? null,
+                tooltips: tooltipIndexes.map(i => cell(node, i)),
+                segments: segmentsOf(node)
+            });
         }
-        const raw = node.value ?? null;
-        // Power BI adds a `highlight` property to every cell while another visual cross-highlights this one;
-        // null / 0 means "not part of the highlight" (parent §2.9, matrix form).
-        const valueCell = valueObject(node, measureIndex.value);
-        if (valueCell && "highlight" in valueCell) hasHighlights = true;
-        rows.push({
-            key: axisKey(raw), raw, node, cells: cellsOf(node), fx: fxOf(node),
-            highlight: valueCell?.highlight ?? null,
-            tooltips: tooltipIndexes.map(i => cell(node, i)),
-            segments: segmentsOf(node)
-        });
-    }
+    };
+    if (matrix.rows?.root) walk(matrix.rows.root, []);
 
     return {
         rows, total, axis, legend, measures,
+        axisPath: axisLevels.slice(0, -1) as DataViewMetadataColumn[],
         tooltipColumns: tooltipIndexes.map(i => sources[i]),
         truncated: rows.length >= ROW_LIMIT,
         rowLevels: matrix.rows?.levels ?? [],

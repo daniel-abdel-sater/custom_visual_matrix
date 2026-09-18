@@ -3,6 +3,12 @@
 import { ViewModel, ViewRow } from "./model";
 import { Settings } from "./settings";
 import { createIndicatorSvg } from "./indicators";
+import { rankBadge } from "./rankStyles";
+
+/** Re-rank animation length; must match the transitions in visual.less (parent §P17). */
+const ANIMATION_MS = 550;
+/** Above this many rows the card redraws without animating (measuring every row costs more than it shows). */
+const ANIMATE_MAX_ROWS = 300;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -23,7 +29,7 @@ export function applyStyle(root: HTMLElement, s: Settings): void {
         "--rb-divider": c.divider, "--rb-other": c.other, "--rb-accent": c.accent, "--rb-focus": c.focus,
         "--rb-cat": c.cat, "--rb-val": c.val, "--rb-pct": c.pct, "--rb-track": s.bars.showTrack ? c.track : "transparent",
         "--rb-bar": c.bar, "--rb-negative": c.negative, "--rb-good": c.good, "--rb-bad": c.bad, "--rb-neutral": c.neutral,
-        "--rb-plain": c.plain, "--rb-target": c.target,
+        "--rb-plain": c.plain, "--rb-target": c.target, "--rb-avg": c.avg,
         "--rb-radius": `${s.radius}px`, "--rb-pad": `${s.padding}px`,
         "--rb-title-size": `${s.titleSize}px`, "--rb-sub-size": `${s.subtitleSize}px`, "--rb-cat-size": `${s.category.fontSize}px`,
         "--rb-val-size": `${s.valueLabel.fontSize}px`, "--rb-pct-size": `${s.percentLabel.fontSize}px`,
@@ -68,9 +74,9 @@ function buildDetail(row: ViewRow, s: Settings): HTMLElement {
 
 function buildTrack(row: ViewRow, vm: ViewModel): HTMLElement {
     const track = el("div", "rb-track");
-    const bar = el("div", "rb-bar");
+    const bar = el("div", row.barLeft < vm.zero ? "rb-bar rb-neg" : "rb-bar");
     bar.style.left = `${row.barLeft * 100}%`;
-    bar.style.width = `max(var(--rb-min-w), ${row.barWidth * 100}%)`;
+    bar.style.width = `${row.barWidth * 100}%`; // plain % (min width in CSS) so it can transition
     bar.style.setProperty("--rb-c", row.barColor);
     if (row.segments) {
         // Legend bound: the bar is a stack of member segments, each with its own colour and highlight.
@@ -101,6 +107,12 @@ function buildTrack(row: ViewRow, vm: ViewModel): HTMLElement {
         zero.style.left = `${vm.zero * 100}%`;
         track.append(zero);
     }
+    if (row.outline) {
+        const outline = el("div", "rb-cmp");
+        outline.style.left = `${row.outline.left * 100}%`;
+        outline.style.width = `${row.outline.width * 100}%`;
+        track.append(outline);
+    }
     if (row.targetPos !== null) {
         const target = el("div", "rb-target");
         target.style.left = `${row.targetPos * 100}%`;
@@ -123,8 +135,10 @@ function buildRow(row: ViewRow, vm: ViewModel, s: Settings): HTMLElement {
     if (tc.plain) r.style.setProperty("--rb-plain", tc.plain);
 
     const name = el("span", "rb-name");
-    if (s.category.rank && row.rank !== null) name.append(el("span", "rb-rank", String(row.rank)));
-    name.append(row.label);
+    const badge = row.isOther ? null : rankBadge(s.category.rankStyle, row.rank);
+    if (badge) name.append(badge);
+    name.append(el("span", "rb-label", row.label));
+    if (row.rankMove) name.append(el("span", `rb-move rb-move-${row.rankMove.state}`, row.rankMove.text));
     name.title = row.label;
 
     const metrics: HTMLElement[] = [];
@@ -144,8 +158,69 @@ function buildRow(row: ViewRow, vm: ViewModel, s: Settings): HTMLElement {
     return r;
 }
 
+interface RowSnapshot { top: number; left: string; width: string }
+
+/** Where each bar was before a rebuild; null when nothing was drawn (the bars then grow in). */
+function snapshotRows(root: HTMLElement): Map<string, RowSnapshot> | null {
+    const rows = Array.from(root.querySelectorAll<HTMLElement>(".rb-row"));
+    if (!rows.length) return null;
+    return new Map(rows.map(r => {
+        const bar = r.querySelector<HTMLElement>(".rb-bar");
+        return [r.dataset.key ?? "", { top: r.getBoundingClientRect().top, left: bar?.style.left ?? "", width: bar?.style.width ?? "" }];
+    }));
+}
+
+/**
+ * FLIP: rows start where they were and slide to their new rank while bars resize; new rows fade in.
+ * On the first draw the bars grow out of the zero line.
+ */
+function animateRows(rowsEl: HTMLElement, before: Map<string, RowSnapshot> | null, zero: number): void {
+    const rows = Array.from(rowsEl.querySelectorAll<HTMLElement>(".rb-row"));
+    if (!rows.length || rows.length > ANIMATE_MAX_ROWS) return;
+    // Read every position first, then write (one layout pass).
+    const plan = rows.map(r => ({ r, bar: r.querySelector<HTMLElement>(".rb-bar"), top: r.getBoundingClientRect().top, was: before?.get(r.dataset.key ?? "") }));
+    const finals = plan.map(p => ({ left: p.bar?.style.left ?? "", width: p.bar?.style.width ?? "" }));
+    plan.forEach(({ r, bar, top, was }) => {
+        r.style.transition = "none"; // the start state must not animate (rows fade on selection)
+        if (was) {
+            const dy = was.top - top;
+            if (Math.abs(dy) > 0.5) r.style.transform = `translateY(${dy}px)`;
+            if (bar) { bar.style.left = was.left; bar.style.width = was.width; }
+        } else if (before) {
+            r.style.opacity = "0";
+        } else if (bar) {
+            bar.style.left = `${zero * 100}%`;
+            bar.style.width = "0%";
+        }
+    });
+    void rowsEl.offsetHeight; // commit the start state before the transitions switch on
+    rowsEl.classList.add("rb-animating");
+    plan.forEach(({ r, bar }, i) => {
+        r.style.transition = "";
+        r.style.transform = "";
+        r.style.opacity = "";
+        if (bar) { bar.style.left = finals[i].left; bar.style.width = finals[i].width; }
+    });
+    window.setTimeout(() => rowsEl.classList.remove("rb-animating"), ANIMATION_MS + 50);
+}
+
+/** Dashed average line across the rows, lined up with the tracks in either label layout. */
+function addAverageLine(rowsEl: HTMLElement, average: NonNullable<ViewModel["average"]>): void {
+    const track = rowsEl.querySelector<HTMLElement>(".rb-track");
+    if (!track) return;
+    const box = rowsEl.getBoundingClientRect(), t = track.getBoundingClientRect();
+    const line = el("div", "rb-avg");
+    line.setAttribute("aria-hidden", "true");
+    line.style.left = `${t.left - box.left + rowsEl.scrollLeft + average.pos * t.width}px`;
+    line.style.height = `${rowsEl.scrollHeight}px`;
+    const label = el("span", average.pos > 0.85 ? "rb-avg-label rb-end" : average.pos < 0.15 ? "rb-avg-label rb-start" : "rb-avg-label", average.text);
+    line.append(label);
+    rowsEl.append(line);
+}
+
 /** Full card render. Keeps scroll position (parent §P30) and keyboard focus across rebuilds. */
-export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings): void {
+export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings, animate: boolean): void {
+    const before = animate ? snapshotRows(root) : null;
     const oldRows = root.querySelector<HTMLElement>(".rb-rows");
     const scrollTop = oldRows?.scrollTop ?? 0;
     const active = document.activeElement;
@@ -166,7 +241,7 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings): void 
     if (legendAt === "below") parts.push(buildLegend(vm.legend, "below"));
 
     const inline = s.category.labelPosition === "inline";
-    const rows = el("div", `rb-rows rb-${s.bars.spacing} ${inline ? "rb-inline" : "rb-above"}`);
+    const rows = el("div", `rb-rows rb-${s.bars.spacing} ${inline ? "rb-inline" : "rb-above"}${vm.average ? " rb-has-avg" : ""}`);
     rows.setAttribute("role", "listbox");
     rows.setAttribute("aria-multiselectable", "true");
     rows.setAttribute("aria-label", vm.title || "Ranked bars");
@@ -180,6 +255,12 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings): void 
     rows.append(...vm.rows.map(row => buildRow(row, vm, s)));
     parts.push(rows);
 
+    if (vm.more) {
+        const more = el("button", "rb-more", vm.more.label);
+        more.type = "button";
+        more.setAttribute("aria-expanded", String(vm.more.expanded));
+        parts.push(more);
+    }
     if (vm.notice) parts.push(el("div", "rb-notice", vm.notice));
     if (legendAt === "bottom") parts.push(buildLegend(vm.legend, "bottom"));
 
@@ -190,6 +271,9 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings): void 
     }
 
     root.replaceChildren(...parts);
+    // Gradient needs one colour per bar, so a Legend's segments keep their flat colours. High contrast keeps solid bars.
+    root.classList.toggle("rb-grad", s.bars.gradient && !vm.series.length && !s.highContrast);
+    root.classList.toggle("rb-glow", s.bars.glow && !s.highContrast);
 
     // Fit to height: fall back to scrolling when the rows can't fit.
     if (s.bars.spacing === "fit" && rows.scrollHeight > rows.clientHeight + 1) rows.classList.add("rb-overflow");
@@ -200,6 +284,8 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings): void 
         focusRow.tabIndex = 0;
         if (focusKey) focusRow.focus();
     }
+    if (vm.average) addAverageLine(rows, vm.average);
+    if (animate) animateRows(rows, before, vm.zero);
 }
 
 /** Centered message: too small, no data, render error. */

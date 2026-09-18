@@ -5,7 +5,7 @@ import "./../style/visual.less";
 import powerbi from "powerbi-visuals-api";
 import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
 import { Settings, VisualSettings, readSettings, showThemeDefaults, withHighContrast } from "./settings";
-import { FxColors, boundRoles, parseMatrix } from "./dataParser";
+import { FxColors, ParsedData, boundRoles, parseMatrix } from "./dataParser";
 import { TooltipLine, ViewRow, ViewSeries, buildViewModel } from "./model";
 import { applyStyle, renderCard, renderLanding, renderMessage } from "./renderer";
 
@@ -19,6 +19,7 @@ import ISandboxExtendedColorPalette = powerbi.extensibility.ISandboxExtendedColo
 import DataView = powerbi.DataView;
 import DataViewMatrixNode = powerbi.DataViewMatrixNode;
 import DataViewHierarchyLevel = powerbi.DataViewHierarchyLevel;
+import ISelectionIdBuilder = powerbi.visuals.ISelectionIdBuilder;
 
 /** What a click, key or hover points at. */
 type Target =
@@ -52,7 +53,8 @@ export class Visual implements IVisual {
     private rowsByKey = new Map<string, ViewRow>();
     private seriesIdByKey = new Map<string, ISelectionId>();
     private seriesByKey = new Map<string, ViewSeries>();
-    private rowNodes = new Map<string, DataViewMatrixNode>();
+    /** Matrix nodes from the top Axis level down to each bar (one node unless the hierarchy is expanded). */
+    private rowPaths = new Map<string, DataViewMatrixNode[]>();
     private seriesNodes = new Map<string, DataViewMatrixNode>();
     private segmentIds = new Map<string, ISelectionId>();
     private rowLevels: DataViewHierarchyLevel[] = [];
@@ -63,6 +65,15 @@ export class Visual implements IVisual {
     private tooltipFrame = 0;
     /** First row's fx colours, shown in the format pane swatches. */
     private fxSample: FxColors = {};
+    /** Inputs of the last data render, so "Show all" can redraw without an update(). */
+    private parsed: ParsedData | null = null;
+    private viewport: powerbi.IViewport = { width: 0, height: 0 };
+    private paletteColor: (key: string) => string = () => "";
+    /** "Show all" clicked; lifted again when Top N changes. */
+    private expanded = false;
+    private expandedTopN = 0;
+    /** View model of the last data render: the bars animate only when it changes (not on resize or style edits). */
+    private renderedVmKey = "";
 
     constructor(options?: VisualConstructorOptions) {
         if (!options) throw new Error("Ranked Bar Card: constructor options missing");
@@ -113,39 +124,35 @@ export class Visual implements IVisual {
             this.seriesIdByKey = new Map();
             this.seriesByKey = new Map();
             this.segmentIds = new Map();
-            this.rowNodes = new Map(parsed?.rows.map(r => [r.key, r.node]) ?? []);
+            this.rowPaths = new Map(parsed?.rows.map(r => [r.key, r.nodes]) ?? []);
             this.seriesNodes = new Map(parsed?.series.map(sr => [sr.key, sr.node]) ?? []);
             this.rowLevels = parsed?.rowLevels ?? [];
             this.columnLevels = parsed?.columnLevels ?? [];
             const hasLegend = !!parsed?.series.length;
+            const percent = hasLegend && s.legend.stackMode === "percent";
             this.formattingSettings.legend.setSeries(hasLegend, []);
-            this.formattingSettings.bars.setLegendBound(hasLegend);
+            this.formattingSettings.bars.setLegendState(hasLegend, percent);
+            this.formattingSettings.target.setPercent(percent);
+            this.formattingSettings.compare.setState(bound.has("compare"), bound.has("detail"), percent);
+            if (s.category.topN !== this.expandedTopN || !s.category.showAll) {
+                this.expanded = false;
+                this.expandedTopN = s.category.topN;
+            }
             const { width, height } = options.viewport;
+            this.parsed = parsed;
+            this.viewport = options.viewport;
 
             if (!parsed) {
+                this.renderedVmKey = "";
                 this.renderIfChanged(`landing|${[...bound].sort().join(",")}`, () => renderLanding(this.root, bound));
             } else if (width < MIN_WIDTH || height < MIN_HEIGHT) {
+                this.renderedVmKey = "";
                 this.renderIfChanged("small", () => renderMessage(this.root, "Too small", "Enlarge the visual to show the bars"));
             } else {
-                const paletteColor = highContrast
+                this.paletteColor = highContrast
                     ? (): string => palette.foreground.value
                     : (key: string): string => this.host.colorPalette.getColor(key).value;
-                const vm = buildViewModel(parsed, s, this.host.locale, paletteColor);
-                if (!vm) {
-                    this.renderIfChanged("empty", () => renderMessage(this.root, "No data", "The current filters leave no values to show"));
-                } else {
-                    this.rowsByKey = new Map(vm.rows.map(r => [r.key, r]));
-                    this.seriesByKey = new Map(vm.series.map(sr => [sr.key, sr]));
-                    if (hasLegend) {
-                        // One colour picker per drawn member, keyed by the member's own selector.
-                        this.formattingSettings.legend.setSeries(true, vm.series.flatMap(sr => {
-                            const id = this.seriesId(sr.key);
-                            return sr.isOther || !id ? [] : [{ displayName: sr.label, selector: id.getSelector(), color: sr.color }];
-                        }));
-                    }
-                    // Tooltip builders are functions, which JSON.stringify skips: they never reach the DOM.
-                    this.renderIfChanged(JSON.stringify([vm, s, width, height]), () => renderCard(this.root, vm, s));
-                }
+                this.drawData();
             }
             this.applySelection(); // selection survives every rebuild (parent §P1)
             this.host.eventService.renderingFinished(options);
@@ -164,8 +171,36 @@ export class Visual implements IVisual {
         for (const card of model.cards) {
             if (card !== model.subTotals) card.visible = this.hasData;
         }
+        if (!model.compare.bound) model.compare.visible = false;
         if (this.settings) showThemeDefaults(model, this.dataView, this.settings.theme, this.fxSample);
         return this.formattingSettingsService.buildFormattingModel(model);
+    }
+
+    /** Builds the view model from the last parsed data and redraws when anything drawn changed. */
+    private drawData(): void {
+        const parsed = this.parsed, s = this.settings;
+        if (!parsed || !s) return;
+        const vm = buildViewModel(parsed, s, this.host.locale, this.paletteColor, { expanded: this.expanded, interactive: this.allowInteractions });
+        if (!vm) {
+            this.renderedVmKey = "";
+            this.renderIfChanged("empty", () => renderMessage(this.root, "No data", "The current filters leave no values to show"));
+            return;
+        }
+        this.rowsByKey = new Map(vm.rows.map(r => [r.key, r]));
+        this.seriesByKey = new Map(vm.series.map(sr => [sr.key, sr]));
+        if (parsed.series.length) {
+            // One colour picker per drawn member, keyed by the member's own selector.
+            this.formattingSettings.legend.setSeries(true, vm.series.flatMap(sr => {
+                const id = this.seriesId(sr.key);
+                return sr.isOther || !id ? [] : [{ displayName: sr.label, selector: id.getSelector(), color: sr.color }];
+            }));
+        }
+        // Tooltip builders are functions, which JSON.stringify skips: they never reach the DOM.
+        const vmKey = JSON.stringify(vm);
+        const animate = s.animate && vmKey !== this.renderedVmKey;
+        const { width, height } = this.viewport;
+        this.renderIfChanged(`${vmKey}|${JSON.stringify([s, width, height])}`, () => renderCard(this.root, vm, s, animate));
+        this.renderedVmKey = vmKey;
     }
 
     private renderIfChanged(key: string, render: () => void): void {
@@ -201,12 +236,18 @@ export class Visual implements IVisual {
         return !series ? [] : series.isOther ? series.memberKeys : [seriesKey];
     }
 
+    /** Adds a bar's Axis identity: every level of its path when the hierarchy is expanded. */
+    private withRowPath(builder: ISelectionIdBuilder, path: DataViewMatrixNode[]): ISelectionIdBuilder {
+        for (const node of path) builder = builder.withMatrixNode(node, this.rowLevels);
+        return builder;
+    }
+
     /** Axis identity of one bar (built on demand, cached per update). */
     private rowId(rowKey: string): ISelectionId | undefined {
         let id = this.idsByKey.get(rowKey);
-        const node = this.rowNodes.get(rowKey);
-        if (!id && node) {
-            id = this.host.createSelectionIdBuilder().withMatrixNode(node, this.rowLevels).createSelectionId();
+        const path = this.rowPaths.get(rowKey);
+        if (!id && path) {
+            id = this.withRowPath(this.host.createSelectionIdBuilder(), path).createSelectionId();
             this.idsByKey.set(rowKey, id);
         }
         return id;
@@ -228,10 +269,9 @@ export class Visual implements IVisual {
         const cacheKey = JSON.stringify([rowKey, seriesKey]);
         const cached = this.segmentIds.get(cacheKey);
         if (cached) return cached;
-        const rowNode = this.rowNodes.get(rowKey), seriesNode = this.seriesNodes.get(seriesKey);
-        if (!rowNode || !seriesNode) return undefined;
-        const id = this.host.createSelectionIdBuilder()
-            .withMatrixNode(rowNode, this.rowLevels)
+        const rowPath = this.rowPaths.get(rowKey), seriesNode = this.seriesNodes.get(seriesKey);
+        if (!rowPath || !seriesNode) return undefined;
+        const id = this.withRowPath(this.host.createSelectionIdBuilder(), rowPath)
             .withMatrixNode(seriesNode, this.columnLevels)
             .createSelectionId();
         this.segmentIds.set(cacheKey, id);
@@ -361,6 +401,13 @@ export class Visual implements IVisual {
     private bindEvents(): void {
         this.root.addEventListener("click", e => {
             if (!this.allowInteractions) return;
+            if (e.target instanceof Element && e.target.closest(".rb-more")) {
+                this.expanded = !this.expanded;
+                this.drawData();
+                this.applySelection();
+                this.root.querySelector<HTMLElement>(".rb-more")?.focus();
+                return;
+            }
             const t = this.targetOf(e.target);
             if (t) this.select(t, e.ctrlKey || e.metaKey);
             else this.clearSelection();
@@ -389,7 +436,7 @@ export class Visual implements IVisual {
             } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();
                 const next = e.key === "ArrowDown" ? row.nextElementSibling : row.previousElementSibling;
-                if (next instanceof HTMLElement) {
+                if (next instanceof HTMLElement && next.classList.contains("rb-row")) {
                     row.tabIndex = -1;
                     next.tabIndex = 0;
                     next.focus();

@@ -4,7 +4,7 @@
       "name": "axis",
       "displayName": "Axis",
       "kind": "Grouping",
-      "description": "The category to rank: one bar per value. Field parameters work."
+      "description": "The category to rank: one bar per value. Field parameters work. Add several fields to drill down."
     },
     {
       "name": "legend",
@@ -49,6 +49,12 @@
       "description": "Optional. Draws a target tick on each bar's track."
     },
     {
+      "name": "compare",
+      "displayName": "Compare to",
+      "kind": "Measure",
+      "description": "Optional. Any measure to compare with (previous period, budget, forecast…): adds rank movement, an outline at its value, and the difference in Detail when Detail is empty."
+    },
+    {
       "name": "tooltips",
       "displayName": "Tooltips",
       "kind": "Measure",
@@ -71,9 +77,7 @@
     {
       "conditions": [
         {
-          "axis": {
-            "max": 1
-          },
+          "axis": {},
           "legend": {
             "max": 1
           },
@@ -93,6 +97,9 @@
             "max": 1
           },
           "target": {
+            "max": 1
+          },
+          "compare": {
             "max": 1
           },
           "tooltips": {
@@ -161,6 +168,11 @@
             },
             {
               "for": {
+                "in": "compare"
+              }
+            },
+            {
+              "for": {
                 "in": "tooltips"
               }
             },
@@ -213,6 +225,12 @@
           "displayName": "Padding",
           "type": {
             "integer": true
+          }
+        },
+        "animate": {
+          "displayName": "Animate changes",
+          "type": {
+            "bool": true
           }
         }
       }
@@ -337,10 +355,10 @@
             "integer": true
           }
         },
-        "rank": {
-          "displayName": "Rank prefix",
+        "rankStyle": {
+          "displayName": "Rank style",
           "type": {
-            "bool": true
+            "text": true
           }
         },
         "sortBy": {
@@ -371,6 +389,12 @@
           "displayName": "\"Other\" label",
           "type": {
             "text": true
+          }
+        },
+        "showAll": {
+          "displayName": "\"Show all\" link",
+          "type": {
+            "bool": true
           }
         }
       }
@@ -463,6 +487,34 @@
           "displayName": "Min visible width",
           "type": {
             "integer": true
+          }
+        },
+        "gradient": {
+          "displayName": "Gradient",
+          "type": {
+            "bool": true
+          }
+        },
+        "glow": {
+          "displayName": "Glow",
+          "type": {
+            "bool": true
+          }
+        },
+        "averageLine": {
+          "displayName": "Average line",
+          "type": {
+            "bool": true
+          }
+        },
+        "averageColor": {
+          "displayName": "Average line colour",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
           }
         }
       }
@@ -694,6 +746,29 @@
         }
       }
     },
+    "compare": {
+      "displayName": "Compare to",
+      "properties": {
+        "showOutline": {
+          "displayName": "Outline at its value",
+          "type": {
+            "bool": true
+          }
+        },
+        "rankMovement": {
+          "displayName": "Rank movement",
+          "type": {
+            "bool": true
+          }
+        },
+        "fillDetail": {
+          "displayName": "Fill Detail when empty",
+          "type": {
+            "bool": true
+          }
+        }
+      }
+    },
     "footer": {
       "displayName": "Footer",
       "properties": {
@@ -820,5 +895,10 @@
   "supportsKeyboardFocus": true,
   "supportsLandingPage": true,
   "supportsMultiVisualSelection": true,
-  "supportsEmptyDataView": true
+  "supportsEmptyDataView": true,
+  "drilldown": {
+    "roles": [
+      "axis"
+    ]
+  }
 }

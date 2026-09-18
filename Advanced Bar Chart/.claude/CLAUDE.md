@@ -9,13 +9,15 @@
 - Monetization: **Free** — no license/freemium code.
 - Naming (user decision 2026-09-18): the secondary chip role is **"Detail"**, never "Delta". It takes ANY measure (growth %, orders, margin…) shown with its own format string; sign arrows + good/bad colours are optional settings.
 - In scope (user-confirmed): Detail, Target, Tooltips, **two-way cross-filtering** (this visual filters/highlights others via selectionManager; others filter/highlight this one), **drillthrough** (native context menu via `selectionManager.showContextMenu`).
+- v1.1 (user-approved mockup `mockup-v1.1-addons.html`, 2026-09-18): **Compare to** role (ANY measure, not only previous period: rank movement, outline, % change in Detail when Detail is empty), animated re-ranking, average line (toggle), Show all link, rank styles (11, medals + more icons), Gradient / Glow toggles, drill down on Axis. **Pareto marker rejected.**
+- Legend rule (user decision): a feature that stops making sense with a Legend stays visible but **disabled** with the reason "Remove Legend to enable the feature." (100 % stacked: "Switch Legend → Stack mode to Stacked to enable the feature."). Never hide it.
 - Detail sign indicator = the shared indicator library (37 sets: 25 glyph + 11 animated SVG + None). TS port to copy: `../Rich KPI Card/src/visual.ts` (`ARROW_GLYPHS`, `SVG_ARROW_ICONS`) + `settings.ts` (`ARROW_STYLE_ITEMS`). Source of truth: `~/.claude/skills/danbi-pbi-global-theme/scripts/card_system.py` §A.4 (keyframes) + §B (sets).
 - FX (Phase 3, dataParser `fxOf`): capability property with a `rule` block (`inputRole`/`output.selector` = axis role) + ConstantOrRule picker with a `dataViewWildcard` selector. Per-row colours are read from BOTH possible matrix routes: the row node's `objects` (§11.0d) and a synthetic value source matched by `relatedObjects` (§11.0b analogue). Microsoft's docs say matrix FX is unsupported, so which route Power BI actually uses is still to be confirmed in Desktop; if neither arrives, fall back to a colour Measure role (Mode 0).
 - Source spec: Claude Design project `34904ad7-ac7e-41f4-a557-dbcf1e332419`, file `Ranked Bar Visual - Spec.dc.html`.
 - Design reference: `mockup-full-visual.html` (everything implemented, PBI-like frame) + `mockup-ranked-bar.html` (design cards + variants). Project root, not shipped.
 - Build: `npx pbiviz package` (the `pwsh` cert error is harmless). Check first: `npx tsc --noEmit -p .` and `npx eslint src`. Tooling: pbiviz 7.2.1, formattingmodel 7.1.0 (slices must be `new X({...})`), ESLint 9 + eslint-plugin-powerbi-visuals.
 - formattingutils is pinned to ~6.1.2 on purpose (7.0.0 fails `pbiviz package`, see L1). Always run a full package after dependency changes.
-- Status (2026-09-18): Phases 0–5 committed. AppSource audit FAILs fixed; npm audit, eslint and pbiviz certification audit clean. Still to confirm in Power BI Desktop: fx delivery on matrix and per-member legend colours; plus the manual AppSource test pass and listing assets.
+- Status (2026-09-19): v1.1.0.0 committed (Phases 0–5 + v1.1 add-ons). npm audit, eslint, tsc and the pbiviz certification audit are clean; the Node suites pass (the scratchpad harnesses need `node --import ./esm-ext.mjs` + NODE_PATH = project node_modules). Still to confirm in Power BI Desktop: fx delivery on matrix, per-member legend colours, drill down (L7); plus the manual AppSource test pass and listing assets.
 
 ## Lesson Index
 <!-- Always read this table. Open claude-patterns/[file] only for matching rows. -->
@@ -25,3 +27,6 @@
 | L2 | npm audit clean via `overrides: { uuid: "^11.1.1" }` (shared lesson) | ../claude-patterns/npm-audit-pbiviz-uuid.md | Upgrading powerbi-visuals-tools or before certification |
 | L3 | Token templates: own-property lookup (shared lesson) | ../claude-patterns/token-templates-own-property.md | Adding tokens to title / subtitle / footer |
 | L4 | Lazy selection ids + tooltips for 10k rows (shared lesson) | ../claude-patterns/lazy-ids-and-tooltips.md | Anything that adds per-row work to update() |
+| L5 | FLIP re-rank animation only on view-model change (shared lesson §P38) | ../claude-patterns/animate-on-view-model-change.md | Touching renderCard animation, the render key or bar width styles |
+| L6 | Show all: view state gated by its control (shared lesson §P39) | ../claude-patterns/view-state-reset-with-control.md | Changing Top N / Show all behaviour or adding another in-visual toggle |
+| L7 | Drill down on a matrix Axis: leaves, path keys, withMatrixNode chain | claude-patterns/matrix-drill-down-leaves.md | Parser row walk, selection ids, Axis sort or anything with an Axis hierarchy |

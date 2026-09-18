@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ranked Bar Card — v1.1 Add-ons</title>
+<style>
+:root{--page:#0b0f14;--chrome:#11161d;--line:#222b37;--ink:#e6edf3;--ink2:#9aa6b5;--ink3:#6b7685;--blue:#1E6BFF;--cyan:#67E8F9}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--page);color:var(--ink2);font-family:"Segoe UI",system-ui,sans-serif;font-size:12px}
+b{color:var(--ink);font-weight:600}
+.top{height:56px;display:flex;align-items:center;gap:18px;padding:0 18px;background:var(--chrome);border-bottom:1px solid var(--line)}
+.brand{color:var(--ink);font-size:14px;font-weight:600;white-space:nowrap}
+.brand small{display:block;color:var(--ink3);font-weight:400;font-size:11px}
+.note{flex:1;color:var(--ink3);font-size:11.5px;line-height:1.4}
+.btn{background:#18202a;border:1px solid #2b3546;color:var(--ink2);border-radius:7px;padding:6px 11px;font:inherit;cursor:pointer}
+.btn:hover{color:var(--ink)}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 350px;height:calc(100% - 56px)}
+.canvas{overflow:auto;padding:24px;background:#0d1218;display:flex;gap:24px;align-items:flex-start}
+.canvas.lightpage{background:#e9edf2}
+.col{display:flex;flex-direction:column;gap:16px;flex:none;width:220px}
+.side{border-left:1px solid var(--line);background:var(--chrome);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line);flex:none}
+.tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;color:var(--ink2);padding:11px 0;font:inherit;font-weight:600;cursor:pointer}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--blue)}
+.tabbody{flex:1;overflow:auto;min-height:0}
+.panel{background:#19212b;border:1px solid #29323f;border-radius:14px;padding:14px}
+.panel h4{margin:0 0 2px;color:#e8edf3;font-size:13px;font-weight:600}
+.panel p{margin:0 0 10px;color:#8593a3;font-size:11px}
+.years{display:flex;gap:6px}
+.years button{flex:1;background:#242e3b;border:1px solid #2f3a49;color:#d3dae3;border-radius:8px;padding:6px 0;font:inherit;cursor:pointer}
+.years button.on{background:rgba(30,107,255,.25);border-color:#1E6BFF;color:#fff}
+.try{line-height:1.75;color:var(--ink3)}
+.try b{color:#c3cdd9}
+.new{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.04em;padding:0 5px;border-radius:999px;background:rgba(245,179,75,.18);color:#F5B34B;margin-left:6px;vertical-align:1px}
+.well{padding:9px 14px;border-bottom:1px solid var(--line)}
+.well .h{display:flex;justify-content:space-between;color:var(--ink);font-weight:600;margin-bottom:5px}
+.well .h em{font-style:normal;color:var(--ink3);font-weight:400;font-size:11px}
+.chip{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #2b3546;border-radius:6px;padding:5px 8px;background:#0e141b;color:var(--ink);cursor:pointer}
+.chip.empty{border-style:dashed;color:var(--ink3);background:none}
+.chip .x{color:var(--ink3)}
+.chip select{background:transparent;border:0;color:var(--ink);font:inherit;padding:0;max-width:220px}
+.chip select option{background:#0e141b}
+.card{border-bottom:1px solid var(--line)}
+.card>summary{list-style:none;cursor:pointer;padding:10px 14px;color:var(--ink);font-weight:600;display:flex;justify-content:space-between}
+.card>summary::-webkit-details-marker{display:none}
+.card>summary::after{content:'›';color:var(--ink3);transform:rotate(90deg)}
+.card:not([open])>summary::after{transform:none}
+.card[open]{padding-bottom:6px}
+.ctl{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 14px}
+.ctl label{color:#b8c3d1;display:flex;align-items:center;gap:6px}
+.ctl.off{opacity:.45}
+.ctl.off select,.ctl.off input{pointer-events:none}
+.ctl .why{display:none;width:15px;height:15px;border-radius:50%;border:1px solid #6b7685;color:#9aa6b5;font-size:10px;align-items:center;justify-content:center;font-style:normal;cursor:help}
+.ctl.off .why{display:inline-flex}
+.ctl select,.ctl input[type=text]{background:#0d131a;border:1px solid #2b3546;color:var(--ink);border-radius:6px;padding:4px 6px;font:inherit;width:160px}
+.ctl input[type=range]{width:120px;accent-color:#1E6BFF}
+.ctl input[type=checkbox]{accent-color:#1E6BFF;width:15px;height:15px;margin:0}
+.ctl input[type=color]{width:36px;height:22px;border:1px solid #2b3546;background:none;padding:0;border-radius:4px}
+.cnote{padding:2px 14px 8px;color:var(--ink3);font-size:11px;line-height:1.45}
+.ptip{position:fixed;z-index:30;pointer-events:none;background:#1b2129;border:1px solid #3a4553;color:#e6edf3;padding:6px 9px;border-radius:5px;font-size:11.5px;box-shadow:0 6px 18px rgba(0,0,0,.45);display:none;max-width:260px}
+/* Power BI visual header (drill buttons) */
+.herowrap{display:flex;flex-direction:column;flex:none}
+.vh{display:flex;gap:2px;justify-content:flex-end;height:26px;align-items:center;padding:0 4px}
+.vh button{width:24px;height:22px;border:0;border-radius:4px;background:transparent;color:#aab6c4;font-size:14px;line-height:1;cursor:pointer}
+.vh button:hover{background:#1f2833;color:#fff}
+.vh button.on{background:rgba(30,107,255,.3);color:#fff}
+.vh button:disabled{opacity:.3;cursor:default;background:transparent}
+.vh .lvl{margin-right:auto;font-size:11px;color:var(--ink3);padding-left:4px}
+
+/* ================= THE VISUAL ================= */
+.rb{--bg:#19212b;--bd:#29323f;--title:#e8edf3;--sub:#8593a3;--txt:#d3dae3;--val:#f1f5f9;--muted:#8593a3;--track:#242e3b;--divider:#29323f;--good:#56c28a;--bad:#e25c5c;--neutral:#8f9bab;--other:#4b5566;--accent:#4cc3f5;--focus:#67E8F9;--avg:#F5B34B;--r:3px;--bh:9px;
+  position:relative;flex:none;width:560px;height:660px;background:var(--bg);border:1px solid var(--bd);border-radius:14px;padding:18px 18px 14px;display:flex;flex-direction:column;overflow:hidden;color:var(--txt);user-select:none;resize:both;min-width:180px;min-height:110px}
+.rb.light{--bg:#fff;--bd:#e2e8f0;--title:#162030;--sub:#6b7888;--txt:#243044;--val:#0f1723;--muted:#6b7888;--track:#edf1f6;--divider:#e6ebf1;--good:#2f9e63;--bad:#d64545;--neutral:#7b8795;--other:#b8c1cc;--accent:#1E6BFF;--avg:#c27c0e}
+.rb.transparent{--bg:transparent;--bd:transparent;outline:1px dashed #2b3546}
+.rb-head{flex:none;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.rb-title{color:var(--title);font-size:15px;font-weight:600;line-height:1.3}
+.rb-sub{color:var(--sub);font-size:12px;margin-top:2px}
+.rb-legend{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 12px;font-size:11px;color:var(--muted);padding-top:3px}
+.rb-legend span{white-space:nowrap}
+.rb-legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;background:var(--c)}
+.rb-wrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;margin-top:14px}
+.rb-rows{flex:1;min-height:0;display:flex;flex-direction:column;scrollbar-width:thin;scrollbar-color:var(--sub) transparent}
+.rb-rows.fit{justify-content:space-evenly}
+.rb-rows.fixed{overflow-y:auto;gap:11px}
+.rb-row{flex:none;cursor:pointer;border-radius:6px;will-change:transform}
+.rb-row.dim{opacity:.3}
+.rb-rhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.rb-row.inline{display:grid;align-items:center;column-gap:10px}
+.rb-row.inline .rb-val,.rb-row.inline .rb-pct,.rb-row.inline .rb-det{justify-self:end}
+.rb-name{min-width:0;display:flex;align-items:center;font-size:13px;color:var(--txt);white-space:nowrap;overflow:hidden}
+.rb-name .t{overflow:hidden;text-overflow:ellipsis}
+.rb-metrics{flex:none;display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.rb-val{color:var(--val);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+.rb-pct{color:var(--muted);font-size:11px;min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
+.rb-det{font-size:11px;font-weight:600;min-width:50px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rb-track{position:relative;min-width:0;height:var(--bh);border-radius:var(--r);background:var(--track)}
+.rb-bar{position:absolute;top:0;bottom:0;border-radius:var(--r);overflow:hidden;background:var(--c)}
+.rb-bar.stack{display:flex;gap:1px;background:transparent}
+.rb-seg{height:100%;min-width:0;background:var(--c)}
+.rb.grad .rb-bar:not(.stack){background:linear-gradient(90deg,color-mix(in srgb,var(--c) 30%,transparent),var(--c))}
+.rb.glow .rb-bar{overflow:visible;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--c) 75%,transparent))}
+.rb.glow .rb-bar.stack{filter:none}
+.rb.glow .rb-seg{box-shadow:0 0 5px color-mix(in srgb,var(--c) 65%,transparent)}
+.rb.glow .rb-bar.stack .rb-seg:first-child{border-radius:var(--r) 0 0 var(--r)} .rb.glow .rb-bar.stack .rb-seg:last-child{border-radius:0 var(--r) var(--r) 0}
+.rb-target{position:absolute;top:-3px;bottom:-3px;width:2px;transform:translateX(-50%);border-radius:1px;background:var(--val)}
+.rb-ghost{position:absolute;top:-3px;bottom:-3px;border:1px dashed var(--muted);border-radius:calc(var(--r) + 2px);pointer-events:none;z-index:1}
+.rb-avg{position:absolute;top:0;bottom:0;width:0;border-left:1.5px dashed var(--avg);pointer-events:none;z-index:3}
+.rb-avg span{position:absolute;top:-15px;transform:translateX(-50%);font-size:10px;font-weight:600;color:var(--avg);white-space:nowrap}
+/* rank styles */
+.rk{display:inline-flex;align-items:center;justify-content:center;min-width:20px;margin-right:6px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;flex:none}
+.rk svg{width:17px;height:17px;display:block}
+.rk-hash{font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+.rk-circ{font-size:15px;color:var(--accent)}
+.rk-solid{font-size:15px;color:var(--title)}
+.mv{font-size:10px;font-weight:700;margin-left:6px;flex:none;font-variant-numeric:tabular-nums}
+.mv.up{color:var(--good)} .mv.down{color:var(--bad)} .mv.same{color:var(--neutral)} .mv.nw{color:var(--accent)}
+.rb-more{flex:none;align-self:center;margin-top:8px;background:none;border:0;color:var(--accent);font:inherit;font-size:11px;font-weight:600;cursor:pointer}
+.rb-foot{flex:none;display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--muted);margin-top:10px;padding-top:10px;border-top:1px solid var(--divider)}
+.rb-foot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rb-msg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--muted)}
+.tip{position:fixed;z-index:9;pointer-events:none;background:#0b1016;border:1px solid #2b3546;border-radius:8px;padding:8px 10px;font-size:12px;color:#d3dae3;box-shadow:0 8px 24px rgba(0,0,0,.4);display:none;min-width:200px}
+.tip div{display:flex;justify-content:space-between;gap:18px;line-height:1.6}
+.tip span{color:#8593a3}
+.tip hr{border:0;border-top:1px solid #2b3546;margin:4px 0}
+@media (prefers-reduced-motion: reduce){.rb-row,.rb-bar{transition:none !important}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand">Ranked Bar Card · v1.1 add-ons<small>Quick mockup: Compare to · animated re-ranking · average line · show all · rank styles · gradient / glow · drill down</small></div>
+  <div class="note">Bind <b>Legend</b> in the Build tab to see which add-ons keep working. The ones that don't are disabled in the Format tab: hover them for the reason.</div>
+  <button class="btn" id="reset">Reset</button>
+</div>
+<div class="app">
+  <div class="canvas" id="canvas">
+    <div class="col">
+      <div class="panel"><h4>Year</h4><p>A slicer on the page: switch years to see bars re-rank</p><div class="years" id="years"></div></div>
+      <div class="panel try"><b>Try it</b><br>
+        Switch <b>Year</b> → bars slide to their new rank<br>
+        <b>▲2 / ▼1</b> = rank vs the Compare to measure<br>
+        Dashed outline = Compare to value<br>
+        Dashed amber line = average of the bars<br>
+        <b>Show all ↓</b> expands Top N in place<br>
+        Axis = hierarchy → use the drill buttons ↑ ↓ ⇊<br>
+        Build tab → bind Legend, swap Compare to<br>
+        Format tab → Rank style, Gradient, Glow…</div>
+    </div>
+    <div class="herowrap"><div class="vh" id="vh"></div><div id="hero" class="rb"></div></div>
+  </div>
+  <div class="side">
+    <div class="tabs"><button id="tabBuild" class="on">Build visual</button><button id="tabFormat">Format visual</button></div>
+    <div class="tabbody" id="tabbody"></div>
+  </div>
+</div>
+<div id="tip" class="tip"></div>
+<div id="ptip" class="ptip"></div>
+
+<script>
+/* ---------- data ---------- */
+const YEARS=[2024,2025,2026];
+const SERIES=['Store','Online','Reseller','Catalog'];
+// revenue ($M) per year 2023..2026, budget = prior year × 1.06
+const COUNTRIES=[
+  {n:'United States',r:'Americas',y:[22.9,24.6,26.2,28.4],m:.312,split:[.40,.30,.18,.12]},
+  {n:'France',r:'Europe',y:[6.5,7.1,8.5,9.6],m:.284,split:[.34,.36,.18,.12]},
+  {n:'Germany',r:'Europe',y:[8.6,8.9,8.4,8.8],m:.297,split:[.38,.26,.24,.12]},
+  {n:'United Kingdom',r:'Europe',y:[9.1,9.4,9.0,7.9],m:.265,split:[.30,.42,.16,.12]},
+  {n:'Japan',r:'Asia-Pacific',y:[6.0,6.2,6.6,7.1],m:.334,split:[.44,.24,.20,.12]},
+  {n:'Australia',r:'Asia-Pacific',y:[6.1,5.9,5.3,5.2],m:.241,split:[.36,.34,.18,.12]},
+  {n:'Canada',r:'Americas',y:[3.9,4.1,4.4,4.8],m:.276,split:[.38,.30,.20,.12]},
+  {n:'Brazil',r:'Americas',y:[5.3,5.1,4.8,4.1],m:.219,split:[.46,.22,.20,.12]},
+  {n:'India',r:'Asia-Pacific',y:[1.9,2.3,2.9,3.9],m:.228,split:[.28,.48,.14,.10]},
+  {n:'Mexico',r:'Americas',y:[3.4,3.3,3.2,3.2],m:.205,split:[.50,.20,.20,.10]},
+  {n:'Spain',r:'Europe',y:[3.2,3.0,2.8,2.7],m:.258,split:[.40,.28,.20,.12]},
+  {n:'Italy',r:'Europe',y:[2.1,2.2,2.3,2.4],m:.262,split:[.42,.26,.20,.12]}
+];
+const COMPARES={prev:{name:'Revenue PY'},budget:{name:'Budget'},forecast:{name:'Forecast'}};
+const DETAILS={growth:'Growth vs PY',orders:'Orders',margin:'Margin %'};
+const money=(v,d=1)=>(v<0?'−':'')+'$'+Math.abs(v).toFixed(d)+'M';
+const pct=(p,d=1)=>(p*100).toFixed(d)+'%';
+const kfmt=x=>(x/1000).toFixed(1)+'K';
+const $=s=>document.querySelector(s);
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+
+/* rank styles: 11 options */
+const RANK_STYLES=[['number','Number 1 2 3'],['hash','Pill #1'],['circled','Circled ① ② ③'],['solid','Solid ❶ ❷ ❸'],['medals','Medals (top 3)'],['trophy','Trophy (#1)'],['crowns','Crowns (top 3)'],['stars','Stars (top 3)'],['ribbons','Ribbons (top 3)'],['flames','Flames (top 3)'],['off','Off']];
+const TIER=['#F5B942','#C3CBD6','#D08A57'], FLAME=['#EF4444','#F97316','#F5B942'];
+const ICON={
+  medals:(c,n)=>`<svg viewBox="0 0 24 24"><path d="M7 1.5h4.2l2 6H9z" fill="#3B82F6"/><path d="M12.8 1.5H17l-2 6h-4.2z" fill="#EF4444"/><circle cx="12" cy="15" r="7" fill="${c}"/><text x="12" y="18.3" text-anchor="middle" font-size="9" font-weight="700" fill="#1b2230" font-family="Segoe UI">${n}</text></svg>`,
+  trophy:c=>`<svg viewBox="0 0 24 24"><path d="M7 3h10v4a5 5 0 0 1-10 0z" fill="${c}"/><path d="M7 4.5H4v1.5a3.5 3.5 0 0 0 3.5 3.5M17 4.5h3v1.5a3.5 3.5 0 0 1-3.5 3.5" stroke="${c}" stroke-width="1.6" fill="none"/><rect x="10.6" y="11.5" width="2.8" height="4.5" fill="${c}"/><rect x="7" y="16.5" width="10" height="3.5" rx="1" fill="${c}"/></svg>`,
+  crowns:c=>`<svg viewBox="0 0 24 24"><path d="M3 17h18l-1.4-9.5-4.8 3.8L12 4.5l-2.8 6.8-4.8-3.8z" fill="${c}"/><rect x="3" y="18.3" width="18" height="2.6" rx="1" fill="${c}"/></svg>`,
+  stars:c=>`<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill="${c}"/></svg>`,
+  ribbons:c=>`<svg viewBox="0 0 24 24"><path d="M8.2 12.5 6 21.5l3.6-1.8 2.4 2.6 1-8.3M15.8 12.5l2.2 9-3.6-1.8-2.4 2.6-1-8.3" fill="${c}" opacity=".75"/><circle cx="12" cy="8.5" r="6" fill="${c}"/><circle cx="12" cy="8.5" r="3.2" fill="none" stroke="#1b2230" stroke-opacity=".35" stroke-width="1.2"/></svg>`,
+  flames:c=>`<svg viewBox="0 0 24 24"><path d="M12 1.8c1.2 4.2 5.6 5.8 5.6 11.4A5.6 5.6 0 0 1 6.4 13.2c0-3 1.9-4.6 2.3-7.1 1.8 1.4 2.4 3 2.5 4.7C12.6 8.3 12.5 5.2 12 1.8z" fill="${c}"/><path d="M12 12c.7 1.8 2.3 2.4 2.3 4.4a2.3 2.3 0 0 1-4.6 0c0-1.2.9-2 1.2-3.1.6.5.9 1.1 1 1.8.3-1.1.3-2 .1-3.1z" fill="#FDE68A"/></svg>`
+};
+function rankBadge(rank,style){
+  if(style==='off'||rank==null)return null;
+  const b=el('span','rk');
+  const num=()=>{b.textContent=String(rank);};
+  if(style==='number')num();
+  else if(style==='hash')b.append(el('span','rk-hash','#'+rank));
+  else if(style==='circled'){if(rank<=20){b.classList.add('rk-circ');b.textContent=String.fromCodePoint(0x2460+rank-1);}else num();}
+  else if(style==='solid'){if(rank<=10){b.classList.add('rk-solid');b.textContent=String.fromCodePoint(0x2776+rank-1);}else num();}
+  else if(style==='trophy'){if(rank===1)b.innerHTML=ICON.trophy(TIER[0]);else num();}
+  else if(rank<=3){b.innerHTML=ICON[style](style==='flames'?FLAME[rank-1]:TIER[rank-1],rank);}
+  else num();
+  return b;
+}
+
+/* ---------- state ---------- */
+const W0=()=>({axis:'country',legend:false,value:true,detail:'growth',compare:'prev',target:true,tooltips:true});
+const F0=()=>({theme:'dark',title:'{value} by {axis}',sub:'{year} · compared with {compare}',animate:true,
+  rankStyle:'medals',topN:8,other:false,showAll:true,labelPos:'above',
+  barH:9,spacing:'fit',colorMode:'single',barColor:'#5DD0F5',gradient:false,glow:false,avgLine:true,
+  showPct:true,showDetail:true,stack:'stack',legendShow:true,
+  ghost:true,rankMove:true,compareDetail:true,tShow:false});
+const S={wells:W0(),fmt:F0(),year:2026,level:'region',drillMode:false,drillInto:null,expanded:false,sel:new Set(),tab:'build',open:new Set(['Compare to','Category','Bars'])};
+const PAL=['#5DD0F5','#3B82F6','#A78BFA','#F5B34B'];
+
+/* ---------- model ---------- */
+function entities(){
+  const yi=S.year-2023, hier=S.wells.axis==='hier', lvl=hier?S.level:'country';
+  const base=c=>({n:c.n,v:c.y[yi],prev:c.y[yi-1],budget:+(c.y[yi-1]*1.06).toFixed(2),forecast:+(c.y[yi]*(1+((c.n.length%5)-2)/40)).toFixed(2),m:c.m,split:c.split});
+  let list=COUNTRIES.map(base);
+  if(lvl==='country'&&S.drillInto)list=list.filter((_,i)=>COUNTRIES[i].r===S.drillInto);
+  if(lvl==='region'){
+    const regions=[...new Set(COUNTRIES.map(c=>c.r))];
+    list=regions.map(rg=>{
+      const ms=COUNTRIES.map(base).filter((_,i)=>COUNTRIES[i].r===rg);
+      const v=ms.reduce((s,x)=>s+x.v,0);
+      return {n:rg,v,prev:ms.reduce((s,x)=>s+x.prev,0),budget:ms.reduce((s,x)=>s+x.budget,0),forecast:ms.reduce((s,x)=>s+x.forecast,0),
+        m:ms.reduce((s,x)=>s+x.m*x.v,0)/v,split:SERIES.map((_,j)=>ms.reduce((s,x)=>s+x.v*x.split[j],0)/v)};
+    });
+  }
+  return list;
+}
+function model(){
+  const W=S.wells,F=S.fmt,ents=entities(),hasLegend=W.legend,fullWidth=hasLegend&&F.stack==='percent';
+  const cmp=W.compare, cmpName=cmp?COMPARES[cmp].name:'';
+  const rows=ents.map(e=>{
+    const cv=cmp?e[cmp]:null;
+    let d=null,dName='';
+    if(W.detail==='growth'){d=e.v/e.prev-1;dName=DETAILS.growth;}
+    else if(W.detail==='orders'){d=e.v*450;dName='Orders';}
+    else if(W.detail==='margin'){d=e.m;dName='Margin %';}
+    else if(cv!=null&&F.compareDetail){d=e.v/cv-1;dName='vs '+cmpName;}
+    return {...e,cv,d,dName,detailKind:W.detail||(cv!=null&&F.compareDetail?'cmp':null)};
+  });
+  const byV=[...rows].sort((a,b)=>b.v-a.v);byV.forEach((r,i)=>{r.rank=i+1;});
+  if(cmp){const byC=[...rows].sort((a,b)=>b.cv-a.cv);byC.forEach((r,i)=>{r.prank=i+1;});}
+  const topN=S.expanded?0:F.topN;
+  let keep=byV,rest=[];
+  if(topN>0&&byV.length>topN){keep=byV.slice(0,topN);rest=byV.slice(topN);}
+  const list=[...keep];
+  if(rest.length&&F.other&&!S.expanded){const sum=k=>rest.reduce((s,r)=>s+(r[k]||0),0);const v=sum('v');
+    list.push({n:'Other ('+rest.length+')',isOther:true,v,cv:cmp?sum('cv'):null,d:null,split:SERIES.map((_,j)=>rest.reduce((s,r)=>s+r.v*r.split[j],0)/v),members:rest.map(r=>r.n)});}
+  const all=rows.reduce((s,r)=>s+r.v,0);
+  list.forEach(r=>{r.p=r.v/all;});
+  const showGhost=cmp&&F.ghost&&!fullWidth, showT=W.target&&F.tShow&&!fullWidth;
+  const maxV=Math.max(...list.map(r=>Math.max(r.v,showGhost&&r.cv!=null?r.cv:0,showT&&!r.isOther?r.budget:0)));
+  const shown=list.filter(r=>!r.isOther);
+  const avg=shown.reduce((s,r)=>s+r.v,0)/(shown.length||1);
+  return {list,maxV,avg,all,fullWidth,showGhost,showT,cmpName,hasLegend,count:rows.length,hidden:rest.length,shown:shown.length};
+}
+function fill(t,m){
+  const lvl=S.wells.axis==='hier'?(S.level==='region'?'Region':'Country'):'Country';
+  const map={value:'Revenue',axis:lvl,year:String(S.year),compare:m.cmpName||'—',n:String(m.shown),count:String(m.count),total:money(m.all)};
+  return (t||'').replace(/\{(\w+)\}/g,(w,k)=>Object.prototype.hasOwnProperty.call(map,k)?map[k]:w);
+}
+
+/* ---------- render ---------- */
+const hero=$('#hero'),tip=$('#tip'),META=new WeakMap();let firstRender=true;
+function render(){
+  const F=S.fmt,W=S.wells,m=model();
+  const prevTop=new Map(),prevW=new Map();
+  if(F.animate)hero.querySelectorAll('.rb-row').forEach(r=>{prevTop.set(r.dataset.key,r.getBoundingClientRect().top);const b=r.querySelector('.rb-bar');if(b)prevW.set(r.dataset.key,b.style.width);});
+  hero.className='rb '+F.theme+(F.gradient&&!m.hasLegend?' grad':'')+(F.glow?' glow':'');
+  hero.style.setProperty('--bh',F.barH+'px');
+  $('#canvas').classList.toggle('lightpage',F.theme==='light');
+  hero.replaceChildren();
+  // header + legend
+  const head=el('div','rb-head'),tb=el('div');tb.append(el('div','rb-title',fill(F.title,m)),el('div','rb-sub',fill(F.sub,m)));head.append(tb);
+  if(m.hasLegend&&F.legendShow){const lg=el('div','rb-legend');SERIES.forEach((s,j)=>{const x=el('span'),i=el('i');i.style.setProperty('--c',PAL[j]);x.append(i,s);lg.append(x);});head.append(lg);}
+  else if(F.colorMode==='sign'&&!m.hasLegend&&F.legendShow){const lg=el('div','rb-legend');[['var(--good)','Growing'],['var(--bad)','Declining']].forEach(([c,t])=>{const x=el('span'),i=el('i');i.style.setProperty('--c',c);x.append(i,t);lg.append(x);});head.append(lg);}
+  hero.append(head);
+  const wrap=el('div','rb-wrap'),rows=el('div','rb-rows '+F.spacing);
+  m.list.forEach(r=>rows.append(buildRow(r,m)));
+  wrap.append(rows);hero.append(wrap);
+  if(F.showAll&&(m.hidden>0||S.expanded&&F.topN>0&&m.count>F.topN)){
+    const more=el('button','rb-more',S.expanded?'Show top '+F.topN+' ↑':'Show all '+m.count+' ↓');
+    more.onclick=e=>{e.stopPropagation();S.expanded=!S.expanded;render();};hero.append(more);
+  }
+  const foot=el('div','rb-foot');foot.append(el('span','',fill('{n} of {count} · Total {total}',m)),el('span','',m.showGhost?'Outline = '+m.cmpName:''));hero.append(foot);
+  if(F.spacing==='fit'&&rows.scrollHeight>rows.clientHeight+1)rows.className='rb-rows fixed';
+  // average line: measured from the first track so it lines up in every layout
+  if(F.avgLine&&!m.fullWidth){
+    const tr=rows.querySelector('.rb-track');
+    if(tr){const wr=wrap.getBoundingClientRect(),t=tr.getBoundingClientRect();
+      const line=el('div','rb-avg');line.style.left=(t.left-wr.left+m.avg/m.maxV*t.width)+'px';line.append(el('span','','Avg '+money(m.avg)));wrap.append(line);wrap.style.marginTop='24px';}
+  }
+  applySel();
+  // animated re-ranking (FLIP) + bars grow on first load
+  if(F.animate){
+    hero.querySelectorAll('.rb-row').forEach(r=>{
+      const k=r.dataset.key,bar=r.querySelector('.rb-bar'),target=bar&&bar.style.width;
+      if(prevTop.has(k)){const dy=prevTop.get(k)-r.getBoundingClientRect().top;if(Math.abs(dy)>1){r.style.transform=`translateY(${dy}px)`;}if(bar&&prevW.has(k))bar.style.width=prevW.get(k);}
+      else{r.style.opacity='0';if(bar&&firstRender)bar.style.width='0%';}
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        r.style.transition='transform .6s cubic-bezier(.2,.8,.2,1), opacity .45s';r.style.transform='';r.style.opacity='';
+        if(bar){bar.style.transition='width .6s cubic-bezier(.2,.8,.2,1)';bar.style.width=target;}
+      }));
+    });
+  }
+  firstRender=false;
+  renderHeaderButtons();
+}
+function buildRow(r,m){
+  const F=S.fmt,W=S.wells;
+  const R=el('div','rb-row '+F.labelPos);R.dataset.key=r.n;META.set(R,{r,m});
+  const name=el('span','rb-name');
+  if(!r.isOther){const b=rankBadge(r.rank,F.rankStyle);if(b)name.append(b);}
+  name.append(el('span','t',r.n));
+  if(W.compare&&F.rankMove&&!r.isOther&&r.prank){const mv=r.prank-r.rank;name.append(el('span','mv '+(mv>0?'up':mv<0?'down':'same'),mv>0?'▲'+mv:mv<0?'▼'+(-mv):'='));}
+  const val=el('span','rb-val',money(r.v));
+  const pc=F.showPct?el('span','rb-pct',pct(r.p)):null;
+  let dl=null;
+  if(F.showDetail&&r.d!=null){
+    const kind=r.dName==='Orders'?'plain':r.dName==='Margin %'?'plain':(r.d>0?'good':r.d<0?'bad':'neutral');
+    const txt=r.dName==='Orders'?kfmt(r.d):r.dName==='Margin %'?pct(r.d):(r.d>0?'▲ ':r.d<0?'▼ ':'')+pct(Math.abs(r.d));
+    dl=el('span','rb-det',txt);dl.style.color=kind==='plain'?'var(--muted)':`var(--${kind})`;
+  }
+  const track=el('div','rb-track');
+  const w=m.fullWidth?1:r.v/m.maxV;
+  const bar=el('div','rb-bar'+(m.hasLegend?' stack':''));bar.style.left='0';bar.style.width=(w*100)+'%';
+  if(m.hasLegend){r.split.forEach((f,j)=>{const s=el('div','rb-seg');s.dataset.seg=SERIES[j];s.style.flex=f+' 1 0';s.style.setProperty('--c',PAL[j]);bar.append(s);});}
+  else{let c=r.isOther?'var(--other)':F.colorMode==='sign'&&r.d!=null&&r.detailKind!=='orders'&&r.detailKind!=='margin'?(r.d>=0?'var(--good)':'var(--bad)'):F.barColor;bar.style.setProperty('--c',c);}
+  track.append(bar);
+  if(m.showGhost&&r.cv!=null){const g=el('div','rb-ghost');g.style.left='0';g.style.width=(r.cv/m.maxV*100)+'%';track.append(g);}
+  if(m.showT&&!r.isOther){const t=el('div','rb-target');t.style.left=(r.budget/m.maxV*100)+'%';track.append(t);}
+  if(F.labelPos==='inline'){R.style.gridTemplateColumns='minmax(0,150px) minmax(0,1fr) 62px'+(pc?' 42px':'')+(dl?' 70px':'');R.append(name,track,val);if(pc)R.append(pc);if(dl)R.append(dl);}
+  else{const h=el('div','rb-rhead'),mt=el('span','rb-metrics');mt.append(val);if(pc)mt.append(pc);if(dl)mt.append(dl);h.append(name,mt);R.append(h,track);}
+  return R;
+}
+
+/* ---------- drill header (Power BI's own visual header) ---------- */
+function renderHeaderButtons(){
+  const vh=$('#vh');vh.replaceChildren();
+  if(S.wells.axis!=='hier')return;
+  const lvl=el('span','lvl',S.level==='region'?'Level: Region':'Level: Country'+(S.drillInto?' · '+S.drillInto:''));vh.append(lvl);
+  const btn=(icon,title,on,dis,fn)=>{const b=el('button',on?'on':'',icon);b.title=title;b.disabled=dis;b.onclick=fn;vh.append(b);};
+  btn('↑','Drill up',false,S.level==='region',()=>{S.level='region';S.drillInto=null;S.sel.clear();render();});
+  btn('↓','Drill mode: click a bar to drill into it',S.drillMode,S.level!=='region',()=>{S.drillMode=!S.drillMode;render();});
+  btn('⇊','Go to the next level in the hierarchy',false,S.level!=='region',()=>{S.level='country';S.drillInto=null;S.sel.clear();render();});
+}
+
+/* ---------- selection / tooltip ---------- */
+function applySel(){const s=S.sel;hero.querySelectorAll('.rb-row').forEach(R=>R.classList.toggle('dim',s.size>0&&!s.has(R.dataset.key)));}
+hero.addEventListener('click',e=>{
+  const R=e.target.closest('.rb-row');
+  if(R&&S.drillMode&&S.level==='region'&&S.wells.axis==='hier'&&!META.get(R).r.isOther){S.level='country';S.drillInto=R.dataset.key;S.drillMode=false;S.sel.clear();render();return;}
+  if(!R){S.sel.clear();}else{const k=R.dataset.key;if(e.ctrlKey||e.metaKey){if(S.sel.has(k))S.sel.delete(k);else S.sel.add(k);}else if(S.sel.size===1&&S.sel.has(k))S.sel.clear();else{S.sel.clear();S.sel.add(k);}}
+  applySel();
+});
+hero.addEventListener('mousemove',e=>{
+  const R=e.target.closest('.rb-row');if(!R){tip.style.display='none';return;}
+  const {r,m}=META.get(R),lines=[['Country/Region',r.n],['Revenue',money(r.v,2)],['% of total',pct(r.p)]];
+  if(r.d!=null)lines.push([r.dName,r.dName==='Orders'?kfmt(r.d):pct(r.d)]);
+  if(r.cv!=null){lines.push(null,[m.cmpName,money(r.cv,2)+' ('+(r.v>=r.cv?'+':'−')+pct(Math.abs(r.v/r.cv-1))+')']);if(r.prank)lines.push(['Rank by '+m.cmpName,'#'+r.prank+' → #'+r.rank]);}
+  if(r.isOther)lines.push(['Includes',r.members.slice(0,3).join(', ')+' …']);
+  tip.replaceChildren();lines.forEach(x=>{if(!x){tip.append(el('hr'));return;}const d=el('div');d.append(el('span','',x[0]),el('b','',x[1]));tip.append(d);});
+  tip.style.display='block';tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+'px';tip.style.top=Math.min(e.clientY+14,innerHeight-tip.offsetHeight-8)+'px';
+});
+hero.addEventListener('mouseleave',()=>{tip.style.display='none';});
+
+/* ---------- years slicer ---------- */
+function renderYears(){const y=$('#years');y.replaceChildren();YEARS.forEach(yr=>{const b=el('button',yr===S.year?'on':'',String(yr));b.onclick=()=>{S.year=yr;S.sel.clear();render();renderYears();};y.append(b);});}
+
+/* ---------- Build pane ---------- */
+function renderBuild(){
+  const body=$('#tabbody');body.replaceChildren();
+  body.append(el('div','cnote','Click ✕ to remove a field, a dashed slot to add it. New in v1.1: Compare to, and a hierarchy on Axis.'));
+  const well=(name,req,bound,content,onToggle,isNew)=>{
+    const w=el('div','well'),h=el('div','h'),t=el('span','',name);if(isNew)t.append(el('span','new','NEW'));h.append(t,el('em','',req?'required':'optional'));w.append(h);
+    const c=el('div',bound?'chip':'chip empty');c.append(content);if(bound&&!req)c.append(el('span','x','✕'));
+    c.onclick=onToggle;w.append(c);body.append(w);
+  };
+  const sel=(opts,value,on)=>{const s=el('select');opts.forEach(([v,t])=>{const o=el('option','',t);o.value=v;s.append(o);});s.value=value;s.onclick=e=>e.stopPropagation();s.onchange=()=>on(s.value);return s;};
+  well('Axis',true,true,sel([['country','Country'],['hier','Region › Country (hierarchy)']],S.wells.axis,v=>{S.wells.axis=v;S.level='region';S.drillInto=null;S.sel.clear();render();}),()=>{},false);
+  well('Legend',false,S.wells.legend,el('span','',S.wells.legend?'Channel':'+ Channel'),()=>{S.wells.legend=!S.wells.legend;renderAll();});
+  well('Value',true,true,el('span','','Revenue'),()=>{});
+  well('Detail',false,!!S.wells.detail,S.wells.detail?sel(Object.entries(DETAILS),S.wells.detail,v=>{S.wells.detail=v;render();}):el('span','','+ Growth vs PY'),()=>{S.wells.detail=S.wells.detail?null:'growth';renderAll();});
+  well('Compare to',false,!!S.wells.compare,S.wells.compare?sel(Object.entries(COMPARES).map(([k,v])=>[k,v.name]),S.wells.compare,v=>{S.wells.compare=v;render();}):el('span','','+ Revenue PY'),()=>{S.wells.compare=S.wells.compare?null:'prev';renderAll();},true);
+  well('Target',false,S.wells.target,el('span','',S.wells.target?'Budget':'+ Budget'),()=>{S.wells.target=!S.wells.target;renderAll();});
+  body.append(el('div','cnote','Compare to takes any measure: previous period, budget, forecast… It adds rank movement (▲2), a dashed outline at its value, and fills Detail with the difference when Detail is empty.'));
+}
+
+/* ---------- Format pane ---------- */
+const LEGEND_OFF='Remove Legend to enable the feature.';
+const STACKED_ONLY='Switch Legend → Stack mode to Stacked to enable the feature.';
+const onLegend=()=>S.wells.legend?LEGEND_OFF:null;
+const onPercent=()=>S.wells.legend&&S.fmt.stack==='percent'?STACKED_ONLY:null;
+const FMT=[
+  {card:'Card',items:[
+    {k:'theme',label:'Theme',type:'select',opts:[['dark','Dark'],['light','Light'],['transparent','Transparent']]},
+    {k:'title',label:'Title',type:'text'},{k:'sub',label:'Subtitle',type:'text'},
+    {k:'animate',label:'Animate changes',type:'check',isNew:true}]},
+  {card:'Legend',items:[
+    {k:'legendShow',label:'Show',type:'check'},
+    {k:'stack',label:'Stack mode',type:'select',opts:[['stack','Stacked'],['percent','100 % stacked']],needsLegend:true},
+    {label:'Positive / negative labels',type:'static',val:'Growing / Declining',off:onLegend}]},
+  {card:'Category',items:[
+    {k:'rankStyle',label:'Rank style',type:'select',opts:RANK_STYLES,isNew:true},
+    {k:'labelPos',label:'Label position',type:'select',opts:[['above','Above bar'],['inline','Inline left']]},
+    {k:'topN',label:'Top N',type:'select',num:true,opts:[[0,'All'],[3,'3'],[5,'5'],[8,'8']]},
+    {k:'other',label:'"Other" bar',type:'check'},
+    {k:'showAll',label:'"Show all" link',type:'check',isNew:true}]},
+  {card:'Bars',items:[
+    {k:'barH',label:'Height',type:'range',min:4,max:18},
+    {k:'spacing',label:'Row spacing',type:'select',opts:[['fit','Fit to height'],['fixed','Fixed + scroll']]},
+    {k:'colorMode',label:'Colour mode',type:'select',opts:[['single','Single colour'],['sign','Detail sign']],off:onLegend},
+    {k:'barColor',label:'Bar colour',type:'color',off:onLegend},
+    {k:'gradient',label:'Gradient',type:'check',isNew:true,off:onLegend},
+    {k:'glow',label:'Glow',type:'check',isNew:true},
+    {k:'avgLine',label:'Average line',type:'check',isNew:true,off:onPercent}]},
+  {card:'Compare to',needs:'compare',isNew:true,items:[
+    {k:'ghost',label:'Outline at its value',type:'check',off:onPercent},
+    {k:'rankMove',label:'Rank movement ▲▼',type:'check'},
+    {k:'compareDetail',label:'Fill Detail when empty',type:'check',off:()=>S.wells.detail?'Remove the Detail field to show the Compare to difference instead.':null}],
+   note:'Shown when a Compare to field is bound.'},
+  {card:'Target marker',items:[{k:'tShow',label:'Show',type:'check',off:onPercent}]}
+];
+function renderFormat(){
+  const body=$('#tabbody');body.replaceChildren();const F=S.fmt;
+  FMT.forEach(card=>{
+    if(card.needs==='compare'&&!S.wells.compare)return;
+    const det=el('details','card');det.open=S.open.has(card.card);
+    det.addEventListener('toggle',()=>{if(det.open)S.open.add(card.card);else S.open.delete(card.card);});
+    const sum=el('summary');const st=el('span','',card.card);if(card.isNew)st.append(el('span','new','NEW'));sum.append(st);det.append(sum);
+    card.items.forEach(it=>{
+      if(it.needsLegend&&!S.wells.legend)return;
+      const reason=it.off?it.off():null;
+      const row=el('div','ctl'+(reason?' off':''));
+      const lab=el('label','',it.label);if(it.isNew)lab.append(el('span','new','NEW'));
+      const why=el('i','why','i');lab.append(why);
+      if(reason){row.dataset.reason=reason;}
+      row.append(lab);
+      let inp;
+      if(it.type==='static')inp=el('span','',it.val);
+      else if(it.type==='select'){inp=el('select');it.opts.forEach(([v,t])=>{const o=el('option','',t);o.value=String(v);inp.append(o);});inp.value=String(F[it.k]);}
+      else{inp=el('input');inp.type=it.type==='check'?'checkbox':it.type;if(it.type==='check')inp.checked=!!F[it.k];else{if(it.type==='range'){inp.min=it.min;inp.max=it.max;}inp.value=String(F[it.k]);}}
+      if(reason&&inp.tagName!=='SPAN')inp.disabled=true;
+      if(it.k){inp.dataset.k=it.k;if(it.num||it.type==='range')inp.dataset.num='1';}
+      row.append(inp);det.append(row);
+    });
+    if(card.note)det.append(el('div','cnote',card.note));
+    body.append(det);
+  });
+}
+$('#tabbody').addEventListener('input',e=>{
+  const i=e.target,k=i.dataset&&i.dataset.k;if(!k)return;
+  let v=i.type==='checkbox'?i.checked:i.value;if(i.dataset.num)v=+v;
+  S.fmt[k]=v;if(k==='topN'||k==='showAll')S.expanded=false;
+  render();if(k==='stack')renderTab();
+});
+// Power BI-style tooltip on disabled settings
+const ptip=$('#ptip');
+$('#tabbody').addEventListener('mousemove',e=>{
+  const row=e.target.closest&&e.target.closest('.ctl.off');
+  if(!row){ptip.style.display='none';return;}
+  ptip.textContent=row.dataset.reason;ptip.style.display='block';
+  ptip.style.left=Math.min(e.clientX+12,innerWidth-ptip.offsetWidth-8)+'px';ptip.style.top=(e.clientY+14)+'px';
+});
+$('#tabbody').addEventListener('mouseleave',()=>{ptip.style.display='none';});
+
+function renderTab(){$('#tabBuild').classList.toggle('on',S.tab==='build');$('#tabFormat').classList.toggle('on',S.tab==='format');if(S.tab==='build')renderBuild();else renderFormat();}
+function renderAll(){render();renderTab();}
+$('#tabBuild').onclick=()=>{S.tab='build';renderTab();};
+$('#tabFormat').onclick=()=>{S.tab='format';renderTab();};
+$('#reset').onclick=()=>{Object.assign(S,{wells:W0(),fmt:F0(),year:2026,level:'region',drillMode:false,drillInto:null,expanded:false});S.sel.clear();hero.style.removeProperty('width');hero.style.removeProperty('height');firstRender=true;renderYears();renderAll();};
+if('ResizeObserver' in window){let rq=0,w=-1,h=-1;new ResizeObserver(en=>{const r=en[0].contentRect;if(w<0){w=r.width;h=r.height;return;}if(Math.abs(r.width-w)<1&&Math.abs(r.height-h)<1)return;w=r.width;h=r.height;cancelAnimationFrame(rq);rq=requestAnimationFrame(()=>{const a=S.fmt.animate;S.fmt.animate=false;render();S.fmt.animate=a;});}).observe(hero);}
+renderYears();renderAll();
+</script>
+</body>
+</html>

@@ -74,6 +74,7 @@
 
 /* ── Rows ── */
 .rb-rows {
+    position: relative; // anchors the average line
     flex: 1;
     min-height: 0;
     margin-top: 14px;
@@ -101,6 +102,15 @@
     align-content: start;
 }
 .rb-rows.rb-overflow { row-gap: 8px; }
+.rb-rows.rb-has-avg { padding-top: 16px; } // room for the average label
+
+// Re-rank animation (renderer.ts animateRows, ANIMATION_MS = 550).
+@rb-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+.rb-animating .rb-row { transition: transform 0.55s @rb-ease, opacity 0.35s; }
+.rb-animating .rb-bar { transition: left 0.55s @rb-ease, width 0.55s @rb-ease; }
+@media (prefers-reduced-motion: reduce) {
+    .rb-animating .rb-row, .rb-animating .rb-bar { transition: none !important; }
+}
 
 .rb-row {
     flex: none;
@@ -122,6 +132,9 @@
     .rb-row.rb-dim { opacity: 0.45; }
     .rb-seg.rb-alt { background: var(--rb-bg); box-shadow: inset 0 0 0 1px var(--rb-c); }
     .rb-legend-item.rb-alt i { background: var(--rb-bg); box-shadow: inset 0 0 0 1px var(--rb-c); }
+    .rb-rank-icon [fill]:not([fill="none"]) { fill: var(--rb-cat); }
+    .rb-rank-icon [stroke] { stroke: var(--rb-cat); }
+    .rb-rank-icon text { fill: var(--rb-bg); }
 }
 .rb-inline .rb-row {
     grid-column: 1 / -1;
@@ -137,20 +150,60 @@
     margin-bottom: var(--rb-label-gap);
 }
 .rb-name {
+    display: flex;
+    align-items: baseline; // badges centre themselves, so the row baseline stays the label text
     min-width: 0;
     overflow: hidden;
     color: var(--rb-cat);
     font-size: var(--rb-cat-size);
-    text-overflow: ellipsis;
     white-space: nowrap;
 }
+.rb-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 .rb-rank {
-    display: inline-block;
+    flex: none;
+    align-self: center;
     min-width: 1.6em;
     color: var(--rb-sub);
     font-size: 0.92em;
     font-variant-numeric: tabular-nums;
 }
+.rb-rank-icon {
+    display: inline-flex;
+    min-width: 0;
+    margin-right: 6px;
+
+    svg { display: block; width: 1.35em; height: 1.35em; }
+}
+.rb-rank-pill {
+    min-width: 0;
+    margin-right: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--rb-accent) 18%, transparent);
+    color: var(--rb-accent);
+    font-size: 0.78em;
+    font-weight: 700;
+}
+.rb-rank-glyph {
+    min-width: 1.4em;
+    color: var(--rb-accent);
+    font-size: 1.1em;
+}
+// Rank movement against Compare to.
+.rb-move {
+    flex: none;
+    margin-left: 6px;
+    font-size: 0.78em;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.rb-move-good { color: var(--rb-good); }
+.rb-move-bad { color: var(--rb-bad); }
+.rb-move-neutral { color: var(--rb-neutral); }
 .rb-metrics {
     flex: none;
     display: flex;
@@ -217,9 +270,23 @@
     position: absolute;
     top: 0;
     bottom: 0;
+    min-width: var(--rb-min-w);
     overflow: hidden;
     border-radius: var(--rb-bar-r);
     background: var(--rb-c);
+}
+// Bar style: gradient (no Legend) fades in from where the bar starts; glow is a halo in the bar's own colour.
+.rb-grad .rb-bar:not(.rb-ghost) { background: linear-gradient(90deg, color-mix(in srgb, var(--rb-c) 35%, transparent), var(--rb-c)); }
+.rb-grad .rb-bar.rb-neg:not(.rb-ghost) { background: linear-gradient(270deg, color-mix(in srgb, var(--rb-c) 35%, transparent), var(--rb-c)); }
+.rb-glow .rb-bar:not(.rb-stack) { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--rb-c) 70%, transparent)); }
+.rb-glow .rb-bar.rb-stack { overflow: visible; }
+.rb-glow .rb-seg {
+    overflow: hidden;
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--rb-c) 65%, transparent));
+
+    &:first-child { border-radius: var(--rb-bar-r) 0 0 var(--rb-bar-r); }
+    &:last-child { border-radius: 0 var(--rb-bar-r) var(--rb-bar-r) 0; }
+    &:only-child { border-radius: var(--rb-bar-r); }
 }
 // Cross-highlight from another visual: the whole bar fades, the highlighted part keeps full colour.
 .rb-bar.rb-ghost { background: color-mix(in srgb, var(--rb-c) 28%, transparent); }
@@ -267,6 +334,64 @@
     border-radius: 1px;
     background: var(--rb-target);
     transform: translateX(-50%);
+}
+// Compare to value: dashed outline over the track.
+.rb-cmp {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    border: 1px dashed var(--rb-sub);
+    border-radius: calc(var(--rb-bar-r) + 2px);
+    pointer-events: none;
+}
+// Average line across all rows (positioned in renderer.ts addAverageLine).
+.rb-avg {
+    position: absolute;
+    top: 0;
+    width: 0;
+    pointer-events: none;
+    z-index: 2;
+
+    &::before {
+        content: "";
+        position: absolute;
+        top: 16px;
+        bottom: 0;
+        left: -0.75px;
+        border-left: 1.5px dashed var(--rb-avg);
+    }
+}
+.rb-avg-label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform: translateX(-50%);
+    color: var(--rb-avg);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 14px;
+    white-space: nowrap;
+}
+.rb-avg-label.rb-start { transform: none; }
+.rb-avg-label.rb-end { transform: translateX(-100%); }
+
+// "Show all" / "Show top N" link.
+.rb-more {
+    flex: none;
+    align-self: center;
+    margin-top: 8px;
+    padding: 2px 8px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--rb-accent);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover { text-decoration: underline; }
+    &:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--rb-focus); }
 }
 
 /* ── Footer, notice ── */

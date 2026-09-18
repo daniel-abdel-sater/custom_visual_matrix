@@ -14,6 +14,7 @@
   - [Detail](#detail)
   - [Sort by](#sort-by)
   - [Target](#target)
+  - [Compare to](#compare-to)
   - [Tooltips](#tooltips)
   - [Footer 1 and Footer 2](#footer-1-and-footer-2)
 - [Sample data model](#sample-data-model)
@@ -31,6 +32,7 @@
   - [Percent label](#percent-label)
   - [Detail (format card)](#detail-format-card)
   - [Target marker](#target-marker)
+  - [Compare to (format card)](#compare-to-format-card)
   - [Footer](#footer)
   - [Text tokens](#text-tokens)
 - [Interaction](#interaction)
@@ -48,7 +50,7 @@ Three steps to a working visual. Everything else is optional and explained below
 2. Drag your **measure** (e.g. Total Sales Amount) into the `Value` field.
 3. That's it: one bar per category, sorted largest first, with the value, its % of total and a footer.
 
-> Want arrows like ▲ 8.2 %? Add a measure to [Detail](#detail). Want to split each bar? Add a [Legend](#legend). No helper tables or ranking DAX are needed: rank, Top N and % of total are built in.
+> Want arrows like ▲ 8.2 %? Add a measure to [Detail](#detail). Want to see who moved up since last year? Add last year's measure to [Compare to](#compare-to). Want to split each bar? Add a [Legend](#legend). No helper tables or ranking DAX are needed: rank, Top N and % of total are built in.
 
 ---
 
@@ -62,6 +64,9 @@ Three steps to a working visual. Everything else is optional and explained below
 | **Other** | The bar that adds up everything beyond Top N, or the series that groups Legend members beyond the 8 largest |
 | **Detail chip** | The small value next to the main value, e.g. ▲ 8.2 %. It can show any measure |
 | **Target tick** | A thin mark on the track at the Target value |
+| **Rank movement** | ▲2 / ▼1 / = next to a label: places gained or lost against the ranking by Compare to |
+| **Compare outline** | A dashed outline on a bar at its Compare to value |
+| **Average line** | A dashed line down the card at the average of the bars shown |
 | **Token** | A placeholder such as `{total}` in the title or footer, replaced by a live value |
 | **fx** | Power BI's conditional formatting button: colours set by rules, a gradient or a field value |
 
@@ -71,7 +76,10 @@ Three steps to a working visual. Everything else is optional and explained below
 
 - Ranks one bar per category and sorts it for you: by value, by name (dates and numbers sort naturally) or by any measure
 - Shows the value, its % of the grand total and an optional Detail chip with 37 indicator styles (▲▼, arrows, animated trend icons)
-- Top N with an "Other" bar, rank numbers, target ticks, negative values mirrored from a zero line
+- Top N with an "Other" bar and a "Show all" link, 11 rank badge styles (numbers, medals, trophies, crowns…), target ticks, an average line, negative values mirrored from a zero line
+- Compare to any measure (last year, budget, forecast): rank movement ▲▼, an outline at the compared value and the % change
+- Bars grow in on load and slide to their new rank when the data changes
+- Drill down through an Axis hierarchy (e.g. Region › Country) with Power BI's drill buttons
 - Stacked or 100 % stacked bars when a Legend field is bound
 - Cross-filters other visuals, is filtered and highlighted by them, supports drillthrough, tooltips, keyboard and high contrast
 
@@ -86,6 +94,7 @@ Bind these in the Visualizations pane. Required fields are marked ✅; everythin
 - **What it is**: the category to rank. One bar per unique value
 - **Required**: ✅
 - **How to use**: drag a column, e.g. `DimStore[StoreName]`. Field parameters work too: the default title (`{value} by {axis}`) follows the field the parameter selects
+- **Drill down**: add several fields (e.g. Country, then StoreName) and use the drill buttons in the visual header. **Expand all down one level** ranks every bar of the next level together and labels each with its path, e.g. `France › Paris Store`
 
 ### Legend
 
@@ -155,6 +164,20 @@ Bind these in the Visualizations pane. Required fields are marked ✅; everythin
 - **DAX example**:
   ```dax
   Sales Target = [Sales PY] * 1.05
+  ```
+
+### Compare to
+
+- **What it is**: any measure to compare each bar with: last year, budget, forecast, another scenario
+- **Required**: ⚪
+- **How to use**: bind a measure on the same scale as Value. Each bar then shows:
+  - **Rank movement** next to its label: ▲2 when it ranks 2 places higher than it does by Compare to, ▼1 when lower, = when unchanged
+  - **An outline** at its Compare to value, so you can see how far it moved
+  - **The % change** in the Detail chip, when the Detail field is empty
+- **Special treatment**: the tooltip lists the Compare to value, the change and both ranks (e.g. `#2 → #4`). With a Legend, the outline sits around the whole stack. Hidden on 100 % stacked bars
+- **DAX example**:
+  ```dax
+  Sales PY = CALCULATE([Total Sales Amount], SAMEPERIODLASTYEAR(DimDate[Date]))
   ```
 
 ### Tooltips
@@ -246,7 +269,7 @@ Mental model: with `StoreName` on Axis, every measure is evaluated once per stor
 > 4. **Value label → Decimals**: e.g. 1 for `$36.2M`.
 > 5. **Card → Theme**: Dark, Light or Transparent.
 
-The format pane has 10 cards, in this order.
+The format pane has 10 cards, in this order, plus **Compare to** when that field is bound. A greyed-out setting can't apply to the current fields: hover it to see why.
 
 ### Card
 
@@ -255,6 +278,7 @@ The format pane has 10 cards, in this order.
 - **Border** — show the card border. Default on
 - **Corner radius** — card corners in pixels. Default 14
 - **Padding** — inner spacing in pixels. Default 18
+- **Animate changes** — bars grow in on load and slide to their new rank when the data changes. Default on. Skipped when Windows' reduce-motion setting is on
 
 ### Title
 
@@ -267,7 +291,7 @@ The format pane has 10 cards, in this order.
 
 - **Show** — show the legend in the card. Default on
 - **Position** — Header right, Below title or Above footer
-- **Positive label / Negative label** — legend text for Detail-sign colours (no Legend field). Default Growing / Declining
+- **Positive label / Negative label** — legend text for Detail-sign colours. Default Growing / Declining. Greyed out while a Legend field is bound
 - **Stack mode** — Stacked or 100 % stacked (Legend field bound)
 - **Segment gap** — pixels between segments. Default 1
 - **Member colours** — one picker per Legend member, seeded from the report theme
@@ -277,20 +301,24 @@ The format pane has 10 cards, in this order.
 - **Label position** — Above bar (default) or Inline left
 - **Font size** — default 13. **Colour** — has fx
 - **Label width (inline)** — label column width in Inline left. Default 120
-- **Rank prefix** — show 1, 2, 3… before each label
+- **Rank style** — badge before each label: Off (default), Number, Pill (#1), Circled (①), Solid (❶), Medals, Trophy (#1 only), Crowns, Stars, Ribbons or Flames. Icon styles decorate the top 3 and show the number after that
 - **Sort by** — Value, Axis (A→Z, dates and numbers in natural order) or Sort by field. **Direction** — Descending or Ascending
 - **Top N** — show only the N largest (ranked by Sort by field, else Value). 0 shows all
 - **"Other" bar** — add up the rest into one bar. **"Other" label** — default Other
+- **"Show all" link** — with Top N, a link under the bars shows every bar and back to the top N. Default on. It resets when Top N changes
 
 ### Bars
 
 - **Height** — default 10. **Corner radius** — default 3
 - **Row spacing** — Fit to height (spreads the rows, scrolls when they don't fit) or Fixed + scroll. **Row gap (fixed)** — default 10
-- **Colour mode** — Single colour, Theme palette or Detail sign. Disabled while a Legend field is bound
+- **Colour mode** — Single colour, Theme palette or Detail sign. Greyed out while a Legend field is bound (members have their own colours)
 - **Bar colour** — has fx. **Negative colour** — for bars below zero
 - **Scale** — Largest bar (default) or Total (100 % track, bars show their share of the whole)
 - **Track** / **Track colour** — the lane behind each bar
 - **Min visible width** — smallest bar in pixels so tiny values stay visible. Default 2
+- **Gradient** — bars fade in from where they start. Greyed out while a Legend field is bound
+- **Glow** — a soft halo in each bar's colour, segments included
+- **Average line** / **Average line colour** — a dashed line at the average of the bars shown ("Other" excluded), labelled e.g. `Avg $11.2M`. Greyed out on 100 % stacked bars
 
 ### Value label
 
@@ -315,9 +343,17 @@ The format pane has 10 cards, in this order.
 
 ### Target marker
 
-- **Show** — default on (only drawn when a Target field is bound)
+- **Show** — default on (only drawn when a Target field is bound). Greyed out on 100 % stacked bars
 - **Colour** — default follows the theme
 - **Width** — tick width in pixels. Default 2
+
+### Compare to (format card)
+
+Shown only when a [Compare to](#compare-to) field is bound.
+
+- **Outline at its value** — dashed outline at each bar's Compare to value. Default on. Greyed out on 100 % stacked bars
+- **Rank movement** — ▲ / ▼ / = next to each label. Default on
+- **Fill Detail when empty** — the Detail chip shows the % change from Compare to. Default on. Greyed out while a Detail field is bound (your Detail measure wins)
 
 ### Footer
 
@@ -330,7 +366,7 @@ The format pane has 10 cards, in this order.
 
 | Token | Replaced by |
 |---|---|
-| `{axis}` / `{value}` / `{legend}` | Field names as shown in the field wells |
+| `{axis}` / `{value}` / `{legend}` / `{compare}` | Field names as shown in the field wells |
 | `{n}` / `{count}` | Bars shown (without "Other") / all Axis values |
 | `{total}` | Grand total of Value |
 | `{m1}` / `{m2}` | Grand total of Footer 1 / Footer 2 |
@@ -344,6 +380,8 @@ The format pane has 10 cards, in this order.
 - **Click a segment** — filters by Axis value **and** Legend member
 - **Click a legend member** — filters by that member across all bars
 - **Right-click** — Power BI's menu: Drill through, Include, Exclude, Copy. A bar passes its Axis value; a segment passes Axis + Legend
+- **Show all / Show top N** — the link under the bars (with Top N) expands and collapses the list
+- **Drill down** — with several Axis fields, use the drill buttons in the visual header, or turn on drill mode and click a bar
 - **Other visuals** — filter this card, or highlight it (bars fade and the matching part stays lit), per Format → Edit interactions
 - **Keyboard** — Tab to the bars (one tab stop), ↑ ↓ between bars, Enter or Space to select, Esc to clear, Shift+F10 for the menu. Legend members are separate tab stops: Enter or Space selects one
 
@@ -356,7 +394,8 @@ The format pane has 10 cards, in this order.
 - **"A scrollbar appeared"** → Fit to height switches to scrolling when the rows can't fit. Use Top N, a smaller bar height, or a taller visual.
 - **"Showing the first 10,000 values"** → the Axis has more values than the visual loads. Use Top N or a filter.
 - **"Too small"** → the card needs at least 200 × 110 pixels.
-- **"The Bars colour controls are greyed out"** → a Legend field is bound; set colours in [Legend (format card)](#legend-format-card).
+- **"A setting is greyed out"** → hover it for the reason. With a Legend field, Colour mode, Bar colour, Gradient and Positive / Negative labels don't apply (set colours in [Legend (format card)](#legend-format-card)). On 100 % stacked bars, Average line, Target and the Compare to outline don't apply because every bar is full width.
+- **"Rank movement shows = everywhere"** → the Compare to measure ranks the bars in the same order as Value. Check it returns the comparison period (e.g. last year), not the current one.
 
 > Looking for fx / DAX colour questions? They're inline in [Conditional formatting with DAX](#conditional-formatting-with-dax-advanced).
 
@@ -368,6 +407,8 @@ The format pane has 10 cards, in this order.
 - **Field parameters** — bind one to Axis and the default title follows the selected field
 - **Design card look** — Value label → Decimals 1, Bars → Colour mode Theme palette, Footer → `{n} channels · {m1} orders`
 - **Top countries look** — Top N 6, Detail = Growth vs PY, Colour mode Detail sign, Percent label off
+- **Growth without DAX** — put `Sales PY` in Compare to and leave Detail empty: the Detail chip shows the % change
+- **Leaderboard look** — Rank style Medals, Compare to = last year, Bars → Glow
 - **High contrast** — Windows high-contrast themes are applied automatically; Legend members alternate between filled and outlined so neighbours stay distinguishable
 - **Bookmarks** — keep and restore the selection
 
