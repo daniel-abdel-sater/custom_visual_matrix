@@ -2,14 +2,14 @@
 
 **Publisher:** Daniel Abdel Sater (DanBi Studio)
 **Visual:** Ranked Bar Card (Power BI custom visual)
-**Effective date:** 2026-09-18
-**Applies to:** the Ranked Bar Card custom visual distributed via Microsoft AppSource and direct .pbiviz download.
+**Effective date:** 2026-09-19
+**Applies to:** the Ranked Bar Card custom visual, distributed as a direct .pbiviz download (and via Microsoft AppSource once it is published there).
 
 DanBi Studio respects your privacy. This policy describes how the Ranked Bar Card Power BI custom visual handles data when it is loaded into a report. It applies only to the visual itself — Power BI, the host report, and any data sources connected to that report are governed by your organization's and Microsoft's own privacy terms.
 
 ## 1. How Ranked Bar Card handles your data
 
-Ranked Bar Card runs entirely inside Power BI's sandboxed iframe. It receives only the values you bind to its field wells (Axis, Legend, Value, Data label, Percent, Detail, Sort by, Target, Tooltips, Footer 1 and Footer 2), computes rankings, percentages and layout in your browser, and draws the result. Selections, cross-filtering, drillthrough and tooltips go through Power BI's own services and stay inside Power BI. The visual does **not**:
+Ranked Bar Card runs entirely inside Power BI's sandboxed iframe. It receives only the values you bind to its field wells (Axis, Legend, Value, Data label, Percent, Detail, Sort by, Target, Compare to, Tooltips, Footer 1 and Footer 2), computes rankings, percentages and layout in your browser, and draws the result. Selections, cross-filtering, drillthrough and tooltips go through Power BI's own services and stay inside Power BI. The visual does **not**:
 
 - send any data over the network — `privileges` in `capabilities.json` is empty, meaning the visual has no permission to make external requests
 - include any analytics, telemetry, or tracking SDK
@@ -22,7 +22,7 @@ In short: the data you bind never leaves your browser through this visual.
 
 DanBi Studio does not sell, rent, or share your data with any third party.
 
-Microsoft AppSource may collect aggregate licensing and usage telemetry about how the visual is downloaded and instantiated. That data flow is between you (or your organization) and Microsoft, governed by [Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement), and is outside the scope of this policy.
+If you install the visual from Microsoft AppSource, Microsoft may collect aggregate licensing and usage telemetry about how the visual is downloaded and instantiated. That data flow is between you (or your organization) and Microsoft, governed by [Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement), and is outside the scope of this policy.
 
 ## 3. Cookies and Local Storage
 
@@ -52,7 +52,7 @@ Ranked Bar Card is a business-intelligence tool intended for use within Power BI
 
 ## 8. Changes to this policy
 
-We may update this policy as the visual evolves or as legal requirements change. The "Effective date" at the top of this document reflects the most recent version. Material changes will be noted in the visual's release notes (see the AppSource listing or our distribution page). Continued use of the visual after a change constitutes acceptance of the updated policy.
+We may update this policy as the visual evolves or as legal requirements change. The "Effective date" at the top of this document reflects the most recent version. Material changes will be noted in the visual's release notes on its distribution page (the GitHub repository, and the AppSource listing once published). Continued use of the visual after a change constitutes acceptance of the updated policy.
 
 ## 9. Governing Law
 
