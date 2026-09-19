@@ -307,7 +307,7 @@ The format pane has 10 cards, in this order, plus **Levels** in Grouped display 
 - **Label width (inline)** — label column width in Inline left. Default 120
 - **Hierarchy display** — with an expanded Axis hierarchy: Grouped (default, a bar per level with children indented under their parent) or Flat (lowest level only, labelled with its path). Greyed out until a second Axis field is expanded
 - **Indent per level** — how far each level is indented in Grouped display. Default 16
-- **Rank style** — badge before each label: Off (default), Number, Pill (#1), Circled (①), Solid (❶), Medals, Trophy (#1 only), Crowns, Stars, Ribbons or Flames. Icon styles decorate the top 3 and show the number after that
+- **Rank style** — badge before each label: Off (default), Number, Pill (#1), Circled (①), Solid (❶), Medals, Trophy (#1 only), Crowns, Stars, Ribbons or Flames. Icon styles decorate the top 3 and show the number after that. The rank column widens for 100+ bars so labels stay aligned
 - **Sort by** — Value, Axis (A→Z, dates and numbers in natural order) or Sort by field. **Direction** — Descending or Ascending
 - **Top N** — show only the N largest (ranked by Sort by field, else Value). 0 shows all
 - **"Other" bar** — add up the rest into one bar. **"Other" label** — default Other
@@ -375,7 +375,8 @@ How Grouped display works:
 
 Shown only when a [Compare to](#compare-to) field is bound.
 
-- **Outline at its value** — dashed outline at each bar's Compare to value. Default on. Greyed out on 100 % stacked bars
+- **Outline at its value** — an outline at each bar's Compare to value. Default on. Greyed out on 100 % stacked bars
+- **Outline colour** / **Outline width** (0.5–6 px, default 1.5) / **Outline style** (Dashed, Dotted, Solid) — how the outline is drawn. Greyed out while the outline is off
 - **Rank movement** — ▲ / ▼ / = next to each label. Default on
 - **Fill Detail when empty** — the Detail chip shows the % change from Compare to. Default on. Greyed out while a Detail field is bound (your Detail measure wins)
 

@@ -76,13 +76,13 @@ export type ThemeName = "dark" | "light" | "transparent";
 export interface ThemeTokens {
     bg: string; border: string; title: string; sub: string; divider: string; other: string; accent: string; focus: string;
     cat: string; val: string; pct: string; track: string; bar: string;
-    good: string; bad: string; neutral: string; plain: string; target: string; avg: string;
+    good: string; bad: string; neutral: string; plain: string; target: string; avg: string; outline: string;
 }
 
 const DARK: ThemeTokens = {
     bg: "#19212b", border: "#29323f", title: "#e8edf3", sub: "#8593a3", divider: "#29323f", other: "#4b5566", accent: "#4cc3f5", focus: "#67e8f9",
     cat: "#d3dae3", val: "#f1f5f9", pct: "#8593a3", track: "#242e3b", bar: "#5dd0f5",
-    good: "#56c28a", bad: "#e25c5c", neutral: "#8f9bab", plain: "#9aa6b5", target: "#f1f5f9", avg: "#f5b34b"
+    good: "#56c28a", bad: "#e25c5c", neutral: "#8f9bab", plain: "#9aa6b5", target: "#f1f5f9", avg: "#f5b34b", outline: "#cbd5e1"
 };
 
 export const THEMES: Record<ThemeName, ThemeTokens> = {
@@ -90,7 +90,7 @@ export const THEMES: Record<ThemeName, ThemeTokens> = {
     light: {
         bg: "#ffffff", border: "#e2e8f0", title: "#162030", sub: "#6b7888", divider: "#e6ebf1", other: "#b8c1cc", accent: "#1e6bff", focus: "#1e6bff",
         cat: "#243044", val: "#0f1723", pct: "#6b7888", track: "#edf1f6", bar: "#1e6bff",
-        good: "#2f9e63", bad: "#d64545", neutral: "#7b8795", plain: "#6b7888", target: "#0f1723", avg: "#c27c0e"
+        good: "#2f9e63", bad: "#d64545", neutral: "#7b8795", plain: "#6b7888", target: "#0f1723", avg: "#c27c0e", outline: "#475569"
     },
     // Transparent keeps the dark text tokens: it is meant for dark report backgrounds / SVG templates.
     transparent: { ...DARK, bg: "transparent", border: "transparent" }
@@ -340,7 +340,11 @@ class TargetCard extends fs.SimpleCard {
 }
 
 class CompareCard extends fs.SimpleCard {
-    showOutline = toggle("showOutline", "Outline at its value", true, "A dashed outline on each bar at the Compare to value.");
+    showOutline = toggle("showOutline", "Outline at its value", true, "An outline on each bar at the Compare to value.");
+    outlineColor = color("outlineColor", "Outline colour", DARK.outline);
+    outlineWidth = num("outlineWidth", "Outline width", 1.5, 0.5, 6, "Line thickness in pixels.");
+    outlineStyle = dropdown("outlineStyle", "Outline style",
+        [{ value: "dashed", displayName: "Dashed" }, { value: "dotted", displayName: "Dotted" }, { value: "solid", displayName: "Solid" }], "dashed");
     rankMovement = toggle("rankMovement", "Rank movement", true, "▲ / ▼ places moved against the ranking by Compare to.");
     fillDetail = toggle("fillDetail", "Fill Detail when empty", true, "Without a Detail field, Detail shows the % difference from Compare to.");
 
@@ -349,11 +353,13 @@ class CompareCard extends fs.SimpleCard {
     description = "Settings for the Compare to field: any measure (previous period, budget, forecast…).";
     /** A Compare to field is bound (the card is hidden otherwise). */
     bound = false;
-    slices = [this.showOutline, this.rankMovement, this.fillDetail];
+    slices = [this.showOutline, this.outlineColor, this.outlineWidth, this.outlineStyle, this.rankMovement, this.fillDetail];
 
     setState(bound: boolean, detailBound: boolean, percent: boolean): void {
         this.bound = bound;
         setDisabled([this.showOutline], percent ? STACKED_ONLY : null);
+        setDisabled([this.outlineColor, this.outlineWidth, this.outlineStyle],
+            percent ? STACKED_ONLY : this.showOutline.value ? null : "Turn on Outline at its value to enable the feature.");
         setDisabled([this.fillDetail], detailBound ? "Remove the Detail field to show the difference from Compare to instead." : null);
     }
 }
@@ -439,7 +445,7 @@ export interface Settings {
         neutralBand: number; decimals: number | null; fontSize: number;
     };
     target: { show: boolean; width: number };
-    compare: { showOutline: boolean; rankMovement: boolean; fillDetail: boolean };
+    compare: { showOutline: boolean; outlineWidth: number; outlineStyle: "dashed" | "dotted" | "solid"; rankMovement: boolean; fillDetail: boolean };
     footer: { left: string; right: string; accentRight: boolean; divider: boolean; fontSize: number };
     /** Effective colours: the picked value when the user set one, else the theme token. */
     colors: ThemeTokens & { negative: string };
@@ -452,7 +458,7 @@ const THEME_COLOR_SLICES: [keyof VisualSettings & string, string, keyof ThemeTok
     ["category", "color", "cat"], ["bars", "color", "bar"], ["bars", "trackColor", "track"],
     ["valueLabel", "color", "val"], ["percentLabel", "color", "pct"], ["detail", "goodColor", "good"],
     ["detail", "badColor", "bad"], ["detail", "neutralColor", "neutral"], ["detail", "color", "plain"], ["target", "color", "target"],
-    ["bars", "averageColor", "avg"]
+    ["bars", "averageColor", "avg"], ["compare", "outlineColor", "outline"]
 ];
 
 /** A property absent from metadata.objects is at its default (parent §3.0). */
@@ -520,7 +526,7 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
             neutralBand: Math.abs(m.detail.neutralBand.value), decimals: decimalsOf(m.detail.decimals), fontSize: m.detail.fontSize.value
         },
         target: { show: m.target.show.value, width: m.target.width.value },
-        compare: { showOutline: m.compare.showOutline.value, rankMovement: m.compare.rankMovement.value, fillDetail: m.compare.fillDetail.value },
+        compare: { showOutline: m.compare.showOutline.value, outlineWidth: m.compare.outlineWidth.value, outlineStyle: pick(m.compare.outlineStyle), rankMovement: m.compare.rankMovement.value, fillDetail: m.compare.fillDetail.value },
         footer: {
             left: m.footer.left.value, right: m.footer.right.value, accentRight: m.footer.accentRight.value,
             divider: m.footer.divider.value, fontSize: m.footer.fontSize.value

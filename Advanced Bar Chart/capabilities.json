@@ -928,6 +928,28 @@
             "bool": true
           }
         },
+        "outlineColor": {
+          "displayName": "Outline colour",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "outlineWidth": {
+          "displayName": "Outline width",
+          "type": {
+            "numeric": true
+          }
+        },
+        "outlineStyle": {
+          "displayName": "Outline style",
+          "type": {
+            "text": true
+          }
+        },
         "rankMovement": {
           "displayName": "Rank movement",
           "type": {

@@ -31,7 +31,8 @@ export function applyStyle(root: HTMLElement, s: Settings): void {
         "--rb-divider": c.divider, "--rb-other": c.other, "--rb-accent": c.accent, "--rb-focus": c.focus,
         "--rb-cat": c.cat, "--rb-val": c.val, "--rb-pct": c.pct, "--rb-track": s.bars.showTrack ? c.track : "transparent",
         "--rb-bar": c.bar, "--rb-negative": c.negative, "--rb-good": c.good, "--rb-bad": c.bad, "--rb-neutral": c.neutral,
-        "--rb-plain": c.plain, "--rb-target": c.target, "--rb-avg": c.avg,
+        "--rb-plain": c.plain, "--rb-target": c.target, "--rb-avg": c.avg, "--rb-cmp-color": c.outline,
+        "--rb-cmp-width": `${s.compare.outlineWidth}px`, "--rb-cmp-style": s.compare.outlineStyle,
         "--rb-radius": `${s.radius}px`, "--rb-pad": `${s.padding}px`,
         "--rb-title-size": `${s.titleSize}px`, "--rb-sub-size": `${s.subtitleSize}px`, "--rb-cat-size": `${s.category.fontSize}px`,
         "--rb-val-size": `${s.valueLabel.fontSize}px`, "--rb-pct-size": `${s.percentLabel.fontSize}px`,
@@ -259,6 +260,8 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings, animat
 
     const inline = s.category.labelPosition === "inline";
     const rows = el("div", `rb-rows rb-${s.bars.spacing} ${inline ? "rb-inline" : "rb-above"}${vm.average ? " rb-has-avg" : ""}${vm.grouped ? " rb-grouped" : ""}`);
+    // Rank numbers share one column as wide as the longest rank (1, 99, 199…), so labels line up.
+    rows.style.setProperty("--rb-rank-digits", String(String(Math.max(1, ...vm.rows.map(r => r.rank ?? 0))).length));
     rows.setAttribute("role", "listbox");
     rows.setAttribute("aria-multiselectable", "true");
     rows.setAttribute("aria-label", vm.title || "Ranked bars");

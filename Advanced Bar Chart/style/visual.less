@@ -173,21 +173,22 @@
 .rb-rank {
     flex: none;
     align-self: center;
-    min-width: 1.6em;
+    min-width: max(1.6em, calc(var(--rb-rank-digits, 2) * 1ch)); // grows past 99 (1ch = one tabular digit); fits the icons
+    margin-right: 0.5em;
     color: var(--rb-sub);
+    text-align: right;
     font-size: 0.92em;
     font-variant-numeric: tabular-nums;
 }
 .rb-rank-icon {
     display: inline-flex;
-    min-width: 0;
-    margin-right: 6px;
+    justify-content: flex-end; // same column as the numbers below the top 3
 
     svg { display: block; width: 1.35em; height: 1.35em; }
 }
 .rb-rank-pill {
-    min-width: 0;
-    margin-right: 6px;
+    min-width: calc((var(--rb-rank-digits, 2) + 1) * 1ch + 12px); // "#" + digits + padding
+    text-align: center;
     padding: 1px 6px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--rb-accent) 18%, transparent);
@@ -196,7 +197,7 @@
     font-weight: 700;
 }
 .rb-rank-glyph {
-    min-width: 1.4em;
+    min-width: max(1.4em, calc(var(--rb-rank-digits, 2) * 1ch));
     color: var(--rb-accent);
     font-size: 1.1em;
 }
@@ -347,7 +348,7 @@
     position: absolute;
     top: -3px;
     bottom: -3px;
-    border: 1px dashed var(--rb-sub);
+    border: var(--rb-cmp-width) var(--rb-cmp-style) var(--rb-cmp-color);
     border-radius: calc(var(--rb-bar-r) + 2px);
     pointer-events: none;
 }
