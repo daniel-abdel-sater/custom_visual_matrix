@@ -207,6 +207,9 @@ export class Visual implements IVisual {
         const { width, height } = this.viewport;
         this.renderIfChanged(`${vmKey}|${JSON.stringify([s, width, height])}`, () => renderCard(this.root, vm, s, animate));
         this.renderedVmKey = vmKey;
+        // Row gap only has an effect once the rows stop spreading (Fixed + scroll, or Fit to height that overflowed).
+        const rows = this.root.querySelector<HTMLElement>(".rb-rows");
+        this.formattingSettings.bars.setRowsSpread(s.bars.spacing === "fit" && !!rows && !rows.classList.contains("rb-overflow"));
     }
 
     private renderIfChanged(key: string, render: () => void): void {

@@ -588,7 +588,7 @@
           }
         },
         "rowGap": {
-          "displayName": "Row gap (fixed)",
+          "displayName": "Row gap",
           "type": {
             "integer": true
           }

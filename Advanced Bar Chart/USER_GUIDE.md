@@ -331,7 +331,8 @@ How Grouped display works:
 ### Bars
 
 - **Height** — default 10. **Corner radius** — default 3
-- **Row spacing** — Fit to height (spreads the rows, scrolls when they don't fit) or Fixed + scroll. **Row gap (fixed)** — default 10
+- **Row spacing** — Fit to height (spreads the rows, scrolls when they don't fit) or Fixed + scroll
+- **Row gap** — space between rows with Fixed + scroll, or with Fit to height once the rows don't fit and the card scrolls. Default 10. Greyed out while Fit to height is spreading the rows
 - **Colour mode** — Single colour, Theme palette or Detail sign. Greyed out while a Legend field is bound (members have their own colours)
 - **Bar colour** — has fx. **Negative colour** — for bars below zero
 - **Scale** — Largest bar (default) or Total (100 % track, bars show their share of the whole)

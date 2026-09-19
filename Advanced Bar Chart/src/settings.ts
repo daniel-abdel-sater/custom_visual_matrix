@@ -233,7 +233,8 @@ class BarsCard extends fs.SimpleCard {
     spacing = dropdown("spacing", "Row spacing",
         [{ value: "fit", displayName: "Fit to height" }, { value: "fixed", displayName: "Fixed + scroll" }], "fit",
         "Fit to height spreads the rows over the card and switches to scrolling when they don't fit.");
-    rowGap = num("rowGap", "Row gap (fixed)", 10, 0, 60);
+    rowGap = num("rowGap", "Row gap", 10, 0, 60,
+        "Space between rows with Fixed + scroll, or with Fit to height once the rows don't fit and the card scrolls.");
     colorMode = dropdown("colorMode", "Colour mode",
         [{ value: "single", displayName: "Single colour" }, { value: "palette", displayName: "Theme palette" }, { value: "detailSign", displayName: "Detail sign" }],
         "single", "Detail sign colours each bar good / bad / neutral from the Detail field.");
@@ -257,6 +258,13 @@ class BarsCard extends fs.SimpleCard {
         setDisabled([this.colorMode, this.color, this.gradient], hasLegend ? LEGEND_OFF : null);
         // Each level of a grouped hierarchy has its own scale, so no single average line fits them all.
         setDisabled([this.averageLine], percent ? STACKED_ONLY : grouped ? FLAT_ONLY : null);
+    }
+
+    /** Fit to height with room to spare spreads the rows evenly, so a fixed gap has nothing to set. */
+    setRowsSpread(spread: boolean): void {
+        setDisabled([this.rowGap], spread
+            ? "Fit to height is spreading the rows evenly. Row gap applies with Row spacing = Fixed + scroll, or once the rows don't fit and the card scrolls."
+            : null);
     }
     slices = [this.height, this.radius, this.spacing, this.rowGap, this.colorMode, this.color, this.negativeColor,
         this.scale, this.showTrack, this.trackColor, this.minWidth, this.gradient, this.glow, this.averageLine, this.averageColor];
