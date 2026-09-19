@@ -1,0 +1,1862 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ranked Bar Card · Walkthrough</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000}
+body{font-family:"Segoe UI","Segoe UI Variable Text",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:#9aa6b5;-webkit-font-smoothing:antialiased}
+body.clean{cursor:none}
+
+/* ── Stage: 1280 × 720 design size, scaled to fit ── */
+#viewport{position:fixed;inset:0;background:#01040d}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;overflow:hidden;background:#020617;pointer-events:none;transform:translate(-50%,-50%)}
+.bg{position:absolute;inset:0;overflow:hidden}
+.blob{position:absolute;border-radius:50%;will-change:transform}
+.b1{left:-160px;top:-240px;width:680px;height:680px;background:radial-gradient(circle,rgba(37,99,235,.26),rgba(37,99,235,0) 64%);animation:drift1 15s ease-in-out infinite alternate}
+.b2{right:-80px;bottom:-300px;width:620px;height:620px;background:radial-gradient(circle,rgba(16,185,129,.18),rgba(16,185,129,0) 64%);animation:drift2 18s ease-in-out infinite alternate}
+.grid{position:absolute;inset:0;opacity:.35;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:40px 40px}
+@keyframes drift1{from{transform:translate(0,0) scale(1)}to{transform:translate(420px,260px) scale(1.2)}}
+@keyframes drift2{from{transform:translate(0,0) scale(.9)}to{transform:translate(-300px,-200px) scale(1.1)}}
+
+#brand{position:absolute;left:64px;top:58px;display:flex;align-items:center;gap:10px;color:#c3cdd9;font-size:13px;font-weight:600;letter-spacing:.01em}
+#brand svg{width:22px;height:22px}
+
+/* Captions */
+#caps{position:absolute;left:64px;top:56px;width:360px;height:608px}
+.cap{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center}
+.eyebrow{display:flex;align-items:center;gap:10px;color:#4cc3f5;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+.eyebrow .n{color:#6b7685;font-variant-numeric:tabular-nums;letter-spacing:.06em}
+.eyebrow .ln{width:22px;height:1px;background:#2b3a4d}
+.hl{margin-top:16px;color:#f1f5f9;font-size:38px;font-weight:600;line-height:1.12;letter-spacing:-.02em}
+.sub{margin-top:18px;color:#9aa6b5;font-size:16px;line-height:1.55}
+
+/* Power BI window */
+#win{position:absolute;left:460px;top:56px;width:772px;height:608px;border:1px solid rgba(59,130,246,.22);border-radius:16px;overflow:hidden;background:linear-gradient(145deg,#0d1a2e,#0a1526);box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.chrome{display:flex;align-items:center;justify-content:space-between;height:34px;padding:0 14px;border-bottom:1px solid rgba(255,255,255,.06)}
+.chrome .cl{display:flex;align-items:center;gap:8px;color:#7ea3cc;font-size:11px;letter-spacing:.04em}
+.chrome .pbi{display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;background:linear-gradient(135deg,#f2c811,#e8a000)}
+.chrome .pg{color:#4b6584}
+.chrome .dots{display:flex;gap:6px}
+.chrome .dots i{width:10px;height:10px;border-radius:50%;opacity:.6}
+.chrome .dots i:nth-child(1){background:#ff5f57}
+.chrome .dots i:nth-child(2){background:#febc2e}
+.chrome .dots i:nth-child(3){background:#28c840}
+#canvas{position:absolute;left:0;top:34px;right:0;bottom:0;overflow:hidden;background:#0d1218}
+.lay{position:absolute;inset:0}
+#over{position:absolute;inset:0}
+
+/* Progress */
+#prog{position:absolute;left:64px;top:688px;width:1152px;height:3px;display:flex;gap:4px}
+#prog .sg{position:relative;flex:none;height:3px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
+#prog .sf{position:absolute;inset:0;background:#4cc3f5;transform-origin:left center;transform:scaleX(0)}
+
+/* ═════════ THE VISUAL (port of style/visual.less) ═════════ */
+.rb{--bg:#19212b;--bd:#29323f;--title:#e8edf3;--sub:#8593a3;--cat:#d3dae3;--val:#f1f5f9;--pct:#8593a3;--track:#242e3b;--divider:#29323f;--good:#56c28a;--bad:#e25c5c;--neutral:#8f9bab;--plain:#9aa6b5;--other:#4b5566;--accent:#4cc3f5;--acc18:rgba(76,195,245,.18);--focus:#67e8f9;--avg:#f5b34b;--tgt:#f1f5f9;--bar-h:10px;--lg:7px;--bar-r:3px;--gap:10px;--ggap:12px;--indent:16px;
+  position:absolute;display:flex;flex-direction:column;overflow:hidden;padding:18px 18px 14px;background:var(--bg);border:1px solid var(--bd);border-radius:14px;color:var(--cat);font-family:"Segoe UI",system-ui,sans-serif;user-select:none}
+.rb.light{--bg:#ffffff;--bd:#e2e8f0;--title:#162030;--sub:#6b7888;--cat:#243044;--val:#0f1723;--pct:#6b7888;--track:#edf1f6;--divider:#e6ebf1;--good:#2f9e63;--bad:#d64545;--neutral:#7b8795;--plain:#6b7888;--other:#b8c1cc;--accent:#1e6bff;--acc18:rgba(30,107,255,.18);--focus:#1e6bff;--avg:#c27c0e;--tgt:#0f1723}
+.rb.transparent{--bg:transparent;--bd:transparent}
+.rb.hc{--bg:#000000;--bd:#ffffff;--title:#ffffff;--sub:#ffffff;--cat:#ffffff;--val:#ffffff;--pct:#ffffff;--track:#000000;--divider:#ffffff;--good:#ffffff;--bad:#ffffff;--neutral:#ffffff;--plain:#ffffff;--other:#ffffff;--accent:#ffff00;--acc18:rgba(255,255,0,.18);--focus:#1aebff;--avg:#ffffff;--tgt:#ffffff}
+.rb.hc .rb-track{outline:1px solid var(--bd)}
+.rb.hc .rb-rank.icon [fill]:not([fill="none"]){fill:var(--cat)}
+.rb-head{flex:none;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.rb-titles{min-width:0}
+.rb-title{color:var(--title);font-size:15px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rb-sub{margin-top:2px;color:var(--sub);font-size:12px;white-space:nowrap}
+.rb-legend{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 12px;padding-top:3px;color:var(--sub);font-size:11px}
+.rb-legend span{white-space:nowrap}
+.rb-legend i{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:2px;background:var(--c)}
+.rb-legend.below{justify-content:flex-start;margin-top:10px;padding-top:0}
+.rb-rows{position:relative;flex:1;min-height:0;margin-top:14px;display:flex;flex-direction:column}
+.rb-rows:first-child{margin-top:0}
+.rb-rows.fit{justify-content:space-evenly}
+.rb-rows.fixed{row-gap:var(--gap);justify-content:flex-start}
+.rb-rows.has-avg{padding-top:16px}
+.rb-rows.grouped .rb-row{padding-left:calc(var(--indent) * var(--d, 0))}
+.rb-rows.grouped .rb-row.gs{margin-top:var(--ggap)}
+.rb-row{position:relative;flex:none;border-radius:6px}
+.rb-row.grp .rb-label{font-weight:600}
+.rb-rhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:var(--lg)}
+.rb-row.nobar .rb-rhead{margin-bottom:0}
+.rb-name{display:flex;align-items:baseline;min-width:0;overflow:hidden;color:var(--cat);font-size:13px;white-space:nowrap}
+.rb-label{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rb-rank{flex:none;align-self:center;min-width:1.6em;color:var(--sub);font-size:.92em;font-variant-numeric:tabular-nums}
+.rb-rank.icon{display:inline-flex;min-width:0;margin-right:6px}
+.rb-rank.icon svg{display:block;width:1.35em;height:1.35em}
+.rb-rank.pill{min-width:0;margin-right:6px;padding:1px 6px;border-radius:999px;background:var(--acc18);color:var(--accent);font-size:.78em;font-weight:700}
+.rb-rank.glyph{min-width:1.4em;color:var(--accent);font-size:1.1em}
+.rb-move{flex:none;margin-left:6px;font-size:.78em;font-weight:700;font-variant-numeric:tabular-nums}
+.rb-move.good{color:var(--good)}
+.rb-move.bad{color:var(--bad)}
+.rb-move.neutral{color:var(--neutral)}
+.rb-metrics{flex:none;display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.rb-val{color:var(--val);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.rb-pct{min-width:3.3em;color:var(--pct);font-size:11px;text-align:right;font-variant-numeric:tabular-nums}
+.rb-det{display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;min-width:4.5em;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
+.rb-det.good{color:var(--good)}
+.rb-det.bad{color:var(--bad)}
+.rb-det.neutral{color:var(--neutral)}
+.rb-glyph{display:inline-block;font-size:1.05em;line-height:1}
+.rb-track{position:relative;height:var(--bar-h);border-radius:var(--bar-r);background:var(--track)}
+.rb-bar{position:absolute;left:0;top:0;bottom:0;min-width:2px;overflow:hidden;border-radius:var(--bar-r);background:var(--c);transform-origin:left center}
+.rb.grad .rb-bar:not(.ghost):not(.stack){background:linear-gradient(90deg,var(--ca),var(--c))}
+.rb.glow .rb-bar:not(.stack){filter:drop-shadow(0 0 5px var(--cg))}
+.rb.glow .rb-bar.stack{overflow:visible}
+.rb.glow .rb-seg{filter:drop-shadow(0 0 4px var(--cg))}
+.rb-bar.ghost,.rb-seg.ghost{background:var(--cgh)}
+.rb-lit{position:absolute;left:0;top:0;bottom:0;background:var(--c);transform-origin:left center}
+.rb-bar.stack{display:flex;gap:1px;background:transparent}
+.rb-seg{position:relative;height:100%;min-width:0;background:var(--c)}
+.rb-target{position:absolute;top:-3px;bottom:-3px;width:2px;border-radius:1px;background:var(--tgt);transform:translateX(-50%)}
+.rb-cmp{position:absolute;left:0;top:-3px;bottom:-3px;border:1px dashed var(--sub);border-radius:5px}
+.rb-avg{position:absolute;top:0;bottom:0;width:0;z-index:2}
+.rb-avg .ln{position:absolute;top:16px;bottom:0;left:-.75px;border-left:1.5px dashed var(--avg);transform-origin:top center}
+.rb-avg .lb{position:absolute;top:0;left:0;transform:translateX(-50%);color:var(--avg);font-size:10px;font-weight:600;line-height:14px;white-space:nowrap}
+.rb-more{flex:none;align-self:center;margin-top:8px;padding:2px 8px;color:var(--accent);font-size:11px;font-weight:600}
+.rb-foot{flex:none;display:flex;justify-content:space-between;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--divider);color:var(--sub);font-size:11px}
+.rb-foot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rb-msg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--sub);font-size:12px;text-align:center}
+.rb-msg ul{display:flex;flex-direction:column;gap:6px;margin:6px 0 0;padding:0;list-style:none;text-align:left}
+.rb-msg li{display:flex;align-items:center;gap:8px;color:var(--cat)}
+.rb-msg li i{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border:1.5px dashed var(--sub);border-radius:50%;font-size:10px;font-style:normal}
+.rb-msg li.ok i{border:0;background:var(--good);color:var(--bg)}
+.rb-msg em{color:var(--accent);font-size:11px;font-style:normal}
+.rb-msg-title{color:var(--title);font-size:14px;font-weight:600}
+.rb-msg-opt{max-width:300px;margin-top:8px;font-size:11px;line-height:1.5}
+.fring{position:absolute;left:0;top:0;border-radius:8px;box-shadow:0 0 0 2px var(--focus);opacity:0}
+
+/* Indicator library animations (DanBI card_system §A.4, as in style/visual.less) */
+.sc-ind-icon{display:block;flex-shrink:0;width:1.1em;height:1.1em;overflow:visible}
+@keyframes sc-bounce-up{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes sc-bounce-down{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+@keyframes sc-ind-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+@keyframes sc-glow-pulse{0%,100%{opacity:1;transform:scale(1);filter:drop-shadow(0 0 5px currentColor) drop-shadow(0 0 14px currentColor)}50%{opacity:.92;transform:scale(1.06);filter:drop-shadow(0 0 10px currentColor) drop-shadow(0 0 28px currentColor)}}
+@keyframes sc-trend-draw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes sc-trend-bounce-up{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes sc-trend-bounce-down{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+@keyframes sc-trend-bounce-neut{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.sc-anim-bounce-up{animation:sc-bounce-up 1.5s ease-in-out infinite}
+.sc-anim-bounce-down{animation:sc-bounce-down 1.5s ease-in-out infinite}
+.sc-anim-pulse{animation:sc-ind-pulse 1.8s ease-in-out infinite}
+.sc-anim-glow-pulse{animation:sc-glow-pulse 2s ease-in-out infinite}
+.sc-anim-trend-up{stroke-dasharray:100;stroke-dashoffset:100;animation:sc-trend-draw 1.5s ease forwards,sc-trend-bounce-up 1.5s ease-in-out 1.5s infinite}
+.sc-anim-trend-down{stroke-dasharray:100;stroke-dashoffset:100;animation:sc-trend-draw 1.5s ease forwards,sc-trend-bounce-down 1.5s ease-in-out 1.5s infinite}
+.sc-anim-trend-neut{stroke-dasharray:100;stroke-dashoffset:100;animation:sc-trend-draw 1.5s ease forwards,sc-trend-bounce-neut 1.5s ease-in-out 1.5s infinite}
+
+/* ═════════ Mock Power BI context ═════════ */
+.pane{position:absolute;display:flex;flex-direction:column;overflow:hidden;background:#11161d;border:1px solid #222b37;border-radius:10px;color:#9aa6b5;font-size:12px}
+.ptabs{position:relative;flex:none;display:flex;border-bottom:1px solid #222b37}
+.ptabs b{flex:1;padding:10px 0;text-align:center;color:#9aa6b5;font-weight:600}
+.ptabs b.on{color:#e6edf3}
+.ptabs .ul{position:absolute;left:0;bottom:-1px;width:50%;height:2px;background:#1e6bff}
+.pbody{position:relative;flex:1;min-height:0}
+.pview{position:absolute;inset:0;overflow:hidden}
+.psec{padding:7px 12px;border-bottom:1px solid #1c242e}
+.psec h5{display:flex;justify-content:space-between;margin:0 0 6px;color:#e6edf3;font-size:11px;font-weight:600}
+.psec h5 em{color:#6b7685;font-style:normal;font-weight:400}
+.fields{display:flex;flex-wrap:wrap;gap:5px}
+.fld{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border:1px solid #2b3546;border-radius:5px;background:#18202a;color:#d3dae3;font-size:11px}
+.fld i,.gchip i{color:#6b7685;font-size:10px;font-style:normal}
+.wbox{display:flex;flex-direction:column;gap:4px}
+.chip{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;padding:3px 8px;border:1px solid #2b3546;border-radius:6px;background:#0e141b;color:#e6edf3}
+.chip.empty{border-style:dashed;background:none;color:#6b7685}
+.chip .x{color:#6b7685}
+.fcard + .fcard{border-top:1px solid #222b37}
+.fh{display:flex;justify-content:space-between;padding:9px 12px;color:#e6edf3;font-weight:600}
+.fh i{color:#6b7685;font-style:normal}
+.fgrp{padding:6px 12px 2px;color:#8593a3;font-size:11px;font-weight:600}
+.ctl{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px;padding:3px 12px}
+.pane.compact .ctl{min-height:24px;padding:1px 12px}
+.ctl label{position:relative;display:flex;align-items:center;gap:6px;color:#b8c3d1}
+.ctl .why{display:none;align-items:center;justify-content:center;width:14px;height:14px;border:1px solid #6b7685;border-radius:50%;color:#9aa6b5;font-size:9px;font-style:normal}
+.ctl.off .why{display:inline-flex}
+.ctl .fl{position:absolute;inset:0;background:rgba(30,107,255,.16);opacity:0}
+.ctl.note{min-height:16px;padding-top:0;justify-content:flex-end}
+.ctl .nt{color:#6b7685;font-size:11px}
+.dd,.num,.txt{position:relative;padding:4px 7px;border:1px solid #2b3546;border-radius:6px;background:#0d131a;color:#e6edf3;white-space:nowrap}
+.dd{min-width:132px;max-width:152px;padding-right:22px;overflow:hidden;text-overflow:ellipsis}
+.dd::after{content:"";position:absolute;right:8px;top:50%;width:5px;height:5px;margin-top:-4px;border-right:1.5px solid #6b7685;border-bottom:1.5px solid #6b7685;transform:rotate(45deg)}
+.num{min-width:52px;text-align:right;font-variant-numeric:tabular-nums}
+.txt{min-width:110px}
+.sw{width:30px;height:18px;border:1px solid #2b3546;border-radius:4px}
+.tg{position:relative;flex:none;width:30px;height:16px;border-radius:999px;background:#2b3546}
+.tg .on-bg{position:absolute;inset:0;border-radius:999px;background:#1e6bff;opacity:0}
+.tg.on .on-bg{opacity:1}
+.tg .kn{position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#e6edf3}
+.tg.on .kn{transform:translateX(14px)}
+.slw{display:flex;align-items:center;gap:10px}
+.sl{position:relative;width:110px;height:4px;border-radius:2px;background:#2b3546}
+.sl .fill{position:absolute;left:0;top:0;bottom:0;width:100%;border-radius:2px;background:#1e6bff;transform-origin:left center}
+.sl .kb{position:absolute;left:-7px;top:-5px;width:14px;height:14px;border-radius:50%;background:#e6edf3;box-shadow:0 0 0 3px rgba(30,107,255,.3)}
+.sv{min-width:20px;color:#e6edf3;text-align:right;font-variant-numeric:tabular-nums}
+.ddlist{position:absolute;z-index:5;padding:4px 0;border:1px solid #333d4a;border-radius:6px;background:#1b2129;box-shadow:0 12px 28px rgba(0,0,0,.5)}
+.ddlist .hi{position:absolute;left:0;right:0;top:4px;height:24px;background:rgba(30,107,255,.3)}
+.ddlist .it{position:relative;height:24px;padding:0 10px;line-height:24px;color:#dfe5ec;white-space:nowrap}
+.gchip{position:absolute;left:0;top:0;z-index:40;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid #1e6bff;border-radius:6px;background:#18202a;color:#e6edf3;font-size:11px;box-shadow:0 10px 22px rgba(0,0,0,.5)}
+.ptip{position:absolute;z-index:45;max-width:250px;padding:6px 9px;border:1px solid #3a4553;border-radius:5px;background:#1b2129;color:#e6edf3;font-size:11.5px;line-height:1.4;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.tip{position:absolute;z-index:45;min-width:210px;padding:8px 10px;border:1px solid #2b3546;border-radius:8px;background:#0b1016;color:#d3dae3;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.tip div{display:flex;justify-content:space-between;gap:18px;line-height:1.6}
+.tip span{color:#8593a3}
+.tip b{color:#e6edf3;font-weight:600}
+.tip hr{margin:4px 0;border:0;border-top:1px solid #2b3546}
+.menu{position:absolute;z-index:44;min-width:176px;padding:4px 0;border:1px solid #333d4a;border-radius:6px;background:#1b2129;box-shadow:0 10px 28px rgba(0,0,0,.5);font-size:12px}
+.menu .mi{display:flex;justify-content:space-between;gap:20px;padding:7px 14px;color:#dfe5ec}
+.menu .mi.hov{background:#26303c}
+.menu .k{color:#8593a3}
+.menu hr{margin:4px 0;border:0;border-top:1px solid #333d4a}
+.toastw{position:absolute;left:0;right:0;bottom:22px;z-index:44;display:flex;justify-content:center}
+.toast{padding:9px 14px;border:1px solid #2b3546;border-radius:9px;background:#0b1016;color:#e6edf3;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.cur{position:absolute;left:0;top:0;z-index:50;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
+.cur svg{display:block;width:20px;height:26px;margin:-2px 0 0 -2px;transform-origin:2px 2px}
+.ripple{position:absolute;z-index:49;width:30px;height:30px;border:2px solid rgba(76,195,245,.9);border-radius:50%;transform:translate(-50%,-50%);opacity:0}
+.spot{position:absolute;z-index:30;border:1px solid rgba(76,195,245,.55);border-radius:7px;background:rgba(76,195,245,.08)}
+.tag{position:absolute;left:0;top:0;z-index:31;padding:3px 9px;border-radius:999px;background:#4cc3f5;color:#04121c;font-size:11px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.panel,.sib,.stat{position:absolute;padding:14px 16px;border:1px solid #29323f;border-radius:14px;background:#19212b}
+.panel h4,.sib h4,.stat h4{margin:0 0 2px;color:#e8edf3;font-size:13px;font-weight:600}
+.panel p,.sib p{margin:0 0 10px;color:#8593a3;font-size:11px}
+.sb{padding:6px 0}
+.sb .l{display:flex;justify-content:space-between;margin-bottom:5px;color:#d3dae3;font-size:12px}
+.sb .l b{color:#f1f5f9;font-weight:600}
+.sb .t{position:relative;height:6px;overflow:hidden;border-radius:3px;background:#242e3b}
+.sb .t i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#94a3b8}
+.sb .t u{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#5dd0f5;transform-origin:left center;opacity:0}
+.years{position:relative;display:flex;gap:6px}
+.yhi{position:absolute;left:0;top:0;bottom:0;border:1px solid #1e6bff;border-radius:8px;background:rgba(30,107,255,.25)}
+.yb{position:relative;flex:1;padding:6px 0;border:1px solid #2f3a49;border-radius:8px;color:#9aa6b5;text-align:center}
+.yb.on{color:#ffffff}
+.vh{position:absolute;display:flex;justify-content:flex-end;align-items:center;gap:2px;height:26px}
+.vh span{position:relative;display:inline-flex;align-items:center;justify-content:center;width:26px;height:22px;color:#aab6c4}
+.vh span.dis{opacity:.35}
+.vh .hov{position:absolute;inset:0;border-radius:4px;background:#26303c;opacity:0}
+.vh svg{position:relative;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dax{position:absolute;width:600px;overflow:hidden;border:1px solid #2b3546;border-radius:12px;background:#0b1016;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.dax .dh{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid #1f2833;background:#11161d;color:#e6edf3;font-size:12px;font-weight:600}
+.dax .dh em{color:#6b7685;font-style:normal;font-weight:400}
+.dax .dl{padding:9px 16px;white-space:nowrap}
+.dax .dl + .dl{border-top:1px solid #151c25}
+.dax .cw{position:relative;display:inline-block}
+.dax code{color:#9aa6b5;font:12.5px/1.4 Consolas,"Cascadia Mono","Courier New",monospace}
+.dax .km{color:#e6edf3}
+.dax .kf{color:#4cc3f5}
+.dax .kr{color:#f5b34b}
+.dax .st{position:absolute;left:-4px;right:-4px;top:50%;height:2px;margin-top:-1px;border-radius:2px;background:#e25c5c;transform-origin:left center;opacity:0}
+.stampw{position:absolute;left:0;right:0;display:flex;justify-content:center}
+.stamp{padding:8px 16px;border:1px solid rgba(86,194,138,.55);border-radius:999px;background:rgba(86,194,138,.14);color:#56c28a;font-size:14px;font-weight:600}
+.page{position:absolute;inset:0;opacity:0}
+.page.light{background:#e9edf2}
+.page.report{background:radial-gradient(circle at 18% 22%,rgba(76,195,245,.28),rgba(76,195,245,0) 42%),radial-gradient(circle at 86% 82%,rgba(167,139,250,.28),rgba(167,139,250,0) 48%),linear-gradient(135deg,#0b1f3a,#141a33 55%,#1d1233)}
+.keys{display:flex;gap:6px;margin-top:2px}
+.kc{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:32px;padding:0 10px;overflow:hidden;border:1px solid #3a4553;border-bottom-width:3px;border-radius:7px;background:#161d26;color:#e6edf3;font-size:12px;font-weight:600}
+.kc .kg{position:absolute;inset:0;background:rgba(76,195,245,.4);opacity:0}
+.kc b{position:relative;font-weight:600}
+.kact{margin-top:12px;min-height:16px;color:#c3cdd9;font-size:12px}
+.stat{overflow:hidden}
+.stat .k{color:#8593a3;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+.stat .big{margin-top:6px;color:#f1f5f9;font-size:46px;font-weight:700;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat .d{margin-top:4px;color:#9aa6b5;font-size:12px}
+.mwin{position:absolute;left:18px;right:18px;bottom:16px;height:170px;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,transparent,#000 20%,#000 80%,transparent);mask-image:linear-gradient(180deg,transparent,#000 20%,#000 80%,transparent)}
+.mlist{animation:mscroll 10s linear infinite}
+.mrow{display:flex;align-items:center;gap:8px;height:22px;color:#d3dae3;font-size:11px}
+.mrow .mr{width:42px;color:#8593a3;text-align:right;font-variant-numeric:tabular-nums}
+.mrow .mn{width:74px;white-space:nowrap}
+.mrow .mt{position:relative;flex:1;height:5px;overflow:hidden;border-radius:3px;background:#242e3b}
+.mrow .mt i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#5dd0f5}
+@keyframes mscroll{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+
+/* Closing scene (danbistudio §14, popIn) */
+.close{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.bloom{position:absolute;left:50%;top:42%;width:760px;height:760px;margin:-380px 0 0 -380px;border-radius:50%;background:radial-gradient(circle,rgba(76,195,245,.22),rgba(76,195,245,0) 62%)}
+.ic{position:relative;display:flex;align-items:center;justify-content:center;width:104px;height:104px;overflow:hidden;border-radius:26px;background:#ffffff;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.ic svg{width:64px;height:64px}
+.shim{position:absolute;top:-20%;bottom:-20%;left:0;width:40%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(76,195,245,.45),rgba(255,255,255,0));transform:translateX(-140%) skewX(-20deg)}
+.cname{position:relative;margin-top:28px;color:#f8fafc;font-size:56px;font-weight:700;letter-spacing:-.025em}
+.csub{position:relative;margin-top:10px;color:#9aa6b5;font-size:18px}
+.cline{position:relative;width:160px;height:2px;margin-top:24px;border-radius:2px;background:linear-gradient(90deg,rgba(76,195,245,0),#4cc3f5,rgba(76,195,245,0))}
+.curl{position:relative;margin-top:16px;color:#4cc3f5;font-size:17px;font-weight:600;letter-spacing:.04em}
+
+/* ═════════ Recording controls (outside the stage; H hides them) ═════════ */
+#ctrl{position:fixed;left:50%;bottom:14px;z-index:10;display:flex;align-items:center;gap:4px;padding:6px 10px;transform:translateX(-50%);border:1px solid #2b3546;border-radius:12px;background:rgba(11,16,22,.94);color:#9aa6b5;font-size:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);white-space:nowrap}
+#ctrl button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;min-width:30px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:#d3dae3;font:inherit;cursor:pointer}
+#ctrl button:hover{background:#1f2833;color:#ffffff}
+#ctrl svg{width:14px;height:14px;fill:currentColor}
+#ctrl .sep{width:1px;height:18px;margin:0 4px;background:#2b3546}
+#cName{min-width:230px;padding:0 6px;color:#e6edf3}
+#cTime{min-width:86px;font-variant-numeric:tabular-nums}
+#ctrl kbd{padding:1px 5px;border:1px solid #3a4553;border-radius:4px;color:#c3cdd9;font-family:inherit;font-size:11px}
+#list{position:fixed;left:50%;bottom:62px;z-index:11;display:none;width:380px;max-height:72vh;overflow:auto;padding:6px;transform:translateX(-50%);border:1px solid #2b3546;border-radius:12px;background:rgba(11,16,22,.97);box-shadow:0 12px 34px rgba(0,0,0,.55)}
+#list.open{display:block}
+#list button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:7px;background:none;color:#c3cdd9;font:12px "Segoe UI",system-ui,sans-serif;text-align:left;cursor:pointer}
+#list button:hover{background:#1f2833}
+#list button.on{background:rgba(30,107,255,.22);color:#ffffff}
+#list .n{width:20px;color:#6b7685;font-variant-numeric:tabular-nums}
+#list .d{margin-left:auto;color:#6b7685;font-variant-numeric:tabular-nums}
+body.clean #ctrl,body.clean #list{display:none !important}
+
+@media (prefers-reduced-motion: reduce){
+  .blob,.mlist,.sc-anim-bounce-up,.sc-anim-bounce-down,.sc-anim-pulse,.sc-anim-glow-pulse,.sc-anim-trend-up,.sc-anim-trend-down,.sc-anim-trend-neut{animation:none !important}
+  .sc-anim-trend-up,.sc-anim-trend-down,.sc-anim-trend-neut{stroke-dashoffset:0}
+}
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+    <div class="bg" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="grid"></div></div>
+    <div id="brand"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2" y="2.3" width="16" height="2.6" rx="1.3" fill="#94a3b8" fill-opacity=".35"/><rect x="2" y="6.7" width="16" height="2.6" rx="1.3" fill="#94a3b8" fill-opacity=".35"/><rect x="2" y="11.1" width="16" height="2.6" rx="1.3" fill="#94a3b8" fill-opacity=".35"/><rect x="2" y="15.5" width="16" height="2.6" rx="1.3" fill="#94a3b8" fill-opacity=".35"/><rect x="2" y="2.3" width="16" height="2.6" rx="1.3" fill="#10b981"/><rect x="2" y="6.7" width="11.5" height="2.6" rx="1.3" fill="#10b981" fill-opacity=".7"/><rect x="2" y="11.1" width="8" height="2.6" rx="1.3" fill="#ef4444"/><rect x="2" y="15.5" width="5" height="2.6" rx="1.3" fill="#f59e0b"/><rect x="14.5" y="5.9" width="1" height="4.2" rx=".5" fill="#64748b"/></svg><span>Ranked Bar Card</span></div>
+    <div id="caps"></div>
+    <div id="win">
+      <div class="chrome">
+        <div class="cl"><span class="pbi"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="1" y="4" width="2" height="5" fill="#fff" rx=".5"/><rect x="4" y="2" width="2" height="7" fill="#fff" rx=".5"/><rect x="7" y=".5" width="2" height="8.5" fill="#fff" rx=".5"/></svg></span><span>Microsoft Power BI</span><span class="pg">· Sales overview</span></div>
+        <div class="dots"><i></i><i></i><i></i></div>
+      </div>
+      <div id="canvas"></div>
+    </div>
+    <div id="over"></div>
+    <div id="prog"></div>
+  </div>
+</div>
+<div id="ctrl" role="toolbar" aria-label="Walkthrough controls">
+  <button type="button" tabindex="-1" data-a="restart" title="Restart (R)"><svg viewBox="0 0 16 16"><path d="M8 2.2a5.8 5.8 0 1 1-5.5 4l1.5.5A4.2 4.2 0 1 0 8 3.8v2.1L4.4 3 8 0z"/></svg></button>
+  <button type="button" tabindex="-1" data-a="prev" title="Previous scene (←)"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+  <button type="button" tabindex="-1" data-a="play" title="Play / pause (Space)" id="bPlay"></button>
+  <button type="button" tabindex="-1" data-a="next" title="Next scene (→)"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2l8 6-8 6z"/></svg></button>
+  <span class="sep"></span>
+  <button type="button" tabindex="-1" data-a="list" title="Scene list">Scenes</button>
+  <span id="cName"></span>
+  <span id="cTime"></span>
+  <span class="sep"></span>
+  <span><kbd>H</kbd> hide</span>
+</div>
+<div id="list" role="menu"></div>
+<script>
+(() => {
+'use strict';
+
+/* ───────────────────────── Motion helpers ─────────────────────────
+   Every animation goes through A(): Web Animations API, transform + opacity only.
+   With prefers-reduced-motion, transforms are dropped and only short cross-fades remain. */
+const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
+const MOVE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';   // the visual's own re-rank easing (visual.less)
+const BACK = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+const LAYW = 770, LAYH = 572;                     // canvas area inside the Power BI window
+const $ = id => document.getElementById(id);
+const stage = $('stage'), capsEl = $('caps'), canvasEl = $('canvas'), overEl = $('over'), winEl = $('win'), brandEl = $('brand'), progEl = $('prog');
+let SCALE = 1;
+let playing = true;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function svgEl(html) {
+  const t = document.createElement('span');
+  t.innerHTML = html;
+  return t.firstElementChild;
+}
+function place(e, b) {
+  if (b.x != null) e.style.left = b.x + 'px';
+  if (b.y != null) e.style.top = b.y + 'px';
+  if (b.w != null) e.style.width = b.w + 'px';
+  if (b.h != null) e.style.height = b.h + 'px';
+  return e;
+}
+function A(e, frames, opts) {
+  if (!e) return null;
+  let f = frames;
+  const o = Object.assign({duration: 400, easing: EASE}, opts);
+  if (REDUCED) {
+    f = frames.map(k => { const c = Object.assign({}, k); delete c.transform; return c; });
+    if (!f.some(k => 'opacity' in k)) return null;
+    o.duration = Math.min(o.duration, 300);
+    o.easing = 'ease';
+  }
+  const a = e.animate(f, o);
+  if (!playing) a.pause();
+  return a;
+}
+function fadeTo(e, to, dur = 250, delay = 0) {
+  const from = getComputedStyle(e).opacity;
+  e.style.opacity = String(to);
+  return A(e, [{opacity: from}, {opacity: to}], {duration: dur, delay, easing: 'ease', fill: 'backwards'});
+}
+function kill(e, dur = 220) {
+  if (!e || !e.parentNode) return;
+  const a = A(e, [{opacity: getComputedStyle(e).opacity}, {opacity: 0}], {duration: dur, easing: 'ease', fill: 'forwards'});
+  if (a) a.onfinish = () => e.remove(); else e.remove();
+}
+function enter(e, delay = 0, dy = 12) {
+  return A(e, [{opacity: 0, transform: `translateY(${dy}px)`}, {opacity: 1, transform: 'none'}], {duration: 520, delay, easing: EASE, fill: 'backwards'});
+}
+/** Position of an element in a layer's own (unscaled) pixels. */
+function pos(e, layer) {
+  const r = e.getBoundingClientRect(), L = layer.getBoundingClientRect();
+  return {x: (r.left - L.left) / SCALE, y: (r.top - L.top) / SCALE, w: r.width / SCALE, h: r.height / SCALE};
+}
+function union(list, layer) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const e of list) {
+    const p = pos(e, layer);
+    x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + p.w); y1 = Math.max(y1, p.y + p.h);
+  }
+  return {x: x0, y: y0, w: x1 - x0, h: y1 - y0};
+}
+function clampBox(e, x, y) {
+  const w = e.offsetWidth, h = e.offsetHeight;
+  e.style.left = Math.max(8, Math.min(x, LAYW - 8 - w)) + 'px';
+  e.style.top = Math.max(8, Math.min(y, LAYH - 8 - h)) + 'px';
+}
+
+/* ───────────────────────── Formatting + colours ───────────────────────── */
+const money = (v, d = 1) => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(d) + 'M';
+const pct = (p, d = 1) => (p * 100).toFixed(d) + '%';
+const signPct = x => (x >= 0 ? '+' : '−') + pct(Math.abs(x));
+const arrowPct = x => (x > 0 ? '▲ ' : x < 0 ? '▼ ' : '— ') + pct(Math.abs(x));
+const pad2 = n => String(n).padStart(2, '0');
+const fmtT = s => Math.floor(s / 60) + ':' + pad2(Math.floor(s % 60));
+function rgba(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+function setC(e, hex) {
+  e.style.setProperty('--c', hex);
+  e.style.setProperty('--ca', rgba(hex, .35));
+  e.style.setProperty('--cg', rgba(hex, .7));
+  e.style.setProperty('--cgh', rgba(hex, .28));
+}
+/* Theme tokens from src/settings.ts THEMES (the bar colours the visual draws with). */
+const THEME_TOK = {
+  dark: {bar: '#5dd0f5', other: '#4b5566'},
+  light: {bar: '#1e6bff', other: '#b8c1cc'},
+  transparent: {bar: '#5dd0f5', other: '#4b5566'},
+  hc: {bar: '#ffffff', other: '#ffffff'}
+};
+const SERIES = ['Store', 'Online', 'Reseller', 'Catalog'];
+const SERIES_C = ['#5dd0f5', '#3b82f6', '#a78bfa', '#f5b34b'];
+const LEGEND_OFF = 'Remove Legend to enable the feature.';
+const STACKED_ONLY = 'Switch Legend → Stack mode to Stacked to enable the feature.';
+const GROUPED_ONLY = 'Switch Category → Hierarchy display to Grouped to enable the feature.';
+
+/* ───────────────────────── Sample data (as in the mockups) ─────────────────────────
+   Revenue ($M) for 2023–2026. Revenue PY = previous year; Revenue target = PY × 1.05 (USER_GUIDE sample model). */
+const COUNTRIES = [
+  {n: 'United States',  y: [22.9, 24.6, 26.2, 28.4], m: .312, split: [.40, .30, .18, .12], sf: [.52, .33]},
+  {n: 'France',         y: [6.5, 7.1, 8.5, 9.6],     m: .284, split: [.34, .36, .18, .12], sf: [.48, .36]},
+  {n: 'Germany',        y: [8.6, 8.9, 8.4, 8.8],     m: .297, split: [.38, .26, .24, .12], sf: [.44, .40]},
+  {n: 'United Kingdom', y: [9.1, 9.4, 9.0, 7.9],     m: .265, split: [.30, .42, .16, .12], sf: [.55, .30]},
+  {n: 'Japan',          y: [6.0, 6.2, 6.6, 7.1],     m: .334, split: [.44, .24, .20, .12], sf: [.40, .42]},
+  {n: 'Australia',      y: [6.1, 5.9, 5.3, 5.2],     m: .241, split: [.36, .34, .18, .12], sf: [.58, .27]},
+  {n: 'Canada',         y: [3.9, 4.1, 4.4, 4.8],     m: .276, split: [.38, .30, .20, .12], sf: [.50, .32]},
+  {n: 'Brazil',         y: [5.3, 5.1, 4.8, 4.1],     m: .219, split: [.46, .22, .20, .12], sf: [.61, .25]},
+  {n: 'India',          y: [1.9, 2.3, 2.9, 3.9],     m: .228, split: [.28, .48, .14, .10], sf: [.57, .29]},
+  {n: 'Mexico',         y: [3.4, 3.3, 3.2, 3.2],     m: .205, split: [.50, .20, .20, .10], sf: [.63, .24]}
+];
+const SEGMENTS = ['Consumer', 'Corporate', 'Home office'];
+const segShare = (c, i) => i === 0 ? c.sf[0] : i === 1 ? c.sf[1] : 1 - c.sf[0] - c.sf[1];
+/* Channel › Store hierarchy for the drill-down scenes. */
+const CHANNELS = [
+  {n: 'Online', kids: [['Europe Online', 11.9], ['N. America Online', 10.2], ['Asia Online', 6.5]]},
+  {n: 'Store', kids: [['Seattle Store', 12.4], ['Paris Store', 9.3]]},
+  {n: 'Reseller', kids: [['Berlin Reseller', 6.3], ['Toronto Reseller', 4.9]]}
+];
+
+/* ───────────────────────── Indicator library + rank badges (src/indicators.ts, src/rankStyles.ts) ───────────────────────── */
+const GLYPHS = {
+  'triangles': ['▲', '▼', '—'], 'triangles-sm': ['▴', '▾', '—'], 'triangles-out': ['△', '▽', '—'], 'chevron': ['∧', '∨', '—'],
+  'arrows': ['↑', '↓', '→'], 'arrows-bold': ['⬆', '⬇', '➡'], 'arrows-dbl': ['⇑', '⇓', '⇔'], 'arrows-long': ['⇧', '⇩', '⇨'],
+  'arrows-diag': ['↗', '↘', '↔'], 'arrows-rotate': ['↻', '↺', '○'], 'plus-minus': ['+', '−', '='], 'caret': ['^', 'v', '—'],
+  'bars-dbl': ['⇈', '⇊', '⇹'], 'circle': ['⊕', '⊖', '⊙'], 'dot': ['●', '●', '●'], 'square': ['■', '■', '■'], 'star': ['★', '★', '☆'],
+  'flag': ['⚑', '⚐', '—'], 'delta': ['Δ', '▽', '—'], 'bold-diag': ['➚', '➘', '➔'], 'arrows-curved': ['⤴', '⤵', '↔'],
+  'check-x': ['✓', '✗', '—'], 'wedge': ['⋀', '⋁', '—'], 'arrows-bar': ['↟', '↡', '↔'], 'pointer': ['▶', '◀', '●'], 'none': ['', '', '']
+};
+const SV = (cls, attrs, body) => `<svg class="sc-ind-icon${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" ${attrs}>${body}</svg>`;
+const ST = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
+const SVGI = {
+  'svg-solid-arrow': [SV('sc-anim-bounce-up', 'fill="currentColor"', '<path d="M12 4 4 12h5v8h6v-8h5z"/>'), SV('sc-anim-bounce-down', 'fill="currentColor"', '<path d="M12 20 20 12h-5V4H9v8H4z"/>'), SV('sc-anim-pulse', ST + ' stroke-width="3"', '<path d="M5 12h14"/>')],
+  'svg-trend-arrow': [SV('sc-anim-trend-up', ST + ' stroke-width="2.5"', '<path pathLength="100" d="M2 21 L7 13 L11 17 L21 4 M16 4 L21 4 L21 11"/>'), SV('sc-anim-trend-down', ST + ' stroke-width="2.5"', '<path pathLength="100" d="M2 3 L7 11 L11 7 L21 20 M16 20 L21 20 L21 13"/>'), SV('sc-anim-trend-neut', ST + ' stroke-width="2.5"', '<path pathLength="100" d="M3 12 L21 12 M17 8 L21 12 L17 16"/>')],
+  'svg-glow-trend': [SV('sc-anim-glow-pulse', ST + ' stroke-width="2.8"', '<path d="M3 17L9 11L13 15L21 7"/><path d="M16 7H21V12"/>'), SV('sc-anim-glow-pulse', ST + ' stroke-width="2.8"', '<path d="M3 7L9 13L13 9L21 17"/><path d="M16 17H21V12"/>'), SV('sc-anim-glow-pulse', ST + ' stroke-width="2.8"', '<path d="M5 12H19"/>')]
+};
+const IND_ITEMS = [['triangles', 'Filled Triangles ▲▼'], ['triangles-sm', 'Small Triangles ▴▾'], ['triangles-out', 'Outlined Triangles △▽'], ['chevron', 'Chevrons ∧∨'],
+  ['arrows', 'Arrows ↑↓'], ['arrows-bold', 'Bold Arrows ⬆⬇'], ['arrows-dbl', 'Double Arrows ⇑⇓'], ['arrows-long', 'Long Arrows ⇧⇩'], ['arrows-diag', 'Diagonal ↗↘'],
+  ['arrows-rotate', 'Rotate ↻↺'], ['plus-minus', 'Plus / Minus +−'], ['caret', 'Caret ^v'], ['bars-dbl', 'Double Lines ⇈⇊'], ['circle', 'Circle ⊕⊖'], ['dot', 'Dot ●'],
+  ['square', 'Square ■'], ['star', 'Star ★☆'], ['flag', 'Flag ⚑⚐'], ['delta', 'Delta Δ▽'], ['bold-diag', 'Diagonal Bold ➚➘'], ['arrows-curved', 'Curved ⤴⤵'],
+  ['check-x', 'Check / X ✓✗'], ['wedge', 'Wedge ⋀⋁'], ['arrows-bar', 'Arrow Bar ↟↡'], ['pointer', 'Pointer ▶◀'],
+  ['svg-solid-arrow', 'Solid Arrow (anim)'], ['svg-trend-line', 'Trend Line (anim)'], ['svg-bars', 'Bar Chart (anim)'], ['svg-circle-arrow', 'Circle Arrow (anim)'],
+  ['svg-chevron-dbl', 'Dbl Chevron (anim)'], ['svg-curve', 'Smooth Curve (anim)'], ['svg-trend-arrow', 'Trend Arrow (anim)'], ['svg-glow-trend', 'Glow Trend (anim)'],
+  ['svg-neon-scan', 'Neon Scan (anim)'], ['svg-glow-kpi', 'Glow KPI (anim)'], ['svg-glow-dot', 'Glow Dot (anim)'], ['none', 'None']];
+const indName = set => IND_ITEMS.find(x => x[0] === set)[1];
+const indPos = set => IND_ITEMS.findIndex(x => x[0] === set);
+
+const RANK_STYLES = [['off', 'Off'], ['number', 'Number  1 2 3'], ['pill', 'Pill  #1 #2 #3'], ['circled', 'Circled  ① ② ③'], ['solid', 'Solid  ❶ ❷ ❸'],
+  ['medals', 'Medals (top 3)'], ['trophy', 'Trophy (#1)'], ['crowns', 'Crowns (top 3)'], ['stars', 'Stars (top 3)'], ['ribbons', 'Ribbons (top 3)'], ['flames', 'Flames (top 3)']];
+const TIER = ['#f5b942', '#c3cbd6', '#d08a57'], FLAME = ['#ef4444', '#f97316', '#f5b942'];
+const ICON = {
+  medals: (c, n) => `<svg viewBox="0 0 24 24"><path d="M7 1.5h4.2l2 6H9z" fill="#3b82f6"/><path d="M12.8 1.5H17l-2 6h-4.2z" fill="#ef4444"/><circle cx="12" cy="15" r="7" fill="${c}"/><text x="12" y="18.3" text-anchor="middle" font-size="9" font-weight="700" fill="#1b2230" font-family="Segoe UI, sans-serif">${n}</text></svg>`,
+  trophy: c => `<svg viewBox="0 0 24 24"><path d="M7 3h10v4a5 5 0 0 1-10 0z" fill="${c}"/><path d="M7 4.5H4v1.5a3.5 3.5 0 0 0 3.5 3.5M17 4.5h3v1.5a3.5 3.5 0 0 1-3.5 3.5" stroke="${c}" stroke-width="1.6" fill="none"/><rect x="10.6" y="11.5" width="2.8" height="4.5" fill="${c}"/><rect x="7" y="16.5" width="10" height="3.5" rx="1" fill="${c}"/></svg>`,
+  crowns: c => `<svg viewBox="0 0 24 24"><path d="M3 17h18l-1.4-9.5-4.8 3.8L12 4.5l-2.8 6.8-4.8-3.8z" fill="${c}"/><rect x="3" y="18.3" width="18" height="2.6" rx="1" fill="${c}"/></svg>`,
+  stars: c => `<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill="${c}"/></svg>`,
+  ribbons: c => `<svg viewBox="0 0 24 24"><path d="M8.2 12.5 6 21.5l3.6-1.8 2.4 2.6 1-8.3M15.8 12.5l2.2 9-3.6-1.8-2.4 2.6-1-8.3" fill="${c}" opacity=".75"/><circle cx="12" cy="8.5" r="6" fill="${c}"/><circle cx="12" cy="8.5" r="3.2" fill="none" stroke="#1b2230" stroke-opacity=".35" stroke-width="1.2"/></svg>`,
+  flames: c => `<svg viewBox="0 0 24 24"><path d="M12 1.8c1.2 4.2 5.6 5.8 5.6 11.4A5.6 5.6 0 0 1 6.4 13.2c0-3 1.9-4.6 2.3-7.1 1.8 1.4 2.4 3 2.5 4.7C12.6 8.3 12.5 5.2 12 1.8z" fill="${c}"/><path d="M12 12c.7 1.8 2.3 2.4 2.3 4.4a2.3 2.3 0 0 1-4.6 0c0-1.2.9-2 1.2-3.1.6.5.9 1.1 1 1.8.3-1.1.3-2 .1-3.1z" fill="#fde68a"/></svg>`
+};
+function rankBadge(style, rank) {
+  if (style === 'off' || rank == null) return null;
+  const b = el('span', 'rb-rank');
+  const iconRanks = style === 'trophy' ? 1 : 3;
+  if (ICON[style] && rank <= iconRanks) { b.classList.add('icon'); b.innerHTML = ICON[style](style === 'flames' ? FLAME[rank - 1] : TIER[rank - 1], rank); }
+  else if (style === 'pill') { b.classList.add('pill'); b.textContent = '#' + rank; }
+  else if (style === 'circled' && rank <= 20) { b.classList.add('glyph'); b.textContent = String.fromCodePoint(0x2460 + rank - 1); }
+  else if (style === 'solid' && rank <= 10) { b.classList.add('glyph'); b.textContent = String.fromCodePoint(0x2776 + rank - 1); }
+  else b.textContent = String(rank);
+  return b;
+}
+/** Detail chip content: the sign picks the indicator; up / down sets show the number unsigned. */
+function detailInfo(d, set) {
+  const k = d > 0 ? 0 : d < 0 ? 1 : 2;
+  const svg = SVGI[set] ? SVGI[set][k] : null, gl = GLYPHS[set] || GLYPHS.triangles;
+  const distinct = svg ? true : gl[0] !== gl[1];
+  return {state: ['good', 'bad', 'neutral'][k], glyph: svg ? '' : gl[k], svg, text: pct(set !== 'none' && distinct ? Math.abs(d) : d)};
+}
+
+/* ───────────────────────── View models ───────────────────────── */
+function countryVM(o) {
+  const yi = (o.year || 2026) - 2023;
+  const list = COUNTRIES.map(c => ({c, key: c.n, v: c.y[yi], py: c.y[yi - 1]}));
+  const total = list.reduce((s, r) => s + r.v, 0);
+  const sorted = [...list].sort((a, b) => b.v - a.v);
+  sorted.forEach((r, i) => { r.rank = i + 1; });
+  if (o.move) [...list].sort((a, b) => b.py - a.py).forEach((r, i) => { r.prank = i + 1; });
+  const topN = o.expanded ? 0 : (o.topN || 0);
+  let keep = sorted, rest = [];
+  if (topN && sorted.length > topN) { keep = sorted.slice(0, topN); rest = sorted.slice(topN); }
+  const full = o.legend === 'pct';
+  const tgt = r => r.py * 1.05;
+  const otherV = rest.reduce((s, r) => s + r.v, 0);
+  let max = 0;
+  for (const r of keep) max = Math.max(max, r.v, o.target ? tgt(r) : 0, o.outline ? r.py : 0);
+  if (rest.length && o.other) max = Math.max(max, otherV);
+  const rows = keep.map(r => {
+    const d = r.v / r.py - 1;
+    const mv = o.move ? r.prank - r.rank : 0;
+    return {
+      key: r.key, label: r.key, rank: r.rank,
+      move: o.move ? (mv > 0 ? {text: '▲' + mv, state: 'good'} : mv < 0 ? {text: '▼' + (-mv), state: 'bad'} : {text: '=', state: 'neutral'}) : null,
+      val: money(r.v), pct: pct(r.v / total),
+      det: o.detail ? detailInfo(d, o.ind || 'triangles') : null,
+      bar: {w: full ? 1 : r.v / max, color: 'bar', segs: o.legend ? r.c.split.map((f, j) => ({f, color: SERIES_C[j]})) : null,
+        lit: o.hl != null ? segShare(r.c, o.hl) : null},
+      outline: o.outline && !full ? r.py / max : null,
+      target: o.target && !full ? tgt(r) / max : null
+    };
+  });
+  if (rest.length && o.other) {
+    rows.push({key: '__other', label: `Other (${rest.length})`, other: true, rank: null, move: null, val: money(otherV), pct: pct(otherV / total), det: null,
+      bar: {w: full ? 1 : otherV / max, color: 'other', segs: null, lit: null}, outline: null, target: null});
+  }
+  const avg = keep.reduce((s, r) => s + r.v, 0) / keep.length;
+  const more = o.topN && sorted.length > o.topN ? (o.expanded ? `Show top ${o.topN} ↑` : `Show all ${sorted.length} ↓`) : null;
+  return {rows, more, avg: {pos: avg / max, text: 'Avg ' + money(avg)}, foot: [`Country: ${list.length}`, `Total ${money(total)}`]};
+}
+function baseState(vm, extra) {
+  return Object.assign({title: 'Revenue by Country', sub: '', rows: vm.rows, foot: vm.foot, more: vm.more, avg: null, legend: null, legendPos: 'below'}, extra || {});
+}
+function drillState(mode) {
+  const chans = CHANNELS.map(c => ({n: c.n, v: c.kids.reduce((a, k) => a + k[1], 0), kids: [...c.kids].sort((a, b) => b[1] - a[1])})).sort((a, b) => b.v - a.v);
+  const total = chans.reduce((s, c) => s + c.v, 0);
+  const maxP = chans[0].v, maxK = Math.max(...CHANNELS.map(c => Math.max(...c.kids.map(k => k[1]))));
+  const P = (c, i, gs) => ({key: 'c:' + c.n, label: c.n, rank: i + 1, val: money(c.v), pct: pct(c.v / total), bar: {w: c.v / maxP, color: 'bar'}, depth: 0, group: mode === 'grouped', gs});
+  const K = (ch, k, i, flat) => ({key: 'k:' + k[0], label: flat ? `${ch} › ${k[0]}` : k[0], rank: i + 1, val: money(k[1]), pct: pct(k[1] / total), bar: {w: k[1] / maxK, color: 'bar'}, depth: flat ? 0 : 1});
+  let rows;
+  if (mode === 'top') rows = chans.map((c, i) => P(c, i, false));
+  else if (mode === 'grouped') {
+    rows = [];
+    chans.forEach((c, i) => { rows.push(P(c, i, i > 0)); c.kids.forEach((k, j) => rows.push(K(c.n, k, j, false))); });
+  } else {
+    rows = chans.flatMap(c => c.kids.map(k => [c.n, k])).sort((a, b) => b[1][1] - a[1][1]).map(([ch, k], i) => K(ch, k, i, true));
+  }
+  return {title: 'Revenue by Channel and Store', sub: '', rows, foot: null, more: null, avg: null, legend: null};
+}
+function countryTip(name, o) {
+  const c = COUNTRIES.find(x => x.n === name), v = c.y[3], py = c.y[2];
+  const tot = COUNTRIES.reduce((s, x) => s + x.y[3], 0);
+  const rankBy = i => [...COUNTRIES].sort((a, b) => b.y[i] - a.y[i]).findIndex(x => x.n === name) + 1;
+  const g = v / py - 1;
+  const lines = [['Country', name], ['Revenue', money(v, 2)], ['% of total', pct(v / tot)]];
+  if (o.detail) lines.push([o.detail === 'cmp' ? 'vs Revenue PY' : 'Growth vs PY', arrowPct(g)]);
+  if (o.cmp) lines.push(null, ['Revenue PY', `${money(py, 2)} (${signPct(g)})`], ['Rank by Revenue PY', `#${rankBy(2)} → #${rankBy(3)}`]);
+  if (o.target) { const t = py * 1.05; lines.push(['Revenue target', `${money(t, 2)} (${signPct(v / t - 1)} vs target)`]); }
+  if (o.extra) lines.push(null, ['Orders', (v * 450 / 1000).toFixed(1) + 'K'], ['Margin %', pct(c.m)]);
+  return lines;
+}
+
+/* ───────────────────────── The card (a DOM port of src/renderer.ts) ─────────────────────────
+   update() rebuilds the rows and animates the difference: rows slide to their new place (FLIP on transform),
+   bars change length with scaleX, and parts that appear or change fade / pop in. */
+const ALLP = {bar: true, label: true, val: true, pct: true, det: true};
+const PARTS = ['.rb-rank', '.rb-label', '.rb-move', '.rb-val', '.rb-pct', '.rb-det', '.rb-cmp', '.rb-target', '.rb-lit'];
+const LANDING_ICON = '<svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect x="6" y="9" width="32" height="5" rx="2.5" fill="#5dd0f5"/><rect x="6" y="19.5" width="22" height="5" rx="2.5" fill="#4cc3f5"/><rect x="6" y="30" width="14" height="5" rx="2.5" fill="#8593a3"/></svg>';
+
+function snap(r) {
+  const bar = r.querySelector('.rb-bar'), track = r.querySelector('.rb-track'), name = r.querySelector('.rb-name');
+  const parts = {};
+  for (const sel of PARTS) { const p = r.querySelector(sel); parts[sel] = p ? p.outerHTML : null; }
+  return {el: r, top: r.offsetTop, bar, barW: bar ? bar.offsetWidth : 0, barKind: bar ? bar.dataset.kind : null,
+    trackL: track ? track.offsetLeft : 0, nameL: name ? name.offsetLeft : null, parts};
+}
+function partIn(sel, p, fresh, delay) {
+  const o = {delay, fill: 'backwards'};
+  if (sel === '.rb-target') A(p, [{opacity: 0, transform: 'translateX(-50%) scaleY(0)'}, {opacity: 1, transform: 'translateX(-50%) scaleY(1)'}], Object.assign(o, {duration: 450, easing: BACK}));
+  else if (sel === '.rb-cmp') A(p, [{opacity: 0}, {opacity: 1}], Object.assign(o, {duration: 600}));
+  else if (sel === '.rb-lit') A(p, [{transform: 'scaleX(0)'}, {transform: 'none'}], Object.assign(o, {duration: 700}));
+  else if (sel === '.rb-rank' || sel === '.rb-move') A(p, [{opacity: 0, transform: 'scale(.4)'}, {opacity: 1, transform: 'none'}], Object.assign(o, {duration: 420, easing: BACK}));
+  else if (fresh) A(p, [{opacity: 0, transform: 'translateX(6px)'}, {opacity: 1, transform: 'none'}], Object.assign(o, {duration: 420}));
+  else A(p, [{opacity: .15}, {opacity: 1}], Object.assign(o, {duration: 320}));
+}
+
+class Card {
+  constructor(parent, o) {
+    this.o = Object.assign({theme: 'dark', badge: 'off', showVal: true, showPct: true, showDet: true, spacing: 'fit', grouped: false,
+      avgRoom: false, rowGap: 10, groupGap: 12, barH: 10, levels: null, grad: false, glow: false}, o);
+    this.el = el('div', 'rb');
+    place(this.el, o);
+    this.rowsEl = el('div', 'rb-rows');
+    this.moreEl = null; this.legEl = null; this.landingEl = null; this.lastSub = null; this.shown = false; this.lis = [];
+    this.applyClass();
+    parent.append(this.el);
+  }
+  applyClass() {
+    const o = this.o;
+    this.el.className = 'rb ' + o.theme + (o.grad ? ' grad' : '') + (o.glow ? ' glow' : '');
+    this.el.style.setProperty('--gap', o.rowGap + 'px');
+    this.el.style.setProperty('--ggap', o.groupGap + 'px');
+    this.el.style.setProperty('--bar-h', o.barH + 'px');
+    this.el.style.setProperty('--lg', Math.round(4 + o.barH * .25) + 'px');
+  }
+  tok(c) { return c.charAt(0) === '#' ? c : THEME_TOK[this.o.theme][c]; }
+  row(key) { return [...this.rowsEl.children].find(r => r.dataset.key === key && !r.classList.contains('exit')) || null; }
+  rows() { return [...this.rowsEl.children].filter(r => r.classList.contains('rb-row') && !r.classList.contains('exit')); }
+  /** The visual's no-data landing page (renderer.ts renderLanding). */
+  landing() {
+    const box = el('div', 'rb-msg');
+    const ic = svgEl(LANDING_ICON);
+    box.append(ic, el('div', 'rb-msg-title', 'Ranked Bar Card'), el('div', '', 'Add two fields to get a ranked, sorted card'));
+    const ul = el('ul');
+    this.lis = ['Axis: a category column or field parameter', 'Value: a measure'].map((t, i) => {
+      const li = el('li');
+      li.append(el('i'), t);
+      if (i === 0) li.append(el('em', '', '← next'));
+      ul.append(li);
+      return li;
+    });
+    box.append(ul, el('div', 'rb-msg-opt', 'Optional: Legend · Data label · Percent · Detail · Sort by · Target · Tooltips · Footer 1–2'));
+    this.el.replaceChildren(box);
+    this.landingEl = box;
+  }
+  landingOk(i) {
+    const li = this.lis[i];
+    li.classList.add('ok');
+    const mark = li.querySelector('i');
+    mark.textContent = '✓';
+    A(mark, [{opacity: 0, transform: 'scale(.3)'}, {opacity: 1, transform: 'none'}], {duration: 420, easing: BACK});
+    const em = li.querySelector('em');
+    if (em) em.remove();
+    const nx = this.lis[i + 1];
+    if (nx) { const e2 = el('em', '', '← next'); nx.append(e2); A(e2, [{opacity: 0}, {opacity: 1}], {duration: 300}); }
+  }
+  /** Local selection: rows outside the selection fade (renderer.ts rb-dim). */
+  select(key) {
+    for (const r of this.rows()) fadeTo(r, key == null || r.dataset.key === key ? 1 : .3, 220);
+  }
+  makeLegend(items, cls) {
+    const lg = el('div', 'rb-legend' + (cls ? ' ' + cls : ''));
+    for (const it of items) { const s = el('span'), i = el('i'); i.style.setProperty('--c', it.color); s.append(i, it.label); lg.append(s); }
+    return lg;
+  }
+  makeDet(d) {
+    const c = el('span', 'rb-det ' + d.state);
+    if (d.svg) c.append(svgEl(d.svg));
+    else if (d.glyph) c.append(el('span', 'rb-glyph', d.glyph));
+    c.append(document.createTextNode(d.text));
+    return c;
+  }
+  makeTrack(rv) {
+    const t = el('div', 'rb-track'), bv = rv.bar;
+    const bar = el('div', 'rb-bar');
+    bar.style.width = (bv.w * 100) + '%';
+    const col = this.tok(bv.color || 'bar');
+    setC(bar, col);
+    let kind = 'plain';
+    if (bv.segs) {
+      bar.classList.add('stack'); kind = 'stack';
+      for (const sg of bv.segs) { const s = el('div', 'rb-seg'); s.style.flex = sg.f + ' 1 0'; setC(s, sg.color); bar.append(s); }
+    } else if (bv.lit != null) {
+      bar.classList.add('ghost'); kind = 'ghost';
+      const l = el('div', 'rb-lit'); l.style.width = (bv.lit * 100) + '%'; bar.append(l);
+    }
+    bar.dataset.kind = kind + '|' + col;
+    t.append(bar);
+    if (rv.outline != null) { const c = el('div', 'rb-cmp'); c.style.width = (rv.outline * 100) + '%'; t.append(c); }
+    if (rv.target != null) { const g = el('div', 'rb-target'); g.style.left = (rv.target * 100) + '%'; t.append(g); }
+    return t;
+  }
+  makeRow(rv) {
+    const o = this.o, lv = o.grouped && o.levels ? o.levels[Math.min(rv.depth || 0, o.levels.length - 1)] : ALLP;
+    const r = el('div', 'rb-row' + (rv.group ? ' grp' : '') + (rv.gs ? ' gs' : ''));
+    r.dataset.key = rv.key;
+    if (o.grouped) r.style.setProperty('--d', String(rv.depth || 0));
+    const name = el('span', 'rb-name');
+    const b = rv.other ? null : rankBadge(o.badge, rv.rank);
+    if (b) name.append(b);
+    if (lv.label) name.append(el('span', 'rb-label', rv.label));
+    if (rv.move) name.append(el('span', 'rb-move ' + rv.move.state, rv.move.text));
+    const mt = el('span', 'rb-metrics');
+    if (o.showVal && lv.val) mt.append(el('span', 'rb-val', rv.val));
+    if (o.showPct && lv.pct && rv.pct) mt.append(el('span', 'rb-pct', rv.pct));
+    if (o.showDet && lv.det && rv.det) mt.append(this.makeDet(rv.det));
+    const hd = el('div', 'rb-rhead');
+    hd.append(name, mt);
+    r.append(hd);
+    if (lv.bar && rv.bar) r.append(this.makeTrack(rv)); else r.classList.add('nobar');
+    return r;
+  }
+  update(s, opt = {}) {
+    const anim = opt.anim === 'none' ? 'none' : REDUCED ? 'reduced' : 'flip';
+    const o = this.o, first = !this.shown;
+    // 1. Snapshot the rows on screen.
+    const old = new Map();
+    if (!first) for (const r of this.rows()) old.set(r.dataset.key, snap(r));
+    const oldAvg = first ? null : this.rowsEl.querySelector('.rb-avg');
+    const oldAvgLeft = oldAvg ? oldAvg.offsetLeft : null, oldAvgText = oldAvg ? oldAvg.textContent : null;
+    const hadMore = this.moreEl ? this.moreEl.textContent : null, hadLegend = !!this.legEl;
+    // 2. Rebuild.
+    this.applyClass();
+    const parts = [];
+    let head = null, legend = null;
+    const legRight = !!(s.legend && s.legendPos === 'right');
+    if (s.title || s.sub || legRight) {
+      head = el('div', 'rb-head');
+      const tb = el('div', 'rb-titles');
+      if (s.title) tb.append(el('div', 'rb-title', s.title));
+      if (s.sub) {
+        const sb = el('div', 'rb-sub', s.sub);
+        tb.append(sb);
+        if (!first && this.lastSub !== s.sub && anim === 'flip') A(sb, [{opacity: 0}, {opacity: 1}], {duration: 350});
+      }
+      head.append(tb);
+      if (legRight) { legend = this.makeLegend(s.legend, ''); head.append(legend); }
+      parts.push(head);
+    }
+    this.lastSub = s.sub;
+    if (s.legend && !legRight) { legend = this.makeLegend(s.legend, 'below'); parts.push(legend); }
+    this.legEl = legend;
+    this.rowsEl.className = 'rb-rows ' + o.spacing + (o.grouped ? ' grouped' : '') + (o.avgRoom || s.avg ? ' has-avg' : '');
+    const els = s.rows.map(rv => this.makeRow(rv));
+    this.rowsEl.replaceChildren(...els);
+    let avgEl = null;
+    if (s.avg) {
+      avgEl = el('div', 'rb-avg');
+      avgEl.style.left = (s.avg.pos * 100) + '%';
+      avgEl.append(el('div', 'ln'), el('div', 'lb', s.avg.text));
+      this.rowsEl.append(avgEl);
+    }
+    parts.push(this.rowsEl);
+    this.moreEl = s.more ? el('div', 'rb-more', s.more) : null;
+    if (this.moreEl) parts.push(this.moreEl);
+    let foot = null;
+    if (s.foot) { foot = el('div', 'rb-foot'); foot.append(el('span', '', s.foot[0]), el('span', '', s.foot[1])); parts.push(foot); }
+    const landing = this.landingEl;
+    this.landingEl = null;
+    if (landing) { Object.assign(landing.style, {position: 'absolute', left: '18px', right: '18px', top: '18px', bottom: '14px'}); parts.push(landing); }
+    this.el.replaceChildren(...parts);
+    this.shown = true;
+    if (landing) kill(landing, 300);
+    if (anim === 'none') return;
+    if (anim === 'reduced') { A(this.el, [{opacity: .35}, {opacity: 1}], {duration: 300}); return; }
+    // 3. Animate the difference.
+    if (first || landing) { if (head) enter(head, 0, 6); if (foot) A(foot, [{opacity: 0}, {opacity: 1}], {duration: 500, delay: 350, fill: 'backwards'}); }
+    if (legend && !hadLegend) A(legend, [{opacity: 0, transform: 'translateY(-4px)'}, {opacity: 1, transform: 'none'}], {duration: 420});
+    if (this.moreEl && hadMore !== s.more) A(this.moreEl, [{opacity: 0, transform: hadMore ? 'none' : 'translateY(4px)'}, {opacity: 1, transform: 'none'}], {duration: 380});
+    const keys = new Set(s.rows.map(r => r.key));
+    const ps = opt.partStagger == null ? 30 : opt.partStagger;
+    const stagger = opt.stagger == null ? 40 : opt.stagger;
+    let ni = 0;
+    els.forEach((r, i) => {
+      const w = old.get(s.rows[i].key);
+      if (!w) {
+        const d = (opt.delay || 0) + (ni++) * stagger;
+        A(r, [{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], {duration: 460, delay: d, fill: 'backwards'});
+        const bar = r.querySelector('.rb-bar');
+        if (bar) A(bar, [{transform: 'scaleX(0)'}, {transform: 'none'}], {duration: 760, delay: d + 60, fill: 'backwards'});
+        return;
+      }
+      const dy = w.top - r.offsetTop;
+      if (Math.abs(dy) > .5) A(r, [{transform: `translateY(${dy}px)`}, {transform: 'none'}], {duration: 550, easing: MOVE});
+      const name = r.querySelector('.rb-name');
+      if (name && w.nameL != null) {
+        const dx = w.nameL - name.offsetLeft;
+        if (Math.abs(dx) > .5) A(name, [{transform: `translateX(${dx}px)`}, {transform: 'none'}], {duration: 550, easing: MOVE});
+      }
+      const bar = r.querySelector('.rb-bar'), track = r.querySelector('.rb-track');
+      if (bar) {
+        if (!w.bar) A(bar, [{transform: 'scaleX(0)'}, {transform: 'none'}], {duration: 600});
+        else if (w.barKind !== bar.dataset.kind) {
+          // Bar style changed (plain ↔ stacked ↔ highlighted): the old bar fades out on top of the new one.
+          const ob = w.bar;
+          bar.after(ob);
+          const a = A(ob, [{opacity: 1}, {opacity: 0}], {duration: 450, delay: i * ps, fill: 'forwards'});
+          if (a) a.onfinish = () => ob.remove(); else ob.remove();
+        } else {
+          const nw = bar.offsetWidth, dx = w.trackL - track.offsetLeft;
+          if (nw > .5 && (Math.abs(w.barW - nw) > .5 || Math.abs(dx) > .5)) {
+            A(bar, [{transform: `translateX(${dx}px) scaleX(${w.barW / nw})`}, {transform: 'none'}], {duration: 550, easing: MOVE});
+          }
+        }
+      }
+      for (const sel of PARTS) {
+        const p = r.querySelector(sel);
+        if (!p) continue;
+        const before = w.parts[sel];
+        if (before !== p.outerHTML) partIn(sel, p, before == null, i * ps);
+      }
+    });
+    for (const [k, w] of old) {
+      if (keys.has(k)) continue;
+      const e = w.el;
+      e.classList.add('exit');
+      Object.assign(e.style, {position: 'absolute', top: w.top + 'px', left: '0', right: '0', margin: '0'});
+      this.rowsEl.append(e);
+      kill(e, 300);
+    }
+    if (avgEl) {
+      const ln = avgEl.querySelector('.ln'), lb = avgEl.querySelector('.lb');
+      if (oldAvgLeft == null) {
+        A(ln, [{transform: 'scaleY(0)'}, {transform: 'none'}], {duration: 750});
+        A(lb, [{opacity: 0}, {opacity: 1}], {duration: 400, delay: 350, fill: 'backwards'});
+      } else {
+        const dx = oldAvgLeft - avgEl.offsetLeft;
+        if (Math.abs(dx) > .5) A(avgEl, [{transform: `translateX(${dx}px)`}, {transform: 'none'}], {duration: 550, easing: MOVE});
+        if (oldAvgText !== s.avg.text) A(lb, [{opacity: .2}, {opacity: 1}], {duration: 300});
+      }
+    }
+  }
+}
+
+/* ───────────────────────── Mock Power BI panes ───────────────────────── */
+const FIELDS = [['Country', 'col'], ['Channel', 'col'], ['StoreName', 'col'], ['Revenue', 'm'], ['Revenue PY', 'm'], ['Revenue target', 'm'], ['Growth vs PY', 'm']];
+class Pane {
+  constructor(parent, o) {
+    this.o = o; this.ctls = {}; this.fields = {}; this.wells = {}; this.list = null;
+    this.el = el('div', 'pane' + (o.compact ? ' compact' : ''));
+    place(this.el, o);
+    const tabs = el('div', 'ptabs');
+    this.tb = el('b', '', 'Build visual'); this.tf = el('b', '', 'Format visual'); this.ul = el('i', 'ul');
+    tabs.append(this.tb, this.tf, this.ul);
+    this.body = el('div', 'pbody');
+    this.vb = el('div', 'pview'); this.vf = el('div', 'pview');
+    this.body.append(this.vb, this.vf);
+    this.el.append(tabs, this.body);
+    parent.append(this.el);
+    if (o.wells) this.buildWells(o.wells);
+    if (o.format) this.buildFormat(o.format);
+    this.tab = o.tab || 'build';
+    this.applyTab();
+  }
+  applyTab() {
+    const f = this.tab === 'format';
+    this.tb.classList.toggle('on', !f); this.tf.classList.toggle('on', f);
+    this.ul.style.transform = f ? 'translateX(100%)' : 'translateX(0%)';
+    this.vb.style.opacity = f ? '0' : '1'; this.vf.style.opacity = f ? '1' : '0';
+  }
+  setTab(tab) {
+    if (tab === this.tab) return;
+    const from = this.ul.style.transform;
+    this.tab = tab;
+    this.applyTab();
+    const f = tab === 'format';
+    A(this.ul, [{transform: from}, {transform: this.ul.style.transform}], {duration: 320, easing: MOVE});
+    A(this.vb, [{opacity: f ? 1 : 0}, {opacity: f ? 0 : 1}], {duration: 260, easing: 'ease'});
+    A(this.vf, [{opacity: f ? 0 : 1, transform: f ? 'translateY(6px)' : 'none'}, {opacity: f ? 1 : 0, transform: 'none'}], {duration: 360});
+  }
+  buildWells(wells) {
+    const v = this.vb;
+    const s = el('div', 'psec'), h = el('h5'), fl = el('div', 'fields');
+    h.append(el('span', '', 'Data'), el('em', '', 'Sales'));
+    for (const [n, kind] of FIELDS) { const f = el('span', 'fld'); f.append(el('i', '', kind === 'm' ? 'Σ' : '▦'), n); fl.append(f); this.fields[n] = f; }
+    s.append(h, fl);
+    v.append(s);
+    for (const [name, vals, req] of wells) {
+      const sec = el('div', 'psec'), wh = el('h5'), box = el('div', 'wbox');
+      wh.append(el('span', '', name), el('em', '', req ? 'required' : 'optional'));
+      sec.append(wh, box);
+      v.append(sec);
+      this.wells[name] = box;
+      this.setWell(name, vals, false);
+    }
+  }
+  setWell(name, vals, anim = true) {
+    const box = this.wells[name];
+    box.replaceChildren();
+    if (!vals.length) { box.append(el('div', 'chip empty', 'Add data fields here')); return; }
+    for (const x of vals) {
+      const c = el('div', 'chip');
+      c.append(el('span', '', x), el('span', 'x', '✕'));
+      box.append(c);
+      if (anim) A(c, [{opacity: 0, transform: 'scale(.92)'}, {opacity: 1, transform: 'none'}], {duration: 360, easing: BACK});
+    }
+  }
+  buildFormat(cards) {
+    for (const c of cards) {
+      const card = el('div', 'fcard'), fh = el('div', 'fh');
+      fh.append(el('span', '', c.title), el('i', '', '⌄'));
+      card.append(fh);
+      for (const it of c.items) {
+        if (it.type === 'group') { card.append(el('div', 'fgrp', it.label)); continue; }
+        if (it.type === 'note') { const n = el('div', 'ctl note'); n.append(el('span', 'nt', it.v)); card.append(n); this.ctls[it.k] = n; continue; }
+        const row = el('div', 'ctl');
+        const lab = el('label', '', it.label);
+        lab.append(el('i', 'why', 'i'));
+        row.append(lab, this.control(it), el('span', 'fl'));
+        if (it.off) { row.classList.add('off'); row.style.opacity = '.45'; row.dataset.reason = it.off; }
+        card.append(row);
+        this.ctls[it.k] = row;
+      }
+      this.vf.append(card);
+    }
+  }
+  control(it) {
+    if (it.type === 'tg') { const t = el('span', 'tg' + (it.v ? ' on' : '')); t.append(el('span', 'on-bg'), el('span', 'kn')); return t; }
+    if (it.type === 'dd') return el('span', 'dd', it.v);
+    if (it.type === 'num') return el('span', 'num', String(it.v));
+    if (it.type === 'txt') return el('span', 'txt', it.v);
+    if (it.type === 'sw') { const s = el('span', 'sw'); s.style.background = it.v; return s; }
+    if (it.type === 'sl') {
+      const w = el('span', 'slw'), s = el('span', 'sl');
+      s.append(el('span', 'fill'), el('span', 'kb'));
+      w.append(s, el('span', 'sv', String(it.v)));
+      w.dataset.max = String(it.max);
+      this.slSet(w, it.v, false);
+      return w;
+    }
+    throw new Error('Unknown control type ' + it.type);
+  }
+  ctlEl(k) { const r = this.ctls[k]; return r.querySelector('.kb') || r.querySelector('.tg,.dd,.num,.txt,.sw'); }
+  flash(k) { A(this.ctls[k].querySelector('.fl'), [{opacity: 0}, {opacity: 1}, {opacity: 0}], {duration: 800, easing: 'ease'}); }
+  tg(k, on) {
+    const t = this.ctls[k].querySelector('.tg');
+    if (t.classList.contains('on') === on) return;
+    t.classList.toggle('on', on);
+    A(t.querySelector('.kn'), [{transform: on ? 'translateX(0px)' : 'translateX(14px)'}, {transform: on ? 'translateX(14px)' : 'translateX(0px)'}], {duration: 240, easing: MOVE});
+    A(t.querySelector('.on-bg'), [{opacity: on ? 0 : 1}, {opacity: on ? 1 : 0}], {duration: 240, easing: 'ease'});
+    this.flash(k);
+  }
+  dd(k, text) {
+    const d = this.ctls[k].querySelector('.dd');
+    d.textContent = text;
+    A(d, [{opacity: .2}, {opacity: 1}], {duration: 300, easing: 'ease'});
+    this.flash(k);
+  }
+  num(k, v) {
+    const n = this.ctls[k].querySelector('.num');
+    n.textContent = String(v);
+    A(n, [{opacity: .2}, {opacity: 1}], {duration: 300, easing: 'ease'});
+    this.flash(k);
+  }
+  note(k, text) { const n = this.ctls[k].querySelector('.nt'); n.textContent = text; A(n, [{opacity: .2}, {opacity: 1}], {duration: 300, easing: 'ease'}); }
+  /** Moves a slider; returns how far its knob travelled (px) so the cursor can follow. */
+  slSet(w, v, anim = true) {
+    const max = +w.dataset.max, f = w.querySelector('.fill'), k = w.querySelector('.kb'), sv = w.querySelector('.sv');
+    const r = Math.max(0, Math.min(1, v / max)), r0 = w.dataset.r == null ? r : +w.dataset.r;
+    const ft = `scaleX(${r})`, kt = `translateX(${r * 110}px)`;
+    if (anim) {
+      A(f, [{transform: `scaleX(${r0})`}, {transform: ft}], {duration: 600, easing: MOVE});
+      A(k, [{transform: `translateX(${r0 * 110}px)`}, {transform: kt}], {duration: 600, easing: MOVE});
+    }
+    f.style.transform = ft; k.style.transform = kt; sv.textContent = String(v); w.dataset.r = String(r);
+    return (r - r0) * 110;
+  }
+  sl(k, v) { const w = this.ctls[k].querySelector('.slw'); const dx = this.slSet(w, v, true); this.flash(k); return dx; }
+  off(k, reason) {
+    const r = this.ctls[k], was = r.classList.contains('off');
+    r.classList.toggle('off', !!reason);
+    r.dataset.reason = reason || '';
+    if (!!reason !== was) fadeTo(r, reason ? .45 : 1, 260);
+  }
+  /** Power BI's tooltip on a greyed-out setting. */
+  explain(k, layer) {
+    const r = this.ctls[k], p = pos(r.querySelector('label'), layer);
+    return ptip(layer, r.dataset.reason, p.x - 4, p.y + p.h + 8);
+  }
+  openList(k, items, sel) {
+    const d = this.ctls[k].querySelector('.dd'), p = pos(d, this.el);
+    const L = el('div', 'ddlist');
+    place(L, {x: p.x, y: p.y + p.h + 4, w: Math.max(p.w, 172)});
+    const hi = el('div', 'hi');
+    L.append(hi);
+    const its = items.map(t => { const e = el('div', 'it', t); L.append(e); return e; });
+    hi.style.transform = `translateY(${sel * 24}px)`;
+    this.el.append(L);
+    this.list = {L, hi, its};
+    A(L, [{opacity: 0, transform: 'translateY(-6px)'}, {opacity: 1, transform: 'none'}], {duration: 260});
+  }
+  listItem(i) { return this.list.its[i]; }
+  listSel(i) {
+    const hi = this.list.hi, from = hi.style.transform, to = `translateY(${i * 24}px)`;
+    hi.style.transform = to;
+    A(hi, [{transform: from}, {transform: to}], {duration: 260, easing: MOVE});
+  }
+  closeList() { kill(this.list.L, 200); this.list = null; }
+}
+const FMT = {
+  detail: () => ({title: 'Detail', items: [
+    {k: 'dshow', label: 'Show', type: 'tg', v: true},
+    {k: 'dstyle', label: 'Style', type: 'dd', v: 'Text'},
+    {k: 'ind', label: 'Sign indicator', type: 'dd', v: indName('triangles')},
+    {k: 'indn', type: 'note', v: '1 of 37 styles'},
+    {k: 'dsign', label: 'Colour by sign', type: 'tg', v: true},
+    {k: 'dhib', label: 'Higher is better', type: 'tg', v: true},
+    {k: 'dband', label: 'Neutral band ±', type: 'num', v: 0},
+    {k: 'dgood', label: 'Good colour', type: 'sw', v: '#56c28a'},
+    {k: 'dbad', label: 'Bad colour', type: 'sw', v: '#e25c5c'}]}),
+  category: o => ({title: 'Category', items: [
+    {k: 'lpos', label: 'Label position', type: 'dd', v: 'Above bar'},
+    {k: 'rank', label: 'Rank style', type: 'dd', v: o.rank || 'Off'},
+    {k: 'sort', label: 'Sort by', type: 'dd', v: 'Value'},
+    {k: 'dir', label: 'Direction', type: 'dd', v: 'Descending'},
+    {k: 'topn', label: 'Top N', type: 'num', v: o.topN || 0},
+    {k: 'other', label: '“Other” bar', type: 'tg', v: !!o.other},
+    {k: 'olabel', label: '“Other” label', type: 'txt', v: 'Other'},
+    {k: 'showall', label: '“Show all” link', type: 'tg', v: true}]}),
+  categoryDrill: () => ({title: 'Category', items: [
+    {k: 'lpos', label: 'Label position', type: 'dd', v: 'Above bar'},
+    {k: 'hier', label: 'Hierarchy display', type: 'dd', v: 'Grouped (a bar per level)'},
+    {k: 'indent', label: 'Indent per level', type: 'num', v: 16},
+    {k: 'rank', label: 'Rank style', type: 'dd', v: 'Number  1 2 3'},
+    {k: 'topn', label: 'Top N', type: 'num', v: 0}]}),
+  barsAvg: () => ({title: 'Bars', items: [
+    {k: 'spacing', label: 'Row spacing', type: 'dd', v: 'Fit to height'},
+    {k: 'cmode', label: 'Colour mode', type: 'dd', v: 'Single colour'},
+    {k: 'grad', label: 'Gradient', type: 'tg', v: false},
+    {k: 'glow', label: 'Glow', type: 'tg', v: false},
+    {k: 'avg', label: 'Average line', type: 'tg', v: false},
+    {k: 'avgc', label: 'Average line colour', type: 'sw', v: '#f5b34b'}]}),
+  target: () => ({title: 'Target marker', items: [
+    {k: 'tshow', label: 'Show', type: 'tg', v: true},
+    {k: 'tcol', label: 'Colour', type: 'sw', v: '#f1f5f9'},
+    {k: 'tw', label: 'Width', type: 'num', v: 2}]}),
+  legend: () => ({title: 'Legend', items: [
+    {k: 'lshow', label: 'Show', type: 'tg', v: true},
+    {k: 'lpos2', label: 'Position', type: 'dd', v: 'Below title'},
+    {k: 'stack', label: 'Stack mode', type: 'dd', v: 'Stacked'},
+    {k: 'sgap', label: 'Segment gap', type: 'num', v: 1},
+    ...SERIES.map((s, j) => ({k: 'm' + j, label: s, type: 'sw', v: SERIES_C[j]}))]}),
+  barsLegend: () => ({title: 'Bars', items: [
+    {k: 'cmode', label: 'Colour mode', type: 'dd', v: 'Single colour', off: LEGEND_OFF},
+    {k: 'bcol', label: 'Bar colour', type: 'sw', v: '#5dd0f5', off: LEGEND_OFF},
+    {k: 'grad', label: 'Gradient', type: 'tg', v: false, off: LEGEND_OFF},
+    {k: 'glow', label: 'Glow', type: 'tg', v: false},
+    {k: 'avg', label: 'Average line', type: 'tg', v: false}]}),
+  levels: () => ({title: 'Levels', items: [
+    {type: 'group', label: 'Level 1 · Channel'},
+    {k: 'l1bar', label: 'Bar', type: 'tg', v: true}, {k: 'l1lab', label: 'Category label', type: 'tg', v: true},
+    {k: 'l1val', label: 'Value label', type: 'tg', v: true}, {k: 'l1pct', label: 'Percent label', type: 'tg', v: true},
+    {k: 'l1det', label: 'Detail', type: 'tg', v: true},
+    {type: 'group', label: 'Level 2 · StoreName'},
+    {k: 'l2bar', label: 'Bar', type: 'tg', v: true}, {k: 'l2lab', label: 'Category label', type: 'tg', v: true},
+    {k: 'l2val', label: 'Value label', type: 'tg', v: true}, {k: 'l2pct', label: 'Percent label', type: 'tg', v: true},
+    {k: 'l2det', label: 'Detail', type: 'tg', v: true}]}),
+  gaps: () => ({title: 'Bars', items: [
+    {k: 'spacing', label: 'Row spacing', type: 'dd', v: 'Fixed + scroll'},
+    {k: 'rgap', label: 'Row gap', type: 'sl', v: 10, max: 60},
+    {k: 'ggap', label: 'Group gap', type: 'sl', v: 12, max: 80}]}),
+  theme: () => ({title: 'Card', items: [
+    {k: 'theme', label: 'Theme', type: 'dd', v: 'Dark'},
+    {k: 'border', label: 'Border', type: 'tg', v: true},
+    {k: 'radius', label: 'Corner radius', type: 'num', v: 14}]}),
+  styles: () => ({title: 'Bars', items: [
+    {k: 'cmode', label: 'Colour mode', type: 'dd', v: 'Single colour'},
+    {k: 'grad', label: 'Gradient', type: 'tg', v: false},
+    {k: 'glow', label: 'Glow', type: 'tg', v: false}]})
+};
+const WELLS5 = () => [['Axis', ['Country'], true], ['Value', ['Revenue'], true], ['Detail', [], false], ['Compare to', [], false], ['Target', [], false]];
+const CARD = {x: 22, y: 20, w: 404, h: 532};
+const SIDE = {x: 450, y: 20, w: 298, h: 532};
+const side = extra => Object.assign({}, SIDE, extra);
+
+/* ───────────────────────── Widgets: cursor, drag, tooltips, menus, other visuals ───────────────────────── */
+const CURSOR_SVG = '<svg viewBox="0 0 20 26" aria-hidden="true"><path d="M2 2 L2 20 L6.8 15.6 L10 23 L13.2 21.6 L10.1 14.4 L16.5 14.4 Z" fill="#ffffff" stroke="#0b1016" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+class Cursor {
+  constructor(layer, x, y) {
+    this.layer = layer; this.x = x; this.y = y;
+    this.el = el('div', 'cur');
+    this.el.append(svgEl(CURSOR_SVG));
+    this.el.style.transform = `translate(${x}px, ${y}px)`;
+    layer.append(this.el);
+  }
+  to(x, y, dur = 650) {
+    const from = this.el.style.transform, to = `translate(${x}px, ${y}px)`;
+    this.x = x; this.y = y;
+    this.el.style.transform = to;
+    A(this.el, [{transform: from}, {transform: to}], {duration: dur, easing: MOVE});
+  }
+  toEl(e, fx = .5, fy = .5, dur = 650) { const p = pos(e, this.layer); this.to(p.x + p.w * fx, p.y + p.h * fy, dur); }
+  press() { A(this.el.firstElementChild, [{transform: 'scale(1)'}, {transform: 'scale(.82)'}, {transform: 'scale(1)'}], {duration: 240, easing: 'ease'}); }
+  click(right) {
+    this.press();
+    const r = el('div', 'ripple');
+    place(r, {x: this.x, y: this.y});
+    if (right) r.style.borderColor = 'rgba(245,179,75,.9)';
+    this.layer.append(r);
+    const a = A(r, [{opacity: .95, transform: 'translate(-50%, -50%) scale(.3)'}, {opacity: 0, transform: 'translate(-50%, -50%) scale(1.6)'}], {duration: 520, easing: 'ease-out'});
+    if (a) a.onfinish = () => r.remove(); else r.remove();
+  }
+}
+function ghostChip(layer, text, x, y) {
+  const g = el('div', 'gchip');
+  g.append(el('i', '', '⋮⋮'), text);
+  g.style.transform = `translate(${x + 10}px, ${y + 12}px)`;
+  layer.append(g);
+  A(g, [{opacity: 0}, {opacity: 1}], {duration: 160, easing: 'ease'});
+  return g;
+}
+function moveGhost(g, x, y, dur) {
+  const from = g.style.transform, to = `translate(${x + 10}px, ${y + 12}px)`;
+  g.style.transform = to;
+  A(g, [{transform: from}, {transform: to}], {duration: dur, easing: MOVE});
+}
+/** Drag a field from the Data list into a field well (1.5 s). P returns the pane once it exists. */
+function dragBeats(L, t0, P, field, well, vals, onDrop) {
+  let g = null;
+  L.at(t0, () => L.cur().toEl(P().fields[field], .45, .6, 650));
+  L.at(t0 + 700, () => { const c = L.cur(); c.press(); g = ghostChip(L.lay, field, c.x, c.y); });
+  L.at(t0 + 800, () => {
+    const c = L.cur(), p = pos(P().wells[well], L.lay);
+    const x = p.x + Math.min(60, p.w * .3), y = p.y + p.h * .5;
+    c.to(x, y, 650);
+    moveGhost(g, x, y, 650);
+  });
+  L.at(t0 + 1500, () => { kill(g, 160); g = null; P().setWell(well, vals); if (onDrop) onDrop(); });
+}
+function ptip(layer, text, x, y) {
+  const t = el('div', 'ptip', text);
+  place(t, {x, y});
+  layer.append(t);
+  clampBox(t, x, y);
+  A(t, [{opacity: 0, transform: 'translateY(4px)'}, {opacity: 1, transform: 'none'}], {duration: 220});
+  return t;
+}
+/** The visual's tooltip. */
+function vtip(layer, lines, x, y) {
+  const t = el('div', 'tip');
+  for (const ln of lines) {
+    if (!ln) { t.append(el('hr')); continue; }
+    const d = el('div');
+    d.append(el('span', '', ln[0]), el('b', '', ln[1]));
+    t.append(d);
+  }
+  place(t, {x, y});
+  layer.append(t);
+  const h = t.offsetHeight;
+  clampBox(t, x, y + h > LAYH - 8 ? y - h - 34 : y);
+  A(t, [{opacity: 0, transform: 'translateY(4px)'}, {opacity: 1, transform: 'none'}], {duration: 220});
+  return t;
+}
+function ctxMenu(layer, x, y) {
+  const m = el('div', 'menu'), rows = [];
+  for (const it of [['Drill through', '›'], ['Include', ''], ['Exclude', ''], null, ['Copy', '›']]) {
+    if (!it) { m.append(el('hr')); continue; }
+    const d = el('div', 'mi');
+    d.append(el('span', '', it[0]), el('span', 'k', it[1]));
+    m.append(d);
+    rows.push(d);
+  }
+  place(m, {x, y});
+  layer.append(m);
+  clampBox(m, x, y);
+  A(m, [{opacity: 0, transform: 'scale(.97)'}, {opacity: 1, transform: 'none'}], {duration: 170, easing: 'ease-out'});
+  const api = {
+    el: m, rows, sub: null, subRows: [],
+    hover(i) { rows.forEach((r, k) => r.classList.toggle('hov', k === i)); },
+    openSub(items) {
+      const s = el('div', 'menu');
+      api.subRows = items.map(t => { const d = el('div', 'mi'); d.append(el('span', '', t)); s.append(d); return d; });
+      place(s, {x: m.offsetLeft + m.offsetWidth - 4, y: m.offsetTop + rows[0].offsetTop - 4});
+      layer.append(s);
+      api.sub = s;
+      A(s, [{opacity: 0, transform: 'translateX(-6px)'}, {opacity: 1, transform: 'none'}], {duration: 200});
+    },
+    subHover(i) { api.subRows.forEach((r, k) => r.classList.toggle('hov', k === i)); },
+    close() { kill(m, 160); if (api.sub) kill(api.sub, 160); }
+  };
+  return api;
+}
+function toast(layer, text) {
+  const w = el('div', 'toastw'), t = el('div', 'toast', text);
+  w.append(t);
+  layer.append(w);
+  A(t, [{opacity: 0, transform: 'translateY(10px)'}, {opacity: 1, transform: 'none'}], {duration: 360});
+  return w;
+}
+/** Column spotlight + label used to point at the value, % and Detail columns. */
+function spotlight(layer, maxRight) {
+  let band = null, tag = null;
+  return {
+    show(list, text) {
+      const u = union([...list], layer);
+      if (band) kill(band, 200);
+      band = el('div', 'spot');
+      place(band, {x: u.x - 6, y: u.y - 4, w: u.w + 12, h: u.h + 8});
+      layer.append(band);
+      A(band, [{opacity: 0}, {opacity: 1}], {duration: 320, easing: 'ease'});
+      const fresh = !tag;
+      if (fresh) { tag = el('div', 'tag'); layer.append(tag); }
+      tag.textContent = text;
+      const tx = Math.min(u.x + u.w / 2 - tag.offsetWidth / 2, maxRight - tag.offsetWidth), ty = u.y - 32;
+      const from = tag.style.transform, to = `translate(${tx}px, ${ty}px)`;
+      tag.style.transform = to;
+      if (fresh) A(tag, [{opacity: 0, transform: to + ' translateY(6px)'}, {opacity: 1, transform: to}], {duration: 360});
+      else A(tag, [{transform: from}, {transform: to}], {duration: 460, easing: MOVE});
+    },
+    hide() { kill(band, 260); kill(tag, 260); band = null; tag = null; }
+  };
+}
+/** Another visual on the page ("Segment"), as in mockup-full-visual.html. */
+function sibling(layer, box) {
+  const tot = SEGMENTS.map((_, i) => COUNTRIES.reduce((s, c) => s + c.y[3] * segShare(c, i), 0));
+  const mx = Math.max(...tot);
+  const w = el('div', 'sib');
+  place(w, box);
+  const p = el('p', '', 'Another visual on the page');
+  w.append(el('h4', '', 'Segment'), p);
+  const rows = SEGMENTS.map((s, i) => {
+    const b = el('div', 'sb'), l = el('div', 'l'), val = el('b', '', money(tot[i])), t = el('div', 't'), bi = el('i'), u = el('u');
+    l.append(el('span', '', s), val);
+    bi.style.width = (tot[i] / mx * 100) + '%';
+    t.append(bi, u);
+    b.append(l, t);
+    w.append(b);
+    return {b, val, bi, u};
+  });
+  layer.append(w);
+  const say = txt => { p.textContent = txt; A(p, [{opacity: 0}, {opacity: 1}], {duration: 300, easing: 'ease'}); };
+  return {
+    row: i => rows[i].b,
+    pick(i) {
+      rows.forEach((r, k) => fadeTo(r.b, i == null || k === i ? 1 : .35, 220));
+      say(i == null ? 'Another visual on the page' : `Selected: ${SEGMENTS[i]}`);
+    },
+    by(name) {
+      if (!name) {
+        rows.forEach((r, i) => { fadeTo(r.bi, 1, 250); fadeTo(r.u, 0, 250); r.val.textContent = money(tot[i]); });
+        say('Another visual on the page');
+        return;
+      }
+      const c = COUNTRIES.find(x => x.n === name);
+      rows.forEach((r, i) => {
+        const hit = c.y[3] * segShare(c, i);
+        r.u.style.width = (hit / mx * 100) + '%';
+        r.u.style.opacity = '1';
+        fadeTo(r.bi, .3, 250);
+        A(r.u, [{transform: 'scaleX(0)'}, {transform: 'none'}], {duration: 650});
+        r.val.textContent = `${money(hit)} of ${money(tot[i])}`;
+      });
+      say('Highlighted by your selection in the Ranked Bar Card');
+    }
+  };
+}
+function yearSlicer(layer, box, years, sel) {
+  const w = el('div', 'panel');
+  place(w, box);
+  w.append(el('h4', '', 'Year'), el('p', '', 'A slicer on the page'));
+  const row = el('div', 'years'), hi = el('i', 'yhi');
+  row.append(hi);
+  const btns = years.map(y => { const b = el('span', 'yb' + (y === sel ? ' on' : ''), String(y)); row.append(b); return b; });
+  w.append(row);
+  layer.append(w);
+  const i0 = years.indexOf(sel);
+  hi.style.width = btns[i0].offsetWidth + 'px';
+  hi.style.transform = `translateX(${btns[i0].offsetLeft}px)`;
+  return {
+    btn: y => btns[years.indexOf(y)],
+    sel(y) {
+      const i = years.indexOf(y), from = hi.style.transform, to = `translateX(${btns[i].offsetLeft}px)`;
+      hi.style.transform = to;
+      A(hi, [{transform: from}, {transform: to}], {duration: 360, easing: MOVE});
+      btns.forEach((b, k) => b.classList.toggle('on', k === i));
+    }
+  };
+}
+/** Power BI's visual header with the drill buttons. */
+function drillHeader(layer, box) {
+  const h = el('div', 'vh');
+  place(h, {x: box.x, y: box.y, w: box.w});
+  const mk = (svg, dis) => { const s = el('span', dis ? 'dis' : ''); s.append(el('i', 'hov'), svgEl(svg)); h.append(s); return s; };
+  const up = mk('<svg viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></svg>', true);
+  mk('<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2"/><path d="M8 5v6M5.5 8.5 8 11l2.5-2.5"/></svg>', false);
+  mk('<svg viewBox="0 0 16 16"><path d="M4.5 3 8 6.5 11.5 3M4.5 8.5 8 12l3.5-3.5"/></svg>', false);
+  const expand = mk('<svg viewBox="0 0 16 16"><path d="M8 2v5M8 7 4 11M8 7l4 4M4 11v3M12 11v3"/></svg>', false);
+  layer.append(h);
+  return {
+    expand,
+    hover(on) { fadeTo(expand.querySelector('.hov'), on ? 1 : 0, 160); },
+    enableUp() { up.classList.remove('dis'); fadeTo(up, 1, 260); }
+  };
+}
+
+/* ───────────────────────── Scenes ─────────────────────────
+   Each scene: one idea, a timed duration, a caption, and beats [ms, fn] on the scene clock. */
+const DAX = [
+  [['Max Revenue', 'm'], [' = '], ['MAXX', 'f'], ['('], ['ALLSELECTED', 'f'], ['('], ['Geo[Country]', 'r'], ['), '], ['[Revenue]', 'r'], [')']],
+  [['Phantom Bar', 'm'], [' = '], ['[Max Revenue]', 'r'], [' - '], ['[Revenue]', 'r']],
+  [['Rank', 'm'], [' = '], ['RANKX', 'f'], ['('], ['ALLSELECTED', 'f'], ['('], ['Geo[Country]', 'r'], ['), '], ['[Revenue]', 'r'], [')']],
+  [['% of Total', 'm'], [' = '], ['DIVIDE', 'f'], ['('], ['[Revenue]', 'r'], [', '], ['CALCULATE', 'f'], ['('], ['[Revenue]', 'r'], [', '], ['ALLSELECTED', 'f'], ['()))']]
+];
+
+const SCENES = [
+{
+  title: 'Hook: two fields, one ranked card', dur: 12000,
+  eyebrow: 'Power BI custom visual', head: 'Two fields. A ranked card.',
+  sub: 'Drop a category and a measure. Ranking, sorting and % of total are built in: no phantom bars, no RANKX, no helper tables.',
+  setup(L) {
+    const dax = el('div', 'dax');
+    place(dax, {x: 85, y: 136});
+    const dh = el('div', 'dh');
+    dh.append(el('span', '', 'Helper measures'), el('em', '', 'the usual way to fake a ranked bar card'));
+    dax.append(dh);
+    const lines = DAX.map(segs => {
+      const l = el('div', 'dl'), cw = el('span', 'cw'), c = el('code'), st = el('i', 'st');
+      for (const [tx, k] of segs) c.append(k ? el('span', 'k' + k, tx) : document.createTextNode(tx));
+      cw.append(c, st);
+      l.append(cw);
+      dax.append(l);
+      return {l, c, st};
+    });
+    L.lay.append(dax);
+    enter(dax, 0, 10);
+    lines.forEach((x, i) => A(x.l, [{opacity: 0, transform: 'translateX(-8px)'}, {opacity: 1, transform: 'none'}], {duration: 420, delay: 250 + i * 140, fill: 'backwards'}));
+    let stampW = null, card = null, pane = null;
+    L.at(1500, () => lines.forEach((x, i) => {
+      x.st.style.opacity = '1';
+      A(x.st, [{transform: 'scaleX(0)'}, {transform: 'none'}], {duration: 380, delay: i * 130, fill: 'backwards'});
+      x.c.style.opacity = '.5';
+      A(x.c, [{opacity: 1}, {opacity: .5}], {duration: 300, delay: i * 130 + 200, easing: 'ease', fill: 'backwards'});
+    }));
+    L.at(2350, () => {
+      stampW = el('div', 'stampw');
+      stampW.style.top = (dax.offsetTop + dax.offsetHeight + 22) + 'px';
+      const s = el('div', 'stamp', '✓  No helper DAX needed');
+      stampW.append(s);
+      L.lay.append(stampW);
+      A(s, [{opacity: 0, transform: 'scale(.7)'}, {opacity: 1, transform: 'none'}], {duration: 460, easing: BACK});
+    });
+    L.at(3200, () => { kill(dax, 350); kill(stampW, 350); });
+    L.at(3500, () => {
+      card = new Card(L.lay, CARD);
+      card.landing();
+      enter(card.el, 0);
+      pane = new Pane(L.lay, side({wells: [['Axis', [], true], ['Legend', [], false], ['Value', [], true], ['Detail', [], false], ['Compare to', [], false], ['Target', [], false]]}));
+      enter(pane.el, 100);
+    });
+    dragBeats(L, 4200, () => pane, 'Country', 'Axis', ['Country'], () => card.landingOk(0));
+    dragBeats(L, 5900, () => pane, 'Revenue', 'Value', ['Revenue'], () => card.landingOk(1));
+    L.at(7700, () => { card.update(baseState(countryVM({})), {stagger: 45}); L.cur().to(740, 610, 900); });
+  }
+},
+{
+  title: 'Row labels and the Detail chip', dur: 11500,
+  eyebrow: 'Row labels', head: 'Every row tells the whole story.',
+  sub: 'Value, % of total and a Detail chip that shows any measure, with 37 sign-indicator styles, animated ones included.',
+  setup(L) {
+    const card = new Card(L.lay, CARD);
+    card.update(baseState(countryVM({})), {anim: 'none'});
+    const pane = new Pane(L.lay, side({wells: WELLS5(), format: [FMT.detail()]}));
+    dragBeats(L, 600, () => pane, 'Growth vs PY', 'Detail', ['Growth vs PY'], () => card.update(baseState(countryVM({detail: true})), {partStagger: 35}));
+    const sp = spotlight(L.lay, CARD.x + CARD.w);
+    L.at(2600, () => { L.cur().to(735, 610, 700); sp.show(card.rowsEl.querySelectorAll('.rb-val'), 'Value'); });
+    L.at(3500, () => sp.show(card.rowsEl.querySelectorAll('.rb-pct'), '% of total'));
+    L.at(4400, () => sp.show(card.rowsEl.querySelectorAll('.rb-det'), 'Detail: any measure'));
+    L.at(5400, () => sp.hide());
+    L.at(5600, () => pane.setTab('format'));
+    L.at(6000, () => L.cur().toEl(pane.ctlEl('ind'), .55, .6, 550));
+    ['chevron', 'arrows', 'circle', 'svg-solid-arrow', 'svg-trend-arrow', 'svg-glow-trend'].forEach((set, i) => L.at(6600 + i * 750, () => {
+      L.cur().click();
+      pane.dd('ind', indName(set));
+      pane.note('indn', `${indPos(set) + 1} of 37 styles`);
+      card.update(baseState(countryVM({detail: true, ind: set})), {partStagger: 18});
+    }));
+  }
+},
+{
+  title: 'Top N, “Other” and Show all', dur: 10000,
+  eyebrow: 'Top N', head: 'Lead with the leaders.',
+  sub: 'Show the top N, fold the rest into an “Other” bar, and let readers expand the list in place.',
+  setup(L) {
+    const S = o => baseState(countryVM(Object.assign({detail: true}, o)));
+    const card = new Card(L.lay, CARD);
+    card.update(S({}), {anim: 'none'});
+    const pane = new Pane(L.lay, side({tab: 'format', format: [FMT.category({})]}));
+    L.at(700, () => L.cur().toEl(pane.ctlEl('topn'), .5, .6, 600));
+    L.at(1350, () => { L.cur().click(); pane.num('topn', 5); card.update(S({topN: 5})); });
+    L.at(2600, () => L.cur().toEl(pane.ctlEl('other'), .5, .6, 500));
+    L.at(3150, () => { L.cur().click(); pane.tg('other', true); card.update(S({topN: 5, other: true})); });
+    L.at(4300, () => L.cur().toEl(card.moreEl, .5, .6, 750));
+    L.at(5150, () => { L.cur().click(); card.update(S({topN: 5, other: true, expanded: true})); });
+    L.at(7000, () => L.cur().toEl(card.moreEl, .5, .6, 450));
+    L.at(7600, () => { L.cur().click(); card.update(S({topN: 5, other: true})); });
+  }
+},
+{
+  title: 'Rank badge styles', dur: 10500,
+  eyebrow: 'Rank badges', head: 'Make the podium obvious.',
+  sub: '11 badge styles, from numbers and pills to medals, trophies, crowns and flames. Icon styles decorate the top 3.',
+  setup(L) {
+    const S = () => baseState(countryVM({detail: true, topN: 5, other: true}));
+    const card = new Card(L.lay, CARD);
+    card.update(S(), {anim: 'none'});
+    const pane = new Pane(L.lay, side({tab: 'format', format: [FMT.category({topN: 5, other: true})]}));
+    L.at(600, () => L.cur().toEl(pane.ctlEl('rank'), .5, .6, 600));
+    L.at(1200, () => { L.cur().click(); pane.openList('rank', RANK_STYLES.map(r => r[1]), 0); });
+    for (let k = 1; k < RANK_STYLES.length; k++) {
+      L.at(1600 + (k - 1) * 680, () => {
+        pane.listSel(k);
+        L.cur().toEl(pane.listItem(k), .3, .5, 280);
+        pane.dd('rank', RANK_STYLES[k][1]);
+        card.o.badge = RANK_STYLES[k][0];
+        card.update(S(), {partStagger: 25});
+      });
+    }
+    L.at(8500, () => {
+      pane.listSel(5);
+      L.cur().toEl(pane.listItem(5), .3, .5, 420);
+      pane.dd('rank', RANK_STYLES[5][1]);
+      card.o.badge = 'medals';
+      card.update(S(), {partStagger: 25});
+    });
+    L.at(9250, () => { L.cur().click(); pane.closeList(); });
+  }
+},
+{
+  title: 'Compare to any measure', dur: 11000,
+  eyebrow: 'Compare to', head: 'See who moved up.',
+  sub: 'Compare with any measure: last year, budget or forecast. Get rank movement, an outline at the compared value and the % change.',
+  setup(L) {
+    const S = o => baseState(countryVM(o));
+    const card = new Card(L.lay, Object.assign({}, CARD, {badge: 'medals'}));
+    card.update(S({}), {anim: 'none'});
+    const pane = new Pane(L.lay, side({wells: WELLS5()}));
+    dragBeats(L, 600, () => pane, 'Revenue PY', 'Compare to', ['Revenue PY'], () => card.update(S({outline: true}), {partStagger: 40}));
+    L.at(2800, () => card.update(S({outline: true, move: true}), {partStagger: 45}));
+    L.at(3600, () => card.update(S({outline: true, move: true, detail: 'cmp'}), {partStagger: 35}));
+    L.at(4700, () => L.cur().toEl(card.row('United Kingdom').querySelector('.rb-track'), .4, .5, 750));
+    L.at(5550, () => { const c = L.cur(); vtip(L.lay, countryTip('United Kingdom', {detail: 'cmp', cmp: true}), c.x + 14, c.y + 18); });
+  }
+},
+{
+  title: 'Animated re-ranking', dur: 10000,
+  eyebrow: 'Animated re-ranking', head: 'Watch the ranking move.',
+  sub: 'Change a slicer and every bar slides to its new rank. Bars grow in on load, too.',
+  setup(L) {
+    const S = y => baseState(countryVM({year: y, detail: true}));
+    const card = new Card(L.lay, Object.assign({}, CARD, {badge: 'medals'}));
+    card.update(S(2026), {anim: 'none'});
+    const sl = yearSlicer(L.lay, {x: 450, y: 20, w: 298}, [2024, 2025, 2026], 2026);
+    new Pane(L.lay, {x: 450, y: 172, w: 298, h: 142, tab: 'format', format: [{title: 'Card', items: [{k: 'anim', label: 'Animate changes', type: 'tg', v: true}, {k: 'theme', label: 'Theme', type: 'dd', v: 'Dark'}]}]});
+    [[2024, 800], [2025, 3600], [2026, 6400]].forEach(([y, at]) => {
+      L.at(at, () => L.cur().toEl(sl.btn(y), .5, .55, 600));
+      L.at(at + 650, () => { L.cur().click(); sl.sel(y); card.update(S(y)); });
+    });
+  }
+},
+{
+  title: 'Target ticks and the average line', dur: 9000,
+  eyebrow: 'Target and average', head: 'See who beat the plan.',
+  sub: 'A tick at each bar’s target, a dashed line at the average of the bars shown, and the gap to target in the tooltip.',
+  setup(L) {
+    const S = o => { const vm = countryVM(Object.assign({detail: true}, o)); return baseState(vm, {avg: o.avg ? vm.avg : null}); };
+    const card = new Card(L.lay, Object.assign({}, CARD, {avgRoom: true}));
+    card.update(S({}), {anim: 'none'});
+    const pane = new Pane(L.lay, side({wells: [['Axis', ['Country'], true], ['Value', ['Revenue'], true], ['Detail', ['Growth vs PY'], false], ['Target', [], false]], format: [FMT.barsAvg(), FMT.target()]}));
+    dragBeats(L, 600, () => pane, 'Revenue target', 'Target', ['Revenue target'], () => card.update(S({target: true}), {partStagger: 40}));
+    L.at(2800, () => pane.setTab('format'));
+    L.at(3200, () => L.cur().toEl(pane.ctlEl('avg'), .5, .5, 600));
+    L.at(3850, () => { L.cur().click(); pane.tg('avg', true); card.update(S({target: true, avg: true})); });
+    L.at(5000, () => L.cur().toEl(card.row('France').querySelector('.rb-track'), .55, .5, 700));
+    L.at(5800, () => { const c = L.cur(); vtip(L.lay, countryTip('France', {detail: 'growth', target: true}), c.x + 14, c.y + 18); });
+  }
+},
+{
+  title: 'Legend: stacked and 100 % stacked', dur: 11000,
+  eyebrow: 'Legend', head: 'Split every bar.',
+  sub: 'Stacked or 100 % stacked segments. Settings that no longer apply grey out and tell you why.',
+  setup(L) {
+    const LEG = SERIES.map((s, j) => ({label: s, color: SERIES_C[j]}));
+    const S = o => baseState(countryVM(o), {legend: o.legend ? LEG : null});
+    const card = new Card(L.lay, CARD);
+    card.update(S({}), {anim: 'none'});
+    const pane = new Pane(L.lay, side({wells: [['Axis', ['Country'], true], ['Legend', [], false], ['Value', ['Revenue'], true]], format: [FMT.legend(), FMT.barsLegend()]}));
+    dragBeats(L, 600, () => pane, 'Channel', 'Legend', ['Channel'], () => card.update(S({legend: 'stack'}), {partStagger: 30}));
+    L.at(2800, () => pane.setTab('format'));
+    L.at(3300, () => L.cur().toEl(pane.ctlEl('stack'), .5, .6, 600));
+    L.at(3950, () => { L.cur().click(); pane.dd('stack', '100 % stacked'); pane.off('avg', STACKED_ONLY); card.update(S({legend: 'pct'})); });
+    let tp = null;
+    L.at(5500, () => L.cur().toEl(pane.ctls.grad.querySelector('label'), .5, .6, 600));
+    L.at(6200, () => { tp = pane.explain('grad', L.lay); });
+    L.at(7900, () => { kill(tp); tp = null; });
+    L.at(8100, () => L.cur().toEl(pane.ctls.avg.querySelector('label'), .5, .6, 500));
+    L.at(8700, () => { tp = pane.explain('avg', L.lay); });
+  }
+},
+{
+  title: 'Drill down: Grouped or Flat', dur: 12000,
+  eyebrow: 'Drill down', head: 'Drill down like a matrix.',
+  sub: 'Expand Channel › Store. Grouped keeps a bar for every parent with its children ranked beneath it; Flat ranks the lowest level with path labels.',
+  setup(L) {
+    const card = new Card(L.lay, {x: 22, y: 48, w: 404, h: 504, badge: 'number', barH: 8});
+    card.update(drillState('top'), {anim: 'none'});
+    const vh = drillHeader(L.lay, {x: 22, y: 18, w: 404});
+    const pane = new Pane(L.lay, side({wells: [['Axis', ['Channel', 'StoreName'], true], ['Legend', [], false], ['Value', ['Revenue'], true]], format: [FMT.categoryDrill()]}));
+    let tp = null;
+    L.at(800, () => L.cur().toEl(vh.expand, .5, .6, 700));
+    L.at(1500, () => { vh.hover(true); const p = pos(vh.expand, L.lay); tp = ptip(L.lay, 'Expand all down one level in the hierarchy', p.x - 150, p.y + p.h + 8); });
+    L.at(2300, () => {
+      L.cur().click(); kill(tp); vh.hover(false); vh.enableUp();
+      card.o.grouped = true;
+      card.update(drillState('grouped'), {stagger: 55});
+    });
+    L.at(4200, () => pane.setTab('format'));
+    L.at(4700, () => L.cur().toEl(pane.ctlEl('hier'), .5, .6, 650));
+    L.at(5400, () => {
+      L.cur().click(); pane.dd('hier', 'Flat (lowest level only)'); pane.off('indent', GROUPED_ONLY);
+      card.o.grouped = false;
+      card.update(drillState('flat'));
+    });
+    L.at(8700, () => {
+      L.cur().click(); pane.dd('hier', 'Grouped (a bar per level)'); pane.off('indent', null);
+      card.o.grouped = true;
+      card.update(drillState('grouped'));
+    });
+  }
+},
+{
+  title: 'Levels, Row gap and Group gap', dur: 10000,
+  eyebrow: 'Levels and spacing', head: 'Tune every level.',
+  sub: 'Show or hide each level’s bar and labels. Row gap spaces the rows in a group; Group gap separates the groups.',
+  setup(L) {
+    const card = new Card(L.lay, Object.assign({}, CARD, {badge: 'number', barH: 8, grouped: true, spacing: 'fixed', rowGap: 10, groupGap: 12,
+      levels: [Object.assign({}, ALLP), Object.assign({}, ALLP)]}));
+    const redo = () => card.update(drillState('grouped'));
+    card.update(drillState('grouped'), {anim: 'none'});
+    const pane = new Pane(L.lay, side({tab: 'format', compact: true, format: [FMT.levels(), FMT.gaps()]}));
+    L.at(700, () => L.cur().toEl(pane.ctlEl('l1bar'), .5, .5, 600));
+    L.at(1300, () => { L.cur().click(); pane.tg('l1bar', false); card.o.levels[0].bar = false; redo(); });
+    L.at(2400, () => L.cur().toEl(pane.ctlEl('l2pct'), .5, .5, 600));
+    L.at(3000, () => { L.cur().click(); pane.tg('l2pct', false); card.o.levels[1].pct = false; redo(); });
+    L.at(3900, () => L.cur().toEl(pane.ctlEl('l1bar'), .5, .5, 600));
+    L.at(4500, () => { L.cur().click(); pane.tg('l1bar', true); card.o.levels[0].bar = true; redo(); });
+    L.at(5400, () => L.cur().toEl(pane.ctlEl('rgap'), .5, .5, 650));
+    L.at(6100, () => { const c = L.cur(); c.press(); c.to(c.x + pane.sl('rgap', 3), c.y, 600); card.o.rowGap = 3; redo(); });
+    L.at(7300, () => L.cur().toEl(pane.ctlEl('ggap'), .5, .5, 600));
+    L.at(8000, () => { const c = L.cur(); c.press(); c.to(c.x + pane.sl('ggap', 32), c.y, 600); card.o.groupGap = 32; redo(); });
+  }
+},
+{
+  title: 'Cross-filtering, drillthrough, tooltips', dur: 15000,
+  eyebrow: 'Interaction', head: 'Filters both ways.',
+  sub: 'Click a bar to filter the report, let other visuals highlight this one, right-click to drill through and hover for rich tooltips.',
+  setup(L) {
+    const S = o => baseState(countryVM(Object.assign({detail: true}, o)));
+    const card = new Card(L.lay, CARD);
+    card.update(S({}), {anim: 'none'});
+    const sib = sibling(L.lay, {x: 450, y: 20, w: 298});
+    const track = k => card.row(k).querySelector('.rb-track');
+    let menu = null, tst = null;
+    L.at(700, () => L.cur().toEl(sib.row(1), .3, .5, 650));
+    L.at(1400, () => { L.cur().click(); sib.pick(1); card.update(S({hl: 1}), {partStagger: 25}); });
+    L.at(3400, () => { L.cur().click(); sib.pick(null); card.update(S({}), {partStagger: 15}); });
+    L.at(4200, () => L.cur().toEl(track('France'), .3, .5, 700));
+    L.at(4950, () => { L.cur().click(); card.select('France'); sib.by('France'); });
+    L.at(6700, () => { const c = L.cur(); c.click(true); menu = ctxMenu(L.lay, c.x + 4, c.y + 4); });
+    L.at(7400, () => { menu.hover(0); L.cur().toEl(menu.rows[0], .4, .5, 450); });
+    L.at(7900, () => menu.openSub(['Country details']));
+    L.at(8300, () => L.cur().toEl(menu.subRows[0], .4, .5, 450));
+    L.at(8850, () => menu.subHover(0));
+    L.at(9200, () => { L.cur().click(); menu.close(); tst = toast(L.lay, 'Drill through → Country details, filtered to Country = France'); });
+    L.at(11000, () => { kill(tst); L.cur().toEl(track('France'), .3, .5, 400); });
+    L.at(11500, () => { L.cur().click(); card.select(null); sib.by(null); });
+    L.at(12000, () => L.cur().toEl(track('Germany'), .5, .5, 600));
+    L.at(12700, () => { const c = L.cur(); vtip(L.lay, countryTip('Germany', {detail: 'growth', extra: true}), c.x + 14, c.y + 18); });
+  }
+},
+{
+  title: 'Themes, Gradient and Glow', dur: 10000,
+  eyebrow: 'Themes and styles', head: 'At home in any report.',
+  sub: 'Dark, Light or Transparent cards, with Gradient and Glow bar styles.',
+  setup(L) {
+    const st = baseState(countryVM({detail: true}));
+    const light = el('div', 'page light'), report = el('div', 'page report');
+    L.lay.append(light, report);
+    const variants = [['dark', {}], ['light', {}], ['transparent', {}], ['dark', {grad: true}], ['dark', {grad: true, glow: true}]].map(([theme, x], i) => {
+      const c = new Card(L.lay, Object.assign({}, CARD, {theme, badge: 'medals'}, x));
+      c.update(st, {anim: 'none'});
+      if (i) c.el.style.opacity = '0';
+      return c;
+    });
+    const pane = new Pane(L.lay, side({tab: 'format', format: [FMT.theme(), FMT.styles()]}));
+    let shown = 0;
+    const show = i => {
+      const prev = variants[shown].el, next = variants[i].el;
+      prev.style.zIndex = '1'; next.style.zIndex = '2';
+      fadeTo(next, 1, 480);
+      fadeTo(prev, 0, 420, 140);
+      shown = i;
+    };
+    L.at(600, () => L.cur().toEl(pane.ctlEl('theme'), .5, .6, 600));
+    L.at(1200, () => { L.cur().click(); pane.dd('theme', 'Light'); show(1); fadeTo(light, 1, 480); });
+    L.at(2900, () => { L.cur().click(); pane.dd('theme', 'Transparent'); show(2); fadeTo(light, 0, 480); fadeTo(report, 1, 480); });
+    L.at(4600, () => { L.cur().click(); pane.dd('theme', 'Dark'); show(0); fadeTo(report, 0, 480); });
+    L.at(5500, () => L.cur().toEl(pane.ctlEl('grad'), .5, .5, 600));
+    L.at(6150, () => { L.cur().click(); pane.tg('grad', true); show(3); });
+    L.at(7300, () => L.cur().toEl(pane.ctlEl('glow'), .5, .5, 500));
+    L.at(7900, () => { L.cur().click(); pane.tg('glow', true); show(4); });
+  }
+},
+{
+  title: 'Keyboard, high contrast, scale', dur: 9000,
+  eyebrow: 'Accessibility and scale', head: 'Built for every reader.',
+  sub: 'Keyboard navigation, automatic high contrast, and up to 10,000 categories in one card.',
+  setup(L) {
+    const st = baseState(countryVM({detail: true}));
+    const card = new Card(L.lay, Object.assign({}, CARD, {badge: 'number'}));
+    card.update(st, {anim: 'none'});
+    const hc = new Card(L.lay, Object.assign({}, CARD, {badge: 'number', theme: 'hc'}));
+    hc.update(st, {anim: 'none'});
+    hc.el.style.opacity = '0';
+    const ring = el('div', 'fring');
+    card.rowsEl.append(ring);
+    const ringTo = i => {
+      const r = card.rows()[i], to = `translate(${r.offsetLeft - 5}px, ${r.offsetTop - 5}px)`, from = ring.style.transform;
+      ring.style.width = (r.offsetWidth + 10) + 'px';
+      ring.style.height = (r.offsetHeight + 10) + 'px';
+      ring.style.transform = to;
+      if (from) A(ring, [{transform: from}, {transform: to}], {duration: 260, easing: MOVE});
+      else fadeTo(ring, 1, 200);
+    };
+    const kp = el('div', 'panel');
+    place(kp, {x: 450, y: 20, w: 298, h: 150});
+    kp.append(el('h4', '', 'Keyboard'), el('p', '', 'One tab stop for all the bars'));
+    const keys = {}, kr = el('div', 'keys');
+    for (const k of ['Tab', '↑', '↓', 'Enter', 'Esc']) { const c = el('span', 'kc'); c.append(el('i', 'kg'), el('b', '', k)); kr.append(c); keys[k] = c; }
+    const act = el('div', 'kact', '');
+    kp.append(kr, act);
+    L.lay.append(kp);
+    const press = (k, text) => {
+      A(keys[k].querySelector('.kg'), [{opacity: 0}, {opacity: 1, offset: .25}, {opacity: 0}], {duration: 800, easing: 'ease'});
+      A(keys[k], [{transform: 'translateY(0px)'}, {transform: 'translateY(2px)'}, {transform: 'translateY(0px)'}], {duration: 240, easing: 'ease'});
+      act.textContent = text;
+      A(act, [{opacity: 0}, {opacity: 1}], {duration: 260, easing: 'ease'});
+    };
+    const stat = el('div', 'stat');
+    place(stat, {x: 450, y: 190, w: 298, h: 362});
+    const big = el('div', 'big', '0');
+    stat.append(el('div', 'k', 'Scale'), big, el('div', 'd', 'categories loaded in one card'));
+    const win = el('div', 'mwin'), list = el('div', 'mlist');
+    for (let rep = 0; rep < 2; rep++) {
+      for (let i = 0; i < 14; i++) {
+        const r = el('div', 'mrow'), t = el('span', 'mt'), bi = el('i');
+        bi.style.width = (96 - i * 5.5) + '%';
+        t.append(bi);
+        r.append(el('span', 'mr', '#' + (i + 1)), el('span', 'mn', 'Store ' + (1000 + ((i * 7919) % 9000))), t);
+        list.append(r);
+      }
+    }
+    win.append(list);
+    stat.append(win);
+    L.lay.append(stat);
+    L.at(600, () => { press('Tab', 'Tab: focus the bars'); ringTo(0); });
+    L.at(1300, () => { press('↓', '↑ ↓: move between bars'); ringTo(1); });
+    L.at(1900, () => { press('↓', '↑ ↓: move between bars'); ringTo(2); });
+    L.at(2500, () => { press('Enter', 'Enter or Space: select'); card.select(card.rows()[2].dataset.key); });
+    L.at(3300, () => { press('Esc', 'Esc: clear the selection'); card.select(null); });
+    L.at(4200, () => { fadeTo(ring, 0, 200); fadeTo(hc.el, 1, 520); act.textContent = 'Windows high contrast: applied automatically'; A(act, [{opacity: 0}, {opacity: 1}], {duration: 260, easing: 'ease'}); });
+    for (let k = 1; k <= 16; k++) L.at(4600 + k * 90, () => { big.textContent = Math.round(10000 * (1 - Math.pow(1 - k / 16, 3))).toLocaleString('en-US'); });
+    L.at(6300, () => A(big, [{transform: 'scale(1)'}, {transform: 'scale(1.06)'}, {transform: 'scale(1)'}], {duration: 380, easing: 'ease'}));
+    L.at(7600, () => fadeTo(hc.el, 0, 520));
+  }
+},
+{
+  title: 'Close', dur: 4000, bare: true,
+  setup(L) {
+    const w = el('div', 'close'), bloom = el('div', 'bloom'), ic = el('div', 'ic'), shim = el('i', 'shim');
+    ic.append(svgEl(brandEl.querySelector('svg').outerHTML), shim);
+    const name = el('div', 'cname', 'Ranked Bar Card'), sub = el('div', 'csub', 'Free for Power BI · every feature included'), line = el('div', 'cline'), url = el('div', 'curl', 'danbistudio.com');
+    w.append(bloom, ic, name, sub, line, url);
+    L.over.append(w);
+    A(bloom, [{opacity: 0, transform: 'scale(.6)'}, {opacity: 1, transform: 'none'}], {duration: 1300});
+    A(ic, [{opacity: 0, transform: 'translateY(58px) scale(0) rotate(-18deg)'}, {opacity: 1, transform: 'translateY(-4px) scale(1.08) rotate(3deg)', offset: .62}, {opacity: 1, transform: 'none'}],
+      {duration: 820, delay: 50, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards'});
+    A(name, [{opacity: 0, transform: 'translateY(60px) scale(.88)'}, {opacity: 1, transform: 'none'}], {duration: 760, delay: 220, easing: BACK, fill: 'backwards'});
+    A(sub, [{opacity: 0, transform: 'translateY(10px)'}, {opacity: 1, transform: 'none'}], {duration: 650, delay: 550, fill: 'backwards'});
+    A(line, [{transform: 'scaleX(0)'}, {transform: 'none'}], {duration: 700, delay: 780, fill: 'backwards'});
+    A(url, [{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], {duration: 600, delay: 900, fill: 'backwards'});
+    A(shim, [{transform: 'translateX(-140%) skewX(-20deg)'}, {transform: 'translateX(260%) skewX(-20deg)'}], {duration: 550, delay: 620, easing: 'ease-in-out', fill: 'backwards'});
+  }
+}
+];
+
+/* ───────────────────────── Timeline engine ─────────────────────────
+   A scene clock (t) advances only while playing; beats fire when t passes their time.
+   Pause also pauses every running animation on the stage, so nothing drifts. */
+const TOTAL = SCENES.reduce((s, x) => s + x.dur, 0);
+const OFFS = [];
+SCENES.reduce((s, x, i) => { OFFS[i] = s; return s + x.dur; }, 0);
+let idx = 0, t = 0, cur = null, winShown = true, autoPaused = false;
+const fills = [];
+
+function stageAnims() {
+  return document.getAnimations().filter(a => a.effect && a.effect.target && stage.contains(a.effect.target));
+}
+function pauseAll() { stageAnims().forEach(a => a.pause()); playing = false; syncUI(); }
+function resumeAll() { stageAnims().forEach(a => { if (a.playState === 'paused') a.play(); }); playing = true; syncUI(); }
+
+function caption(cap, S, i) {
+  const eb = el('div', 'eyebrow');
+  eb.append(el('span', 'n', pad2(i + 1)), el('i', 'ln'), el('span', '', S.eyebrow));
+  const hl = el('div', 'hl', S.head), sub = el('div', 'sub', S.sub);
+  cap.append(eb, hl, sub);
+  [eb, hl, sub].forEach((e, k) => A(e, [{opacity: 0, transform: 'translateY(12px)'}, {opacity: 1, transform: 'none'}], {duration: 650, delay: 300 + k * 90, fill: 'backwards'}));
+}
+function setWindow(show) {
+  if (show === winShown) return;
+  winShown = show;
+  fadeTo(winEl, show ? 1 : 0, 450);
+  fadeTo(brandEl, show ? 1 : 0, 450);
+}
+function fireBeats() {
+  const c = cur;
+  while (c.bi < c.L.beats.length && c.L.beats[c.bi][0] <= t) {
+    const fn = c.L.beats[c.bi][1];
+    c.bi++;
+    fn();
+    if (cur !== c) return;
+  }
+}
+/** Jumps to scene i (wraps around) and plays it from its start. */
+function go(i) {
+  resumeAll();
+  for (const x of stage.querySelectorAll('.old')) x.remove();   // a transition that was still running
+  if (cur) {
+    const L0 = cur.L;
+    [L0.lay, L0.cap, L0.over].forEach(e => e.classList.add('old'));
+    A(L0.cap, [{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'translateY(-8px)'}], {duration: 280, easing: 'ease', fill: 'forwards'});
+    A(L0.over, [{opacity: 1}, {opacity: 0}], {duration: 350, easing: 'ease', fill: 'forwards'});
+    const a = A(L0.lay, [{opacity: 1}, {opacity: 0}], {duration: 300, delay: 250, easing: 'ease', fill: 'forwards'});
+    const rm = () => { L0.lay.remove(); L0.cap.remove(); L0.over.remove(); };
+    if (a) a.onfinish = rm; else rm();
+  }
+  idx = ((i % SCENES.length) + SCENES.length) % SCENES.length;
+  const S = SCENES[idx];
+  const L = {lay: el('div', 'lay'), cap: el('div', 'cap'), over: el('div', 'lay'), beats: [], c: null};
+  L.at = (tt, fn) => { L.beats.push([tt, fn]); };
+  L.cur = () => L.c || (L.c = new Cursor(L.lay, 720, 610));
+  canvasEl.append(L.lay);
+  capsEl.append(L.cap);
+  overEl.append(L.over);
+  cur = {S, L, bi: 0};
+  t = 0;
+  setWindow(!S.bare);
+  if (!S.bare) caption(L.cap, S, idx);
+  S.setup(L);
+  L.beats.sort((a, b) => a[0] - b[0]);
+  A(L.lay, [{opacity: 0}, {opacity: 1}], {duration: 450, easing: 'ease'});
+  A(L.over, [{opacity: 0}, {opacity: 1}], {duration: 450, easing: 'ease'});
+  fireBeats();
+  syncUI();
+  drawProgress();
+}
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(100, Math.max(0, now - last));
+  last = now;
+  if (!playing || !cur) return;
+  t += dt;
+  fireBeats();
+  if (t >= cur.S.dur) { go(idx + 1); return; }   // after the closing scene this wraps to 0: the loop
+  drawProgress();
+}
+
+/* ───────────────────────── Progress + recording controls ───────────────────────── */
+const bPlay = $('bPlay'), cName = $('cName'), cTime = $('cTime'), listEl = $('list');
+const IC_PLAY = '<svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg>';
+const IC_PAUSE = '<svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>';
+let lastTime = '';
+function drawProgress() {
+  fills.forEach((f, i) => { f.style.transform = `scaleX(${i < idx ? 1 : i > idx ? 0 : Math.min(1, t / SCENES[idx].dur)})`; });
+  const txt = `${fmtT((OFFS[idx] + Math.min(t, SCENES[idx].dur)) / 1000)} / ${fmtT(TOTAL / 1000)}`;
+  if (txt !== lastTime) { cTime.textContent = txt; lastTime = txt; }
+}
+function syncUI() {
+  bPlay.innerHTML = playing ? IC_PAUSE : IC_PLAY;
+  if (!cur) return;
+  cName.textContent = `${pad2(idx + 1)} / ${SCENES.length} · ${SCENES[idx].title}`;
+  [...listEl.children].forEach((b, i) => b.classList.toggle('on', i === idx));
+}
+function buildChrome() {
+  const avail = 1152 - (SCENES.length - 1) * 4;
+  SCENES.forEach((S, i) => {
+    const g = el('div', 'sg'), f = el('div', 'sf');
+    g.style.width = (avail * S.dur / TOTAL) + 'px';
+    g.append(f);
+    progEl.append(g);
+    fills.push(f);
+    const b = el('button');
+    b.type = 'button';
+    b.tabIndex = -1;
+    b.append(el('span', 'n', pad2(i + 1)), el('span', '', S.title), el('span', 'd', (S.dur / 1000).toFixed(1) + ' s'));
+    b.addEventListener('click', () => { b.blur(); listEl.classList.remove('open'); go(i); });
+    listEl.append(b);
+  });
+}
+function togglePlay() { if (playing) pauseAll(); else resumeAll(); }
+function toggleClean() { document.body.classList.toggle('clean'); listEl.classList.remove('open'); }
+$('ctrl').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  b.blur();
+  const a = b.dataset.a;
+  if (a === 'play') togglePlay();
+  else if (a === 'prev') go(idx - 1);
+  else if (a === 'next') go(idx + 1);
+  else if (a === 'restart') go(0);
+  else if (a === 'list') listEl.classList.toggle('open');
+});
+window.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const k = e.key;
+  if (k === ' ' || k === 'Spacebar') { e.preventDefault(); togglePlay(); }
+  else if (k === 'ArrowRight') { e.preventDefault(); go(idx + 1); }
+  else if (k === 'ArrowLeft') { e.preventDefault(); go(idx - 1); }
+  else if (k === 'r' || k === 'R') go(0);
+  else if (k === 'h' || k === 'H') toggleClean();
+  else if (k === 'Escape') listEl.classList.remove('open');
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (playing) { autoPaused = true; pauseAll(); } }
+  else if (autoPaused) { autoPaused = false; resumeAll(); }
+});
+function fit() {
+  SCALE = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  stage.style.transform = `translate(-50%, -50%) scale(${SCALE})`;
+}
+window.addEventListener('resize', fit);
+fit();
+buildChrome();
+go(0);
+last = performance.now();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

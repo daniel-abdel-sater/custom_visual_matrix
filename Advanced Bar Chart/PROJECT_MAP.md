@@ -15,6 +15,7 @@ Power BI custom visual "Ranked Bar Card": sorted horizontal bars with value, % o
 - src/indicators.ts — 37-set indicator library (glyph + animated SVG via DOMParser)
 - style/visual.less — layout + indicator keyframes; all colours/sizes from --rb-* vars
 - mockup-full-visual.html / mockup-ranked-bar.html / mockup-v1.1-addons.html — approved design references (not shipped)
+- marketing/walkthrough.html + walkthrough-storyboard.md — 145 s animated product walkthrough (14 scenes, self-contained, recordable; not shipped)
 - USER_GUIDE.md / PRIVACY_POLICY.md — end-user guide and AppSource privacy policy (claims validated against the code)
 - assets/icon.svg + icon.png — 20×20 icon (ranked bars + target tick)
 
