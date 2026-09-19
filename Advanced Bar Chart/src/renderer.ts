@@ -36,7 +36,7 @@ export function applyStyle(root: HTMLElement, s: Settings): void {
         "--rb-title-size": `${s.titleSize}px`, "--rb-sub-size": `${s.subtitleSize}px`, "--rb-cat-size": `${s.category.fontSize}px`,
         "--rb-val-size": `${s.valueLabel.fontSize}px`, "--rb-pct-size": `${s.percentLabel.fontSize}px`,
         "--rb-det-size": `${s.detail.fontSize}px`, "--rb-foot-size": `${s.footer.fontSize}px`,
-        "--rb-bar-h": `${s.bars.height}px`, "--rb-bar-r": `${s.bars.radius}px`, "--rb-gap": `${s.bars.rowGap}px`,
+        "--rb-bar-h": `${s.bars.height}px`, "--rb-bar-r": `${s.bars.radius}px`, "--rb-gap": `${s.bars.rowGap}px`, "--rb-group-gap": `${s.bars.groupGap}px`,
         "--rb-label-w": `${s.category.labelWidth}px`, "--rb-target-w": `${s.target.width}px`, "--rb-min-w": `${s.bars.minWidth}px`,
         "--rb-label-gap": `${Math.round(4 + s.bars.height * 0.25)}px`, "--rb-seg-gap": `${s.legend.segmentGap}px`,
         "--rb-indent": `${s.category.indent}px`
@@ -125,7 +125,7 @@ function buildTrack(row: ViewRow): HTMLElement {
 }
 
 function buildRow(row: ViewRow, vm: ViewModel, s: Settings): HTMLElement {
-    const r = el("div", `rb-row${row.isOther ? " rb-other" : ""}${row.isGroup ? " rb-group" : ""}`);
+    const r = el("div", `rb-row${row.isOther ? " rb-other" : ""}${row.isGroup ? " rb-group" : ""}${row.groupStart ? " rb-group-start" : ""}`);
     r.tabIndex = -1;
     r.dataset.key = row.key;
     r.dataset.zero = String(row.zero);

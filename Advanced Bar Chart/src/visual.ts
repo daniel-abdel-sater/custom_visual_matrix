@@ -137,6 +137,7 @@ export class Visual implements IVisual {
             this.formattingSettings.category.setHierarchy(levelCols.length > 1, grouped);
             this.formattingSettings.levels.setLevels(grouped ? levelCols.map(col => col.displayName ?? "") : null);
             this.formattingSettings.bars.setLegendState(hasLegend, percent, grouped);
+            this.formattingSettings.bars.setHierarchyState(levelCols.length > 1, grouped);
             this.formattingSettings.target.setPercent(percent);
             this.formattingSettings.compare.setState(bound.has("compare"), bound.has("detail"), percent);
             if (s.category.topN !== this.expandedTopN || !s.category.showAll) {

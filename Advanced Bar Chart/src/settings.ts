@@ -234,7 +234,8 @@ class BarsCard extends fs.SimpleCard {
         [{ value: "fit", displayName: "Fit to height" }, { value: "fixed", displayName: "Fixed + scroll" }], "fit",
         "Fit to height spreads the rows over the card and switches to scrolling when they don't fit.");
     rowGap = num("rowGap", "Row gap", 10, 0, 60,
-        "Space between rows with Fixed + scroll, or with Fit to height once the rows don't fit and the card scrolls.");
+        "Space between rows with Fixed + scroll, or with Fit to height once the rows don't fit and the card scrolls. In Grouped display: the rows inside a group.");
+    groupGap = num("groupGap", "Group gap", 12, 0, 80, "Grouped display: extra space between groups, on top of the row spacing.");
     colorMode = dropdown("colorMode", "Colour mode",
         [{ value: "single", displayName: "Single colour" }, { value: "palette", displayName: "Theme palette" }, { value: "detailSign", displayName: "Detail sign" }],
         "single", "Detail sign colours each bar good / bad / neutral from the Detail field.");
@@ -260,13 +261,18 @@ class BarsCard extends fs.SimpleCard {
         setDisabled([this.averageLine], percent ? STACKED_ONLY : grouped ? FLAT_ONLY : null);
     }
 
+    /** Group gap separates the groups of a Grouped hierarchy display. */
+    setHierarchyState(expanded: boolean, grouped: boolean): void {
+        setDisabled([this.groupGap], !expanded ? NEEDS_HIERARCHY : grouped ? null : GROUPED_ONLY);
+    }
+
     /** Fit to height with room to spare spreads the rows evenly, so a fixed gap has nothing to set. */
     setRowsSpread(spread: boolean): void {
         setDisabled([this.rowGap], spread
             ? "Fit to height is spreading the rows evenly. Row gap applies with Row spacing = Fixed + scroll, or once the rows don't fit and the card scrolls."
             : null);
     }
-    slices = [this.height, this.radius, this.spacing, this.rowGap, this.colorMode, this.color, this.negativeColor,
+    slices = [this.height, this.radius, this.spacing, this.rowGap, this.groupGap, this.colorMode, this.color, this.negativeColor,
         this.scale, this.showTrack, this.trackColor, this.minWidth, this.gradient, this.glow, this.averageLine, this.averageColor];
 }
 
@@ -423,7 +429,7 @@ export interface Settings {
     /** Per Axis level, Grouped display only (index = level depth, capped at MAX_LEVELS - 1). */
     levels: LevelFlags[];
     bars: {
-        height: number; radius: number; spacing: "fit" | "fixed"; rowGap: number; colorMode: "single" | "palette" | "detailSign";
+        height: number; radius: number; spacing: "fit" | "fixed"; rowGap: number; groupGap: number; colorMode: "single" | "palette" | "detailSign";
         scale: "max" | "total"; showTrack: boolean; minWidth: number; gradient: boolean; glow: boolean; averageLine: boolean;
     };
     valueLabel: { show: boolean; displayUnits: number; decimals: number | null; fontSize: number };
@@ -496,7 +502,7 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
         },
         levels: m.levels.groups.map(g => ({ bar: g.bar.value, label: g.label.value, value: g.value.value, percent: g.percent.value, detail: g.detail.value })),
         bars: {
-            height: m.bars.height.value, radius: m.bars.radius.value, spacing: pick(m.bars.spacing), rowGap: m.bars.rowGap.value,
+            height: m.bars.height.value, radius: m.bars.radius.value, spacing: pick(m.bars.spacing), rowGap: m.bars.rowGap.value, groupGap: m.bars.groupGap.value,
             colorMode: pick(m.bars.colorMode), scale: pick(m.bars.scale), showTrack: m.bars.showTrack.value, minWidth: m.bars.minWidth.value,
             gradient: m.bars.gradient.value, glow: m.bars.glow.value, averageLine: m.bars.averageLine.value
         },

@@ -327,12 +327,14 @@ How Grouped display works:
 - Each level is scaled to its own largest bar, so stores stay readable next to channel totals
 - Ranking, sorting, rank badges, Compare to movement and Top N work within each group: Top 5 shows the 5 best stores of every channel, and the rest fold into that channel's "Other"
 - Clicking a parent filters by that parent; clicking a child filters by the child within its parent
+- Spacing: [Bars](#bars) → Row gap sets the space inside a group, Group gap the space between groups
 
 ### Bars
 
 - **Height** — default 10. **Corner radius** — default 3
 - **Row spacing** — Fit to height (spreads the rows, scrolls when they don't fit) or Fixed + scroll
-- **Row gap** — space between rows with Fixed + scroll, or with Fit to height once the rows don't fit and the card scrolls. Default 10. Greyed out while Fit to height is spreading the rows
+- **Row gap** — space between rows with Fixed + scroll, or with Fit to height once the rows don't fit and the card scrolls. In Grouped display it is the space between the rows **inside** a group. Default 10. Greyed out while Fit to height is spreading the rows
+- **Group gap** — Grouped display only: extra space **between** groups, on top of the row spacing. Default 12. With three levels it separates the top groups and the groups inside them, but never pushes a first child away from its parent
 - **Colour mode** — Single colour, Theme palette or Detail sign. Greyed out while a Legend field is bound (members have their own colours)
 - **Bar colour** — has fx. **Negative colour** — for bars below zero
 - **Scale** — Largest bar (default) or Total (100 % track, bars show their share of the whole)

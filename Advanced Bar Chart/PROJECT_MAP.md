@@ -22,7 +22,7 @@ Power BI custom visual "Ranked Bar Card": sorted horizontal bars with value, % o
 Matrix dataView → parseMatrix (cells per role, exact grand total) → buildViewModel (pure) → renderCard. Colours/sizes are CSS variables applied every update; the DOM is rebuilt only when the render key (view model + settings + viewport) changes, keeping scroll and focus.
 
 ## Current state
-- Done: Phases 0–4 (b4e7f08 … 86a630f); Phase 5: icon, USER_GUIDE.md, PRIVACY_POLICY.md (284b3bc), AppSource audit fixes (f263e53), lazy ids + tooltips for 10k rows (e835120); v1.1 add-ons (501e9d6): Compare to, animated re-ranking, average line, Show all, rank styles, gradient / glow, drill down; v1.2.0.0: Grouped hierarchy display + Levels card
+- Done: Phases 0–4 (b4e7f08 … 86a630f); Phase 5: icon, USER_GUIDE.md, PRIVACY_POLICY.md (284b3bc), AppSource audit fixes (f263e53), lazy ids + tooltips for 10k rows (e835120); v1.1 add-ons (501e9d6): Compare to, animated re-ranking, average line, Show all, rank styles, gradient / glow, drill down; v1.2.0.0: Grouped hierarchy display + Levels card; 1.2.1: Row gap also when Fit to height scrolls; 1.3.0.0: Group gap
 - In progress: user testing in Power BI Desktop. Confirmed: expand-all path labels. Only Power BI can confirm: fx delivery on matrix, per-member legend colours, drill-mode click + cross-filter from expanded rows, Grouped parent values (per-group subtotal nodes); then the AppSource manual test pass
 - Next: listing assets (300×300 logo, screenshots, sample .pbix), host privacy + support pages, optional certification (standalone repo + `certification` branch). English only (owner decision).
 - Known issues: none open
@@ -43,7 +43,7 @@ Matrix dataView → parseMatrix (cells per role, exact grand total) → buildVie
 - Bar width is a plain % with CSS min-width (not max()), so the re-rank animation can transition it.
 - "Show all" is in-visual state (not persisted): it only counts while the link is on and clicks reach the visual, and resets when Top N changes or the link is turned off.
 - The average line lives inside .rb-rows, so keyboard ↑↓ must skip non-row siblings.
-- Grouped display: each row has its own zero (row.zero, data-zero for the grow-in); the inline layout indents only the label and keeps empty cells for parts a level hides (subgrid columns). The Levels card has 5 static groups: groups created after populate never get saved values (parent §3.8).
+- Grouped display: each row has its own zero (row.zero, data-zero for the grow-in); the inline layout indents only the label and keeps empty cells for parts a level hides (subgrid columns). Group gap = margin-top on rows with groupStart (a group-level row not directly under its own parent). The Levels card has 5 static groups: groups created after populate never get saved values (parent §3.8).
 
 ## .claudeignore candidates
 - node_modules/, dist/, .tmp/, webpack.statistics.*.html

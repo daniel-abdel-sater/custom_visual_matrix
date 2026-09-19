@@ -593,6 +593,12 @@
             "integer": true
           }
         },
+        "groupGap": {
+          "displayName": "Group gap",
+          "type": {
+            "integer": true
+          }
+        },
         "colorMode": {
           "displayName": "Colour mode",
           "type": {

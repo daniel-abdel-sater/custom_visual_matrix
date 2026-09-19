@@ -55,6 +55,8 @@ export interface ViewRow {
     isGroup: boolean;
     /** A parent Power BI sent no total for: drawn as a header (label only). */
     blank: boolean;
+    /** Grouped display: this row opens a new group (Group gap goes above it). */
+    groupStart: boolean;
     valueText: string;
     percentText: string;
     detail: ViewDetail | null;
@@ -387,7 +389,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     // Full path per row for screen readers. Grouped display lists every parent before its children, so each path
     // extends its parent's instead of formatting every level again (formatting dominates the cost at 10k rows).
     const paths = new Map<string, string>();
-    const rows: ViewRow[] = list.map(r => {
+    const rows: ViewRow[] = list.map((r, i) => {
         const { span, zero } = scales.get(levelOf(r)) ?? { span: 1, zero: 0 };
         const label = r.isOther ? `${s.category.otherLabel} (${r.memberKeys.length})` : rowLabel(r);
         const parentPath = grouped && r.parentKey !== null ? paths.get(r.parentKey) : undefined;
@@ -486,6 +488,8 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             outline: outlineWidth === null ? null : { left: (r.compare ?? 0) >= 0 ? zero : zero - outlineWidth, width: outlineWidth },
             key: r.key, label, rank: r.rank, isOther: r.isOther, memberKeys: r.memberKeys,
             depth: levelOf(r), isGroup: grouped && r.isGroup, blank: r.blank,
+            // A group-level row (parent or a group-level "Other") opens a group, unless it sits right under its own parent.
+            groupStart: grouped && i > 0 && r.depth < leafLevel && list[i - 1].key !== r.parentKey,
             valueText, percentText, detail,
             barLeft: fullWidth || r.value >= 0 ? zero : zero - width, barWidth: width, barColor, zero,
             targetPos: showTarget && r.target !== null && !r.blank ? zero + r.target / span : null,
