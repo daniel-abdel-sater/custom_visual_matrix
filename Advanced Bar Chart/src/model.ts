@@ -133,6 +133,8 @@ interface WorkRow {
     memberKeys: string[];
     label: Cell;
     percent: number | null;
+    /** The Percent cell as it arrived: a measure that returns text (FORMAT(...)) is shown as-is. */
+    percentRaw: Cell;
     detail: number | null;
     target: number | null;
     sortValue: Cell;
@@ -235,6 +237,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             rankKey: v === null ? null : hasSortBy ? toNumber(r.cells.sortBy) : value, rank: null, isOther: false, memberKeys: [],
             label: v === null ? null : m.dataLabel ? r.cells.dataLabel : value,
             percent: m.percent ? toNumber(r.cells.percent) : null,
+            percentRaw: m.percent ? r.cells.percent : null,
             detail: m.detail ? toNumber(r.cells.detail) : autoDetail && v !== null ? change(value, compare) : null,
             target: m.target ? toNumber(r.cells.target) : null,
             sortValue: r.cells.sortBy,
@@ -290,7 +293,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             order: -1, value, compare, prevRank: null, rankKey: null, rank: null,
             isOther: true, memberKeys: rest.map(r => r.key),
             label: labels.every(v => v !== null) ? sum(labels) : null,
-            percent: m.percent ? sum(rest.map(r => r.percent)) : null,
+            percent: m.percent ? sum(rest.map(r => r.percent)) : null, percentRaw: null,
             // A Detail measure may not be additive; the change from Compare to is (both sums are drawn).
             detail: autoDetail ? change(value, compare) : null, target: null, sortValue: null,
             highlight: data.hasHighlights ? sum(rest.map(r => r.highlight)) : null,
@@ -437,7 +440,9 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         const fullRow = fullWidth && !r.hasNegativeSegment;
         const width = r.blank ? 0 : fullRow ? 1 : Math.abs(r.value) / span;
         const share = shareOf(r);
-        const percentText = share === null ? "" : pctFmt(share);
+        // A Percent measure that returns text (FORMAT(…)) has no number to format: show what it returned.
+        const percentText = share !== null ? pctFmt(share)
+            : typeof r.percentRaw === "string" && r.percentRaw.trim() !== "" ? r.percentRaw.trim() : "";
 
         let detail: ViewDetail | null = null;
         let sign: "good" | "bad" | "neutral" = "neutral";
