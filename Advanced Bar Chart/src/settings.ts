@@ -146,13 +146,16 @@ class LegendCard extends fs.SimpleCard {
     segmentGap = num("segmentGap", "Segment gap", 1, 0, 6);
     topN = num("topN", "Top N members", DEFAULT_MEMBERS, 0, 1000,
         "How many members keep their own colour, ranked by grand total. 0 shows every member.");
+    topNScope = dropdown("topNScope", "Top N scope",
+        [{ value: "overall", displayName: "Across all bars" }, { value: "row", displayName: "Per bar" }], "overall",
+        "Across all bars keeps the members with the biggest grand totals. Per bar lets every bar show its own biggest members.");
     showOther = toggle("showOther", "\"Other\" series", true,
         "Groups the members beyond Top N into one segment. Off leaves them out, and each bar shows the rest of its total as empty track.");
 
     name = "legend";
     displayName = "Legend";
     description = "With a Legend field: one colour per member (more than 8 fold into \"Other\"). Without one: explains the Detail-sign colours.";
-    slices: fs.Slice[] = [this.show, this.position, this.positiveLabel, this.negativeLabel, this.stackMode, this.segmentGap, this.topN, this.showOther];
+    slices: fs.Slice[] = [this.show, this.position, this.positiveLabel, this.negativeLabel, this.stackMode, this.segmentGap, this.topN, this.topNScope, this.showOther];
 
     /** Shows the Legend-field controls and one colour picker per member (keyed by the member's selector). */
     setSeries(hasLegend: boolean, series: SeriesPicker[]): void {
@@ -160,10 +163,12 @@ class LegendCard extends fs.SimpleCard {
         this.stackMode.visible = hasLegend;
         this.segmentGap.visible = hasLegend;
         this.topN.visible = hasLegend;
+        this.topNScope.visible = hasLegend;
         this.showOther.visible = hasLegend;
+        setDisabled([this.topNScope], this.topN.value > 0 ? null : "Set Top N members above 0 to enable the feature.");
         const pickers = series.map(s => new fs.ColorPicker({ name: "seriesColor", displayName: s.displayName, value: { value: s.color }, selector: s.selector }));
         this.slices = [this.show, this.position, this.positiveLabel, this.negativeLabel, this.stackMode, this.segmentGap,
-            this.topN, this.showOther, ...pickers];
+            this.topN, this.topNScope, this.showOther, ...pickers];
     }
 }
 
@@ -184,6 +189,9 @@ class CategoryCard extends fs.SimpleCard {
     sortDirection = dropdown("sortDirection", "Direction",
         [{ value: "desc", displayName: "Descending" }, { value: "asc", displayName: "Ascending" }], "desc");
     topN = num("topN", "Top N", 0, 0, 10000, "Show only the top N bars, ranked by Sort by field or Value. 0 shows all.");
+    topNScope = dropdown("topNScope", "Top N scope",
+        [{ value: "group", displayName: "Per group" }, { value: "overall", displayName: "Across all groups" }], "group",
+        "Grouped display: Top N inside every group (5 stores per channel), or the top N bars of the whole card.");
     showOther = toggle("showOther", "\"Other\" bar", false, "Adds the bars beyond Top N together into one bar.");
     otherLabel = text("otherLabel", "\"Other\" label", "Other", "Other");
     showAll = toggle("showAll", "\"Show all\" link", true, "With Top N: a link under the bars shows every row, and back to the top N.");
@@ -191,11 +199,14 @@ class CategoryCard extends fs.SimpleCard {
     name = "category";
     displayName = "Category";
     slices = [this.labelPosition, this.fontSize, this.color, this.labelWidth, this.hierarchy, this.indent, this.rankStyle, this.sortBy,
-        this.sortDirection, this.topN, this.showOther, this.otherLabel, this.showAll];
+        this.sortDirection, this.topN, this.topNScope, this.showOther, this.otherLabel, this.showAll];
 
     setHierarchy(expanded: boolean, grouped: boolean): void {
         setDisabled([this.hierarchy], expanded ? null : NEEDS_HIERARCHY);
         setDisabled([this.indent], !expanded ? NEEDS_HIERARCHY : grouped ? null : GROUPED_ONLY);
+        // Without groups there is only one scope: the whole card.
+        setDisabled([this.topNScope], !expanded ? NEEDS_HIERARCHY : !grouped ? GROUPED_ONLY
+            : this.topN.value > 0 ? null : "Set Top N above 0 to enable the feature.");
     }
 }
 
@@ -435,11 +446,12 @@ export interface Settings {
     title: string; titleSize: number; subtitle: string; subtitleSize: number;
     legend: {
         show: boolean; position: "right" | "below" | "bottom"; positiveLabel: string; negativeLabel: string;
-        stackMode: "stacked" | "percent"; segmentGap: number; topN: number; showOther: boolean;
+        stackMode: "stacked" | "percent"; segmentGap: number; topN: number; topNScope: "overall" | "row"; showOther: boolean;
     };
     category: {
         labelPosition: "above" | "inline"; fontSize: number; labelWidth: number; rankStyle: string;
-        sortBy: "value" | "axis" | "sortBy"; sortDirection: "asc" | "desc"; topN: number; showOther: boolean; otherLabel: string; showAll: boolean;
+        sortBy: "value" | "axis" | "sortBy"; sortDirection: "asc" | "desc"; topN: number; topNScope: "group" | "overall";
+        showOther: boolean; otherLabel: string; showAll: boolean;
         hierarchy: "grouped" | "flat"; indent: number;
     };
     /** Per Axis level, Grouped display only (index = level depth, capped at MAX_LEVELS - 1). */
@@ -509,12 +521,13 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
             show: m.legend.show.value, position: pick(m.legend.position),
             positiveLabel: m.legend.positiveLabel.value, negativeLabel: m.legend.negativeLabel.value,
             stackMode: pick(m.legend.stackMode), segmentGap: m.legend.segmentGap.value,
-            topN: Math.max(0, Math.floor(m.legend.topN.value)), showOther: m.legend.showOther.value
+            topN: Math.max(0, Math.floor(m.legend.topN.value)), topNScope: pick(m.legend.topNScope), showOther: m.legend.showOther.value
         },
         category: {
             labelPosition: pick(m.category.labelPosition), fontSize: m.category.fontSize.value, labelWidth: m.category.labelWidth.value,
             rankStyle: pick(m.category.rankStyle), sortBy: pick(m.category.sortBy), sortDirection: pick(m.category.sortDirection),
-            topN: Math.max(0, Math.floor(m.category.topN.value)), showOther: m.category.showOther.value, otherLabel: m.category.otherLabel.value,
+            topN: Math.max(0, Math.floor(m.category.topN.value)), topNScope: pick(m.category.topNScope),
+            showOther: m.category.showOther.value, otherLabel: m.category.otherLabel.value,
             showAll: m.category.showAll.value, hierarchy: pick(m.category.hierarchy), indent: m.category.indent.value
         },
         levels: m.levels.groups.map(g => ({ bar: g.bar.value, label: g.label.value, value: g.value.value, percent: g.percent.value, detail: g.detail.value })),

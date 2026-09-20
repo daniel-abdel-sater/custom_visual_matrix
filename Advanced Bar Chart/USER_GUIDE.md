@@ -299,6 +299,7 @@ The format pane has 10 cards, in this order, plus **Levels** in Grouped display 
 - **Stack mode** — Stacked or 100 % stacked (Legend field bound)
 - **Segment gap** — pixels between segments. Default 1
 - **Top N members** — how many members keep their own colour, ranked by grand total. Default 8; **0 shows every member**
+- **Top N scope** — **Across all bars** (default: the members with the biggest grand totals, so every bar shows the same ones) or **Per bar** (each bar draws its own biggest members; the legend then lists every member some bar draws). Greyed out when Top N members is 0
 - **"Other" series** — groups the members beyond Top N into one segment. Default on. Turn it off to draw only the top members: each bar then shows the rest of its total as empty track, so the segments stay truthful
 - **Member colours** — one picker per Legend member, seeded from the report theme
 
@@ -312,6 +313,7 @@ The format pane has 10 cards, in this order, plus **Levels** in Grouped display 
 - **Rank style** — badge before each label: Off (default), Number, Pill (#1), Circled (①), Solid (❶), Medals, Trophy (#1 only), Crowns, Stars, Ribbons or Flames. Icon styles decorate the top 3 and show the number after that. The rank column widens for 100+ bars so labels stay aligned
 - **Sort by** — Value, Axis (A→Z, dates and numbers in natural order) or Sort by field. **Direction** — Descending or Ascending
 - **Top N** — show only the N largest (ranked by Sort by field, else Value). 0 shows all
+- **Top N scope** — Grouped display only: **Per group** (default: the top N inside every group, e.g. 5 stores per channel) or **Across all groups** (the top N bars of the whole card; a group whose bars are all cut disappears). Greyed out in Flat display, where there is only one scope, and when Top N is 0
 - **"Other" bar** — add up the rest into one bar. **"Other" label** — default Other
 - **"Show all" link** — with Top N, a link under the bars shows every bar and back to the top N. Default on. It resets when Top N changes
 

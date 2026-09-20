@@ -188,18 +188,39 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
 
     /* ── Legend members: Top N by grand total keep their own colour (in Power BI's order); the rest fold into "Other" ── */
     const hasLegend = data.series.length > 0;
-    // Top N members keep their own colour; the rest fold into "Other", or are left out when that is off.
+    const members = data.series.map((_, i) => i);
+    // Top N members keep their own colour, either by grand total (one set for the card) or per bar (each row its own).
     const memberCap = s.legend.topN > 0 ? s.legend.topN : data.series.length;
-    const biggest = new Set(data.series.map((sr, i) => ({ i, size: Math.abs(toNumber(sr.total) ?? 0) }))
-        .sort((a, b) => b.size - a.size).slice(0, memberCap).map(x => x.i));
-    const kept = data.series.map((_, i) => i).filter(i => biggest.has(i));
-    const cut = data.series.map((_, i) => i).filter(i => !biggest.has(i));
-    const folded = s.legend.showOther ? cut : [];
-    const seriesCount = kept.length + (folded.length ? 1 : 0);
-    const stackValues = (segs: ParsedSegment[], pick: (sg: ParsedSegment) => Cell): number[] => {
+    const perRow = hasLegend && s.legend.topNScope === "row" && s.legend.topN > 0 && s.legend.topN < data.series.length;
+    const segValue = (segs: ParsedSegment[], i: number): number => Math.max(0, toNumber(segs[i]?.value) ?? 0);
+    /** Members this row draws with their own colour; null when every row draws the same set. */
+    const keptByRow = new Map<string, Set<number>>();
+    let kept: number[];
+    if (perRow) {
+        const union = new Set<number>();
+        for (const r of data.rows) {
+            const own = [...members].sort((a, b) => segValue(r.segments, b) - segValue(r.segments, a))
+                .slice(0, memberCap).filter(i => segValue(r.segments, i) > 0);
+            keptByRow.set(r.key, new Set(own));
+            for (const i of own) union.add(i);
+        }
+        kept = members.filter(i => union.has(i));     // the legend lists every member some bar draws
+    } else {
+        const biggest = new Set(data.series.map((sr, i) => ({ i, size: Math.abs(toNumber(sr.total) ?? 0) }))
+            .sort((a, b) => b.size - a.size).slice(0, memberCap).map(x => x.i));
+        kept = members.filter(i => biggest.has(i));
+    }
+    const keptSet = new Set(kept);
+    const cut = members.filter(i => !keptSet.has(i));               // never drawn in their own colour
+    const anyCut = cut.length > 0 || [...keptByRow.values()].some(set => set.size < kept.length);
+    const withOther = s.legend.showOther && anyCut;
+    const folded = withOther ? cut : [];
+    const seriesCount = kept.length + (withOther ? 1 : 0);
+    const stackValues = (row: ParsedRow | null, segs: ParsedSegment[], pick: (sg: ParsedSegment) => Cell): number[] => {
         const positive = (i: number): number => Math.max(0, toNumber(pick(segs[i])) ?? 0);
-        const out = kept.map(positive);
-        if (folded.length) out.push(sum(folded.map(positive)));
+        const own = perRow && row ? keptByRow.get(row.key) ?? new Set<number>() : null;
+        const out = kept.map(i => (own && !own.has(i) ? 0 : positive(i)));
+        if (withOther) out.push(sum(members.filter(i => (own ? !own.has(i) : !keptSet.has(i))).map(positive)));
         return out;
     };
 
@@ -221,9 +242,9 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             tooltips: r.tooltips,
             memberLabels: [],
             fx: s.highContrast ? {} : r.fx, // high contrast uses the Power BI palette only
-            segments: hasLegend ? stackValues(r.segments, sg => sg.value) : [],
+            segments: hasLegend ? stackValues(r, r.segments, sg => sg.value) : [],
             hasNegativeSegment: r.segments.some(sg => (toNumber(sg.value) ?? 0) < 0),
-            segmentHighlights: hasLegend && data.hasHighlights ? stackValues(r.segments, sg => sg.highlight) : null
+            segmentHighlights: hasLegend && data.hasHighlights ? stackValues(r, r.segments, sg => sg.highlight) : null
         };
     };
 
@@ -282,14 +303,25 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         };
     };
 
+    /** With "Across all groups", the cut is made once over every bar; groups themselves are never cut. */
+    const overallKeep = grouped && s.category.topNScope === "overall" && topN > 0
+        ? new Set([...all].sort(byRankKey).slice(0, topN).map(r => r.key)) : null;
+
     /** Rank, rank by Compare to, Top N + "Other" and sort, within one set of siblings. */
     const arrange = (siblings: WorkRow[], otherKey: string): WorkRow[] => {
         const ranked = [...siblings].sort(byRankKey);
         ranked.forEach((r, i) => { r.rank = r.rankKey === null ? null : i + 1; });
         // Ranking by Compare to, in the same (descending) direction: the difference is the rank movement.
         siblings.filter(r => r.compare !== null).sort((a, b) => (b.compare ?? 0) - (a.compare ?? 0)).forEach((r, i) => { r.prevRank = i + 1; });
-        const keep = topN > 0 ? ranked.slice(0, topN) : ranked;
-        const rest = topN > 0 ? ranked.slice(topN) : [];
+        let keep: WorkRow[], rest: WorkRow[];
+        if (overallKeep) {
+            const isGroupLevel = siblings.some(r => r.isGroup);
+            keep = isGroupLevel ? ranked : ranked.filter(r => overallKeep.has(r.key));
+            rest = isGroupLevel ? [] : ranked.filter(r => !overallKeep.has(r.key));
+        } else {
+            keep = topN > 0 ? ranked.slice(0, topN) : ranked;
+            rest = topN > 0 ? ranked.slice(topN) : [];
+        }
         const list = [...keep].sort(compareRows);
         if (rest.length && s.category.showOther) list.push(makeOther(rest, otherKey));
         return list;
@@ -315,14 +347,20 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             if (siblings) siblings.push(r); else byParent.set(r.parentKey, [r]);
         }
         list = [];
-        const emit = (parentKey: string | null): void => {
+        // "Across all groups" can cut every child of a group; a parent with nothing left under it is dropped too.
+        const emit = (parentKey: string | null): WorkRow[] => {
+            const out: WorkRow[] = [];
             for (const r of arrange(byParent.get(parentKey) ?? [], `other|${parentKey ?? ""}`)) {
-                list.push(r);
-                if (r.isGroup) emit(r.key);
+                if (!r.isGroup) { out.push(r); continue; }
+                const kids = emit(r.key);
+                if (kids.length) out.push(r, ...kids);
             }
+            return out;
         };
-        emit(null);
-        topNCuts = [...byParent.values()].some(siblings => siblings.length > s.category.topN);
+        list = emit(null);
+        topNCuts = s.category.topNScope === "overall"
+            ? all.length > s.category.topN
+            : [...byParent.values()].some(siblings => siblings.length > s.category.topN);
     }
 
     const legendFmt = columnFormatter(data.legend ?? undefined, culture);
@@ -457,7 +495,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         let segments: ViewSegment[] | null = null;
         if (hasLegend && !r.hasNegativeSegment && !r.blank) {
             // With "Other" off the drawn members are a share of the whole bar, so what is left out stays empty track.
-            const stackTotal = folded.length || cut.length === 0 ? sum(r.segments) : Math.abs(r.value) || sum(r.segments);
+            const stackTotal = withOther || !anyCut ? sum(r.segments) : Math.abs(r.value) || sum(r.segments);
             segments = series.map((sr, j) => {
                 const v = r.segments[j] ?? 0;
                 const lit = r.segmentHighlights ? r.segmentHighlights[j] ?? 0 : null;

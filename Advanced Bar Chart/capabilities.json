@@ -309,6 +309,12 @@
             "integer": true
           }
         },
+        "topNScope": {
+          "displayName": "Top N scope",
+          "type": {
+            "text": true
+          }
+        },
         "showOther": {
           "displayName": "\"Other\" series",
           "type": {
@@ -401,6 +407,12 @@
           "displayName": "Top N",
           "type": {
             "integer": true
+          }
+        },
+        "topNScope": {
+          "displayName": "Top N scope",
+          "type": {
+            "text": true
           }
         },
         "showOther": {
