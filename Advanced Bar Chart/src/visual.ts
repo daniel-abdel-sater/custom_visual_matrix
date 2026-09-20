@@ -37,6 +37,9 @@ const MIN_HEIGHT = 110;
 /** selectionManager.clear() can trigger an update without a dataView (parent §5.2); ignore it for this long. */
 const CLEAR_GRACE_MS = 1000;
 
+/** Most Legend colour pickers the format pane builds (Top N members = 0 can otherwise mean thousands). */
+const MAX_PICKERS = 50;
+
 export class Visual implements IVisual {
     private readonly host: IVisualHost;
     private readonly element: HTMLElement;
@@ -196,8 +199,9 @@ export class Visual implements IVisual {
         this.rowsByKey = new Map(vm.rows.map(r => [r.key, r]));
         this.seriesByKey = new Map(vm.series.map(sr => [sr.key, sr]));
         if (parsed.series.length) {
-            // One colour picker per drawn member, keyed by the member's own selector.
-            this.formattingSettings.legend.setSeries(true, vm.series.flatMap(sr => {
+            // One colour picker per drawn member, keyed by the member's own selector. With "Top N members" set to 0 a
+            // field can bring thousands of members; past MAX_PICKERS they keep their theme colour, so the pane stays usable.
+            this.formattingSettings.legend.setSeries(true, vm.series.slice(0, MAX_PICKERS).flatMap(sr => {
                 const id = this.seriesId(sr.key);
                 return sr.isOther || !id ? [] : [{ displayName: sr.label, selector: id.getSelector(), color: sr.color }];
             }));

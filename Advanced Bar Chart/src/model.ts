@@ -10,9 +10,6 @@ import { Direction, indicatorMark, indicatorShowsDirection } from "./indicators"
 
 export type DetailState = "good" | "bad" | "neutral" | "plain";
 
-/** Legend members beyond this many (ranked by grand total) fold into one "Other" series. */
-export const MAX_SERIES = 8;
-
 export interface ViewSeries {
     key: string;
     label: string;
@@ -189,12 +186,15 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     // An expanded hierarchy shown as a tree: parents get their own bars, children are ranked within their parent.
     const grouped = s.category.hierarchy === "grouped" && data.axisPath.length > 0;
 
-    /* ── Legend members: keep the MAX_SERIES largest by grand total (in Power BI's order), fold the rest into "Other" ── */
+    /* ── Legend members: Top N by grand total keep their own colour (in Power BI's order); the rest fold into "Other" ── */
     const hasLegend = data.series.length > 0;
+    // Top N members keep their own colour; the rest fold into "Other", or are left out when that is off.
+    const memberCap = s.legend.topN > 0 ? s.legend.topN : data.series.length;
     const biggest = new Set(data.series.map((sr, i) => ({ i, size: Math.abs(toNumber(sr.total) ?? 0) }))
-        .sort((a, b) => b.size - a.size).slice(0, MAX_SERIES).map(x => x.i));
+        .sort((a, b) => b.size - a.size).slice(0, memberCap).map(x => x.i));
     const kept = data.series.map((_, i) => i).filter(i => biggest.has(i));
-    const folded = data.series.map((_, i) => i).filter(i => !biggest.has(i));
+    const cut = data.series.map((_, i) => i).filter(i => !biggest.has(i));
+    const folded = s.legend.showOther ? cut : [];
     const seriesCount = kept.length + (folded.length ? 1 : 0);
     const stackValues = (segs: ParsedSegment[], pick: (sg: ParsedSegment) => Cell): number[] => {
         const positive = (i: number): number => Math.max(0, toNumber(pick(segs[i])) ?? 0);
@@ -456,7 +456,8 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
 
         let segments: ViewSegment[] | null = null;
         if (hasLegend && !r.hasNegativeSegment && !r.blank) {
-            const stackTotal = sum(r.segments);
+            // With "Other" off the drawn members are a share of the whole bar, so what is left out stays empty track.
+            const stackTotal = folded.length || cut.length === 0 ? sum(r.segments) : Math.abs(r.value) || sum(r.segments);
             segments = series.map((sr, j) => {
                 const v = r.segments[j] ?? 0;
                 const lit = r.segmentHighlights ? r.segmentHighlights[j] ?? 0 : null;

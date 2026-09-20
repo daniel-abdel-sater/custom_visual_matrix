@@ -59,6 +59,9 @@ const NEEDS_HIERARCHY = "Add a second field to Axis and expand it (Expand all do
 const FLAT_ONLY = "Switch Category → Hierarchy display to Flat to enable the feature.";
 const GROUPED_ONLY = "Switch Category → Hierarchy display to Grouped to enable the feature.";
 
+/** Default for Legend → Top N members: beyond this many, members fold into "Other". */
+const DEFAULT_MEMBERS = 8;
+
 /** Axis levels with their own settings in Format → Levels; deeper levels follow the last one. */
 export const MAX_LEVELS = 5;
 
@@ -141,19 +144,26 @@ class LegendCard extends fs.SimpleCard {
         [{ value: "stacked", displayName: "Stacked" }, { value: "percent", displayName: "100 % stacked" }], "stacked",
         "100 % stacked draws every bar full width, split by each member's share.");
     segmentGap = num("segmentGap", "Segment gap", 1, 0, 6);
+    topN = num("topN", "Top N members", DEFAULT_MEMBERS, 0, 1000,
+        "How many members keep their own colour, ranked by grand total. 0 shows every member.");
+    showOther = toggle("showOther", "\"Other\" series", true,
+        "Groups the members beyond Top N into one segment. Off leaves them out, and each bar shows the rest of its total as empty track.");
 
     name = "legend";
     displayName = "Legend";
     description = "With a Legend field: one colour per member (more than 8 fold into \"Other\"). Without one: explains the Detail-sign colours.";
-    slices: fs.Slice[] = [this.show, this.position, this.positiveLabel, this.negativeLabel, this.stackMode, this.segmentGap];
+    slices: fs.Slice[] = [this.show, this.position, this.positiveLabel, this.negativeLabel, this.stackMode, this.segmentGap, this.topN, this.showOther];
 
     /** Shows the Legend-field controls and one colour picker per member (keyed by the member's selector). */
     setSeries(hasLegend: boolean, series: SeriesPicker[]): void {
         setDisabled([this.positiveLabel, this.negativeLabel], hasLegend ? LEGEND_OFF : null);
         this.stackMode.visible = hasLegend;
         this.segmentGap.visible = hasLegend;
+        this.topN.visible = hasLegend;
+        this.showOther.visible = hasLegend;
         const pickers = series.map(s => new fs.ColorPicker({ name: "seriesColor", displayName: s.displayName, value: { value: s.color }, selector: s.selector }));
-        this.slices = [this.show, this.position, this.positiveLabel, this.negativeLabel, this.stackMode, this.segmentGap, ...pickers];
+        this.slices = [this.show, this.position, this.positiveLabel, this.negativeLabel, this.stackMode, this.segmentGap,
+            this.topN, this.showOther, ...pickers];
     }
 }
 
@@ -425,7 +435,7 @@ export interface Settings {
     title: string; titleSize: number; subtitle: string; subtitleSize: number;
     legend: {
         show: boolean; position: "right" | "below" | "bottom"; positiveLabel: string; negativeLabel: string;
-        stackMode: "stacked" | "percent"; segmentGap: number;
+        stackMode: "stacked" | "percent"; segmentGap: number; topN: number; showOther: boolean;
     };
     category: {
         labelPosition: "above" | "inline"; fontSize: number; labelWidth: number; rankStyle: string;
@@ -498,7 +508,8 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
         legend: {
             show: m.legend.show.value, position: pick(m.legend.position),
             positiveLabel: m.legend.positiveLabel.value, negativeLabel: m.legend.negativeLabel.value,
-            stackMode: pick(m.legend.stackMode), segmentGap: m.legend.segmentGap.value
+            stackMode: pick(m.legend.stackMode), segmentGap: m.legend.segmentGap.value,
+            topN: Math.max(0, Math.floor(m.legend.topN.value)), showOther: m.legend.showOther.value
         },
         category: {
             labelPosition: pick(m.category.labelPosition), fontSize: m.category.fontSize.value, labelWidth: m.category.labelWidth.value,

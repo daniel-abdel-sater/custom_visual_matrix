@@ -303,6 +303,18 @@
             "integer": true
           }
         },
+        "topN": {
+          "displayName": "Top N members",
+          "type": {
+            "integer": true
+          }
+        },
+        "showOther": {
+          "displayName": "\"Other\" series",
+          "type": {
+            "bool": true
+          }
+        },
         "seriesColor": {
           "displayName": "Series colour",
           "type": {
