@@ -143,12 +143,54 @@
     .rb-rank-icon [stroke] { stroke: var(--rb-cat); }
     .rb-rank-icon text { fill: var(--rb-bg); }
 }
-.rb-inline .rb-row {
+.rb-inline .rb-row,
+.rb-inline .rb-colhead {
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: subgrid;
     align-items: center;
 }
+/* ── One-line rows: name | bar | label columns ── */
+.rb-barcell {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+}
+.rb-abovebar {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 8px;
+    white-space: nowrap;
+}
+.rb-colhead {
+    position: sticky; // the headers stay put while the bars scroll under them
+    top: 0;
+    z-index: 3;
+    padding-bottom: 6px;
+    background: var(--rb-bg);
+    color: var(--rb-sub);
+    font-size: 11px;
+
+    span {
+        justify-self: end;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+.rb-tgt, .rb-cmpv {
+    font-size: var(--rb-pct-size);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.rb-tgt { color: var(--rb-target); }
+.rb-cmpv { color: var(--rb-cmp-color); }
+.rb-inline .rb-tgt, .rb-inline .rb-cmpv { justify-self: end; }
+
 .rb-rhead {
     display: flex;
     justify-content: space-between;

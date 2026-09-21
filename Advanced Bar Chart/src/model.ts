@@ -56,6 +56,9 @@ export interface ViewRow {
     groupStart: boolean;
     valueText: string;
     percentText: string;
+    /** Target and Compare to as their own text, each in its own format string; "" when the column is off. */
+    targetText: string;
+    compareText: string;
     detail: ViewDetail | null;
     /** Bar geometry as fractions of the track width. */
     barLeft: number;
@@ -90,6 +93,10 @@ export interface ViewModel {
     grouped: boolean;
     /** A Detail field is bound (keeps the detail column even on rows without a value). */
     hasDetail: boolean;
+    hasTarget: boolean;
+    hasCompare: boolean;
+    /** Header per label column: the author's text, else the field name. */
+    columnHeaders: { value: string; percent: string; detail: string; target: string; compare: string };
     title: string;
     subtitle: string;
     footerLeft: string;
@@ -396,6 +403,11 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     const tipValue = tipFmt(m.value), tipLabel = tipFmt(m.dataLabel), tipSort = tipFmt(m.sortBy), tipTarget = tipFmt(m.target), tipCompare = tipFmt(m.compare);
     const tipExtra = data.tooltipColumns.map(tipFmt);
     const gapFmt = percentFormatter(1, culture);
+    // Target / Compare columns: their own format string, display units chosen from the column's own magnitude.
+    const showTargetValue = !!m.target && s.target.showValue;
+    const showCompareValue = !!m.compare && s.compare.showValue;
+    const targetColFmt = showTargetValue ? columnFormatter(m.target, culture, 1, null, maxAbs(list.map(r => r.target))) : null;
+    const compareColFmt = showCompareValue ? columnFormatter(m.compare, culture, 1, null, maxAbs(list.map(r => r.compare))) : null;
 
     /* ── Levels: one scale and one "visible rows" base per level (a single level without Grouped display) ── */
     const levelOf = (r: WorkRow): number => (grouped ? r.depth : 0);
@@ -466,6 +478,8 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         else barColor = s.bars.colorMode === "palette" ? paletteColor(r.key) : (r.fx.bar ?? "var(--rb-bar)");
 
         const valueText = r.label === null ? "" : valueFmt(r.label);
+        const targetText = targetColFmt && r.target !== null ? targetColFmt(r.target) : "";
+        const compareText = compareColFmt && r.compare !== null ? compareColFmt(r.compare) : "";
 
         // One line per Axis level ("Channel: Online", "Store: Contoso Asia"); "Other" names its level. Built on hover only.
         const levelLines = (): TooltipLine[] => (r.isOther
@@ -534,7 +548,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             depth: levelOf(r), isGroup: grouped && r.isGroup, blank: r.blank,
             // A group-level row (parent or a group-level "Other") opens a group, unless it sits right under its own parent.
             groupStart: grouped && i > 0 && r.depth < leafLevel && list[i - 1].key !== r.parentKey,
-            valueText, percentText, detail,
+            valueText, percentText, targetText, compareText, detail,
             barLeft: fullWidth || r.value >= 0 ? zero : zero - width, barWidth: width, barColor, zero,
             targetPos: showTarget && r.target !== null && !r.blank ? zero + r.target / span : null,
             highlight: r.highlight === null ? null : (r.value ? Math.max(0, Math.min(1, r.highlight / r.value)) : 0),
@@ -593,6 +607,14 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
 
     return {
         rows, grouped, hasDetail: detailBound, hasHighlights: data.hasHighlights, series,
+        hasTarget: !!m.target, hasCompare: !!m.compare,
+        columnHeaders: {
+            value: s.headers.value || labelCol?.displayName || "Value",
+            percent: s.headers.percent || m.percent?.displayName || "%",
+            detail: s.headers.detail || m.detail?.displayName || "Detail",
+            target: s.headers.target || m.target?.displayName || "Target",
+            compare: s.headers.compare || m.compare?.displayName || "Compare to"
+        },
         average: average === null ? null : { pos: flatScale.zero + average / flatScale.span, text: `Avg ${averageFmt(average)}` },
         more,
         title: fill(s.title), subtitle: fill(s.subtitle),

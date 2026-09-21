@@ -144,6 +144,7 @@ export class Visual implements IVisual {
             this.formattingSettings.target.setPercent(percent);
             this.formattingSettings.compare.setState(bound.has("compare"), bound.has("detail"), percent);
             this.formattingSettings.footer.setState();
+            this.formattingSettings.setColumnState(bound.has("detail"), bound.has("target"), bound.has("compare"));
             if (s.category.topN !== this.expandedTopN || !s.category.showAll) {
                 this.expanded = false;
                 this.expandedTopN = s.category.topN;

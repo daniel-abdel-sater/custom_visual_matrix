@@ -133,7 +133,37 @@ function buildTrack(row: ViewRow): HTMLElement {
     return track;
 }
 
-function buildRow(row: ViewRow, vm: ViewModel, s: Settings): HTMLElement {
+type ColumnKey = "value" | "percent" | "detail" | "target" | "compare";
+
+const CELL_CLASS: Record<ColumnKey, string> = {
+    value: "rb-val", percent: "rb-pct", detail: "rb-det", target: "rb-tgt", compare: "rb-cmpv"
+};
+
+/** Every label that is on, in column order, with where the author put it. */
+function labelPlan(vm: ViewModel, s: Settings): { key: ColumnKey; right: boolean }[] {
+    const labels: [ColumnKey, boolean, string][] = [
+        ["value", s.valueLabel.show, s.valueLabel.position],
+        ["percent", s.percentLabel.show, s.percentLabel.position],
+        ["detail", s.detail.show && vm.hasDetail, s.detail.position],
+        ["target", vm.hasTarget && s.target.showValue, s.target.position],
+        ["compare", vm.hasCompare && s.compare.showValue, s.compare.position]
+    ];
+    return labels.filter(([, shown]) => shown).map(([key, , position]) => ({ key, right: position === "right" }));
+}
+
+/** Whether this Axis level draws the label at all (Format → Levels; Target and Compare follow every level). */
+function shownAtLevel(key: ColumnKey, lv: LevelFlags): boolean {
+    return key === "value" ? lv.value : key === "percent" ? lv.percent : key === "detail" ? lv.detail : true;
+}
+
+function buildCell(key: ColumnKey, row: ViewRow, s: Settings): HTMLElement {
+    if (key === "detail") return buildDetail(row, s);
+    const text = key === "value" ? row.valueText : key === "percent" ? row.percentText
+        : key === "target" ? row.targetText : row.compareText;
+    return el("span", CELL_CLASS[key], text);
+}
+
+function buildRow(row: ViewRow, vm: ViewModel, s: Settings, plan: { key: ColumnKey; right: boolean }[], grid: boolean): HTMLElement {
     const r = el("div", `rb-row${row.isOther ? " rb-other" : ""}${row.isGroup ? " rb-group" : ""}${row.groupStart ? " rb-group-start" : ""}`);
     r.tabIndex = -1;
     r.dataset.key = row.key;
@@ -157,25 +187,30 @@ function buildRow(row: ViewRow, vm: ViewModel, s: Settings): HTMLElement {
     if (row.rankMove) name.append(el("span", `rb-move rb-move-${row.rankMove.state}`, row.rankMove.text));
     name.title = row.label;
 
-    // Inline rows share the card's grid columns, so a part a level hides leaves an empty cell behind.
-    const inline = s.category.labelPosition === "inline";
-    const metrics: HTMLElement[] = [];
-    const part = (on: boolean, shown: boolean, make: () => HTMLElement, cls: string): void => {
-        if (!on) return;
-        if (shown) metrics.push(make());
-        else if (inline) metrics.push(el("span", cls));
-    };
-    part(s.valueLabel.show, lv.value, () => el("span", "rb-val", row.valueText), "rb-val");
-    part(s.percentLabel.show, lv.percent, () => el("span", "rb-pct", row.percentText), "rb-pct");
-    part(s.detail.show && vm.hasDetail, lv.detail, () => buildDetail(row, s), "rb-det");
+    // Column cells keep their place when a level hides them, so the grid stays lined up.
+    const above: HTMLElement[] = [];
+    const cells: HTMLElement[] = [];
+    for (const { key, right } of plan) {
+        const draw = shownAtLevel(key, lv);
+        if (right) cells.push(draw ? buildCell(key, row, s) : el("span", CELL_CLASS[key]));
+        else if (draw) above.push(buildCell(key, row, s));
+    }
     const track = lv.bar && !row.blank ? buildTrack(row) : null;
 
-    if (inline) {
-        r.append(name, track ?? el("span", "rb-track-empty"), ...metrics);
+    if (grid) {
+        // One line: name, then the bar (with any label kept above it), then a cell per column.
+        const barCell = el("div", "rb-barcell");
+        if (above.length) {
+            const line = el("div", "rb-abovebar");
+            line.append(...above);
+            barCell.append(line);
+        }
+        barCell.append(track ?? el("span", "rb-track-empty"));
+        r.append(name, barCell, ...cells);
     } else {
         const head = el("div", "rb-rhead");
         const right = el("span", "rb-metrics");
-        right.append(...metrics);
+        right.append(...above);
         head.append(name, right);
         r.append(head);
         if (track) r.append(track);
@@ -266,21 +301,29 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings, animat
     }
     if (legendAt === "below") parts.push(buildLegend(vm.legend, "below"));
 
-    const inline = s.category.labelPosition === "inline";
-    const rows = el("div", `rb-rows rb-${s.bars.spacing} ${inline ? "rb-inline" : "rb-above"}${vm.average ? " rb-has-avg" : ""}${vm.grouped ? " rb-grouped" : ""}`);
+    // A label right of the bar turns the row into one line: name | bar | columns.
+    const plan = labelPlan(vm, s);
+    const columns = plan.filter(p => p.right);
+    const grid = columns.length > 0 || s.category.labelPosition === "inline";
+    const rows = el("div", `rb-rows rb-${s.bars.spacing} ${grid ? "rb-inline" : "rb-above"}${columns.length ? " rb-cols" : ""}`
+        + `${vm.average ? " rb-has-avg" : ""}${vm.grouped ? " rb-grouped" : ""}`);
     // Rank numbers share one column as wide as the longest rank (1, 99, 199…), so labels line up.
     rows.style.setProperty("--rb-rank-digits", String(String(Math.max(1, ...vm.rows.map(r => r.rank ?? 0))).length));
     rows.setAttribute("role", "listbox");
     rows.setAttribute("aria-multiselectable", "true");
     rows.setAttribute("aria-label", vm.title || "Ranked bars");
-    if (inline) {
-        const cols = ["minmax(0, var(--rb-label-w))", "minmax(0, 1fr)"];
-        if (s.valueLabel.show) cols.push("auto");
-        if (s.percentLabel.show) cols.push("auto");
-        if (s.detail.show && vm.hasDetail) cols.push("auto");
-        rows.style.gridTemplateColumns = cols.join(" ");
+    if (grid) {
+        // The name column fits the longest name (never past 45 % of the row) until the author sets a width.
+        const nameCol = s.category.labelWidthAuto ? "fit-content(45%)" : "minmax(0, var(--rb-label-w))";
+        rows.style.gridTemplateColumns = [nameCol, "minmax(0, 1fr)", ...columns.map(() => "auto")].join(" ");
+        if (columns.length && s.columns.showHeaders) {
+            const head = el("div", "rb-colhead");
+            head.setAttribute("role", "presentation");
+            head.append(el("span"), el("span"), ...columns.map(c => el("span", "", vm.columnHeaders[c.key])));
+            rows.append(head);
+        }
     }
-    rows.append(...vm.rows.map(row => buildRow(row, vm, s)));
+    rows.append(...vm.rows.map(row => buildRow(row, vm, s, plan, grid)));
     parts.push(rows);
 
     if (vm.more) {

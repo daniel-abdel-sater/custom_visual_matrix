@@ -50,6 +50,9 @@ const DECIMALS: Item[] = [
     { value: "2", displayName: "2" }, { value: "3", displayName: "3" }, { value: "4", displayName: "4" }
 ];
 
+const POSITIONS: Item[] = [{ value: "above", displayName: "Above bar" }, { value: "right", displayName: "Right of bar" }];
+const POSITION_HELP = "Above bar keeps the label on the line over the bar; Right of bar gives it its own column, and the name then shares the bar's line.";
+
 const TOKEN_HELP = "Tokens: {axis} {value} {legend} {compare} {n} {count} {total} {m1} {m2} {top:2} {topShare:2}";
 
 /** Reasons shown on settings that can't apply to the current fields. */
@@ -58,6 +61,12 @@ const STACKED_ONLY = "Switch Legend → Stack mode to Stacked to enable the feat
 const NEEDS_HIERARCHY = "Add a second field to Axis and expand it (Expand all down one level) to enable the feature.";
 const FLAT_ONLY = "Switch Category → Hierarchy display to Flat to enable the feature.";
 const GROUPED_ONLY = "Switch Category → Hierarchy display to Grouped to enable the feature.";
+const NEEDS_RIGHT = "Set Position to Right of bar to enable the feature.";
+const NEEDS_HEADERS = "Turn on Columns → Show headers to enable the feature.";
+const NEEDS_SHOWN = "Turn on Show to enable the feature.";
+const NEEDS_SHOW_VALUE = "Turn on Show value to enable the feature.";
+const NEEDS_A_COLUMN = "Move a label right of the bar to enable the feature.";
+const COLUMNS_ON = "Move every label back above the bar to enable the feature: a column puts the name on the bar's line.";
 
 /** Default for Legend → Top N members: beyond this many, members fold into "Other". */
 const DEFAULT_MEMBERS = 8;
@@ -184,7 +193,8 @@ class CategoryCard extends fs.SimpleCard {
     fontSize = num("fontSize", "Font size", 13, 11, 40);
     bold = toggle("bold", "Bold", false);
     color = fxColor("color", "Colour", DARK.cat, "fx: colour each category label by rule, gradient or field value.");
-    labelWidth = num("labelWidth", "Label width (inline)", 120, 40, 400);
+    labelWidth = num("labelWidth", "Label width", 120, 0, 400,
+        "Width of the name column when the name shares the bar's line. 0 fits the longest name, up to 45 % of the row.");
     hierarchy = dropdown("hierarchy", "Hierarchy display",
         [{ value: "grouped", displayName: "Grouped (a bar per level)" }, { value: "flat", displayName: "Flat (lowest level only)" }], "grouped",
         "With an expanded Axis hierarchy: Grouped shows each parent with its own bar and its children indented below; Flat shows only the lowest level, labelled with its path.");
@@ -306,6 +316,8 @@ class BarsCard extends fs.SimpleCard {
 
 class ValueLabelCard extends fs.SimpleCard {
     show = toggle("show", "Show", true);
+    position = dropdown("position", "Position", POSITIONS, "above", POSITION_HELP);
+    header = text("header", "Column header", "", "Field name");
     displayUnits = new fs.AutoDropdown({ name: "displayUnits", displayName: "Display units", value: 0 });
     decimals = dropdown("decimals", "Decimals", DECIMALS, "auto");
     fontSize = num("fontSize", "Font size", 14, 11, 40);
@@ -315,11 +327,13 @@ class ValueLabelCard extends fs.SimpleCard {
     name = "valueLabel";
     displayName = "Value label";
     description = "Shows the Data label field when bound, otherwise Value, with the measure's own format string.";
-    slices = [this.show, this.displayUnits, this.decimals, this.fontSize, this.bold, this.color];
+    slices = [this.show, this.position, this.header, this.displayUnits, this.decimals, this.fontSize, this.bold, this.color];
 }
 
 class PercentLabelCard extends fs.SimpleCard {
     show = toggle("show", "Show", true);
+    position = dropdown("position", "Position", POSITIONS, "above", POSITION_HELP);
+    header = text("header", "Column header", "", "Field name");
     base = dropdown("base", "Base",
         [{ value: "all", displayName: "All rows (filters respected)" }, { value: "visible", displayName: "Visible rows (after Top N)" }], "all",
         "The Percent field, when bound, replaces the calculated share.");
@@ -329,11 +343,13 @@ class PercentLabelCard extends fs.SimpleCard {
 
     name = "percentLabel";
     displayName = "Percent label";
-    slices = [this.show, this.base, this.decimals, this.fontSize, this.color];
+    slices = [this.show, this.position, this.header, this.base, this.decimals, this.fontSize, this.color];
 }
 
 class DetailCard extends fs.SimpleCard {
     show = toggle("show", "Show", true);
+    position = dropdown("position", "Position", POSITIONS, "above", POSITION_HELP);
+    header = text("header", "Column header", "", "Field name");
     style = dropdown("style", "Style", [{ value: "text", displayName: "Text" },
         { value: "pill", displayName: "Tinted pill" }, { value: "square", displayName: "Tinted rounded square" }], "text");
     indicator = dropdown("indicator", "Sign indicator", INDICATOR_ITEMS, "triangles");
@@ -351,18 +367,22 @@ class DetailCard extends fs.SimpleCard {
     name = "detail";
     displayName = "Detail";
     description = "The Detail field takes any measure: growth %, orders, margin, rank change…";
-    slices = [this.show, this.style, this.indicator, this.colorBySign, this.higherIsBetter, this.neutralBand, this.decimals,
+    slices = [this.show, this.position, this.header, this.style, this.indicator, this.colorBySign, this.higherIsBetter,
+        this.neutralBand, this.decimals,
         this.fontSize, this.goodColor, this.badColor, this.neutralColor, this.color];
 }
 
 class TargetCard extends fs.SimpleCard {
     show = toggle("show", "Show", true);
     color = color("color", "Colour", DARK.target);
+    showValue = toggle("showValue", "Show value", false, "Writes the target itself next to the bar, in its own format string.");
+    positionValue = dropdown("position", "Value position", POSITIONS, "right", POSITION_HELP);
+    header = text("header", "Column header", "", "Field name");
     width = num("width", "Width", 2, 1, 6);
 
     name = "target";
     displayName = "Target marker";
-    slices = [this.show, this.color, this.width];
+    slices = [this.show, this.color, this.width, this.showValue, this.positionValue, this.header];
 
     setPercent(percent: boolean): void {
         setDisabled([this.show], percent ? STACKED_ONLY : null);
@@ -377,13 +397,17 @@ class CompareCard extends fs.SimpleCard {
         [{ value: "dashed", displayName: "Dashed" }, { value: "dotted", displayName: "Dotted" }, { value: "solid", displayName: "Solid" }], "dashed");
     rankMovement = toggle("rankMovement", "Rank movement", true, "▲ / ▼ places moved against the ranking by Compare to.");
     fillDetail = toggle("fillDetail", "Fill Detail when empty", true, "Without a Detail field, Detail shows the % difference from Compare to.");
+    showValue = toggle("showValue", "Show value", false, "Writes the compared value itself next to the bar, in its own format string.");
+    positionValue = dropdown("position", "Value position", POSITIONS, "right", POSITION_HELP);
+    header = text("header", "Column header", "", "Field name");
 
     name = "compare";
     displayName = "Compare to";
     description = "Settings for the Compare to field: any measure (previous period, budget, forecast…).";
     /** A Compare to field is bound (the card is hidden otherwise). */
     bound = false;
-    slices = [this.showOutline, this.outlineColor, this.outlineWidth, this.outlineStyle, this.rankMovement, this.fillDetail];
+    slices = [this.showOutline, this.outlineColor, this.outlineWidth, this.outlineStyle, this.rankMovement, this.fillDetail,
+        this.showValue, this.positionValue, this.header];
 
     setState(bound: boolean, detailBound: boolean, percent: boolean): void {
         this.bound = bound;
@@ -392,6 +416,15 @@ class CompareCard extends fs.SimpleCard {
             percent ? STACKED_ONLY : this.showOutline.value ? null : "Turn on Outline at its value to enable the feature.");
         setDisabled([this.fillDetail], detailBound ? "Remove the Detail field to show the difference from Compare to instead." : null);
     }
+}
+
+class ColumnsCard extends fs.SimpleCard {
+    showHeaders = toggle("showHeaders", "Show headers", true, "A header row above the bars, named after each field.");
+
+    name = "columns";
+    displayName = "Columns";
+    description = "Labels moved right of the bar line up in columns, headed by their field name.";
+    slices = [this.showHeaders];
 }
 
 class FooterCard extends fs.SimpleCard {
@@ -442,6 +475,7 @@ export class VisualSettings extends fs.Model {
     category = new CategoryCard();
     levels = new LevelsCard();
     bars = new BarsCard();
+    columns = new ColumnsCard();
     valueLabel = new ValueLabelCard();
     percentLabel = new PercentLabelCard();
     detail = new DetailCard();
@@ -449,8 +483,33 @@ export class VisualSettings extends fs.Model {
     compare = new CompareCard();
     footer = new FooterCard();
     subTotals = new SubTotalsCard();
-    cards: fs.Cards[] = [this.card, this.header, this.legend, this.category, this.levels, this.bars, this.valueLabel,
+    cards: fs.Cards[] = [this.card, this.header, this.legend, this.category, this.levels, this.bars, this.columns, this.valueLabel,
         this.percentLabel, this.detail, this.target, this.compare, this.footer, this.subTotals];
+
+    /**
+     * Which labels sit right of the bar, and what that disables. A column puts every row on one line,
+     * so the name joins the bar there and Category → Label position has nothing left to decide.
+     */
+    setColumnState(hasDetail: boolean, hasTarget: boolean, hasCompare: boolean): void {
+        const at = (slice: fs.ItemDropdown): string => String(slice.value.value);
+        const labels: [boolean, fs.ItemDropdown, fs.TextInput, string][] = [
+            [this.valueLabel.show.value, this.valueLabel.position, this.valueLabel.header, NEEDS_SHOWN],
+            [this.percentLabel.show.value, this.percentLabel.position, this.percentLabel.header, NEEDS_SHOWN],
+            [this.detail.show.value && hasDetail, this.detail.position, this.detail.header, NEEDS_SHOWN],
+            [hasTarget && this.target.showValue.value, this.target.positionValue, this.target.header, NEEDS_SHOW_VALUE],
+            [hasCompare && this.compare.showValue.value, this.compare.positionValue, this.compare.header, NEEDS_SHOW_VALUE]
+        ];
+        const anyColumn = labels.some(([shown, pos]) => shown && at(pos) === "right");
+        const inline = at(this.category.labelPosition) === "inline";
+        setDisabled([this.category.labelPosition], anyColumn && !inline ? COLUMNS_ON : null);
+        setDisabled([this.columns.showHeaders], anyColumn ? null : NEEDS_A_COLUMN);
+        setDisabled([this.target.positionValue], this.target.showValue.value ? null : NEEDS_SHOW_VALUE);
+        setDisabled([this.compare.positionValue], this.compare.showValue.value ? null : NEEDS_SHOW_VALUE);
+        const headersOff = this.columns.showHeaders.value ? null : NEEDS_HEADERS;
+        for (const [shown, pos, header, offReason] of labels) {
+            setDisabled([header], !shown ? offReason : at(pos) !== "right" ? NEEDS_RIGHT : headersOff);
+        }
+    }
 }
 
 /* ───────────── Plain settings snapshot (read-only for the rest of the visual, §15.28) ───────────── */
@@ -474,25 +533,35 @@ export interface Settings {
         sortBy: "value" | "axis" | "sortBy"; sortDirection: "asc" | "desc"; topN: number; topNScope: "group" | "overall";
         showOther: boolean; otherLabel: string; showAll: boolean;
         hierarchy: "grouped" | "flat"; indent: number; bold: boolean;
+        /** The width was never set, so the name column fits its content. */
+        labelWidthAuto: boolean;
     };
+    columns: { showHeaders: boolean };
     /** Per Axis level, Grouped display only (index = level depth, capped at MAX_LEVELS - 1). */
     levels: LevelFlags[];
     bars: {
         height: number; radius: number; spacing: "fit" | "fixed"; rowGap: number; groupGap: number; colorMode: "single" | "palette" | "detailSign";
         scale: "max" | "total"; showTrack: boolean; minWidth: number; gradient: boolean; glow: boolean; averageLine: boolean;
     };
-    valueLabel: { show: boolean; displayUnits: number; decimals: number | null; fontSize: number; bold: boolean };
-    percentLabel: { show: boolean; base: "all" | "visible"; decimals: number; fontSize: number };
+    valueLabel: { show: boolean; displayUnits: number; decimals: number | null; fontSize: number; bold: boolean; position: LabelPos };
+    percentLabel: { show: boolean; base: "all" | "visible"; decimals: number; fontSize: number; position: LabelPos };
     detail: {
         show: boolean; style: "text" | "pill" | "square"; indicator: string; colorBySign: boolean; higherIsBetter: boolean;
-        neutralBand: number; decimals: number | null; fontSize: number;
+        neutralBand: number; decimals: number | null; fontSize: number; position: LabelPos;
     };
-    target: { show: boolean; width: number };
-    compare: { showOutline: boolean; outlineWidth: number; outlineStyle: "dashed" | "dotted" | "solid"; rankMovement: boolean; fillDetail: boolean };
+    target: { show: boolean; width: number; showValue: boolean; position: LabelPos };
+    compare: {
+        showOutline: boolean; outlineWidth: number; outlineStyle: "dashed" | "dotted" | "solid"; rankMovement: boolean;
+        fillDetail: boolean; showValue: boolean; position: LabelPos;
+    };
+    /** Column headers as drawn: the field name unless the author renamed it. */
+    headers: { value: string; percent: string; detail: string; target: string; compare: string };
     footer: { show: boolean; left: string; right: string; accentRight: boolean; divider: boolean; fontSize: number; bold: boolean };
     /** Effective colours: the picked value when the user set one, else the theme token. */
     colors: ThemeTokens & { negative: string };
 }
+
+export type LabelPos = "above" | "right";
 
 export interface LevelFlags { bar: boolean; label: boolean; value: boolean; percent: boolean; detail: boolean }
 
@@ -522,6 +591,10 @@ function decimalsOf(slice: fs.ItemDropdown): number | null {
 
 export function readSettings(m: VisualSettings, dv: DataView | undefined): Settings {
     const theme = pick<ThemeName>(m.card.theme);
+    // Inline left used to mean "every label in its own column"; keep those reports as they were until a position is set.
+    const legacyColumns = pick(m.category.labelPosition) === "inline";
+    const posOf = (card: string, slice: fs.ItemDropdown): LabelPos =>
+        (legacyColumns && !isSet(dv, card, "position") ? "right" : pick<LabelPos>(slice));
     const tokens: ThemeTokens = { ...THEMES[theme] };
     for (const [card, prop, token] of THEME_COLOR_SLICES) {
         if (!isSet(dv, card, prop)) continue;
@@ -553,8 +626,9 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
             topN: Math.max(0, Math.floor(m.category.topN.value)), topNScope: pick(m.category.topNScope),
             showOther: m.category.showOther.value, otherLabel: m.category.otherLabel.value,
             showAll: m.category.showAll.value, hierarchy: pick(m.category.hierarchy), indent: m.category.indent.value,
-            bold: m.category.bold.value
+            bold: m.category.bold.value, labelWidthAuto: !isSet(dv, "category", "labelWidth")
         },
+        columns: { showHeaders: m.columns.showHeaders.value },
         levels: m.levels.groups.map(g => ({ bar: g.bar.value, label: g.label.value, value: g.value.value, percent: g.percent.value, detail: g.detail.value })),
         bars: {
             height: m.bars.height.value, radius: m.bars.radius.value, spacing: pick(m.bars.spacing), rowGap: m.bars.rowGap.value, groupGap: m.bars.groupGap.value,
@@ -563,19 +637,34 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
         },
         valueLabel: {
             show: m.valueLabel.show.value, displayUnits: Number(m.valueLabel.displayUnits.value) || 0,
-            decimals: decimalsOf(m.valueLabel.decimals), fontSize: m.valueLabel.fontSize.value, bold: m.valueLabel.bold.value
+            decimals: decimalsOf(m.valueLabel.decimals), fontSize: m.valueLabel.fontSize.value, bold: m.valueLabel.bold.value,
+            position: posOf("valueLabel", m.valueLabel.position)
         },
         percentLabel: {
             show: m.percentLabel.show.value, base: pick(m.percentLabel.base),
-            decimals: decimalsOf(m.percentLabel.decimals) ?? 1, fontSize: m.percentLabel.fontSize.value
+            decimals: decimalsOf(m.percentLabel.decimals) ?? 1, fontSize: m.percentLabel.fontSize.value,
+            position: posOf("percentLabel", m.percentLabel.position)
         },
         detail: {
             show: m.detail.show.value, style: pick(m.detail.style), indicator: pick(m.detail.indicator),
             colorBySign: m.detail.colorBySign.value, higherIsBetter: m.detail.higherIsBetter.value,
-            neutralBand: Math.abs(m.detail.neutralBand.value), decimals: decimalsOf(m.detail.decimals), fontSize: m.detail.fontSize.value
+            neutralBand: Math.abs(m.detail.neutralBand.value), decimals: decimalsOf(m.detail.decimals), fontSize: m.detail.fontSize.value,
+            position: posOf("detail", m.detail.position)
         },
-        target: { show: m.target.show.value, width: m.target.width.value },
-        compare: { showOutline: m.compare.showOutline.value, outlineWidth: m.compare.outlineWidth.value, outlineStyle: pick(m.compare.outlineStyle), rankMovement: m.compare.rankMovement.value, fillDetail: m.compare.fillDetail.value },
+        target: {
+            show: m.target.show.value, width: m.target.width.value,
+            showValue: m.target.showValue.value, position: posOf("target", m.target.positionValue)
+        },
+        compare: {
+            showOutline: m.compare.showOutline.value, outlineWidth: m.compare.outlineWidth.value,
+            outlineStyle: pick(m.compare.outlineStyle), rankMovement: m.compare.rankMovement.value,
+            fillDetail: m.compare.fillDetail.value,
+            showValue: m.compare.showValue.value, position: posOf("compare", m.compare.positionValue)
+        },
+        headers: {
+            value: m.valueLabel.header.value.trim(), percent: m.percentLabel.header.value.trim(),
+            detail: m.detail.header.value.trim(), target: m.target.header.value.trim(), compare: m.compare.header.value.trim()
+        },
         footer: {
             show: m.footer.show.value, left: m.footer.left.value, right: m.footer.right.value, accentRight: m.footer.accentRight.value,
             divider: m.footer.divider.value, fontSize: m.footer.fontSize.value, bold: m.footer.bold.value
@@ -604,6 +693,13 @@ export function withHighContrast(s: Settings, palette: { foreground: string; bac
  * Only unset (default) pickers are touched; a value the user picked is never changed.
  */
 export function showThemeDefaults(m: VisualSettings, dv: DataView | undefined, theme: ThemeName, fxSample: FxColors): void {
+    // Inline left draws every label in its own column: show that in the pickers the author never set.
+    if (String(m.category.labelPosition.value.value) === "inline") {
+        const right = POSITIONS[1];
+        const positions: [string, fs.ItemDropdown][] = [["valueLabel", m.valueLabel.position],
+            ["percentLabel", m.percentLabel.position], ["detail", m.detail.position]];
+        for (const [card, slice] of positions) if (!isSet(dv, card, "position")) slice.value = right;
+    }
     const fxEntries = Object.entries(FX_PROPERTIES) as [FxTarget, [string, string]][];
     for (const [card, prop, token] of THEME_COLOR_SLICES) {
         const slice = (m[card] as unknown as Record<string, fs.ColorPicker>)[prop];

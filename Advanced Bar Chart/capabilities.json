@@ -748,6 +748,17 @@
         }
       }
     },
+    "columns": {
+      "displayName": "Columns",
+      "properties": {
+        "showHeaders": {
+          "displayName": "Show headers",
+          "type": {
+            "bool": true
+          }
+        }
+      }
+    },
     "valueLabel": {
       "displayName": "Value label",
       "properties": {
@@ -755,6 +766,18 @@
           "displayName": "Show",
           "type": {
             "bool": true
+          }
+        },
+        "position": {
+          "displayName": "Position",
+          "type": {
+            "text": true
+          }
+        },
+        "header": {
+          "displayName": "Column header",
+          "type": {
+            "text": true
           }
         },
         "displayUnits": {
@@ -813,6 +836,18 @@
             "bool": true
           }
         },
+        "position": {
+          "displayName": "Position",
+          "type": {
+            "text": true
+          }
+        },
+        "header": {
+          "displayName": "Column header",
+          "type": {
+            "text": true
+          }
+        },
         "base": {
           "displayName": "Base",
           "type": {
@@ -859,6 +894,18 @@
           "displayName": "Show",
           "type": {
             "bool": true
+          }
+        },
+        "position": {
+          "displayName": "Position",
+          "type": {
+            "text": true
+          }
+        },
+        "header": {
+          "displayName": "Column header",
+          "type": {
+            "text": true
           }
         },
         "style": {
@@ -978,6 +1025,24 @@
           "type": {
             "integer": true
           }
+        },
+        "showValue": {
+          "displayName": "Show value",
+          "type": {
+            "bool": true
+          }
+        },
+        "position": {
+          "displayName": "Value position",
+          "type": {
+            "text": true
+          }
+        },
+        "header": {
+          "displayName": "Column header",
+          "type": {
+            "text": true
+          }
         }
       }
     },
@@ -1022,6 +1087,24 @@
           "displayName": "Fill Detail when empty",
           "type": {
             "bool": true
+          }
+        },
+        "showValue": {
+          "displayName": "Show value",
+          "type": {
+            "bool": true
+          }
+        },
+        "position": {
+          "displayName": "Value position",
+          "type": {
+            "text": true
+          }
+        },
+        "header": {
+          "displayName": "Column header",
+          "type": {
+            "text": true
           }
         }
       }
