@@ -260,6 +260,12 @@
             "integer": true
           }
         },
+        "titleBold": {
+          "displayName": "Bold title",
+          "type": {
+            "bool": true
+          }
+        },
         "subtitle": {
           "displayName": "Subtitle",
           "type": {
@@ -366,6 +372,12 @@
           "displayName": "Font size",
           "type": {
             "integer": true
+          }
+        },
+        "bold": {
+          "displayName": "Bold",
+          "type": {
+            "bool": true
           }
         },
         "color": {
@@ -765,6 +777,12 @@
             "integer": true
           }
         },
+        "bold": {
+          "displayName": "Bold",
+          "type": {
+            "bool": true
+          }
+        },
         "color": {
           "displayName": "Colour",
           "type": {
@@ -1011,6 +1029,12 @@
     "footer": {
       "displayName": "Footer",
       "properties": {
+        "show": {
+          "displayName": "Show",
+          "type": {
+            "bool": true
+          }
+        },
         "left": {
           "displayName": "Left",
           "type": {
@@ -1059,6 +1083,12 @@
           "displayName": "Font size",
           "type": {
             "integer": true
+          }
+        },
+        "bold": {
+          "displayName": "Bold",
+          "type": {
+            "bool": true
           }
         }
       }

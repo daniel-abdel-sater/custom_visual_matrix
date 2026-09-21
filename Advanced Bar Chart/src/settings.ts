@@ -123,13 +123,14 @@ class HeaderCard extends fs.SimpleCard {
     title = text("title", "Title", "{value} by {axis}", "No title", TOKEN_HELP);
     titleColor = color("titleColor", "Title colour", DARK.title);
     titleSize = num("titleSize", "Title size", 15, 11, 40);
+    titleBold = toggle("titleBold", "Bold title", true);
     subtitle = text("subtitle", "Subtitle", "", "No subtitle", TOKEN_HELP);
     subtitleColor = color("subtitleColor", "Subtitle colour", DARK.subtitle);
     subtitleSize = num("subtitleSize", "Subtitle size", 12, 11, 30);
 
     name = "header";
     displayName = "Title";
-    slices = [this.title, this.titleColor, this.titleSize, this.subtitle, this.subtitleColor, this.subtitleSize];
+    slices = [this.title, this.titleColor, this.titleSize, this.titleBold, this.subtitle, this.subtitleColor, this.subtitleSize];
 }
 
 export interface SeriesPicker {
@@ -181,6 +182,7 @@ class CategoryCard extends fs.SimpleCard {
     labelPosition = dropdown("labelPosition", "Label position",
         [{ value: "above", displayName: "Above bar" }, { value: "inline", displayName: "Inline left" }], "above");
     fontSize = num("fontSize", "Font size", 13, 11, 40);
+    bold = toggle("bold", "Bold", false);
     color = fxColor("color", "Colour", DARK.cat, "fx: colour each category label by rule, gradient or field value.");
     labelWidth = num("labelWidth", "Label width (inline)", 120, 40, 400);
     hierarchy = dropdown("hierarchy", "Hierarchy display",
@@ -203,7 +205,7 @@ class CategoryCard extends fs.SimpleCard {
 
     name = "category";
     displayName = "Category";
-    slices = [this.labelPosition, this.fontSize, this.color, this.labelWidth, this.hierarchy, this.indent, this.rankStyle, this.sortBy,
+    slices = [this.labelPosition, this.fontSize, this.bold, this.color, this.labelWidth, this.hierarchy, this.indent, this.rankStyle, this.sortBy,
         this.sortDirection, this.topN, this.topNScope, this.showOther, this.otherLabel, this.showAll];
 
     setHierarchy(expanded: boolean, grouped: boolean): void {
@@ -307,12 +309,13 @@ class ValueLabelCard extends fs.SimpleCard {
     displayUnits = new fs.AutoDropdown({ name: "displayUnits", displayName: "Display units", value: 0 });
     decimals = dropdown("decimals", "Decimals", DECIMALS, "auto");
     fontSize = num("fontSize", "Font size", 14, 11, 40);
+    bold = toggle("bold", "Bold", true);
     color = fxColor("color", "Colour", DARK.val, "fx: colour each value label by rule, gradient or field value.");
 
     name = "valueLabel";
     displayName = "Value label";
     description = "Shows the Data label field when bound, otherwise Value, with the measure's own format string.";
-    slices = [this.show, this.displayUnits, this.decimals, this.fontSize, this.color];
+    slices = [this.show, this.displayUnits, this.decimals, this.fontSize, this.bold, this.color];
 }
 
 class PercentLabelCard extends fs.SimpleCard {
@@ -331,7 +334,8 @@ class PercentLabelCard extends fs.SimpleCard {
 
 class DetailCard extends fs.SimpleCard {
     show = toggle("show", "Show", true);
-    style = dropdown("style", "Style", [{ value: "text", displayName: "Text" }, { value: "pill", displayName: "Tinted pill" }], "text");
+    style = dropdown("style", "Style", [{ value: "text", displayName: "Text" },
+        { value: "pill", displayName: "Tinted pill" }, { value: "square", displayName: "Tinted rounded square" }], "text");
     indicator = dropdown("indicator", "Sign indicator", INDICATOR_ITEMS, "triangles");
     colorBySign = toggle("colorBySign", "Colour by sign", true);
     higherIsBetter = toggle("higherIsBetter", "Higher is better", true);
@@ -391,6 +395,7 @@ class CompareCard extends fs.SimpleCard {
 }
 
 class FooterCard extends fs.SimpleCard {
+    show = toggle("show", "Show", true);
     left = text("left", "Left", "{axis}: {count}", "No left text", TOKEN_HELP);
     right = text("right", "Right", "Total {total}", "No right text", TOKEN_HELP);
     color = color("color", "Colour", DARK.foot);
@@ -399,13 +404,17 @@ class FooterCard extends fs.SimpleCard {
     rightColor = color("rightColor", "Right colour", DARK.footRight);
     divider = toggle("divider", "Divider line", true);
     fontSize = num("fontSize", "Font size", 11, 11, 30);
+    bold = toggle("bold", "Bold", false);
 
     name = "footer";
     displayName = "Footer";
-    slices = [this.left, this.right, this.color, this.accentRight, this.rightColor, this.divider, this.fontSize];
+    slices = [this.show, this.left, this.right, this.color, this.accentRight, this.rightColor, this.divider,
+        this.fontSize, this.bold];
 
     setState(): void {
-        setDisabled([this.rightColor], this.accentRight.value ? null : "Turn on Right in accent colour to enable the feature.");
+        const hidden = this.show.value ? null : "Turn on Show to enable the feature.";
+        setDisabled([this.left, this.right, this.color, this.accentRight, this.divider, this.fontSize, this.bold], hidden);
+        setDisabled([this.rightColor], hidden ?? (this.accentRight.value ? null : "Turn on Right in accent colour to enable the feature."));
     }
 }
 
@@ -455,7 +464,7 @@ export interface Settings {
     radius: number;
     padding: number;
     animate: boolean;
-    title: string; titleSize: number; subtitle: string; subtitleSize: number;
+    title: string; titleSize: number; titleBold: boolean; subtitle: string; subtitleSize: number;
     legend: {
         show: boolean; position: "right" | "below" | "bottom"; positiveLabel: string; negativeLabel: string;
         stackMode: "stacked" | "percent"; segmentGap: number; topN: number; topNScope: "overall" | "row"; showOther: boolean;
@@ -464,7 +473,7 @@ export interface Settings {
         labelPosition: "above" | "inline"; fontSize: number; labelWidth: number; rankStyle: string;
         sortBy: "value" | "axis" | "sortBy"; sortDirection: "asc" | "desc"; topN: number; topNScope: "group" | "overall";
         showOther: boolean; otherLabel: string; showAll: boolean;
-        hierarchy: "grouped" | "flat"; indent: number;
+        hierarchy: "grouped" | "flat"; indent: number; bold: boolean;
     };
     /** Per Axis level, Grouped display only (index = level depth, capped at MAX_LEVELS - 1). */
     levels: LevelFlags[];
@@ -472,15 +481,15 @@ export interface Settings {
         height: number; radius: number; spacing: "fit" | "fixed"; rowGap: number; groupGap: number; colorMode: "single" | "palette" | "detailSign";
         scale: "max" | "total"; showTrack: boolean; minWidth: number; gradient: boolean; glow: boolean; averageLine: boolean;
     };
-    valueLabel: { show: boolean; displayUnits: number; decimals: number | null; fontSize: number };
+    valueLabel: { show: boolean; displayUnits: number; decimals: number | null; fontSize: number; bold: boolean };
     percentLabel: { show: boolean; base: "all" | "visible"; decimals: number; fontSize: number };
     detail: {
-        show: boolean; style: "text" | "pill"; indicator: string; colorBySign: boolean; higherIsBetter: boolean;
+        show: boolean; style: "text" | "pill" | "square"; indicator: string; colorBySign: boolean; higherIsBetter: boolean;
         neutralBand: number; decimals: number | null; fontSize: number;
     };
     target: { show: boolean; width: number };
     compare: { showOutline: boolean; outlineWidth: number; outlineStyle: "dashed" | "dotted" | "solid"; rankMovement: boolean; fillDetail: boolean };
-    footer: { left: string; right: string; accentRight: boolean; divider: boolean; fontSize: number };
+    footer: { show: boolean; left: string; right: string; accentRight: boolean; divider: boolean; fontSize: number; bold: boolean };
     /** Effective colours: the picked value when the user set one, else the theme token. */
     colors: ThemeTokens & { negative: string };
 }
@@ -529,6 +538,7 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
         animate: m.card.animate.value,
         title: m.header.title.value,
         titleSize: m.header.titleSize.value,
+        titleBold: m.header.titleBold.value,
         subtitle: m.header.subtitle.value,
         subtitleSize: m.header.subtitleSize.value,
         legend: {
@@ -542,7 +552,8 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
             rankStyle: pick(m.category.rankStyle), sortBy: pick(m.category.sortBy), sortDirection: pick(m.category.sortDirection),
             topN: Math.max(0, Math.floor(m.category.topN.value)), topNScope: pick(m.category.topNScope),
             showOther: m.category.showOther.value, otherLabel: m.category.otherLabel.value,
-            showAll: m.category.showAll.value, hierarchy: pick(m.category.hierarchy), indent: m.category.indent.value
+            showAll: m.category.showAll.value, hierarchy: pick(m.category.hierarchy), indent: m.category.indent.value,
+            bold: m.category.bold.value
         },
         levels: m.levels.groups.map(g => ({ bar: g.bar.value, label: g.label.value, value: g.value.value, percent: g.percent.value, detail: g.detail.value })),
         bars: {
@@ -552,7 +563,7 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
         },
         valueLabel: {
             show: m.valueLabel.show.value, displayUnits: Number(m.valueLabel.displayUnits.value) || 0,
-            decimals: decimalsOf(m.valueLabel.decimals), fontSize: m.valueLabel.fontSize.value
+            decimals: decimalsOf(m.valueLabel.decimals), fontSize: m.valueLabel.fontSize.value, bold: m.valueLabel.bold.value
         },
         percentLabel: {
             show: m.percentLabel.show.value, base: pick(m.percentLabel.base),
@@ -566,8 +577,8 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
         target: { show: m.target.show.value, width: m.target.width.value },
         compare: { showOutline: m.compare.showOutline.value, outlineWidth: m.compare.outlineWidth.value, outlineStyle: pick(m.compare.outlineStyle), rankMovement: m.compare.rankMovement.value, fillDetail: m.compare.fillDetail.value },
         footer: {
-            left: m.footer.left.value, right: m.footer.right.value, accentRight: m.footer.accentRight.value,
-            divider: m.footer.divider.value, fontSize: m.footer.fontSize.value
+            show: m.footer.show.value, left: m.footer.left.value, right: m.footer.right.value, accentRight: m.footer.accentRight.value,
+            divider: m.footer.divider.value, fontSize: m.footer.fontSize.value, bold: m.footer.bold.value
         },
         colors: { ...tokens, negative: m.bars.negativeColor.value.value }
     };

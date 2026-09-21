@@ -40,7 +40,14 @@ export function applyStyle(root: HTMLElement, s: Settings): void {
         "--rb-bar-h": `${s.bars.height}px`, "--rb-bar-r": `${s.bars.radius}px`, "--rb-gap": `${s.bars.rowGap}px`, "--rb-group-gap": `${s.bars.groupGap}px`,
         "--rb-label-w": `${s.category.labelWidth}px`, "--rb-target-w": `${s.target.width}px`, "--rb-min-w": `${s.bars.minWidth}px`,
         "--rb-label-gap": `${Math.round(4 + s.bars.height * 0.25)}px`, "--rb-seg-gap": `${s.legend.segmentGap}px`,
-        "--rb-indent": `${s.category.indent}px`
+        "--rb-indent": `${s.category.indent}px`,
+        "--rb-title-weight": s.titleBold ? "700" : "400",
+        "--rb-cat-weight": s.category.bold ? "700" : "400",
+        // Group rows stay heavier than their children, so bold lifts both.
+        "--rb-group-weight": s.category.bold ? "700" : "600",
+        "--rb-val-weight": s.valueLabel.bold ? "700" : "400",
+        "--rb-foot-weight": s.footer.bold ? "700" : "400",
+        "--rb-foot-right-weight": s.footer.bold ? "700" : "600"
     };
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
 }
@@ -69,7 +76,8 @@ function buildDetail(row: ViewRow, s: Settings): HTMLElement {
     const d = row.detail;
     if (!d) return chip;
     chip.classList.add(`rb-det-${d.state}`);
-    if (s.detail.style === "pill") chip.classList.add("rb-pill");
+    if (s.detail.style !== "text") chip.classList.add("rb-pill");
+    if (s.detail.style === "square") chip.classList.add("rb-sq");
     if (d.svg) chip.append(createIndicatorSvg(d.svg));
     else if (d.glyph) chip.append(el("span", "rb-glyph", d.glyph));
     chip.append(d.text);
@@ -284,7 +292,7 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings, animat
     if (vm.notice) parts.push(el("div", "rb-notice", vm.notice));
     if (legendAt === "bottom") parts.push(buildLegend(vm.legend, "bottom"));
 
-    if (vm.footerLeft || vm.footerRight) {
+    if (s.footer.show && (vm.footerLeft || vm.footerRight)) {
         const foot = el("div", s.footer.divider ? "rb-foot" : "rb-foot rb-nodiv");
         foot.append(el("span", "rb-foot-left", vm.footerLeft), el("span", s.footer.accentRight ? "rb-foot-right rb-accent" : "rb-foot-right", vm.footerRight));
         parts.push(foot);
