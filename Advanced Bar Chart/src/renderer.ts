@@ -27,11 +27,11 @@ export function applyStyle(root: HTMLElement, s: Settings): void {
     const c = s.colors;
     const vars: Record<string, string> = {
         "--rb-font": `"${s.font}", "Segoe UI", wf_segoe-ui_normal, helvetica, arial, sans-serif`,
-        "--rb-bg": c.bg, "--rb-border": s.border ? c.border : "transparent", "--rb-title": c.title, "--rb-sub": c.sub,
+        "--rb-bg": c.bg, "--rb-border": s.border ? c.border : "transparent", "--rb-title": c.title, "--rb-sub": c.sub, "--rb-subtitle": c.subtitle,
         "--rb-divider": c.divider, "--rb-other": c.other, "--rb-accent": c.accent, "--rb-focus": c.focus,
         "--rb-cat": c.cat, "--rb-val": c.val, "--rb-pct": c.pct, "--rb-track": s.bars.showTrack ? c.track : "transparent",
         "--rb-bar": c.bar, "--rb-negative": c.negative, "--rb-good": c.good, "--rb-bad": c.bad, "--rb-neutral": c.neutral,
-        "--rb-plain": c.plain, "--rb-target": c.target, "--rb-avg": c.avg, "--rb-cmp-color": c.outline,
+        "--rb-plain": c.plain, "--rb-target": c.target, "--rb-avg": c.avg, "--rb-cmp-color": c.outline, "--rb-foot-color": c.foot, "--rb-foot-right": c.footRight,
         "--rb-cmp-width": `${s.compare.outlineWidth}px`, "--rb-cmp-style": s.compare.outlineStyle,
         "--rb-radius": `${s.radius}px`, "--rb-pad": `${s.padding}px`,
         "--rb-title-size": `${s.titleSize}px`, "--rb-sub-size": `${s.subtitleSize}px`, "--rb-cat-size": `${s.category.fontSize}px`,

@@ -77,23 +77,26 @@ function setDisabled(slices: fs.SimpleSlice[], reason: string | null): void {
 export type ThemeName = "dark" | "light" | "transparent";
 
 export interface ThemeTokens {
-    bg: string; border: string; title: string; sub: string; divider: string; other: string; accent: string; focus: string;
+    bg: string; border: string; title: string; subtitle: string; sub: string; divider: string; other: string; accent: string; focus: string;
     cat: string; val: string; pct: string; track: string; bar: string;
     good: string; bad: string; neutral: string; plain: string; target: string; avg: string; outline: string;
+    foot: string; footRight: string;
 }
 
 const DARK: ThemeTokens = {
-    bg: "#19212b", border: "#29323f", title: "#e8edf3", sub: "#8593a3", divider: "#29323f", other: "#4b5566", accent: "#4cc3f5", focus: "#67e8f9",
+    bg: "#19212b", border: "#29323f", title: "#e8edf3", subtitle: "#8593a3", sub: "#8593a3", divider: "#29323f", other: "#4b5566", accent: "#4cc3f5", focus: "#67e8f9",
     cat: "#d3dae3", val: "#f1f5f9", pct: "#8593a3", track: "#242e3b", bar: "#5dd0f5",
-    good: "#56c28a", bad: "#e25c5c", neutral: "#8f9bab", plain: "#9aa6b5", target: "#f1f5f9", avg: "#f5b34b", outline: "#cbd5e1"
+    good: "#56c28a", bad: "#e25c5c", neutral: "#8f9bab", plain: "#9aa6b5", target: "#f1f5f9", avg: "#f5b34b", outline: "#cbd5e1",
+    foot: "#8593a3", footRight: "#4cc3f5"
 };
 
 export const THEMES: Record<ThemeName, ThemeTokens> = {
     dark: DARK,
     light: {
-        bg: "#ffffff", border: "#e2e8f0", title: "#162030", sub: "#6b7888", divider: "#e6ebf1", other: "#b8c1cc", accent: "#1e6bff", focus: "#1e6bff",
+        bg: "#ffffff", border: "#e2e8f0", title: "#162030", subtitle: "#6b7888", sub: "#6b7888", divider: "#e6ebf1", other: "#b8c1cc", accent: "#1e6bff", focus: "#1e6bff",
         cat: "#243044", val: "#0f1723", pct: "#6b7888", track: "#edf1f6", bar: "#1e6bff",
-        good: "#2f9e63", bad: "#d64545", neutral: "#7b8795", plain: "#6b7888", target: "#0f1723", avg: "#c27c0e", outline: "#475569"
+        good: "#2f9e63", bad: "#d64545", neutral: "#7b8795", plain: "#6b7888", target: "#0f1723", avg: "#c27c0e", outline: "#475569",
+        foot: "#6b7888", footRight: "#1e6bff"
     },
     // Transparent keeps the dark text tokens: it is meant for dark report backgrounds / SVG templates.
     transparent: { ...DARK, bg: "transparent", border: "transparent" }
@@ -118,13 +121,15 @@ class CardCard extends fs.SimpleCard {
 
 class HeaderCard extends fs.SimpleCard {
     title = text("title", "Title", "{value} by {axis}", "No title", TOKEN_HELP);
+    titleColor = color("titleColor", "Title colour", DARK.title);
     titleSize = num("titleSize", "Title size", 15, 11, 40);
     subtitle = text("subtitle", "Subtitle", "", "No subtitle", TOKEN_HELP);
+    subtitleColor = color("subtitleColor", "Subtitle colour", DARK.subtitle);
     subtitleSize = num("subtitleSize", "Subtitle size", 12, 11, 30);
 
     name = "header";
     displayName = "Title";
-    slices = [this.title, this.titleSize, this.subtitle, this.subtitleSize];
+    slices = [this.title, this.titleColor, this.titleSize, this.subtitle, this.subtitleColor, this.subtitleSize];
 }
 
 export interface SeriesPicker {
@@ -388,13 +393,20 @@ class CompareCard extends fs.SimpleCard {
 class FooterCard extends fs.SimpleCard {
     left = text("left", "Left", "{axis}: {count}", "No left text", TOKEN_HELP);
     right = text("right", "Right", "Total {total}", "No right text", TOKEN_HELP);
-    accentRight = toggle("accentRight", "Right in accent colour", false);
+    color = color("color", "Colour", DARK.foot);
+    accentRight = toggle("accentRight", "Right in accent colour", false,
+        "Shows the right text in the Right colour, in bold.");
+    rightColor = color("rightColor", "Right colour", DARK.footRight);
     divider = toggle("divider", "Divider line", true);
     fontSize = num("fontSize", "Font size", 11, 11, 30);
 
     name = "footer";
     displayName = "Footer";
-    slices = [this.left, this.right, this.accentRight, this.divider, this.fontSize];
+    slices = [this.left, this.right, this.color, this.accentRight, this.rightColor, this.divider, this.fontSize];
+
+    setState(): void {
+        setDisabled([this.rightColor], this.accentRight.value ? null : "Turn on Right in accent colour to enable the feature.");
+    }
 }
 
 /**
@@ -480,7 +492,9 @@ const THEME_COLOR_SLICES: [keyof VisualSettings & string, string, keyof ThemeTok
     ["category", "color", "cat"], ["bars", "color", "bar"], ["bars", "trackColor", "track"],
     ["valueLabel", "color", "val"], ["percentLabel", "color", "pct"], ["detail", "goodColor", "good"],
     ["detail", "badColor", "bad"], ["detail", "neutralColor", "neutral"], ["detail", "color", "plain"], ["target", "color", "target"],
-    ["bars", "averageColor", "avg"], ["compare", "outlineColor", "outline"]
+    ["bars", "averageColor", "avg"], ["compare", "outlineColor", "outline"],
+    ["header", "titleColor", "title"], ["header", "subtitleColor", "subtitle"],
+    ["footer", "color", "foot"], ["footer", "rightColor", "footRight"]
 ];
 
 /** A property absent from metadata.objects is at its default (parent §3.0). */
@@ -569,6 +583,7 @@ export function withHighContrast(s: Settings, palette: { foreground: string; bac
     colors.bg = palette.background;
     colors.track = palette.background;
     colors.accent = palette.hyperlink;
+    colors.footRight = palette.hyperlink;
     colors.focus = palette.selected;
     return { ...s, highContrast: true, border: true, colors };
 }

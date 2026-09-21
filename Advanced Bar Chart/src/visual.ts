@@ -143,6 +143,7 @@ export class Visual implements IVisual {
             this.formattingSettings.bars.setHierarchyState(levelCols.length > 1, grouped);
             this.formattingSettings.target.setPercent(percent);
             this.formattingSettings.compare.setState(bound.has("compare"), bound.has("detail"), percent);
+            this.formattingSettings.footer.setState();
             if (s.category.topN !== this.expandedTopN || !s.category.showAll) {
                 this.expanded = false;
                 this.expandedTopN = s.category.topN;

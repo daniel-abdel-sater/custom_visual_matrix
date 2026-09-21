@@ -244,6 +244,16 @@
             "text": true
           }
         },
+        "titleColor": {
+          "displayName": "Title colour",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
         "titleSize": {
           "displayName": "Title size",
           "type": {
@@ -254,6 +264,16 @@
           "displayName": "Subtitle",
           "type": {
             "text": true
+          }
+        },
+        "subtitleColor": {
+          "displayName": "Subtitle colour",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
           }
         },
         "subtitleSize": {
@@ -1003,10 +1023,30 @@
             "text": true
           }
         },
+        "color": {
+          "displayName": "Colour",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
         "accentRight": {
           "displayName": "Right in accent colour",
           "type": {
             "bool": true
+          }
+        },
+        "rightColor": {
+          "displayName": "Right colour",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
           }
         },
         "divider": {

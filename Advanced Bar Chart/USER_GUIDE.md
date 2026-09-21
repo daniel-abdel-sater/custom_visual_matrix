@@ -287,8 +287,10 @@ The format pane has 10 cards, in this order, plus **Levels** in Grouped display 
 ### Title
 
 - **Title** — default `{value} by {axis}`. Accepts [tokens](#text-tokens); leave empty for no title
+- **Title colour** — follows the theme until you pick a colour
 - **Title size** — default 15
 - **Subtitle** — empty by default. Accepts tokens
+- **Subtitle colour** — follows the theme until you pick a colour
 - **Subtitle size** — default 12
 
 ### Legend (format card)
@@ -387,7 +389,9 @@ Shown only when a [Compare to](#compare-to) field is bound.
 ### Footer
 
 - **Left** — default `{axis}: {count}`. **Right** — default `Total {total}`. Both accept [tokens](#text-tokens)
-- **Right in accent colour** — for a call to action such as "View details →"
+- **Colour** — the footer text. Follows the theme until you pick a colour
+- **Right in accent colour** — the right text in its own colour, in bold, for a call to action such as "View details →"
+- **Right colour** — the colour used for that. Greyed out while **Right in accent colour** is off
 - **Divider line** — line above the footer. Default on
 - **Font size** — default 11
 
