@@ -314,7 +314,7 @@ Dates with no Y values across any line/bar series are filtered automatically —
 │ ┌─────────────────────────────────────────────────────────────────┐ │
 │ │ █████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░│ │
 │ └─────────────────────────────────────────────────────────────────┘ │
-│                                  ↑ marker (current vs goal)         │
+│                                  ↑ marker (Target Marker vs goal)   │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -325,18 +325,19 @@ Dates with no Y values across any line/bar series are filtered automatically —
 - **Target Label** — left-side label (e.g. "Sales YTD")
 - **Target Value** — current value, drives the fill width
 - **Target Goal** — full-bar reference (100% point)
+- **Target Marker** — *optional* checkpoint value in the same units as Target Value / Goal (e.g. a pace-to-date or budget target). Draws a tick at `Target Marker / Target Goal` with the value as its label (e.g. `8.5M target`). No tick when unbound or blank.
 - **Bar Color Gradient** — *optional* measure returning a color stop value for dynamic gradient stops along the bar
 
-> Fill percentage = `Target Value / Target Goal`, clamped to 0–100%.
+> Fill percentage = `Target Value / Target Goal`, clamped to 0–100%. Marker position = `Target Marker / Target Goal`, clamped the same way.
 
 ---
 
 ### Settings — `Progress Bar` format card
 
 - **Text** — Target Label font/color, Target Value font/color, Target Goal font/color
-- **Display Units** — Auto / None / K / M / B / T for Target Goal
+- **Display Units** — Auto / None / K / M / B / T for Target Goal and the Target Marker label
 - **Bar** — Bar Color, Bar Background, **Smooth Blend** toggle (gradient interpolation when Bar Color Gradient is bound)
-- **Marker** — Marker Font Size, Marker Color (the tick/label above the fill edge)
+- **Marker** — Marker Font Size, Marker Color (the tick and its label). Shown only when **Target Marker** is bound.
 
 ---
 

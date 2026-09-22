@@ -454,6 +454,49 @@
     display: block;
 }
 
+/* Ring mode — the left column becomes a row: donut, then the text stack beside it.
+   Without .sc-has-ring the column layout above is untouched. */
+.sc-top-left.sc-has-ring {
+    flex-direction: row;
+    align-items: center;
+    gap: calc(var(--s) * 14px);
+}
+.sc-left-text {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--s) * 8px);
+}
+/* Size comes from JS (ringSize * scale) — the box is square and never shrinks. */
+.sc-ring {
+    flex: 0 0 auto;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--sc-kpi-pad-t, 0px) var(--sc-kpi-pad-r, 0px) var(--sc-kpi-pad-b, 0px) var(--sc-kpi-pad-l, 0px);
+}
+.sc-ring-svg {
+    display: block;
+    overflow: visible;
+}
+/* Centred inside the hole — the SVG is the sizing element, so the label is absolute. */
+.sc-ring-val {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    letter-spacing: -0.02em;
+}
+/* Hero alignment applies to the ring+text row as a whole; the text keeps its own
+   text-align from the .sc-ha-* rules above. */
+.sc-ha-center .sc-top-left.sc-has-ring { justify-content: center; }
+.sc-ha-right  .sc-top-left.sc-has-ring { justify-content: flex-end; }
+
 /* Gauge — size set via JS (scale * 96px) */
 .sc-gauge {
     flex-shrink: 0;
@@ -695,28 +738,29 @@
     .of { font-size: var(--sc-targetGoal-fs, calc(var(--s) * 11px)); color: var(--sc-targetGoal-color, var(--sc-text5, #6b7a99)); font-weight: 400; }
 }
 .sc-prog-track {
-    height: calc(var(--s) * 6px);
+    /* Height is user-set; the radius tracks it so the bar stays a pill at any size. */
+    height: var(--sc-bar-h, calc(var(--s) * 6px));
     background: var(--sc-bar-bg, var(--sc-widget, #1c2333));
     border: 1px solid var(--sc-bar-border, transparent);
-    border-radius: calc(var(--s) * 3px);
+    border-radius: calc(var(--sc-bar-h, calc(var(--s) * 6px)) / 2);
     position: relative;
     overflow: visible;
 }
 .sc-prog-fill {
     height: 100%;
-    border-radius: calc(var(--s) * 3px);
+    border-radius: calc(var(--sc-bar-h, calc(var(--s) * 6px)) / 2);
     background: linear-gradient(90deg, rgba(59,130,246,0.53), var(--sc-bar-color, #3b82f6));
 }
 .sc-prog-target {
     position: absolute;
     top: calc(var(--s) * -3px);
-    width: calc(var(--s) * 2px); height: calc(var(--s) * 12px);
+    width: calc(var(--s) * 2px); height: calc(var(--sc-bar-h, calc(var(--s) * 6px)) + var(--s) * 6px);
     background: var(--sc-bar-target, var(--sc-orange, #f97316));
     border-radius: 1px;
 }
 .sc-prog-target-lbl {
     position: absolute;
-    top: calc(var(--s) * 10px);
+    top: calc(var(--sc-bar-h, calc(var(--s) * 6px)) + var(--s) * 4px);
     transform: translateX(-50%);
     font-size: var(--sc-barLabel-fs, calc(var(--s) * 9px)); font-weight: 600;
     color: var(--sc-bar-target, var(--sc-orange, #f97316));

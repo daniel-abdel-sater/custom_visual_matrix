@@ -345,6 +345,7 @@ export class Visual implements IVisual {
 
     public update(options: VisualUpdateOptions): void {
         this.host.eventService.renderingStarted(options);
+        let parseError: unknown = null;
         try {
             const dv = options.dataViews?.[0];
             this._currentDataView = dv || null;
@@ -414,7 +415,8 @@ export class Visual implements IVisual {
                     this.formats = result.formats;
                     this.refreshFilterTargets();
                 } catch (e) {
-                    console.error("Solo Card data parse error:", e);
+                    // Keep rendering the previous data (§4.3); report the failure to PBI below
+                    parseError = e;
                 }
             } else {
                 // Preview mode — populated dummy data, all sections visible
@@ -466,7 +468,8 @@ export class Visual implements IVisual {
             // so the injected <style> must be restored after any potential rebuild.
             this.injectGlowStyle();
         } finally {
-            this.host.eventService.renderingFinished(options);
+            if (parseError) this.host.eventService.renderingFailed(options, String(parseError));
+            else this.host.eventService.renderingFinished(options);
         }
     }
 
@@ -732,6 +735,9 @@ export class Visual implements IVisual {
         const pc = s.progress;
         (pc.gradSmooth    as any).visible = this.mapped.barColorStops === true;
         (pc.goalDispUnits as any).visible = this.mapped.targetGoal === true;
+        // Marker settings only matter when a Target Marker field is bound
+        (pc.markerFontSize as any).visible = this.mapped.targetMarker === true;
+        (pc.markerColor    as any).visible = this.mapped.targetMarker === true;
 
         // Fit to Column: only relevant in left alignment (1fr columns).
         // Center/right use auto columns so the chip group can be centered as a unit.
@@ -1142,6 +1148,8 @@ export class Visual implements IVisual {
         cv("--sc-targetValue-color", f.progress.valueColor);
         tv("--sc-targetValue-fs", f.progress.valueFontSize);
         cv("--sc-targetGoal-color", f.progress.goalColor);
+        // Bar height drives the track, its radius, and the marker geometry that hangs off it.
+        fv("--sc-bar-h", f.progress.barHeight);
         cv("--sc-bar-color", f.progress.barColor);
         cv("--sc-bar-target", f.progress.markerColor);
         // Target bar background + auto border (same color, higher opacity)
@@ -1156,6 +1164,7 @@ export class Visual implements IVisual {
         // Target goal separate font size
         tv("--sc-targetGoal-fs", f.progress.goalFontSize);
         // Bar label (target marker label)
+        tv("--sc-barLabel-fs", f.progress.markerFontSize);
 
         // Indicators 1-10 (per-slot props on the unified Indicators card)
         const ind = f.indicators;
@@ -1488,7 +1497,7 @@ export class Visual implements IVisual {
         return `${d.mainTitle}|${d.kpiValueDisplayName}|${d.kpiValue}|${d.kpiFormatted}|` +
             `${d.label1}|${d.label2}|${d.description}|` +
             `${d.alertCount}|${d.alertText}|${d.warningCount}|${d.warningText}|` +
-            `${d.targetLabel}|${d.targetValue}|${d.targetGoal}|` +
+            `${d.targetLabel}|${d.targetValue}|${d.targetGoal}|${d.targetMarker}|` +
             `${d.identifier}|${d.headerTitle}|${d.badge}|${d.status}|` +
             `${d.lineChartTitle}|${d.indicators.map(i => `${i.label}:${i.value}`).join(",")}|` +
             `${this.computeTrendHash()}|${d.tableRows.length}|${colSig}|${fmtSig}|${settingsSig}|${rowFxSig}|` +
@@ -1795,6 +1804,17 @@ export class Visual implements IVisual {
         const hasChart = d.trendSeries.length > 0 || d.barSeries.length > 0;
         if (hasChart) left.style.flex = "0 0 auto";
 
+        // Ring mode turns the left column into a row: donut first, then the text stack
+        // beside it. `textCol` is what every text child appends to — it IS `left` when the
+        // ring is off, so the plain-number DOM stays byte-for-byte what it has always been.
+        const ringOn = this.useRing() && m.kpiValue && !!d.kpiFormatted;
+        let textCol = left;
+        if (ringOn) {
+            left.classList.add("sc-has-ring");
+            this.renderRing(left, d.kpiPercent!, d.kpiFormatted);
+            textCol = el("div", "sc-left-text", left);
+        }
+
         // Main title — auto-derives from kpiValue field displayName when mainTitle role is unbound
         const mainTitleUnits = dropVal(this.fmtSettings.hero.mainTitleDispUnits) || "auto";
         const rawTitleText = (m.mainTitle && d.mainTitle) ? d.mainTitle : (d.kpiValueDisplayName || "");
@@ -1802,13 +1822,13 @@ export class Visual implements IVisual {
             ? this.dispFmt(d.mainTitleRaw, mainTitleUnits, () => d.mainTitle)
             : rawTitleText;
         if (titleText) {
-            const h2 = el("h2", "sc-title-h2", left);
+            const h2 = el("h2", "sc-title-h2", textCol);
             h2.textContent = titleText;
         }
 
         // KPI gauge — sits below the title
-        const hero = el("div", "sc-hero", left);
-        if (m.kpiValue && d.kpiFormatted) {
+        if (!ringOn && m.kpiValue && d.kpiFormatted) {
+            const hero = el("div", "sc-hero", textCol);
             const kpiUnits = dropVal(this.fmtSettings.hero.kpiDispUnits) || "auto";
             const kpiFmt = kpiUnits !== "auto" && kpiUnits !== "none" && d.kpiValue != null
                 ? this.dispFmt(d.kpiValue, kpiUnits, v => String(v))
@@ -1818,7 +1838,7 @@ export class Visual implements IVisual {
 
         // Labels — below the KPI value
         if (m.label1 || m.label2) {
-            const meta = el("div", "sc-title-meta", left);
+            const meta = el("div", "sc-title-meta", textCol);
             if (m.label1 && d.label1) {
                 const label1Units = dropVal(this.fmtSettings.hero.label1DispUnits) || "auto";
                 const label1Text = d.label1Raw != null
@@ -1839,7 +1859,7 @@ export class Visual implements IVisual {
 
         // Description
         if (m.description && d.description) {
-            const desc = el("div", "sc-desc", left);
+            const desc = el("div", "sc-desc", textCol);
             desc.textContent = d.description;
         }
 
@@ -1869,7 +1889,7 @@ export class Visual implements IVisual {
             const gShowLabel  = ic.globalShowLabel.value !== false;
             const gInvert     = ic.globalInvertDir.value === true;
             const gArrowStyle = dropVal(ic.globalArrowStyle) || "triangles";
-            const chips = el("div", "sc-chips", left);
+            const chips = el("div", "sc-chips", textCol);
             d.indicators.forEach((ind, idx) => {
                 const fc = idx < indSlots.length ? indSlots[idx] : null;
                 // Per-chip effective autoStyle: global is the master kill switch; per-slot can turn off individually
@@ -1970,6 +1990,62 @@ export class Visual implements IVisual {
         valEl.style.color = color;
         const fs = (this.fmtSettings.hero.kpiFontSize.value || 31) * this.textScale;
         valEl.style.fontSize = fs + "px";
+    }
+
+    /** True when the hero should draw the donut instead of a bare number.
+     *  Style "auto" + a percent-formatted KPI field is the only combination that qualifies —
+     *  a non-percent value has no 0-100 scale to fill an arc with, so it stays a plain number. */
+    private useRing(): boolean {
+        const style = dropVal(this.fmtSettings.hero.kpiStyle) || "auto";
+        return style === "auto" && this.data.kpiIsPercent && this.data.kpiPercent != null;
+    }
+
+    // ─── RING (percent donut) ───
+    private renderRing(parent: HTMLElement, pct: number, formatted: string): void {
+        const t = this.theme;
+        const h = this.fmtSettings.hero;
+        const size  = Math.max(24, (h.ringSize.value || 96)) * this.scale;
+        // Cap thickness at 45% of the radius so a heavy stroke can never swallow the hole.
+        const thick = clamp((h.ringThickness.value || 10) * this.scale, 1, size * 0.45);
+        const arcColor   = clrVal(h.ringColor) || clrVal(h.kpiColor) || t.blue;
+        const trackColor = clrVal(h.ringTrackColor) || t.border;
+        const r = (size - thick) / 2;
+        const circ = 2 * Math.PI * r;
+        const frac = clamp(pct, 0, 100) / 100;
+
+        const wrap = el("div", "sc-ring", parent);
+        wrap.style.width = size + "px";
+        wrap.style.height = size + "px";
+
+        // SVG built node-by-node — innerHTML is unavailable in the PBI sandbox (§6.1).
+        const svg = svgEl("svg", {
+            width: String(size), height: String(size),
+            viewBox: `0 0 ${size} ${size}`,
+            class: "sc-ring-svg",
+        });
+        const base = { cx: String(size / 2), cy: String(size / 2), r: String(r), fill: "none", "stroke-width": String(thick) };
+        svg.appendChild(svgEl("circle", { ...base, stroke: trackColor, class: "sc-ring-track" }));
+        svg.appendChild(svgEl("circle", {
+            ...base,
+            stroke: arcColor,
+            class: "sc-ring-arc",
+            "stroke-linecap": h.ringRoundCaps.value !== false ? "round" : "butt",
+            "stroke-dasharray": String(circ),
+            // A full circle must not leave a hairline gap under a round cap, so 100% offsets to 0.
+            "stroke-dashoffset": String(circ * (1 - frac)),
+            transform: `rotate(-90 ${size / 2} ${size / 2})`,
+        }));
+        wrap.appendChild(svg);
+
+        const valEl = el("div", "sc-ring-val", wrap);
+        valEl.textContent = formatted;
+        valEl.style.color = clrVal(h.kpiColor) || t.text1;
+        // Shrink the label to fit the hole: usable chord ~78% of the inner diameter,
+        // with ~0.58em average glyph width for the bold face. Never grows past the set size.
+        const inner = size - thick * 2;
+        const requested = (h.kpiFontSize.value || 31) * this.textScale;
+        const budget = formatted.length > 0 ? (inner * 0.78) / (formatted.length * 0.58) : requested;
+        valEl.style.fontSize = Math.max(8, Math.min(requested, budget)) + "px";
     }
 
     // ─── CHART ENGINE ───
@@ -2919,17 +2995,6 @@ export class Visual implements IVisual {
         }
 
         chartWrap.appendChild(svg);
-
-        // DEBUG — filter-chain check. Remove before AppSource submission.
-        let el: Element | null = svg;
-        const chain: string[] = [];
-        while (el) {
-            const f = (el as HTMLElement).style?.filter || "";
-            const cf = window.getComputedStyle(el as HTMLElement).filter;
-            if (cf && cf !== "none") chain.push(`<${el.tagName} class="${el.className}"> filter: ${cf}`);
-            el = el.parentElement;
-        }
-        console.log("[SC filter-chain]", chain.length ? chain.join(" → ") : "none");
     }
 
     private renderBarChart(chartWrap: HTMLElement, chartH: number, skipAnimation: boolean = false): void {
@@ -4087,16 +4152,18 @@ export class Visual implements IVisual {
             fillEl.style.background = `linear-gradient(90deg, ${barClr}88, ${barClr})`;
         }
 
-        // Target marker at 80%
-        if (d.targetGoal && d.targetGoal > 0) {
-            const targetPct = 80;
+        // Target marker at Target Marker / Target Goal
+        if (d.targetMarker != null && d.targetGoal && d.targetGoal > 0) {
+            const targetPct = clamp((d.targetMarker / d.targetGoal) * 100, 0, 100);
             const marker = el("div", "sc-prog-target", track);
             marker.style.left = `${targetPct}%`;
             if (tgtClr) marker.style.background = tgtClr;
 
             const lbl = el("div", "sc-prog-target-lbl", track);
             lbl.style.left = `${targetPct}%`;
-            lbl.textContent = `${targetPct}% target`;
+            // Shift by the same % of its own width so the label stays inside the track at 0% / 100%
+            lbl.style.transform = `translateX(-${targetPct}%)`;
+            lbl.textContent = `${this.dispFmt(d.targetMarker, goalUnits, this.formats.targetMarker)} target`;
             if (tgtClr) lbl.style.color = tgtClr;
         }
     }

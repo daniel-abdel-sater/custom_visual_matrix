@@ -226,3 +226,39 @@ function formatDateWithToken(d: Date, fmt: string): string {
         }
     );
 }
+
+/**
+ * Detect whether a column carries a PBI percent format, and whether its raw value
+ * is a fraction that must be multiplied by 100 to read as a percentage.
+ *
+ * PBI's native percent formats ("0%", "0.00%", "#,0.0%") store 0.62 and display "62%",
+ * so the raw value is a fraction. A `%` that sits inside quotes or behind a backslash
+ * is a literal suffix ("0\%", `0"%"`) — those columns already store 62, not 0.62.
+ *
+ * Returns `isPercent: false` when no percent marker is present at all.
+ */
+export function detectPercentFormat(
+    col: powerbi.DataViewMetadataColumn | undefined
+): { isPercent: boolean; valueIsFraction: boolean } {
+    const fmt = ((col as any)?.format as string | undefined)?.trim() || "";
+    if (!fmt.includes("%")) return { isPercent: false, valueIsFraction: false };
+
+    // Walk the format string, tracking quote/escape state, and classify each `%`.
+    let bare = false, literal = false;
+    let quote: '"' | "'" | null = null;
+    for (let i = 0; i < fmt.length; i++) {
+        const ch = fmt[i];
+        if (ch === "\\") {
+            if (fmt[i + 1] === "%") literal = true;
+            i++;                                  // skip the escaped character
+            continue;
+        }
+        if (quote) { if (ch === quote) quote = null; else if (ch === "%") literal = true; continue; }
+        if (ch === '"' || ch === "'") { quote = ch as '"' | "'"; continue; }
+        if (ch === "%") bare = true;
+    }
+
+    if (bare) return { isPercent: true, valueIsFraction: true };
+    if (literal) return { isPercent: true, valueIsFraction: false };
+    return { isPercent: false, valueIsFraction: false };
+}

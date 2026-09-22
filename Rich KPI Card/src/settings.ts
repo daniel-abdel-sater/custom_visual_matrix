@@ -197,6 +197,21 @@ class HeroCard extends FormattingSettingsCompositeCard {
     mainTitleColor    = clr("mainTitleColor",    "Main Title Color");
     kpiFontSize       = num("kpiFontSize",       "KPI Font Size",        31);
     kpiColor          = clr("kpiColor",          "KPI Color");
+    // Ring mode. "auto" draws the donut only when the KPI field is percent-formatted;
+    // "number" is the plain value the card has always shown.
+    kpiStyle = new formattingSettings.ItemDropdown({
+        name: "kpiStyle", displayName: "KPI Value Style",
+        value: { value: "auto", displayName: "Auto (ring for %)" },
+        items: [
+            { value: "auto",   displayName: "Auto (ring for %)" },
+            { value: "number", displayName: "Number" },
+        ]
+    });
+    ringSize       = num("ringSize",      "Ring Size",      96);
+    ringThickness  = num("ringThickness", "Ring Thickness", 10);
+    ringColor      = clr("ringColor",     "Ring Color");
+    ringTrackColor = clr("ringTrackColor","Ring Track Color");
+    ringRoundCaps  = bool("ringRoundCaps","Rounded Ring Ends", true);
     label1FontSize    = num("label1FontSize",    "Label 1 Font Size",    11);
     label1Color       = clr("label1Color",       "Label 1 Color");
     label2FontSize    = num("label2FontSize",    "Label 2 Font Size",    11);
@@ -240,6 +255,8 @@ class HeroCard extends FormattingSettingsCompositeCard {
                                             this.selectedMainTitlePad,
                                             this.mainTitlePadTop, this.mainTitlePadRight, this.mainTitlePadBottom, this.mainTitlePadLeft]),
         group("kpi",        "KPI Value",   [this.kpiFontSize, this.kpiColor, this.kpiDispUnits,
+                                            this.kpiStyle, this.ringSize, this.ringThickness,
+                                            this.ringColor, this.ringTrackColor, this.ringRoundCaps,
                                             this.selectedKpiPad,
                                             this.kpiPadTop, this.kpiPadRight, this.kpiPadBottom, this.kpiPadLeft]),
         group("label1",     "Label 1",     [this.label1FontSize, this.label1Color, this.label1DispUnits,
@@ -500,6 +517,7 @@ class ProgressCard extends FormattingSettingsCompositeCard {
     goalFontSize   = num("goalFontSize",   "Target Goal Font Size",  11);
     goalColor      = clr("goalColor",      "Target Goal Color");
     goalDispUnits  = dispUnitsDD("goalDispUnits");
+    barHeight      = num("barHeight",      "Bar Height",             6);
     barColor       = clr("barColor",       "Bar Color",              "#3b82f6");
     barBgColor     = clr("barBgColor",     "Bar Background");
     gradSmooth     = bool("gradSmooth",    "Smooth Blend",           false);
@@ -508,6 +526,7 @@ class ProgressCard extends FormattingSettingsCompositeCard {
     name = "progress"; displayName = "Progress Bar";
     groups: formattingSettings.Group[] = [
         group("bar", "Bar", [
+            this.barHeight,
             this.barColor, this.barBgColor,
             this.gradSmooth,
         ]),

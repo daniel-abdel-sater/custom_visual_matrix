@@ -1,0 +1,28 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "apex-visuals-site",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "Set-Location 'C:\\Users\\danie\\Documents\\Business\\PROJECTS\\POWER BI CUSTOM VISUALS\\apex-visuals\\artifacts\\site'; node '..\\..\\node_modules\\.pnpm\\vite@7.3.2_@types+node@25.3_c373a534d96a187d1d51fc2c1d515988\\node_modules\\vite\\bin\\vite.js' --host 0.0.0.0 --port 5173"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "dax-mockup",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--yes",
+        "serve",
+        "_others",
+        "-l",
+        "4599"
+      ],
+      "port": 4599
+    }
+  ]
+}

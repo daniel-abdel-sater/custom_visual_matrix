@@ -4,7 +4,7 @@ import powerbi from "powerbi-visuals-api";
 import IVisualHost = powerbi.extensibility.visual.IVisualHost;
 import ISelectionId = powerbi.visuals.ISelectionId;
 import DataView = powerbi.DataView;
-import { AxisType, detectAxisType, buildFormatter } from "./fieldTypes";
+import { AxisType, detectAxisType, buildFormatter, detectPercentFormat } from "./fieldTypes";
 
 export interface IndicatorSlot {
     value: number;
@@ -40,6 +40,10 @@ export interface SoloCardData {
      *  Covers numeric, currency, %, date (epoch→date), and text-typed measures.
      *  Renderer should prefer this over re-formatting kpiValue inline. */
     kpiFormatted: string;
+    /** True when the KPI field carries a PBI percent format — drives the auto ring mode. */
+    kpiIsPercent: boolean;
+    /** KPI value expressed on a 0-100 percentage scale, or null when not percent-formatted. */
+    kpiPercent: number | null;
     label1: string;
     label1Raw: number | null;
     label2: string;
@@ -55,6 +59,7 @@ export interface SoloCardData {
     targetLabel: string;
     targetValue: number | null;
     targetGoal: number | null;
+    targetMarker: number | null;
     indicators: IndicatorSlot[];
     identifier: string;
     headerTitle: string;
@@ -80,6 +85,7 @@ export interface MappedFields {
     targetLabel: boolean;
     targetValue: boolean;
     targetGoal: boolean;
+    targetMarker: boolean;
     indicatorValue: boolean;
     identifier: boolean;
     headerTitle: boolean;
@@ -101,6 +107,7 @@ export interface FieldFormats {
     kpiValue:           (v: any) => string;
     targetValue:        (v: any) => string;
     targetGoal:         (v: any) => string;
+    targetMarker:       (v: any) => string;
     indicators:         ((v: any) => string)[];
     lineChartYSeries:   ((v: any) => string)[];
     barChartYSeries:    ((v: any) => string)[];
@@ -113,7 +120,7 @@ export interface FieldFormats {
 export function emptyFormats(): FieldFormats {
     const fallback = (v: any): string => (v == null ? "" : String(v));
     return {
-        kpiValue: fallback, targetValue: fallback, targetGoal: fallback,
+        kpiValue: fallback, targetValue: fallback, targetGoal: fallback, targetMarker: fallback,
         indicators: [], lineChartYSeries: [], barChartYSeries: [],
         lineChartXAxisType: "text", lineChartXAxisFmt: fallback, lineChartXAxisDisplayName: "",
         tableValueCols: [],
@@ -124,7 +131,7 @@ export function emptyMappedFields(): MappedFields {
     return {
         mainTitle: false, kpiValue: false, label1: false, label2: false,
         description: false, alertText: false, warningText: false,
-        targetLabel: false, targetValue: false, targetGoal: false,
+        targetLabel: false, targetValue: false, targetGoal: false, targetMarker: false,
         indicatorValue: false, identifier: false,
         headerTitle: false, badge: false, status: false,
         lineChartTitle: false, lineChartYAxis: false, barChartYAxis: false, lineChartXAxis: false,
@@ -135,10 +142,10 @@ export function emptyMappedFields(): MappedFields {
 
 export function emptyCardData(): SoloCardData {
     return {
-        mainTitle: "", kpiValueDisplayName: "", kpiValue: null, kpiFormatted: "", label1: "", label1Raw: null, label2: "", label2Raw: null, mainTitleRaw: null,
+        mainTitle: "", kpiValueDisplayName: "", kpiValue: null, kpiFormatted: "", kpiIsPercent: false, kpiPercent: null, label1: "", label1Raw: null, label2: "", label2Raw: null, mainTitleRaw: null,
         description: "", alertText: "", alertLines: [], alertCount: 0,
         warningText: "", warningLines: [], warningCount: 0,
-        targetLabel: "", targetValue: null, targetGoal: null,
+        targetLabel: "", targetValue: null, targetGoal: null, targetMarker: null,
         indicators: [], identifier: "", headerTitle: "",
         badge: "", status: "", lineChartTitle: "",
         trendSeries: [], barSeries: [], tableRows: [],
@@ -159,8 +166,10 @@ export function previewCardData(): SoloCardData {
     return {
         mainTitle: "Main Title",
         kpiValueDisplayName: "KPI Value",
-        kpiValue: 62,
-        kpiFormatted: "62",
+        kpiValue: 0.62,
+        kpiFormatted: "62%",
+        kpiIsPercent: true,
+        kpiPercent: 62,
         label1: "Label 1", label1Raw: null,
         label2: "Label 2", label2Raw: null,
         mainTitleRaw: null,
@@ -174,6 +183,7 @@ export function previewCardData(): SoloCardData {
         targetLabel: "Target Label",
         targetValue: 72,
         targetGoal: 100,
+        targetMarker: 80,
         indicators: [
             { value: 5,   label: "Indicator 1", displayName: "Indicator 1" },
             { value: 12,  label: "Indicator 2", displayName: "Indicator 2" },
@@ -337,7 +347,6 @@ function aggAny(vals: powerbi.DataViewValueColumn[], idxArr: number[] | undefine
 //   "Acme, Inc."           → "Acme, Inc."  (real comma — preserved)
 //   "A;B"                  → "A;B"         (genuinely mixed — preserved)
 //   "Active"               → "Active"      (clean — unchanged)
-const _rollupLogged = new Set<string>();
 function normalizeRolledUpText(raw: any): string {
     const s = raw == null ? "" : String(raw).trim();
     if (!s) return "";
@@ -346,10 +355,6 @@ function normalizeRolledUpText(raw: any): string {
     if (parts.length <= 1) return s;
     const allSame = parts.every(p => p === parts[0]);
     if (!allSame) return s;
-    if (!_rollupLogged.has(s)) {
-        _rollupLogged.add(s);
-        console.log("[SC] rolled-up text normalized (bind from primary table to avoid):", s, "→", parts[0]);
-    }
     return parts[0];
 }
 
@@ -458,6 +463,15 @@ export function parseData(dv: DataView, host: IVisualHost): { data: SoloCardData
     // Pre-compute formatted display string — covers numeric/currency/%, dates, and text measures.
     // aggAny preserves the raw type so buildFormatter's date/text paths handle it correctly.
     data.kpiFormatted = kpiRaw != null ? formats.kpiValue(kpiRaw) : "";
+    // Percent detection - drives the auto ring mode in the hero. valueIsFraction
+    // distinguishes PBI's native "0.00%" (stores 0.62) from a literal suffix (stores 62).
+    {
+        const pf = detectPercentFormat(pickSrc(kpiIdxs));
+        data.kpiIsPercent = pf.isPercent;
+        data.kpiPercent = (pf.isPercent && data.kpiValue != null)
+            ? (pf.valueIsFraction ? data.kpiValue * 100 : data.kpiValue)
+            : null;
+    }
     formats.targetValue    = buildFormatter(pickSrc(valMap.get("targetValue")));
     formats.targetGoal     = buildFormatter(pickSrc(valMap.get("targetGoal")));
     formats.indicators     = (valMap.get("indicatorValue") || []).map(i => buildFormatter(vArr[i].source));
@@ -888,6 +902,7 @@ export function parseMatrixData(
     data.status       = scalarStr("status");
     data.targetValue  = scalarNum("targetValue");
     data.targetGoal   = scalarNum("targetGoal");
+    data.targetMarker = scalarNum("targetMarker");
     data.barColorStops = scalarStr("barColorStops") || null;
     data.lineChartTitle = scalarStr("lineChartTitle");
 
@@ -899,8 +914,18 @@ export function parseMatrixData(
     // ── Format strings ────────────────────────────────────────────────────────
     formats.kpiValue    = buildFormatter(pickSrc("kpiValue"));
     data.kpiFormatted   = kpiRaw != null ? formats.kpiValue(kpiRaw) : "";
+    // Percent detection - drives the auto ring mode in the hero. valueIsFraction
+    // distinguishes PBI's native "0.00%" (stores 0.62) from a literal suffix (stores 62).
+    {
+        const pf = detectPercentFormat(pickSrc("kpiValue"));
+        data.kpiIsPercent = pf.isPercent;
+        data.kpiPercent = (pf.isPercent && data.kpiValue != null)
+            ? (pf.valueIsFraction ? data.kpiValue * 100 : data.kpiValue)
+            : null;
+    }
     formats.targetValue = buildFormatter(pickSrc("targetValue"));
     formats.targetGoal  = buildFormatter(pickSrc("targetGoal"));
+    formats.targetMarker = buildFormatter(pickSrc("targetMarker"));
 
     const indIdxs = dedup(valMap.get("indicatorValue") || []);
     formats.indicators = indIdxs.map(i => buildFormatter(valueSources[i]));

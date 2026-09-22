@@ -9,10 +9,10 @@ A fully-featured Power BI custom visual (pbiviz) rendering a single KPI card wit
 - `src/settings.ts` — FormattingSettingsService API, 14 format-pane cards
 - `src/themeTokens.ts` — dark/light theme CSS variable definitions
 - `src/utils.ts` — number formatting, DOM helpers, SVG helpers
-- `src/fieldTypes.ts` — field type parsing utilities
+- `src/fieldTypes.ts` — field type parsing utilities; `detectPercentFormat()` drives the KPI ring auto mode
 - `src/icons.ts` — inline SVG icon definitions
 - `style/visual.less` — all component styles using `calc(var(--s) * Npx)` pattern
-- `capabilities.json` — 31 data roles + objects declaration (API 5.11.0)
+- `capabilities.json` — 23 data roles + objects declaration (API 5.11.0)
 - `pbiviz.json` — visual GUID, display name, author metadata
 
 ## Architecture
@@ -22,12 +22,17 @@ Data flows: `update()` → `parseData()` → data-hash gate (§P4) → `renderCa
 - Done: gauge, mini line/bar chart, data table, alert/warning panels, badge, status, dark/light theme, FX color pickers, per-series legend toggle, responsive `--s` scaling, dynamic field labels
 - In progress: glow + breathing room refinements (branch `feat/glow-breathing-room`)
 - Known issues: see Lessons L1–L9 in `.claude/CLAUDE.md`
+- Progress bar marker: driven by optional `targetMarker` measure (position = marker / goal); hidden when unbound
+- KPI ring: `Hero Content > KPI Value > KPI Value Style`. "Auto (ring for %)" draws a donut when the KPI field is percent-formatted; "Number" forces the plain value. Ring flips `.sc-top-left` to a row (`.sc-ring` + `.sc-left-text`); with ring off the DOM is unchanged
+- Progress bar height: `Progress Bar > Bar > Bar Height` (default 6) via `--sc-bar-h`; track radius, fill radius, marker height and marker label top all derive from it
 
 ## Gotchas
 - `ColorPicker` needs `instanceKind: ConstantOrRule` for the FX lightning bolt to appear (L3)
 - CSS variable triple fallback required: `var(--sc-x, var(--theme-x, #hardcoded))` (L4)
 - Per-series clip-paths required for legend toggle; global clip causes full redraw (L5)
 - All JS-rendered elements (gauge SVG, chart SVG) must be represented in the data hash or they go stale on settings-only updates (L4)
+- A `%` in a column's format string is native (value is a fraction) unless quoted/escaped (`0"%"`, `0\%`) — conflating them renders 6200% (L11)
+- Before exposing a hardcoded size as a setting, grep for literals derived from it; the progress bar had four (L12)
 - Build: `npx pbiviz package` — cert error in pwsh is harmless, package is produced
 
 ## .claudeignore candidates
