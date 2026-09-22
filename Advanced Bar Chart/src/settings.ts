@@ -32,6 +32,10 @@ const toggle = (name: string, displayName: string, value: boolean, description?:
 const text = (name: string, displayName: string, value: string, placeholder: string, description?: string): fs.TextInput =>
     new fs.TextInput({ name, displayName, value, placeholder, description });
 
+/** A titled section inside a card. The name is display-only — it never appears in capabilities (parent §11.0h). */
+const group = (name: string, displayName: string, slices: fs.Slice[]): fs.Group =>
+    new fs.Group({ name, displayName, slices } as fs.Group);
+
 const color = (name: string, displayName: string, value: string, description?: string): fs.ColorPicker =>
     new fs.ColorPicker({ name, displayName, value: { value }, description });
 
@@ -139,7 +143,7 @@ class CardCard extends fs.SimpleCard {
     slices = [this.theme, this.fontFamily, this.border, this.radius, this.padding, this.animate];
 }
 
-class HeaderCard extends fs.SimpleCard {
+class HeaderCard extends fs.CompositeCard {
     title = text("title", "Title", "{value} by {axis}", "No title", TOKEN_HELP);
     titleColor = color("titleColor", "Title colour", DARK.title);
     titleSize = num("titleSize", "Title size", 15, 11, 40);
@@ -150,7 +154,10 @@ class HeaderCard extends fs.SimpleCard {
 
     name = "header";
     displayName = "Title";
-    slices = [this.title, this.titleColor, this.titleSize, this.titleBold, this.subtitle, this.subtitleColor, this.subtitleSize];
+    groups = [
+        group("headerTitle", "Title", [this.title, this.titleColor, this.titleSize, this.titleBold]),
+        group("headerSubtitle", "Subtitle", [this.subtitle, this.subtitleColor, this.subtitleSize])
+    ];
 }
 
 export interface SeriesPicker {
@@ -159,7 +166,7 @@ export interface SeriesPicker {
     color: string;
 }
 
-class LegendCard extends fs.SimpleCard {
+class LegendCard extends fs.CompositeCard {
     show = toggle("show", "Show", true);
     position = dropdown("position", "Position",
         [{ value: "right", displayName: "Header right" }, { value: "below", displayName: "Below title" }, { value: "bottom", displayName: "Above footer" }],
@@ -181,7 +188,14 @@ class LegendCard extends fs.SimpleCard {
     name = "legend";
     displayName = "Legend";
     description = "With a Legend field: one colour per member (more than 8 fold into \"Other\"). Without one: explains the Detail-sign colours.";
-    slices: fs.Slice[] = [this.show, this.position, this.positiveLabel, this.negativeLabel, this.stackMode, this.segmentGap, this.topN, this.topNScope, this.showOther];
+    /** Rebuilt by setSeries when the Legend members change. */
+    members = group("legendMembers", "Members", [this.topN, this.topNScope, this.showOther]);
+    groups: fs.Group[] = [
+        group("legendShow", "Legend", [this.show, this.position]),
+        group("legendStack", "Stacking", [this.stackMode, this.segmentGap]),
+        this.members,
+        group("legendSign", "Detail sign labels", [this.positiveLabel, this.negativeLabel])
+    ];
 
     /** Shows the Legend-field controls and one colour picker per member (keyed by the member's selector). */
     setSeries(hasLegend: boolean, series: SeriesPicker[]): void {
@@ -193,12 +207,11 @@ class LegendCard extends fs.SimpleCard {
         this.showOther.visible = hasLegend;
         setDisabled([this.topNScope], this.topN.value > 0 ? null : "Set Top N members above 0 to enable the feature.");
         const pickers = series.map(s => new fs.ColorPicker({ name: "seriesColor", displayName: s.displayName, value: { value: s.color }, selector: s.selector }));
-        this.slices = [this.show, this.position, this.positiveLabel, this.negativeLabel, this.stackMode, this.segmentGap,
-            this.topN, this.topNScope, this.showOther, ...pickers];
+        this.members.slices = [this.topN, this.topNScope, this.showOther, ...pickers];
     }
 }
 
-class CategoryCard extends fs.SimpleCard {
+class CategoryCard extends fs.CompositeCard {
     labelPosition = dropdown("labelPosition", "Label position",
         [{ value: "above", displayName: "Above bar" }, { value: "inline", displayName: "Inline left" }], "above");
     fontSize = num("fontSize", "Font size", 13, 11, 40);
@@ -232,9 +245,14 @@ class CategoryCard extends fs.SimpleCard {
 
     name = "category";
     displayName = "Category";
-    slices = [this.labelPosition, this.fontSize, this.bold, this.color,
-        this.pillShape, this.pillFill, this.pillColor, this.pillTextColor, this.labelWidth, this.hierarchy, this.indent, this.rankStyle, this.sortBy,
-        this.sortDirection, this.topN, this.topNScope, this.showOther, this.otherLabel, this.showAll];
+    groups = [
+        group("catLabel", "Label", [this.labelPosition, this.fontSize, this.bold, this.color, this.labelWidth]),
+        group("catPill", "Pill", [this.pillShape, this.pillFill, this.pillColor, this.pillTextColor]),
+        group("catRank", "Rank", [this.rankStyle]),
+        group("catSort", "Sort", [this.sortBy, this.sortDirection]),
+        group("catTopN", "Top N", [this.topN, this.topNScope, this.showOther, this.otherLabel, this.showAll]),
+        group("catHierarchy", "Hierarchy", [this.hierarchy, this.indent])
+    ];
 
     /** Pill settings only matter once a shape is chosen; a tinted pill takes its text from Colour. */
     setPill(): void {
@@ -292,7 +310,7 @@ class LevelsCard extends fs.CompositeCard {
     }
 }
 
-class BarsCard extends fs.SimpleCard {
+class BarsCard extends fs.CompositeCard {
     height = num("height", "Height", 10, 2, 40);
     radius = num("radius", "Corner radius", 3, 0, 20);
     spacing = dropdown("spacing", "Row spacing",
@@ -337,11 +355,17 @@ class BarsCard extends fs.SimpleCard {
             ? "Fit to height is spreading the rows evenly. Row gap applies with Row spacing = Fixed + scroll, or once the rows don't fit and the card scrolls."
             : null);
     }
-    slices = [this.height, this.radius, this.spacing, this.rowGap, this.groupGap, this.colorMode, this.color, this.negativeColor,
-        this.scale, this.showTrack, this.trackColor, this.minWidth, this.gradient, this.glow, this.averageLine, this.averageColor];
+    groups = [
+        group("barSize", "Size", [this.height, this.radius, this.minWidth]),
+        group("barSpacing", "Spacing", [this.spacing, this.rowGap, this.groupGap]),
+        group("barColour", "Colour", [this.colorMode, this.color, this.negativeColor]),
+        group("barTrack", "Track and scale", [this.scale, this.showTrack, this.trackColor]),
+        group("barEffects", "Effects", [this.gradient, this.glow]),
+        group("barAverage", "Average line", [this.averageLine, this.averageColor])
+    ];
 }
 
-class ValueLabelCard extends fs.SimpleCard {
+class ValueLabelCard extends fs.CompositeCard {
     show = toggle("show", "Show", true);
     position = dropdown("position", "Position", POSITIONS, "above", POSITION_HELP);
     header = text("header", "Column header", "", "Field name");
@@ -354,10 +378,14 @@ class ValueLabelCard extends fs.SimpleCard {
     name = "valueLabel";
     displayName = "Value label";
     description = "Shows the Data label field when bound, otherwise Value, with the measure's own format string.";
-    slices = [this.show, this.position, this.header, this.displayUnits, this.decimals, this.fontSize, this.bold, this.color];
+    groups = [
+        group("valuePlacement", "Placement", [this.show, this.position, this.header]),
+        group("valueNumber", "Number", [this.displayUnits, this.decimals]),
+        group("valueLook", "Look", [this.fontSize, this.bold, this.color])
+    ];
 }
 
-class PercentLabelCard extends fs.SimpleCard {
+class PercentLabelCard extends fs.CompositeCard {
     show = toggle("show", "Show", true);
     position = dropdown("position", "Position", POSITIONS, "above", POSITION_HELP);
     header = text("header", "Column header", "", "Field name");
@@ -370,10 +398,14 @@ class PercentLabelCard extends fs.SimpleCard {
 
     name = "percentLabel";
     displayName = "Percent label";
-    slices = [this.show, this.position, this.header, this.base, this.decimals, this.fontSize, this.color];
+    groups = [
+        group("percentPlacement", "Placement", [this.show, this.position, this.header]),
+        group("percentNumber", "Number", [this.base, this.decimals]),
+        group("percentLook", "Look", [this.fontSize, this.color])
+    ];
 }
 
-class DetailCard extends fs.SimpleCard {
+class DetailCard extends fs.CompositeCard {
     show = toggle("show", "Show", true);
     position = dropdown("position", "Position", POSITIONS, "above", POSITION_HELP);
     header = text("header", "Column header", "", "Field name");
@@ -398,12 +430,16 @@ class DetailCard extends fs.SimpleCard {
     name = "detail";
     displayName = "Detail";
     description = "The Detail field takes any measure: growth %, orders, margin, rank change…";
-    slices = [this.show, this.position, this.header, this.shape, this.fill, this.indicator, this.colorBySign, this.higherIsBetter,
-        this.neutralBand, this.decimals,
-        this.fontSize, this.goodColor, this.badColor, this.neutralColor, this.color];
+    groups = [
+        group("detailPlacement", "Placement", [this.show, this.position, this.header]),
+        group("detailChip", "Chip", [this.shape, this.fill]),
+        group("detailDirection", "Direction", [this.indicator, this.colorBySign, this.higherIsBetter, this.neutralBand]),
+        group("detailColours", "Colours", [this.goodColor, this.badColor, this.neutralColor, this.color]),
+        group("detailNumber", "Number", [this.decimals, this.fontSize])
+    ];
 }
 
-class TargetCard extends fs.SimpleCard {
+class TargetCard extends fs.CompositeCard {
     show = toggle("show", "Show", true);
     color = color("color", "Colour", DARK.target);
     showValue = toggle("showValue", "Show value", false, "Writes the target itself next to the bar, in its own format string.");
@@ -413,14 +449,17 @@ class TargetCard extends fs.SimpleCard {
 
     name = "target";
     displayName = "Target marker";
-    slices = [this.show, this.color, this.width, this.showValue, this.positionValue, this.header];
+    groups = [
+        group("targetMark", "Marker", [this.show, this.color, this.width]),
+        group("targetValue", "Value column", [this.showValue, this.positionValue, this.header])
+    ];
 
     setPercent(percent: boolean): void {
         setDisabled([this.show], percent ? STACKED_ONLY : null);
     }
 }
 
-class CompareCard extends fs.SimpleCard {
+class CompareCard extends fs.CompositeCard {
     showOutline = toggle("showOutline", "Outline at its value", true, "An outline on each bar at the Compare to value.");
     outlineColor = color("outlineColor", "Outline colour", DARK.outline);
     outlineWidth = num("outlineWidth", "Outline width", 1.5, 0.5, 6, "Line thickness in pixels.");
@@ -437,8 +476,11 @@ class CompareCard extends fs.SimpleCard {
     description = "Settings for the Compare to field: any measure (previous period, budget, forecast…).";
     /** A Compare to field is bound (the card is hidden otherwise). */
     bound = false;
-    slices = [this.showOutline, this.outlineColor, this.outlineWidth, this.outlineStyle, this.rankMovement, this.fillDetail,
-        this.showValue, this.positionValue, this.header];
+    groups = [
+        group("compareOutline", "Outline", [this.showOutline, this.outlineColor, this.outlineWidth, this.outlineStyle]),
+        group("compareRow", "On the row", [this.rankMovement, this.fillDetail]),
+        group("compareValue", "Value column", [this.showValue, this.positionValue, this.header])
+    ];
 
     setState(bound: boolean, detailBound: boolean, percent: boolean): void {
         this.bound = bound;
@@ -518,7 +560,7 @@ class ColumnsCard extends fs.SimpleCard {
     slices = [this.showHeaders];
 }
 
-class FooterCard extends fs.SimpleCard {
+class FooterCard extends fs.CompositeCard {
     show = toggle("show", "Show", true);
     left = text("left", "Left", "{axis}: {count}", "No left text", TOKEN_HELP);
     right = text("right", "Right", "Total {total}", "No right text", TOKEN_HELP);
@@ -532,8 +574,11 @@ class FooterCard extends fs.SimpleCard {
 
     name = "footer";
     displayName = "Footer";
-    slices = [this.show, this.left, this.right, this.color, this.accentRight, this.rightColor, this.divider,
-        this.fontSize, this.bold];
+    groups = [
+        group("footText", "Text", [this.show, this.left, this.right]),
+        group("footRight", "Right side", [this.accentRight, this.rightColor]),
+        group("footLook", "Look", [this.color, this.fontSize, this.bold, this.divider])
+    ];
 
     setState(): void {
         const hidden = this.show.value ? null : "Turn on Show to enable the feature.";

@@ -279,6 +279,8 @@ Mental model: with `StoreName` on Axis, every measure is evaluated once per stor
 
 ## Settings
 
+> **Finding a control.** Every card is split into titled sections: *Category* has Label, Pill, Rank, Sort, Top N and Hierarchy; *Bars* has Size, Spacing, Colour, Track and scale, Effects and Average line; *Detail* has Placement, Chip, Direction, Colours and Number; the label cards each have Placement, Number and Look. Nothing moved between cards, so a setting you knew is in the same card — just under a heading now.
+
 > **Five settings you'll touch most**
 >
 > 1. **Category → Top N** and **"Other" bar**: show the top 10 and group the rest.
