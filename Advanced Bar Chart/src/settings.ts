@@ -35,13 +35,15 @@ const text = (name: string, displayName: string, value: string, placeholder: str
 const color = (name: string, displayName: string, value: string, description?: string): fs.ColorPicker =>
     new fs.ColorPicker({ name, displayName, value: { value }, description });
 
-/**
- * The card's colour that can also come from data. A matrix dataView never receives fx rule output
- * (parent §11.0g: with getFormattingModel() nothing evaluates the rule), so the lightning bolt is gone and
- * per-row colours come from the Colours well instead — a measure returning "#E25C5C" per bar.
- */
-const dataColor = (name: string, displayName: string, value: string, description?: string): fs.ColorPicker =>
-    new fs.ColorPicker({ name, displayName, value: { value }, description });
+/** Wildcard data selector: makes Power BI evaluate an fx rule once per Axis row (parent §11.0d, piece 3). */
+const FX_SELECTOR = { data: [{ dataViewWildcard: { matchingOption: 0 } }] } as unknown as powerbi.data.Selector;
+
+/** Colour picker with the fx button (rules / gradient / field value), evaluated per bar. Needs a "rule" block in capabilities. */
+const fxColor = (name: string, displayName: string, value: string, description?: string): fs.ColorPicker =>
+    new fs.ColorPicker({
+        name, displayName, value: { value }, description,
+        instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule, selector: FX_SELECTOR
+    });
 
 const DECIMALS: Item[] = [
     { value: "auto", displayName: "Auto" }, { value: "0", displayName: "0" }, { value: "1", displayName: "1" },
@@ -76,9 +78,6 @@ export const MAX_LEVELS = 5;
 
 /** Fields the Extra fields well takes, each with its own column. Must match the capability’s max. */
 export const MAX_EXTRAS = 4;
-
-/** Measures the Colours well takes, one per coloured part of a row. Must match the capability’s max. */
-export const MAX_COLOR_FIELDS = 4;
 
 function setDisabled(slices: fs.SimpleSlice[], reason: string | null): void {
     for (const slice of slices) {
@@ -198,7 +197,7 @@ class CategoryCard extends fs.SimpleCard {
         [{ value: "above", displayName: "Above bar" }, { value: "inline", displayName: "Inline left" }], "above");
     fontSize = num("fontSize", "Font size", 13, 11, 40);
     bold = toggle("bold", "Bold", false);
-    color = dataColor("color", "Colour", DARK.cat, "Bind a measure to the Colours well to set this per bar.");
+    color = fxColor("color", "Colour", DARK.cat, "fx: colour each category label by rule, gradient or field value.");
     labelWidth = num("labelWidth", "Label width", 120, 0, 400,
         "Width of the name column when the name shares the bar's line. 0 fits the longest name, up to 45 % of the row.");
     hierarchy = dropdown("hierarchy", "Hierarchy display",
@@ -283,7 +282,7 @@ class BarsCard extends fs.SimpleCard {
     colorMode = dropdown("colorMode", "Colour mode",
         [{ value: "single", displayName: "Single colour" }, { value: "palette", displayName: "Theme palette" }, { value: "detailSign", displayName: "Detail sign" }],
         "single", "Detail sign colours each bar good / bad / neutral from the Detail field.");
-    color = dataColor("color", "Bar colour", DARK.bar, "Used in Single colour mode. Bind a measure to the Colours well to set this per bar.");
+    color = fxColor("color", "Bar colour", DARK.bar, "Used in Single colour mode. fx: colour each bar by rule, gradient or field value.");
     negativeColor = color("negativeColor", "Negative colour", "#e25c5c");
     scale = dropdown("scale", "Scale",
         [{ value: "max", displayName: "Largest bar" }, { value: "total", displayName: "Total (100 % track)" }], "max");
@@ -328,7 +327,7 @@ class ValueLabelCard extends fs.SimpleCard {
     decimals = dropdown("decimals", "Decimals", DECIMALS, "auto");
     fontSize = num("fontSize", "Font size", 14, 11, 40);
     bold = toggle("bold", "Bold", true);
-    color = dataColor("color", "Colour", DARK.val, "Bind a measure to the Colours well to set this per bar.");
+    color = fxColor("color", "Colour", DARK.val, "fx: colour each value label by rule, gradient or field value.");
 
     name = "valueLabel";
     displayName = "Value label";
@@ -345,7 +344,7 @@ class PercentLabelCard extends fs.SimpleCard {
         "The Percent field, when bound, replaces the calculated share.");
     decimals = dropdown("decimals", "Decimals", DECIMALS.slice(1), "1");
     fontSize = num("fontSize", "Font size", 11, 11, 30);
-    color = dataColor("color", "Colour", DARK.pct, "Bind a measure to the Colours well to set this per bar.");
+    color = fxColor("color", "Colour", DARK.pct, "fx: colour each percent label by rule, gradient or field value.");
 
     name = "percentLabel";
     displayName = "Percent label";
@@ -368,7 +367,7 @@ class DetailCard extends fs.SimpleCard {
     goodColor = color("goodColor", "Good colour", DARK.good);
     badColor = color("badColor", "Bad colour", DARK.bad);
     neutralColor = color("neutralColor", "Neutral colour", DARK.neutral);
-    color = dataColor("color", "Colour (no sign)", DARK.plain, "Used when Colour by sign is off. Bind a measure to the Colours well to set this per bar.");
+    color = fxColor("color", "Colour (no sign)", DARK.plain, "Used when Colour by sign is off. fx: colour each detail by rule, gradient or field value.");
 
     name = "detail";
     displayName = "Detail";
@@ -461,37 +460,6 @@ class ExtraFieldsCard extends fs.CompositeCard {
         });
     }
 }
-const COLOR_TARGETS: Item[] = [{ value: "bar", displayName: "Bar" }, { value: "cat", displayName: "Category label" },
-    { value: "val", displayName: "Value label" }, { value: "pct", displayName: "Percent label" },
-    { value: "detail", displayName: "Detail" }];
-const COLOR_DEFAULTS: FxTarget[] = ["bar", "cat", "val", "pct"];
-
-class ColorGroup extends fs.Group {
-    target: fs.ItemDropdown;
-
-    constructor(n: number) {
-        super({ name: `color${n}`, displayName: `Colour ${n}` });
-        this.target = dropdown(`target${n}`, "Applies to", COLOR_TARGETS, COLOR_DEFAULTS[n - 1] ?? "bar",
-            "Which part of every row this measure colours.");
-        this.slices = [this.target];
-    }
-}
-class ColorFieldsCard extends fs.CompositeCard {
-    name = "colorFields";
-    displayName = "Colours from data";
-    description = "Each measure in the Colours well paints one part of every row, e.g. \"#E25C5C\" for a bar.";
-    groups: ColorGroup[] = Array.from({ length: MAX_COLOR_FIELDS }, (_, i) => new ColorGroup(i + 1));
-    /** At least one Colours measure is bound (the card is hidden otherwise). */
-    active = false;
-
-    setColors(names: string[]): void {
-        this.active = names.length > 0;
-        this.groups.forEach((g, i) => {
-            g.visible = i < names.length;
-            g.displayName = i < names.length ? `Colour ${i + 1} · ${names[i]}` : `Colour ${i + 1}`;
-        });
-    }
-}
 class ColumnsCard extends fs.SimpleCard {
     showHeaders = toggle("showHeaders", "Show headers", true, "A header row above the bars, named after each field.");
 
@@ -556,11 +524,10 @@ export class VisualSettings extends fs.Model {
     target = new TargetCard();
     compare = new CompareCard();
     extraFields = new ExtraFieldsCard();
-    colorFields = new ColorFieldsCard();
     footer = new FooterCard();
     subTotals = new SubTotalsCard();
     cards: fs.Cards[] = [this.card, this.header, this.legend, this.category, this.levels, this.bars, this.columns, this.valueLabel,
-        this.percentLabel, this.detail, this.target, this.compare, this.extraFields, this.colorFields, this.footer, this.subTotals];
+        this.percentLabel, this.detail, this.target, this.compare, this.extraFields, this.footer, this.subTotals];
 
     /**
      * Which labels sit right of the bar, and what that disables. A column puts every row on one line,
@@ -617,8 +584,6 @@ export interface Settings {
     columns: { showHeaders: boolean };
     /** One entry per Extra fields slot (always MAX_EXTRAS long; only bound fields are drawn). */
     extras: ExtraSettings[];
-    /** What each Colours measure paints (always MAX_COLOR_FIELDS long). */
-    colorTargets: FxTarget[];
     /** Per Axis level, Grouped display only (index = level depth, capped at MAX_LEVELS - 1). */
     levels: LevelFlags[];
     bars: {
@@ -722,7 +687,6 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
             bold: m.category.bold.value, labelWidthAuto: !isSet(dv, "category", "labelWidth")
         },
         columns: { showHeaders: m.columns.showHeaders.value },
-        colorTargets: m.colorFields.groups.map(g => pick<FxTarget>(g.target)),
         extras: m.extraFields.groups.map((g, i) => ({
             position: pick<"before" | "after">(g.position),
             header: g.header.value.trim(),

@@ -21,9 +21,6 @@ export const ROW_LIMIT = 10000;
 /** Extra fields the well takes; must match MAX_EXTRAS in settings.ts and the capability’s max. */
 export const MAX_EXTRA_FIELDS = 4;
 
-/** Colours well slots; must match MAX_COLOR_FIELDS in settings.ts and the capability’s max. */
-export const MAX_COLOR_MEASURES = 4;
-
 export type Cells = Record<MeasureRole, Cell>;
 
 /** Colour properties with fx (conditional formatting), evaluated per Axis row. */
@@ -72,8 +69,6 @@ export interface ParsedRow {
     tooltips: Cell[];
     /** One cell per bound Extra field, in well order. */
     extras: Cell[];
-    /** One cell per bound Colours measure, in well order (a colour string, or null). */
-    colors: Cell[];
     /** Value per Legend member, aligned with ParsedData.series (empty without a Legend). */
     segments: ParsedSegment[];
 }
@@ -96,8 +91,6 @@ export interface ParsedData {
     singleBar: boolean;
     /** Columns bound to Extra fields, in well order (at most MAX_EXTRA_FIELDS). */
     extraColumns: DataViewMetadataColumn[];
-    /** Measures bound to Colours, in well order (at most MAX_COLOR_MEASURES). */
-    colorColumns: DataViewMetadataColumn[];
     truncated: boolean;
     /** Row hierarchy levels, needed to build selection ids with withMatrixNode. */
     rowLevels: DataViewHierarchyLevel[];
@@ -186,7 +179,6 @@ export function parseMatrix(dv: DataView): ParsedData | null {
     if (singleBar && !measures.value) return null;
     const axisColumn: DataViewMetadataColumn = axis ?? { displayName: measures.value?.displayName ?? "" };
     const extraIndexes = sources.map((s, i) => (s.roles?.["extra"] ? i : -1)).filter(i => i >= 0).slice(0, MAX_EXTRA_FIELDS);
-    const colorIndexes = sources.map((s, i) => (s.roles?.["colorBy"] ? i : -1)).filter(i => i >= 0).slice(0, MAX_COLOR_MEASURES);
 
     const leafOf = totalLeafByMeasure(matrix, !!legend);
     const valueObject = (node: DataViewMatrixNode, measure: number): powerbi.DataViewMatrixNodeValue | undefined => {
@@ -242,7 +234,6 @@ export function parseMatrix(dv: DataView): ParsedData | null {
             highlight: valueCell?.highlight ?? null,
             tooltips: tooltipIndexes.map(i => cell(valuesNode, i)),
             extras: extraIndexes.map(i => cell(valuesNode, i)),
-            colors: colorIndexes.map(i => cell(valuesNode, i)),
             segments: segmentsOf(valuesNode)
         };
     };
@@ -289,7 +280,6 @@ export function parseMatrix(dv: DataView): ParsedData | null {
         axisPath: axisLevels.slice(0, -1) as DataViewMetadataColumn[],
         tooltipColumns: tooltipIndexes.map(i => sources[i]),
         extraColumns: extraIndexes.map(i => sources[i]),
-        colorColumns: colorIndexes.map(i => sources[i]),
         truncated: rows.length >= ROW_LIMIT,
         rowLevels: matrix.rows?.levels ?? [],
         hasHighlights,

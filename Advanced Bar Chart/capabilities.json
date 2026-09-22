@@ -61,12 +61,6 @@
       "description": "Optional. Up to four more columns or measures, each shown before or after the bar in its own column."
     },
     {
-      "name": "colorBy",
-      "displayName": "Colours",
-      "kind": "Measure",
-      "description": "Optional. Up to four measures or columns holding a colour (\"#E25C5C\", \"red\"). Each one colours a part of every bar's row: the bar, the category label, the value, the percent or the detail. A column is aggregated, so set it to First."
-    },
-    {
       "name": "tooltips",
       "displayName": "Tooltips",
       "kind": "Measure",
@@ -115,9 +109,6 @@
             "max": 1
           },
           "extra": {
-            "max": 4
-          },
-          "colorBy": {
             "max": 4
           },
           "tooltips": {
@@ -192,11 +183,6 @@
             {
               "for": {
                 "in": "extra"
-              }
-            },
-            {
-              "for": {
-                "in": "colorBy"
               }
             },
             {
@@ -415,6 +401,15 @@
               "solid": {
                 "color": true
               }
+            }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "color",
+              "selector": [
+                "axis"
+              ]
             }
           }
         },
@@ -688,6 +683,15 @@
                 "color": true
               }
             }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "color",
+              "selector": [
+                "axis"
+              ]
+            }
           }
         },
         "negativeColor": {
@@ -824,6 +828,15 @@
                 "color": true
               }
             }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "color",
+              "selector": [
+                "axis"
+              ]
+            }
           }
         }
       }
@@ -874,6 +887,15 @@
               "solid": {
                 "color": true
               }
+            }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "color",
+              "selector": [
+                "axis"
+              ]
             }
           }
         }
@@ -979,6 +1001,15 @@
               "solid": {
                 "color": true
               }
+            }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "color",
+              "selector": [
+                "axis"
+              ]
             }
           }
         }
@@ -1253,35 +1284,6 @@
           "displayName": "Width (field 4)",
           "type": {
             "integer": true
-          }
-        }
-      }
-    },
-    "colorFields": {
-      "displayName": "Colours from data",
-      "properties": {
-        "target1": {
-          "displayName": "Applies to (colour 1)",
-          "type": {
-            "text": true
-          }
-        },
-        "target2": {
-          "displayName": "Applies to (colour 2)",
-          "type": {
-            "text": true
-          }
-        },
-        "target3": {
-          "displayName": "Applies to (colour 3)",
-          "type": {
-            "text": true
-          }
-        },
-        "target4": {
-          "displayName": "Applies to (colour 4)",
-          "type": {
-            "text": true
           }
         }
       }

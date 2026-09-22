@@ -7,7 +7,6 @@ import {
     AxisType, Formatter, axisSortKey, columnFormatter, compareAxisKeys, detectAxisType, percentFormatter, toNumber
 } from "./format";
 import { Direction, indicatorMark, indicatorShowsDirection } from "./indicators";
-import { asColor } from "./colors";
 
 export type DetailState = "good" | "bad" | "neutral" | "plain";
 
@@ -239,21 +238,6 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         return out;
     };
 
-    /**
-     * Colours a row from the Colours well. A matrix dataView never receives fx rule output (parent §11.0g),
-     * so a measure or a column holding "#E25C5C" (or "red") is what actually paints per bar; anything Power BI
-     * does deliver in `objects` still shows through underneath. A value that is not a colour is ignored, so a
-     * column Power BI aggregated as Count leaves the row at its card colour instead of painting it with "3".
-     */
-    const colorsOf = (r: ParsedRow): FxColors => {
-        if (s.highContrast) return {}; // high contrast uses the Power BI palette only
-        const out: FxColors = { ...r.fx };
-        data.colorColumns.forEach((col, i) => {
-            const color = asColor(r.colors[i]);
-            if (color) out[s.colorTargets[i]] = color;
-        });
-        return out;
-    };
     const toWork = (r: ParsedRow, order: number): WorkRow | null => {
         const v = toNumber(r.cells.value);
         if (v === null && !r.isGroup) return null; // blank Value → no bar, like Power BI's own bar chart
@@ -273,7 +257,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             tooltips: r.tooltips,
             extras: r.extras,
             memberLabels: [],
-            fx: colorsOf(r),
+            fx: s.highContrast ? {} : r.fx, // high contrast uses the Power BI palette only
             segments: hasLegend ? stackValues(r, r.segments, sg => sg.value) : [],
             hasNegativeSegment: r.segments.some(sg => (toNumber(sg.value) ?? 0) < 0),
             segmentHighlights: hasLegend && data.hasHighlights ? stackValues(r, r.segments, sg => sg.highlight) : null

@@ -16,7 +16,6 @@
   - [Target](#target)
   - [Compare to](#compare-to)
   - [Extra fields](#extra-fields)
-  - [Colours](#colours)
   - [Tooltips](#tooltips)
   - [Footer 1 and Footer 2](#footer-1-and-footer-2)
 - [Sample data model](#sample-data-model)
@@ -38,7 +37,6 @@
   - [Target marker](#target-marker)
   - [Compare to (format card)](#compare-to-format-card)
   - [Extra fields (format card)](#extra-fields-format-card)
-  - [Colours from data (format card)](#colours-from-data-format-card)
   - [Footer](#footer)
   - [Text tokens](#text-tokens)
 - [Interaction](#interaction)
@@ -77,7 +75,7 @@ Only have a measure? Drop it into `Value` on its own and the card draws a single
 | **Average line** | A dashed line down the card at the average of the bars shown |
 | **Grouped display** | With an expanded Axis hierarchy: each parent (e.g. a channel) has its own bar, with its children (its stores) indented below |
 | **Token** | A placeholder such as `{total}` in the title or footer, replaced by a live value |
-| **Colours well** | Up to four measures that return a colour (`"#E25C5C"`), one per coloured part of a row — how this visual does data-driven colour |
+| **fx** | Power BI's conditional formatting button: colours set by rules, a gradient or a field value |
 
 ---
 
@@ -200,19 +198,6 @@ Bind these in the Visualizations pane. **Value is the only field the card needs*
 - **Special treatment**: a text column shows what Power BI aggregates for the bar (First, by default — change it in the well); a measure keeps its own format string. The value is repeated in the tooltip, so a column that is too narrow and ends in … never hides anything. The “Other” bar leaves these cells blank, because summing a text column or an average would lie
 - **Layout**: a bound Extra field puts every row on one line, like moving a label right of the bar
 
-### Colours
-
-- **What it is**: up to four measures **or columns** holding a colour, one per coloured part of a row
-- **Required**: ⚪
-- **How to use**: drag a measure or a colour column, then pick what it paints in [Colours from data](#colours-from-data-format-card) → Applies to
-- **A column of hex codes**: drop it straight in. Power BI aggregates a column in this well, so set it to **First** (click the field → the arrow → First) — if it lands on *Count* the card ignores it and keeps its own colour
-- **What counts as a colour**: `#E25C5C`, `#e25c5c80`, a bare `E25C5C`, `rgb(226, 92, 92)`, `hsl(0 71% 61%)` or a name like `red`. Anything else (a category name, a number) is ignored rather than painted, so a wrong field can't wash the card out
-- **Special treatment**: this replaces the fx button, which a matrix data view cannot support — see [Conditional formatting with DAX](#conditional-formatting-with-dax-advanced)
-- **DAX example**:
-  ```dax
-  Bar Colour = IF([Total Sales Amount] >= [Sales Target], "#56C28A", "#E25C5C")
-  ```
-
 ### Tooltips
 
 - **What it is**: extra measures listed in the tooltip, each in its own format
@@ -267,18 +252,15 @@ Mental model: with `StoreName` on Axis, every measure is evaluated once per stor
 
 ### How it works
 
-- **Where**: the **Colours** field well. Drag up to four measures into it; each one paints one part of every row
-- **Which part**: Format → **Colours from data** gives each measure an **Applies to** choice: Bar, Category label, Value label, Percent label or Detail. The defaults are Bar, Category label, Value label, Percent label in well order
-- **What to return**: any CSS colour as text — `"#E25C5C"`, `"#0f0"`, a bare `"E25C5C"`, `"rgb(226, 92, 92)"` or `"red"`. A blank result, or anything that isn't a colour, leaves that row at its card colour — so you can colour only the rows that matter
-- **A column works too**: a colour column from your table goes straight into the well; set its aggregation to **First**
-- **Per bar**: the measure is evaluated once per Axis value, so every bar gets its own colour
-
-> **Why not the fx (conditional formatting) button?** This visual reads its data as a **matrix**, and Power BI never sends rule output back for a matrix data view — the lightning bolt would set one colour for every bar, which is why it is not offered. A measure does the same job with DAX you can see, and it works with rules, thresholds or a palette lookup. Power BI's own **Format → Data colours → fx** on native visuals is unaffected.
+- **Where**: the **fx** button next to Bars → Bar colour, Category → Colour, Value label → Colour, Percent label → Colour and Detail → Colour (no sign)
+- **Per bar**: Power BI evaluates your rule once per Axis value, so every bar can get its own colour
+- **Field value**: the measure must return a hex string starting with `#`, e.g. `"#10B981"`
+- **Rules / gradient**: pick a measure from the model and set ranges or a colour scale in Power BI's dialog
 
 ### Bar colour
 
-- **When it applies**: Colour mode = Single colour, with the measure's **Applies to** set to Bar. Bars below zero keep the Negative colour, and with a Legend field the colours come from the Legend card instead. The “Other” bar keeps its own muted colour, since it folds many rows together
-- **DAX example**:
+- **When it applies**: Colour mode = Single colour. Bars below zero keep the Negative colour, and with a Legend field the colours come from the Legend card instead
+- **DAX example** (field value):
   ```dax
   Bar Colour = IF([Total Sales Amount] >= [Sales Target], "#10B981", "#F59E0B")
   ```
@@ -286,9 +268,9 @@ Mental model: with `StoreName` on Axis, every measure is evaluated once per stor
 
 ### Text colours
 
-- **What they do**: colour the category label, value label or percent label of each bar separately — one Colours measure per part, each with its own **Applies to**
-- **Detail colour**: a measure set to *Detail* paints the chip only when Detail → Colour by sign is off
-- **DAX example** (flags stores below target in red):
+- **What they do**: colour the category label, value label or percent label of each bar separately
+- **Detail colour**: the fx on Detail → Colour (no sign) applies only when Colour by sign is off
+- **DAX example** (field value, flags stores below target in red):
   ```dax
   Label Colour = IF([Total Sales Amount] < [Sales Target], "#EF4444", "#D3DAE3")
   ```
@@ -341,7 +323,7 @@ The format pane has 10 cards, in this order, plus **Levels** in Grouped display 
 ### Category
 
 - **Label position** — Above bar (default) or Inline left. Greyed out once a label sits right of the bar: a column puts every row on one line, so the name shares the bar's line
-- **Font size** — default 13. **Bold** — default off. **Colour** — per row from the [Colours](#colours) well
+- **Font size** — default 13. **Bold** — default off. **Colour** — has fx
 - **Label width** — width of the name column when the name shares the bar's line. Default 120; **0 fits the longest name** (never past 45 % of the row). Left at 0 whenever you move a label right of the bar
 - **Hierarchy display** — with an expanded Axis hierarchy: Grouped (default, a bar per level with children indented under their parent) or Flat (lowest level only, labelled with its path). Greyed out until a second Axis field is expanded
 - **Indent per level** — how far each level is indented in Grouped display. Default 16
@@ -375,7 +357,7 @@ How Grouped display works:
 - **Row gap** — space between rows with Fixed + scroll, or with Fit to height once the rows don't fit and the card scrolls. In Grouped display it is the space between the rows **inside** a group. Default 10. Greyed out while Fit to height is spreading the rows
 - **Group gap** — Grouped display only: extra space **between** groups, on top of the row spacing. Default 12. With three levels it separates the top groups and the groups inside them, but never pushes a first child away from its parent
 - **Colour mode** — Single colour, Theme palette or Detail sign. Greyed out while a Legend field is bound (members have their own colours)
-- **Bar colour** — per row from the [Colours](#colours) well. **Negative colour** — for bars below zero
+- **Bar colour** — has fx. **Negative colour** — for bars below zero
 - **Scale** — Largest bar (default) or Total (100 % track, bars show their share of the whole)
 - **Track** / **Track colour** — the lane behind each bar
 - **Min visible width** — smallest bar in pixels so tiny values stay visible. Default 2
@@ -397,14 +379,14 @@ Every number label — Value, Percent, Detail, Target and Compare to — has a *
 - **Position** — Above bar (default) or Right of bar. **Column header** — defaults to the field name
 - **Display units** — Auto, None, Thousands, Millions, Billions, Trillions
 - **Decimals** — Auto (from the format string) or 0–4
-- **Font size** — default 14. **Bold** — default on. **Colour** — per row from the [Colours](#colours) well
+- **Font size** — default 14. **Bold** — default on. **Colour** — has fx
 
 ### Percent label
 
 - **Show** — default on
 - **Position** — Above bar (default) or Right of bar. **Column header** — defaults to the Percent field's name, else `%`
 - **Base** — All rows (default: share of the grand total, filters respected) or Visible rows (shares of the bars shown add to 100 %)
-- **Decimals** — default 1. **Font size** — default 11. **Colour** — per row from the [Colours](#colours) well
+- **Decimals** — default 1. **Font size** — default 11. **Colour** — has fx
 
 ### Detail (format card)
 
@@ -413,7 +395,7 @@ Every number label — Value, Percent, Detail, Target and Compare to — has a *
 - **Sign indicator** — 37 styles: triangles, arrows, chevrons, plus / minus, check / cross, animated trend icons, None
 - **Colour by sign** — good / bad / neutral colours. **Higher is better** — turn off when lower values are good (e.g. costs)
 - **Neutral band ±** — values within this amount count as neutral, in the measure's own units (0.005 = ±0.5 % for a percentage)
-- **Decimals**, **Font size**, **Good / Bad / Neutral colours**, **Colour (no sign)** (per row from the [Colours](#colours) well)
+- **Decimals**, **Font size**, **Good / Bad / Neutral colours**, **Colour (no sign)** (has fx)
 
 ### Target marker
 
@@ -444,12 +426,6 @@ Shown only when the [Extra fields](#extra-fields) well has something in it. One 
 - **Font size** — default 12
 - **Alignment** — Auto (numbers right, text left), Left or Right
 - **Width** — default 0: the column fits its longest value, up to 20 % of the row, and cuts anything longer with … Set a number of pixels to fix it
-
-### Colours from data (format card)
-
-Shown only when the [Colours](#colours) well has something in it. One group per bound measure, named after it:
-
-- **Applies to** — Bar, Category label, Value label, Percent label or Detail. Defaults follow the well order: Bar, Category label, Value label, Percent label
 
 ### Footer
 
@@ -500,7 +476,7 @@ Shown only when the [Colours](#colours) well has something in it. One group per 
 - **"A parent shows no bar or value"** → Power BI sent no total for that group. Check the report hasn't turned subtotals off for the visual.
 - **"Rank movement shows = everywhere"** → the Compare to measure ranks the bars in the same order as Value. Check it returns the comparison period (e.g. last year), not the current one.
 
-> Looking for data-driven colour questions? They're inline in [Conditional formatting with DAX](#conditional-formatting-with-dax-advanced).
+> Looking for fx / DAX colour questions? They're inline in [Conditional formatting with DAX](#conditional-formatting-with-dax-advanced).
 
 ---
 

@@ -430,6 +430,6 @@ export function renderLanding(root: HTMLElement, bound: Set<string>): void {
         if (!ok && !nextMarked) { item.append(el("em", "", "← next")); nextMarked = true; }
         list.append(item);
     }
-    box.append(list, el("div", "rb-msg-opt", "Optional: Legend · Data label · Percent · Detail · Sort by · Target · Compare to · Extra fields · Colours · Tooltips · Footer 1–2"));
+    box.append(list, el("div", "rb-msg-opt", "Optional: Legend · Data label · Percent · Detail · Sort by · Target · Compare to · Extra fields · Tooltips · Footer 1–2"));
     root.replaceChildren(box);
 }
