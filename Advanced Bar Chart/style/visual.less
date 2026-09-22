@@ -190,16 +190,16 @@
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
-.rb-x1 { color: var(--rb-x1-c); font-size: var(--rb-x1-s); }
-.rb-x2 { color: var(--rb-x2-c); font-size: var(--rb-x2-s); }
-.rb-x3 { color: var(--rb-x3-c); font-size: var(--rb-x3-s); }
-.rb-x4 { color: var(--rb-x4-c); font-size: var(--rb-x4-s); }
+.rb-x1 { color: var(--rb-x1-c); font-size: var(--rb-x1-s); font-weight: var(--rb-x1-w); }
+.rb-x2 { color: var(--rb-x2-c); font-size: var(--rb-x2-s); font-weight: var(--rb-x2-w); }
+.rb-x3 { color: var(--rb-x3-c); font-size: var(--rb-x3-s); font-weight: var(--rb-x3-w); }
+.rb-x4 { color: var(--rb-x4-c); font-size: var(--rb-x4-s); font-weight: var(--rb-x4-w); }
 .rb-inline .rb-x1, .rb-colhead span.rb-x1 { justify-self: var(--rb-x1-j); text-align: var(--rb-x1-t); }
 .rb-inline .rb-x2, .rb-colhead span.rb-x2 { justify-self: var(--rb-x2-j); text-align: var(--rb-x2-t); }
 .rb-inline .rb-x3, .rb-colhead span.rb-x3 { justify-self: var(--rb-x3-j); text-align: var(--rb-x3-t); }
 .rb-inline .rb-x4, .rb-colhead span.rb-x4 { justify-self: var(--rb-x4-j); text-align: var(--rb-x4-t); }
 /* The header keeps its own muted colour and size, only the alignment follows the column. */
-.rb-colhead span.rb-x { color: var(--rb-sub); font-size: 11px; }
+.rb-colhead span.rb-x { color: var(--rb-sub); font-size: 11px; font-weight: 400; }
 
 .rb-tgt, .rb-cmpv {
     font-size: var(--rb-pct-size);
@@ -323,6 +323,24 @@
     background: color-mix(in srgb, currentColor 16%, transparent);
 }
 .rb-det.rb-sq { border-radius: 5px; }
+// A solid chip fills with its own state colour and writes in the card's background.
+.rb-det.rb-pill.rb-solid {
+    background: currentColor;
+    color: var(--rb-bg);
+
+    .rb-glyph, svg { color: var(--rb-bg); }
+}
+
+/* Badges: a column's value (or the category label) drawn in a pill. Colours are set per row in renderer.ts. */
+.rb-badge {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+.rb-badge.rb-sq { border-radius: 5px; }
+.rb-label.rb-badge { overflow: hidden; text-overflow: ellipsis; }
 .rb-glyph {
     display: inline-block;
     font-size: 1.05em;

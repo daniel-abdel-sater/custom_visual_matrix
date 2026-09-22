@@ -24,9 +24,31 @@ export const MAX_EXTRA_FIELDS = 4;
 export type Cells = Record<MeasureRole, Cell>;
 
 /** Colour properties with fx (conditional formatting), evaluated per Axis row. */
-export type FxTarget = "bar" | "cat" | "val" | "pct" | "detail";
+export type FxTarget = "bar" | "cat" | "val" | "pct" | "detail" | "catPill" | "catOn" | "x1" | "x1Pill" | "x1On" | "x2" | "x2Pill" | "x2On" | "x3" | "x3Pill" | "x3On" | "x4" | "x4Pill" | "x4On";
+/**
+ * Every fx colour, and the object it is stored under. A CompositeCard writes under the **card** name, never the
+ * group name (parent §11.0h), so the Extra fields slots all live under "extraFields".
+ */
 export const FX_PROPERTIES: Record<FxTarget, [card: string, property: string]> = {
-    bar: ["bars", "color"], cat: ["category", "color"], val: ["valueLabel", "color"], pct: ["percentLabel", "color"], detail: ["detail", "color"]
+    bar: ["bars", "color"],
+    cat: ["category", "color"],
+    val: ["valueLabel", "color"],
+    pct: ["percentLabel", "color"],
+    detail: ["detail", "color"],
+    catPill: ["category", "pillColor"],
+    catOn: ["category", "pillTextColor"],
+    x1: ["extraFields", "color1"],
+    x1Pill: ["extraFields", "pillColor1"],
+    x1On: ["extraFields", "pillTextColor1"],
+    x2: ["extraFields", "color2"],
+    x2Pill: ["extraFields", "pillColor2"],
+    x2On: ["extraFields", "pillTextColor2"],
+    x3: ["extraFields", "color3"],
+    x3Pill: ["extraFields", "pillColor3"],
+    x3On: ["extraFields", "pillTextColor3"],
+    x4: ["extraFields", "color4"],
+    x4Pill: ["extraFields", "pillColor4"],
+    x4On: ["extraFields", "pillTextColor4"]
 };
 export type FxColors = Partial<Record<FxTarget, string>>;
 

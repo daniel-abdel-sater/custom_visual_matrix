@@ -1,12 +1,30 @@
 "use strict";
 
 import powerbi from "powerbi-visuals-api";
-import { Cell, FxColors, ParsedData, ParsedRow, ParsedSegment, ROW_LIMIT } from "./dataParser";
+import { Cell, FxColors, FxTarget, ParsedData, ParsedRow, ParsedSegment, ROW_LIMIT } from "./dataParser";
 import { Settings } from "./settings";
 import {
     AxisType, Formatter, axisSortKey, columnFormatter, compareAxisKeys, detectAxisType, percentFormatter, toNumber
 } from "./format";
 import { Direction, indicatorMark, indicatorShowsDirection } from "./indicators";
+import { textOn } from "./contrast";
+
+/** A badge around a value: its shape, and the colours this row resolved for it. */
+export interface ViewPill {
+    shape: "pill" | "square";
+    solid: boolean;
+    fill: string;
+    /** "" keeps the text colour the column already has (a tinted pill). */
+    text: string;
+}
+
+/** One Extra fields cell as drawn. */
+export interface ViewExtra {
+    text: string;
+    /** fx colour for this row, when the author set one. */
+    color: string;
+    pill: ViewPill | null;
+}
 
 export type DetailState = "good" | "bad" | "neutral" | "plain";
 
@@ -59,8 +77,10 @@ export interface ViewRow {
     /** Target and Compare to as their own text, each in its own format string; "" when the column is off. */
     targetText: string;
     compareText: string;
-    /** One string per bound Extra field, in well order; "" when the cell is blank. */
-    extras: string[];
+    /** One cell per bound Extra field, in well order. */
+    extras: ViewExtra[];
+    /** The badge around the category label; null when Category → Pill shape is None. */
+    catPill: ViewPill | null;
     detail: ViewDetail | null;
     /** Bar geometry as fractions of the track width. */
     barLeft: number;
@@ -458,6 +478,18 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     const detailShowsDirection = indicatorShowsDirection(s.detail.indicator);
     // Full path per row for screen readers. Grouped display lists every parent before its children, so each path
     // extends its parent's instead of formatting every level again (formatting dominates the cost at 10k rows).
+    /**
+     * One row's badge. The fill is the fx colour when the rule produced one, else the card's Pill colour; a solid
+     * badge takes the author's Text on pill, or contrasts with its own fill when they never set one. A tinted badge
+     * leaves the text alone — the column's Colour already drew it.
+     */
+    const pillOf = (p: Settings["category"]["pill"], fx: FxColors, fillKey: FxTarget, textKey: FxTarget): ViewPill | null => {
+        if (p.shape === "none" || s.highContrast) return null;
+        const fill = fx[fillKey] || p.color;
+        const text = !p.solid ? "" : fx[textKey] || (p.textAuto ? textOn(fill) : p.textColor);
+        return { shape: p.shape, solid: p.solid, fill, text };
+    };
+
     const paths = new Map<string, string>();
     const rows: ViewRow[] = list.map((r, i) => {
         const { span, zero } = scales.get(levelOf(r)) ?? { span: 1, zero: 0 };
@@ -497,7 +529,12 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         const valueText = r.label === null ? "" : valueFmt(r.label);
         const targetText = targetColFmt && r.target !== null ? targetColFmt(r.target) : "";
         // "Other" folds many rows together: summing a text column or an average would lie, so it stays blank.
-        const extras = r.isOther ? data.extraColumns.map(() => "") : extraText(r);
+        const extraCells: ViewExtra[] = (r.isOther ? data.extraColumns.map(() => "") : extraText(r)).map((value, i) => ({
+            text: value,
+            color: r.fx[`x${i + 1}` as FxTarget] ?? "",
+            pill: value === "" ? null
+                : pillOf(s.extras[i].pill, r.fx, `x${i + 1}Pill` as FxTarget, `x${i + 1}On` as FxTarget)
+        }));
         const compareText = compareColFmt && r.compare !== null ? compareColFmt(r.compare) : "";
 
         // One line per Axis level ("Channel: Online", "Store: Contoso Asia"); "Other" names its level. Built on hover only.
@@ -568,7 +605,8 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             depth: levelOf(r), isGroup: grouped && r.isGroup, blank: r.blank,
             // A group-level row (parent or a group-level "Other") opens a group, unless it sits right under its own parent.
             groupStart: grouped && i > 0 && r.depth < leafLevel && list[i - 1].key !== r.parentKey,
-            valueText, percentText, targetText, compareText, extras, detail,
+            valueText, percentText, targetText, compareText, extras: extraCells, detail,
+            catPill: r.blank ? null : pillOf(s.category.pill, r.fx, "catPill", "catOn"),
             barLeft: fullWidth || r.value >= 0 ? zero : zero - width, barWidth: width, barColor, zero,
             targetPos: showTarget && r.target !== null && !r.blank ? zero + r.target / span : null,
             highlight: r.highlight === null ? null : (r.value ? Math.max(0, Math.min(1, r.highlight / r.value)) : 0),

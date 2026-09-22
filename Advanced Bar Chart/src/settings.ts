@@ -51,6 +51,12 @@ const DECIMALS: Item[] = [
 ];
 
 const EXTRA_POSITIONS: Item[] = [{ value: "after", displayName: "After bar" }, { value: "before", displayName: "Before bar" }];
+const PILL_SHAPES: Item[] = [{ value: "none", displayName: "None" }, { value: "pill", displayName: "Pill" },
+    { value: "square", displayName: "Rounded square" }];
+const PILL_FILLS: Item[] = [{ value: "solid", displayName: "Solid" }, { value: "tinted", displayName: "Tinted" }];
+const NEEDS_PILL = "Choose a Pill shape to enable the feature.";
+const NEEDS_SOLID = "Solid pills only: a tinted pill takes its text from Colour.";
+const SOLID_PILL = "The text follows the pill: set Text on pill to override it.";
 const ALIGNMENTS: Item[] = [{ value: "auto", displayName: "Auto" }, { value: "left", displayName: "Left" }, { value: "right", displayName: "Right" }];
 const POSITIONS: Item[] = [{ value: "above", displayName: "Above bar" }, { value: "right", displayName: "Right of bar" }];
 const POSITION_HELP = "Above bar keeps the label on the line over the bar; Right of bar gives it its own column, and the name then shares the bar's line.";
@@ -198,6 +204,12 @@ class CategoryCard extends fs.SimpleCard {
     fontSize = num("fontSize", "Font size", 13, 11, 40);
     bold = toggle("bold", "Bold", false);
     color = fxColor("color", "Colour", DARK.cat, "fx: colour each category label by rule, gradient or field value.");
+    pillShape = dropdown("pillShape", "Pill shape", PILL_SHAPES, "none", "Draws the category label in a badge.");
+    pillFill = dropdown("pillFill", "Pill fill", PILL_FILLS, "solid",
+        "Solid fills the badge with the pill colour; Tinted washes it to 16 % and keeps Colour for the text.");
+    pillColor = fxColor("pillColor", "Pill colour", DARK.accent, "fx: colour each badge by rule, gradient or field value.");
+    pillTextColor = fxColor("pillTextColor", "Text on pill", "#ffffff",
+        "Left alone, the text contrasts with the fill on its own. fx works here too.");
     labelWidth = num("labelWidth", "Label width", 120, 0, 400,
         "Width of the name column when the name shares the bar's line. 0 fits the longest name, up to 45 % of the row.");
     hierarchy = dropdown("hierarchy", "Hierarchy display",
@@ -220,8 +232,18 @@ class CategoryCard extends fs.SimpleCard {
 
     name = "category";
     displayName = "Category";
-    slices = [this.labelPosition, this.fontSize, this.bold, this.color, this.labelWidth, this.hierarchy, this.indent, this.rankStyle, this.sortBy,
+    slices = [this.labelPosition, this.fontSize, this.bold, this.color,
+        this.pillShape, this.pillFill, this.pillColor, this.pillTextColor, this.labelWidth, this.hierarchy, this.indent, this.rankStyle, this.sortBy,
         this.sortDirection, this.topN, this.topNScope, this.showOther, this.otherLabel, this.showAll];
+
+    /** Pill settings only matter once a shape is chosen; a tinted pill takes its text from Colour. */
+    setPill(): void {
+        const shaped = pick(this.pillShape) !== "none";
+        const solid = shaped && pick(this.pillFill) === "solid";
+        setDisabled([this.pillFill, this.pillColor], shaped ? null : NEEDS_PILL);
+        setDisabled([this.pillTextColor], !shaped ? NEEDS_PILL : solid ? null : NEEDS_SOLID);
+        setDisabled([this.color], solid ? SOLID_PILL : null);
+    }
 
     setHierarchy(expanded: boolean, grouped: boolean): void {
         setDisabled([this.hierarchy], expanded ? null : NEEDS_HIERARCHY);
@@ -355,8 +377,12 @@ class DetailCard extends fs.SimpleCard {
     show = toggle("show", "Show", true);
     position = dropdown("position", "Position", POSITIONS, "above", POSITION_HELP);
     header = text("header", "Column header", "", "Field name");
+    /** Pre-1.10 shape, kept so saved reports keep their look; the pane shows Pill shape / Pill fill instead. */
     style = dropdown("style", "Style", [{ value: "text", displayName: "Text" },
         { value: "pill", displayName: "Tinted pill" }, { value: "square", displayName: "Tinted rounded square" }], "text");
+    shape = dropdown("shape", "Pill shape", PILL_SHAPES, "none", "Draws the detail in a badge.");
+    fill = dropdown("fill", "Pill fill", PILL_FILLS, "tinted",
+        "Tinted washes the chip colour to 16 %; Solid fills it.");
     indicator = dropdown("indicator", "Sign indicator", INDICATOR_ITEMS, "triangles");
     colorBySign = toggle("colorBySign", "Colour by sign", true);
     higherIsBetter = toggle("higherIsBetter", "Higher is better", true);
@@ -372,7 +398,7 @@ class DetailCard extends fs.SimpleCard {
     name = "detail";
     displayName = "Detail";
     description = "The Detail field takes any measure: growth %, orders, margin, rank change…";
-    slices = [this.show, this.position, this.header, this.style, this.indicator, this.colorBySign, this.higherIsBetter,
+    slices = [this.show, this.position, this.header, this.shape, this.fill, this.indicator, this.colorBySign, this.higherIsBetter,
         this.neutralBand, this.decimals,
         this.fontSize, this.goodColor, this.badColor, this.neutralColor, this.color];
 }
@@ -428,19 +454,41 @@ class ExtraGroup extends fs.Group {
     header: fs.TextInput;
     color: fs.ColorPicker;
     fontSize: fs.NumUpDown;
+    bold: fs.ToggleSwitch;
     align: fs.ItemDropdown;
     width: fs.NumUpDown;
+    pillShape: fs.ItemDropdown;
+    pillFill: fs.ItemDropdown;
+    pillColor: fs.ColorPicker;
+    pillTextColor: fs.ColorPicker;
 
     constructor(n: number) {
         super({ name: `extra${n}`, displayName: `Field ${n}` });
         this.position = dropdown(`position${n}`, "Position", EXTRA_POSITIONS, "after",
             "Before bar puts the column between the name and the bar; After bar puts it after every built-in label.");
         this.header = text(`header${n}`, "Column header", "", "Field name");
-        this.color = color(`color${n}`, "Colour", DARK.cat);
+        this.color = fxColor(`color${n}`, "Colour", DARK.cat, "fx: colour this column by rule, gradient or field value.");
         this.fontSize = num(`size${n}`, "Font size", 12, 9, 30);
+        this.bold = toggle(`bold${n}`, "Bold", false);
         this.align = dropdown(`align${n}`, "Alignment", ALIGNMENTS, "auto", "Auto puts numbers on the right and text on the left.");
         this.width = num(`width${n}`, "Width", 0, 0, 400, "0 fits the longest value, up to 20 % of the row; longer values end in … and stay whole in the tooltip.");
-        this.slices = [this.position, this.header, this.color, this.fontSize, this.align, this.width];
+        this.pillShape = dropdown(`pillShape${n}`, "Pill shape", PILL_SHAPES, "none", "Draws the value in a badge.");
+        this.pillFill = dropdown(`pillFill${n}`, "Pill fill", PILL_FILLS, "solid",
+            "Solid fills the badge with the pill colour; Tinted washes it to 16 % and keeps Colour for the text.");
+        this.pillColor = fxColor(`pillColor${n}`, "Pill colour", DARK.accent, "fx: colour each badge by rule, gradient or field value.");
+        this.pillTextColor = fxColor(`pillTextColor${n}`, "Text on pill", "#ffffff",
+            "Left alone, the text contrasts with the fill on its own. fx works here too.");
+        this.slices = [this.position, this.header, this.color, this.fontSize, this.bold, this.align, this.width,
+            this.pillShape, this.pillFill, this.pillColor, this.pillTextColor];
+    }
+
+    /** Pill settings only matter once a shape is chosen; a tinted pill takes its text from Colour. */
+    setState(): void {
+        const shaped = String(this.pillShape.value.value) !== "none";
+        const solid = shaped && String(this.pillFill.value.value) === "solid";
+        setDisabled([this.pillFill, this.pillColor], shaped ? null : NEEDS_PILL);
+        setDisabled([this.pillTextColor], !shaped ? NEEDS_PILL : solid ? null : NEEDS_SOLID);
+        setDisabled([this.color], solid ? SOLID_PILL : null);
     }
 }
 class ExtraFieldsCard extends fs.CompositeCard {
@@ -457,6 +505,7 @@ class ExtraFieldsCard extends fs.CompositeCard {
         this.groups.forEach((g, i) => {
             g.visible = i < names.length;
             g.displayName = i < names.length ? `Field ${i + 1} · ${names[i]}` : `Field ${i + 1}`;
+            g.setState();
         });
     }
 }
@@ -577,7 +626,7 @@ export interface Settings {
         labelPosition: "above" | "inline"; fontSize: number; labelWidth: number; rankStyle: string;
         sortBy: "value" | "axis" | "sortBy"; sortDirection: "asc" | "desc"; topN: number; topNScope: "group" | "overall";
         showOther: boolean; otherLabel: string; showAll: boolean;
-        hierarchy: "grouped" | "flat"; indent: number; bold: boolean;
+        hierarchy: "grouped" | "flat"; indent: number; bold: boolean; pill: PillSettings;
         /** The width was never set, so the name column fits its content. */
         labelWidthAuto: boolean;
     };
@@ -593,7 +642,7 @@ export interface Settings {
     valueLabel: { show: boolean; displayUnits: number; decimals: number | null; fontSize: number; bold: boolean; position: LabelPos };
     percentLabel: { show: boolean; base: "all" | "visible"; decimals: number; fontSize: number; position: LabelPos };
     detail: {
-        show: boolean; style: "text" | "pill" | "square"; indicator: string; colorBySign: boolean; higherIsBetter: boolean;
+        show: boolean; pill: PillSettings; indicator: string; colorBySign: boolean; higherIsBetter: boolean;
         neutralBand: number; decimals: number | null; fontSize: number; position: LabelPos;
     };
     target: { show: boolean; width: number; showValue: boolean; position: LabelPos };
@@ -615,9 +664,20 @@ export interface ExtraSettings {
     header: string;
     color: string;
     fontSize: number;
+    bold: boolean;
     align: "auto" | "left" | "right";
     /** 0 = fit the content (capped at 20 % of the row). */
     width: number;
+    pill: PillSettings;
+}
+
+/** A badge around a column's value. `textAuto` means the author never picked a text colour, so it contrasts itself. */
+export interface PillSettings {
+    shape: "none" | "pill" | "square";
+    solid: boolean;
+    color: string;
+    textColor: string;
+    textAuto: boolean;
 }
 
 export interface LevelFlags { bar: boolean; label: boolean; value: boolean; percent: boolean; detail: boolean }
@@ -648,6 +708,15 @@ function decimalsOf(slice: fs.ItemDropdown): number | null {
 
 export function readSettings(m: VisualSettings, dv: DataView | undefined): Settings {
     const theme = pick<ThemeName>(m.card.theme);
+    /** One pill's settings; an unset colour follows the theme, an unset text colour contrasts itself (parent §3.0). */
+    const pillOf = (card: string, n: string, shape: fs.ItemDropdown, fill: fs.ItemDropdown,
+        color: fs.ColorPicker, textColor: fs.ColorPicker): PillSettings => ({
+        shape: pick<"none" | "pill" | "square">(shape),
+        solid: pick(fill) === "solid",
+        color: isSet(dv, card, `pillColor${n}`) ? color.value.value : THEMES[theme].accent,
+        textColor: textColor.value.value,
+        textAuto: !isSet(dv, card, `pillTextColor${n}`)
+    });
     // Inline left used to mean "every label in its own column"; keep those reports as they were until a position is set.
     const legacyColumns = pick(m.category.labelPosition) === "inline";
     const posOf = (card: string, slice: fs.ItemDropdown): LabelPos =>
@@ -658,6 +727,14 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
         const slice = (m[card] as unknown as Record<string, fs.ColorPicker>)[prop];
         tokens[token] = slice.value.value;
     }
+    // Detail: the pane now says Pill shape / Pill fill; a report saved before 1.10 keeps the shape it had.
+    const legacyDetail = pick<"text" | "pill" | "square">(m.detail.style);
+    const detailPill: PillSettings = {
+        shape: isSet(dv, "detail", "shape") ? pick<"none" | "pill" | "square">(m.detail.shape)
+            : legacyDetail === "text" ? "none" : legacyDetail,
+        solid: isSet(dv, "detail", "fill") ? pick(m.detail.fill) === "solid" : false,
+        color: "", textColor: "", textAuto: true // the chip tints itself from its own state colour
+    };
     return {
         theme,
         highContrast: false,
@@ -684,17 +761,21 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
             topN: Math.max(0, Math.floor(m.category.topN.value)), topNScope: pick(m.category.topNScope),
             showOther: m.category.showOther.value, otherLabel: m.category.otherLabel.value,
             showAll: m.category.showAll.value, hierarchy: pick(m.category.hierarchy), indent: m.category.indent.value,
-            bold: m.category.bold.value, labelWidthAuto: !isSet(dv, "category", "labelWidth")
+            bold: m.category.bold.value, labelWidthAuto: !isSet(dv, "category", "labelWidth"),
+            pill: pillOf("category", "", m.category.pillShape, m.category.pillFill, m.category.pillColor, m.category.pillTextColor)
         },
         columns: { showHeaders: m.columns.showHeaders.value },
+        // Pre-1.10 reports kept their chip in `style`; it decides the shape until the author touches the new setting.
         extras: m.extraFields.groups.map((g, i) => ({
             position: pick<"before" | "after">(g.position),
             header: g.header.value.trim(),
             // The colour follows the theme until the author picks one (parent §3.0: absent from objects = default).
             color: isSet(dv, "extraFields", `color${i + 1}`) ? g.color.value.value : THEMES[theme].cat,
             fontSize: g.fontSize.value,
+            bold: g.bold.value,
             align: pick<"auto" | "left" | "right">(g.align),
-            width: Math.max(0, Math.round(g.width.value))
+            width: Math.max(0, Math.round(g.width.value)),
+            pill: pillOf("extraFields", String(i + 1), g.pillShape, g.pillFill, g.pillColor, g.pillTextColor)
         })),
         levels: m.levels.groups.map(g => ({ bar: g.bar.value, label: g.label.value, value: g.value.value, percent: g.percent.value, detail: g.detail.value })),
         bars: {
@@ -713,7 +794,7 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
             position: posOf("percentLabel", m.percentLabel.position)
         },
         detail: {
-            show: m.detail.show.value, style: pick(m.detail.style), indicator: pick(m.detail.indicator),
+            show: m.detail.show.value, pill: detailPill, indicator: pick(m.detail.indicator),
             colorBySign: m.detail.colorBySign.value, higherIsBetter: m.detail.higherIsBetter.value,
             neutralBand: Math.abs(m.detail.neutralBand.value), decimals: decimalsOf(m.detail.decimals), fontSize: m.detail.fontSize.value,
             position: posOf("detail", m.detail.position)
@@ -770,7 +851,11 @@ export function showThemeDefaults(m: VisualSettings, dv: DataView | undefined, t
     const fxEntries = Object.entries(FX_PROPERTIES) as [FxTarget, [string, string]][];
     m.extraFields.groups.forEach((g, i) => {
         if (!isSet(dv, "extraFields", `color${i + 1}`)) g.color.value = { value: THEMES[theme].cat };
+        if (!isSet(dv, "extraFields", `pillColor${i + 1}`)) g.pillColor.value = { value: THEMES[theme].accent };
+        g.setState();
     });
+    if (!isSet(dv, "category", "pillColor")) m.category.pillColor.value = { value: THEMES[theme].accent };
+    m.category.setPill();
     for (const [card, prop, token] of THEME_COLOR_SLICES) {
         const slice = (m[card] as unknown as Record<string, fs.ColorPicker>)[prop];
         // fx pickers: a constant pick can reach the rows without appearing in metadata, so show what the rows got.

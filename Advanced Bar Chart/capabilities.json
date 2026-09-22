@@ -413,6 +413,56 @@
             }
           }
         },
+        "pillShape": {
+          "displayName": "Pill shape",
+          "type": {
+            "text": true
+          }
+        },
+        "pillFill": {
+          "displayName": "Pill fill",
+          "type": {
+            "text": true
+          }
+        },
+        "pillColor": {
+          "displayName": "Pill colour",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "pillColor",
+              "selector": [
+                "axis"
+              ]
+            }
+          }
+        },
+        "pillTextColor": {
+          "displayName": "Text on pill",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "pillTextColor",
+              "selector": [
+                "axis"
+              ]
+            }
+          }
+        },
         "labelWidth": {
           "displayName": "Label width (inline)",
           "type": {
@@ -928,6 +978,18 @@
             "text": true
           }
         },
+        "shape": {
+          "displayName": "Pill shape",
+          "type": {
+            "text": true
+          }
+        },
+        "fill": {
+          "displayName": "Pill fill",
+          "type": {
+            "text": true
+          }
+        },
         "indicator": {
           "displayName": "Sign indicator",
           "type": {
@@ -1146,6 +1208,15 @@
                 "color": true
               }
             }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "color1",
+              "selector": [
+                "axis"
+              ]
+            }
           }
         },
         "size1": {
@@ -1185,6 +1256,15 @@
               "solid": {
                 "color": true
               }
+            }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "color2",
+              "selector": [
+                "axis"
+              ]
             }
           }
         },
@@ -1226,6 +1306,15 @@
                 "color": true
               }
             }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "color3",
+              "selector": [
+                "axis"
+              ]
+            }
           }
         },
         "size3": {
@@ -1266,6 +1355,15 @@
                 "color": true
               }
             }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "color4",
+              "selector": [
+                "axis"
+              ]
+            }
           }
         },
         "size4": {
@@ -1284,6 +1382,230 @@
           "displayName": "Width (field 4)",
           "type": {
             "integer": true
+          }
+        },
+        "bold1": {
+          "displayName": "Bold (field 1)",
+          "type": {
+            "bool": true
+          }
+        },
+        "pillShape1": {
+          "displayName": "Pill shape (field 1)",
+          "type": {
+            "text": true
+          }
+        },
+        "pillFill1": {
+          "displayName": "Pill fill (field 1)",
+          "type": {
+            "text": true
+          }
+        },
+        "pillColor1": {
+          "displayName": "Pill colour (field 1)",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "pillColor1",
+              "selector": [
+                "axis"
+              ]
+            }
+          }
+        },
+        "pillTextColor1": {
+          "displayName": "Text on pill (field 1)",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "pillTextColor1",
+              "selector": [
+                "axis"
+              ]
+            }
+          }
+        },
+        "bold2": {
+          "displayName": "Bold (field 2)",
+          "type": {
+            "bool": true
+          }
+        },
+        "pillShape2": {
+          "displayName": "Pill shape (field 2)",
+          "type": {
+            "text": true
+          }
+        },
+        "pillFill2": {
+          "displayName": "Pill fill (field 2)",
+          "type": {
+            "text": true
+          }
+        },
+        "pillColor2": {
+          "displayName": "Pill colour (field 2)",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "pillColor2",
+              "selector": [
+                "axis"
+              ]
+            }
+          }
+        },
+        "pillTextColor2": {
+          "displayName": "Text on pill (field 2)",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "pillTextColor2",
+              "selector": [
+                "axis"
+              ]
+            }
+          }
+        },
+        "bold3": {
+          "displayName": "Bold (field 3)",
+          "type": {
+            "bool": true
+          }
+        },
+        "pillShape3": {
+          "displayName": "Pill shape (field 3)",
+          "type": {
+            "text": true
+          }
+        },
+        "pillFill3": {
+          "displayName": "Pill fill (field 3)",
+          "type": {
+            "text": true
+          }
+        },
+        "pillColor3": {
+          "displayName": "Pill colour (field 3)",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "pillColor3",
+              "selector": [
+                "axis"
+              ]
+            }
+          }
+        },
+        "pillTextColor3": {
+          "displayName": "Text on pill (field 3)",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "pillTextColor3",
+              "selector": [
+                "axis"
+              ]
+            }
+          }
+        },
+        "bold4": {
+          "displayName": "Bold (field 4)",
+          "type": {
+            "bool": true
+          }
+        },
+        "pillShape4": {
+          "displayName": "Pill shape (field 4)",
+          "type": {
+            "text": true
+          }
+        },
+        "pillFill4": {
+          "displayName": "Pill fill (field 4)",
+          "type": {
+            "text": true
+          }
+        },
+        "pillColor4": {
+          "displayName": "Pill colour (field 4)",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "pillColor4",
+              "selector": [
+                "axis"
+              ]
+            }
+          }
+        },
+        "pillTextColor4": {
+          "displayName": "Text on pill (field 4)",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          },
+          "rule": {
+            "inputRole": "axis",
+            "output": {
+              "property": "pillTextColor4",
+              "selector": [
+                "axis"
+              ]
+            }
           }
         }
       }

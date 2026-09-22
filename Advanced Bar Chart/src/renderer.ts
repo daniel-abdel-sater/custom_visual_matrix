@@ -1,6 +1,6 @@
 "use strict";
 
-import { ViewModel, ViewRow } from "./model";
+import { ViewModel, ViewPill, ViewRow } from "./model";
 import { LevelFlags, Settings } from "./settings";
 import { createIndicatorSvg } from "./indicators";
 import { rankBadge } from "./rankStyles";
@@ -76,8 +76,9 @@ function buildDetail(row: ViewRow, s: Settings): HTMLElement {
     const d = row.detail;
     if (!d) return chip;
     chip.classList.add(`rb-det-${d.state}`);
-    if (s.detail.style !== "text") chip.classList.add("rb-pill");
-    if (s.detail.style === "square") chip.classList.add("rb-sq");
+    const chipPill = s.detail.pill;
+    if (chipPill.shape !== "none") chip.classList.add(chipPill.solid ? "rb-pill rb-solid" : "rb-pill");
+    if (chipPill.shape === "square") chip.classList.add("rb-sq");
     if (d.svg) chip.append(createIndicatorSvg(d.svg));
     else if (d.glyph) chip.append(el("span", "rb-glyph", d.glyph));
     chip.append(d.text);
@@ -170,9 +171,21 @@ function extraPlan(vm: ViewModel, s: Settings): { before: number[]; after: numbe
     return { before, after };
 }
 
+/** A badge's colours land inline: they can change per row, so they can't live on the rows container. */
+function paintPill(node: HTMLElement, pill: ViewPill | null): void {
+    if (!pill) return;
+    node.classList.add(pill.shape === "square" ? "rb-badge rb-sq" : "rb-badge");
+    node.style.background = pill.solid ? pill.fill : `color-mix(in srgb, ${pill.fill} 16%, transparent)`;
+    if (pill.text) node.style.color = pill.text;
+}
+
 function buildExtra(i: number, row: ViewRow): HTMLElement {
-    const cell = el("span", `rb-x rb-x${i + 1}`, row.extras[i] ?? "");
-    if (row.extras[i]) cell.title = row.extras[i]; // the whole value, when the column cuts it short
+    const x = row.extras[i];
+    const cell = el("span", `rb-x rb-x${i + 1}`, x?.text ?? "");
+    if (!x) return cell;
+    if (x.text) cell.title = x.text; // the whole value, when the column cuts it short
+    if (x.color) cell.style.color = x.color; // fx colour for this row
+    paintPill(cell, x.pill);
     return cell;
 }
 
@@ -197,7 +210,11 @@ function buildRow(row: ViewRow, vm: ViewModel, s: Settings, plan: { key: ColumnK
     const name = el("span", "rb-name");
     const badge = row.isOther ? null : rankBadge(s.category.rankStyle, row.rank);
     if (badge) name.append(badge);
-    if (lv.label) name.append(el("span", "rb-label", row.label));
+    if (lv.label) {
+        const label = el("span", "rb-label", row.label);
+        paintPill(label, row.catPill);
+        name.append(label);
+    }
     if (row.rankMove) name.append(el("span", `rb-move rb-move-${row.rankMove.state}`, row.rankMove.text));
     name.title = row.label;
 
@@ -340,6 +357,7 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings, animat
             const x = s.extras[i], end = x.align === "auto" ? vm.extraCols[i].numeric : x.align === "right";
             rows.style.setProperty(`--rb-x${i + 1}-c`, x.color);
             rows.style.setProperty(`--rb-x${i + 1}-s`, `${x.fontSize}px`);
+            rows.style.setProperty(`--rb-x${i + 1}-w`, x.bold ? "700" : "400");
             rows.style.setProperty(`--rb-x${i + 1}-j`, end ? "end" : "start");
             rows.style.setProperty(`--rb-x${i + 1}-t`, end ? "right" : "left");
         }
