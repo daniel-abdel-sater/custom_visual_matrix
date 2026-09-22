@@ -1,6 +1,0 @@
-node_modules/
-.tmp/
-dist/
-*.pbiviz
-webpack.statistics.*.html
-.claude/settings.local.json
