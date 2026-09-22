@@ -621,6 +621,8 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     const flatScale = scales.get(0) ?? { span: 1, zero: 0 };
     const average = s.bars.averageLine && !fullWidth && !grouped && shown.length ? sum(shown.map(r => r.value)) / shown.length : null;
     const averageFmt = columnFormatter(m.value, culture, s.valueLabel.displayUnits, s.valueLabel.decimals, maxAbs(shown.map(r => r.value)));
+    // One bar for the measure: "{value} by {axis}" would name the measure twice, so the default title says less.
+    const title = data.singleBar && s.titleAuto ? (data.legend ? "{value} by {legend}" : "{value}") : s.title;
     const more = s.category.showAll && view.interactive && s.category.topN > 0 && topNCuts
         ? { expanded, label: expanded ? `Show top ${s.category.topN} ↑` : `Show all ${all.length.toLocaleString(culture)} ↓` }
         : null;
@@ -641,7 +643,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         },
         average: average === null ? null : { pos: flatScale.zero + average / flatScale.span, text: `Avg ${averageFmt(average)}` },
         more,
-        title: fill(s.title), subtitle: fill(s.subtitle),
+        title: fill(title), subtitle: fill(s.subtitle),
         footerLeft: fill(s.footer.left), footerRight: fill(s.footer.right),
         legend,
         notice: data.truncated ? `Showing the first ${ROW_LIMIT.toLocaleString(culture)} values. Use Top N or a filter to narrow the axis.` : ""

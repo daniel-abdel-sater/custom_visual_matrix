@@ -119,7 +119,8 @@ export class Visual implements IVisual {
 
             if (dv) this.ensureSubtotals(dv);
             const bound = boundRoles(dv);
-            const parsed = dv && bound.has("axis") && bound.has("value") ? parseMatrix(dv) : null;
+            // A Value is all the card needs: without an Axis it draws one bar for the measure itself.
+            const parsed = dv && bound.has("value") ? parseMatrix(dv) : null;
             this.hasData = parsed !== null;
             this.fxSample = parsed && !highContrast ? parsed.rows[0]?.fx ?? {} : {};
             this.idsByKey = new Map();
@@ -127,7 +128,9 @@ export class Visual implements IVisual {
             this.seriesIdByKey = new Map();
             this.seriesByKey = new Map();
             this.segmentIds = new Map();
-            this.rowPaths = new Map([...parsed?.rows ?? [], ...parsed?.groups ?? []].map(r => [r.key, r.nodes]));
+            // A single bar has no Axis node, so it has no identity: it never cross-filters or drills through.
+            this.rowPaths = new Map([...parsed?.rows ?? [], ...parsed?.groups ?? []]
+                .filter(r => r.nodes.length).map(r => [r.key, r.nodes]));
             this.seriesNodes = new Map(parsed?.series.map(sr => [sr.key, sr.node]) ?? []);
             this.rowLevels = parsed?.rowLevels ?? [];
             this.columnLevels = parsed?.columnLevels ?? [];

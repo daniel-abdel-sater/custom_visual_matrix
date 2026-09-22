@@ -567,6 +567,8 @@ export interface Settings {
     padding: number;
     animate: boolean;
     title: string; titleSize: number; titleBold: boolean; subtitle: string; subtitleSize: number;
+    /** The title is still the default template, so a card without an Axis can shorten it. */
+    titleAuto: boolean;
     legend: {
         show: boolean; position: "right" | "below" | "bottom"; positiveLabel: string; negativeLabel: string;
         stackMode: "stacked" | "percent"; segmentGap: number; topN: number; topNScope: "overall" | "row"; showOther: boolean;
@@ -665,6 +667,7 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
         padding: m.card.padding.value,
         animate: m.card.animate.value,
         title: m.header.title.value,
+        titleAuto: !isSet(dv, "header", "title"),
         titleSize: m.header.titleSize.value,
         titleBold: m.header.titleBold.value,
         subtitle: m.header.subtitle.value,

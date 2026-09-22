@@ -419,10 +419,11 @@ function landingIcon(): SVGSVGElement {
 /** Empty state: shows which required field to add next (spec §6 "which well to fill next"). */
 export function renderLanding(root: HTMLElement, bound: Set<string>): void {
     const box = el("div", "rb-msg rb-landing");
-    box.append(landingIcon(), el("div", "rb-msg-title", "Ranked Bar Card"), el("div", "rb-msg-text", "Add two fields to get a ranked, sorted card"));
+    box.append(landingIcon(), el("div", "rb-msg-title", "Ranked Bar Card"),
+        el("div", "rb-msg-text", "A measure draws a bar; a category ranks one bar per value"));
     const list = el("ul");
     let nextMarked = false;
-    for (const [role, text] of [["axis", "Axis: a category column or field parameter"], ["value", "Value: a measure"]]) {
+    for (const [role, text] of [["value", "Value: a measure"], ["axis", "Axis: a category column or field parameter (optional)"]]) {
         const ok = bound.has(role);
         const item = el("li", ok ? "rb-ok" : "");
         item.append(el("i", "", ok ? "✓" : ""), text);

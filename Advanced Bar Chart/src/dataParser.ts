@@ -87,6 +87,8 @@ export interface ParsedData {
     legend: DataViewMetadataColumn | null;
     measures: Partial<Record<MeasureRole, DataViewMetadataColumn>>;
     tooltipColumns: DataViewMetadataColumn[];
+    /** No Axis field: one row for the measure itself, with no identity to cross-filter by. */
+    singleBar: boolean;
     /** Columns bound to Extra fields, in well order (at most MAX_EXTRA_FIELDS). */
     extraColumns: DataViewMetadataColumn[];
     truncated: boolean;
@@ -158,7 +160,7 @@ export function parseMatrix(dv: DataView): ParsedData | null {
     // Drill down: one level per Axis field on screen; "expand all" adds a level, "drill down" replaces it.
     const axisLevels = (matrix?.rows?.levels ?? []).map(level => level.sources?.find(s => s.roles?.["axis"]));
     const axis = axisLevels[axisLevels.length - 1];
-    if (!matrix || !axis || axisLevels.some(col => !col)) return null;
+    if (!matrix || axisLevels.some(col => !col)) return null;
 
     const sources = matrix.valueSources ?? [];
     const legend = (matrix.columns?.levels ?? [])
@@ -172,6 +174,10 @@ export function parseMatrix(dv: DataView): ParsedData | null {
         if (measureIndex[role] >= 0) measures[role] = sources[measureIndex[role]];
     }
     const tooltipIndexes = sources.map((s, i) => (s.roles?.["tooltips"] ? i : -1)).filter(i => i >= 0);
+    // Value on its own: no Axis level, so the card draws a single bar for the measure itself.
+    const singleBar = !axis;
+    if (singleBar && !measures.value) return null;
+    const axisColumn: DataViewMetadataColumn = axis ?? { displayName: measures.value?.displayName ?? "" };
     const extraIndexes = sources.map((s, i) => (s.roles?.["extra"] ? i : -1)).filter(i => i >= 0).slice(0, MAX_EXTRA_FIELDS);
 
     const leafOf = totalLeafByMeasure(matrix, !!legend);
@@ -254,10 +260,23 @@ export function parseMatrix(dv: DataView): ParsedData | null {
             rows.push(rowOf(node, node, { ...meta, key: ancestors.length ? keyOf(nodes) : axisKey(meta.raw), isGroup: false }));
         }
     };
-    if (matrix.rows?.root) walk(matrix.rows.root, []);
+    if (singleBar) {
+        // No row hierarchy: Power BI puts the measures on the root, or on a single child of it.
+        const node = matrix.rows?.root?.children?.[0] ?? matrix.rows?.root;
+        if (node) {
+            rows.push(rowOf(node, node, {
+                key: "__value", raw: axisColumn.displayName ?? "", path: [], nodes: [],
+                depth: 0, parentKey: null, isGroup: false
+            }));
+            total = cellsOf(node); // the one bar is the whole total: % of total reads 100 %
+            totalNode = node;
+        }
+    } else if (matrix.rows?.root) {
+        walk(matrix.rows.root, []);
+    }
 
     return {
-        rows, groups, total, axis, legend, measures,
+        rows, groups, total, axis: axisColumn, legend, measures, singleBar,
         axisPath: axisLevels.slice(0, -1) as DataViewMetadataColumn[],
         tooltipColumns: tooltipIndexes.map(i => sources[i]),
         extraColumns: extraIndexes.map(i => sources[i]),
