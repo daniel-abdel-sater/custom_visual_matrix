@@ -1,0 +1,11 @@
+# L13 — fx colours never applied per Axis row [retry-lesson] [date: 2026-09-22]
+
+**Context**: v1.9.0.0. The owner reported that Bars → Bar colour's fx did not colour per Axis value: one colour for every bar. The same fx sat on Category, Value label, Percent label and Detail.
+
+**What was tried first (through v1.8)**: the four-piece protocol from parent §11.0d, on the assumption that a matrix visual could receive rule output — `instanceKind: ConstantOrRule` on five pickers, `rule` blocks in `capabilities.json` with `inputRole: "axis"` and `output.selector: ["axis"]`, a `dataViewWildcard` selector, and `fxOf()` reading **both** routes (the row node's `objects` and a synthetic value source matched by `relatedObjects`). The project's own notes flagged this as "to confirm in Desktop; fall back to a colour Measure role if neither arrives".
+
+**Why it failed**: nothing was wrong with the code. Reviewed all four pieces against Microsoft's helper (`FX_SELECTOR` is byte-identical to `createDataViewWildcardSelector()`) and against the sibling visuals — every piece was correct. **Rule output is simply not delivered for a matrix data view** (parent §11.0i), and with `getFormattingModel()` there is no `enumerateObjectInstances()` fallback either (§11.0g). The fx button persisted the rule and the visual never saw its result, so the constant colour was used for every row.
+
+**What finally worked**: a **Colours** well — up to four measures returning a colour string — with a *Colours from data* CompositeCard giving each measure an **Applies to** target (Bar / Category label / Value label / Percent label / Detail; defaults follow well order). The model overlays those colours on `row.fx`, so everything downstream (bar colour, the `--rb-cat` / `--rb-val` / `--rb-pct` / `--rb-plain` row variables) was untouched. The five pickers lost `instanceKind` and their `rule` blocks, and the guide now explains why there is no lightning bolt.
+
+**How to avoid the retry**: read the mapping first. **Matrix ⇒ colour by measure, never fx.** Anything in this project's notes marked "to confirm" is a claim, not a feature: do not ship UI that depends on it. The reader in `dataParser.fxOf` stays in place — it costs nothing and still picks up anything the host does send.

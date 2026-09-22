@@ -238,6 +238,21 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         return out;
     };
 
+    /**
+     * Colours a row from the Colours well. A matrix dataView never receives fx rule output (parent §11.0g),
+     * so a measure returning "#E25C5C" (or "red") is what actually paints per bar; anything Power BI does
+     * deliver in `objects` still shows through underneath.
+     */
+    const colorsOf = (r: ParsedRow): FxColors => {
+        if (s.highContrast) return {}; // high contrast uses the Power BI palette only
+        const out: FxColors = { ...r.fx };
+        data.colorColumns.forEach((col, i) => {
+            const raw = r.colors[i];
+            const color = typeof raw === "string" ? raw.trim() : "";
+            if (color) out[s.colorTargets[i]] = color;
+        });
+        return out;
+    };
     const toWork = (r: ParsedRow, order: number): WorkRow | null => {
         const v = toNumber(r.cells.value);
         if (v === null && !r.isGroup) return null; // blank Value → no bar, like Power BI's own bar chart
@@ -257,7 +272,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             tooltips: r.tooltips,
             extras: r.extras,
             memberLabels: [],
-            fx: s.highContrast ? {} : r.fx, // high contrast uses the Power BI palette only
+            fx: colorsOf(r),
             segments: hasLegend ? stackValues(r, r.segments, sg => sg.value) : [],
             hasNegativeSegment: r.segments.some(sg => (toNumber(sg.value) ?? 0) < 0),
             segmentHighlights: hasLegend && data.hasHighlights ? stackValues(r, r.segments, sg => sg.highlight) : null

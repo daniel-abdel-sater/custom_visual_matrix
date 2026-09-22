@@ -148,6 +148,7 @@ export class Visual implements IVisual {
             this.formattingSettings.compare.setState(bound.has("compare"), bound.has("detail"), percent);
             this.formattingSettings.footer.setState();
             this.formattingSettings.extraFields.setExtras(parsed?.extraColumns.map(col => col.displayName ?? "") ?? []);
+            this.formattingSettings.colorFields.setColors(parsed?.colorColumns.map(col => col.displayName ?? "") ?? []);
             this.formattingSettings.setColumnState(bound.has("detail"), bound.has("target"), bound.has("compare"),
                 parsed?.extraColumns.length ?? 0);
             if (s.category.topN !== this.expandedTopN || !s.category.showAll) {
@@ -190,6 +191,7 @@ export class Visual implements IVisual {
         if (!model.compare.bound) model.compare.visible = false;
         if (!model.levels.active) model.levels.visible = false;
         if (!model.extraFields.active) model.extraFields.visible = false;
+        if (!model.colorFields.active) model.colorFields.visible = false;
         if (this.settings) showThemeDefaults(model, this.dataView, this.settings.theme, this.fxSample);
         return this.formattingSettingsService.buildFormattingModel(model);
     }
