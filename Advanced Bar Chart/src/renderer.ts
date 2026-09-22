@@ -77,7 +77,8 @@ function buildDetail(row: ViewRow, s: Settings): HTMLElement {
     if (!d) return chip;
     chip.classList.add(`rb-det-${d.state}`);
     const chipPill = s.detail.pill;
-    if (chipPill.shape !== "none") chip.classList.add(chipPill.solid ? "rb-pill rb-solid" : "rb-pill");
+    if (chipPill.shape !== "none") chip.classList.add("rb-pill");
+    if (chipPill.shape !== "none" && chipPill.solid) chip.classList.add("rb-solid");
     if (chipPill.shape === "square") chip.classList.add("rb-sq");
     if (d.svg) chip.append(createIndicatorSvg(d.svg));
     else if (d.glyph) chip.append(el("span", "rb-glyph", d.glyph));
@@ -174,7 +175,8 @@ function extraPlan(vm: ViewModel, s: Settings): { before: number[]; after: numbe
 /** A badge's colours land inline: they can change per row, so they can't live on the rows container. */
 function paintPill(node: HTMLElement, pill: ViewPill | null): void {
     if (!pill) return;
-    node.classList.add(pill.shape === "square" ? "rb-badge rb-sq" : "rb-badge");
+    node.classList.add("rb-badge");
+    if (pill.shape === "square") node.classList.add("rb-sq");
     node.style.background = pill.solid ? pill.fill : `color-mix(in srgb, ${pill.fill} 16%, transparent)`;
     if (pill.text) node.style.color = pill.text;
 }
