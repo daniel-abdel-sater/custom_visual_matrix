@@ -18,6 +18,9 @@ export const MEASURE_ROLES: MeasureRole[] = ["value", "dataLabel", "percent", "d
 /** Must match the Axis row limit in capabilities.json (dataReductionAlgorithm.top.count). */
 export const ROW_LIMIT = 10000;
 
+/** Extra fields the well takes; must match MAX_EXTRAS in settings.ts and the capability’s max. */
+export const MAX_EXTRA_FIELDS = 4;
+
 export type Cells = Record<MeasureRole, Cell>;
 
 /** Colour properties with fx (conditional formatting), evaluated per Axis row. */
@@ -64,6 +67,8 @@ export interface ParsedRow {
     /** Highlighted part of Value when another visual cross-highlights this one (only meaningful when hasHighlights). */
     highlight: Cell;
     tooltips: Cell[];
+    /** One cell per bound Extra field, in well order. */
+    extras: Cell[];
     /** Value per Legend member, aligned with ParsedData.series (empty without a Legend). */
     segments: ParsedSegment[];
 }
@@ -82,6 +87,8 @@ export interface ParsedData {
     legend: DataViewMetadataColumn | null;
     measures: Partial<Record<MeasureRole, DataViewMetadataColumn>>;
     tooltipColumns: DataViewMetadataColumn[];
+    /** Columns bound to Extra fields, in well order (at most MAX_EXTRA_FIELDS). */
+    extraColumns: DataViewMetadataColumn[];
     truncated: boolean;
     /** Row hierarchy levels, needed to build selection ids with withMatrixNode. */
     rowLevels: DataViewHierarchyLevel[];
@@ -165,6 +172,7 @@ export function parseMatrix(dv: DataView): ParsedData | null {
         if (measureIndex[role] >= 0) measures[role] = sources[measureIndex[role]];
     }
     const tooltipIndexes = sources.map((s, i) => (s.roles?.["tooltips"] ? i : -1)).filter(i => i >= 0);
+    const extraIndexes = sources.map((s, i) => (s.roles?.["extra"] ? i : -1)).filter(i => i >= 0).slice(0, MAX_EXTRA_FIELDS);
 
     const leafOf = totalLeafByMeasure(matrix, !!legend);
     const valueObject = (node: DataViewMatrixNode, measure: number): powerbi.DataViewMatrixNodeValue | undefined => {
@@ -219,6 +227,7 @@ export function parseMatrix(dv: DataView): ParsedData | null {
             ...meta, cells: cellsOf(valuesNode), fx: fxOf(axisNode),
             highlight: valueCell?.highlight ?? null,
             tooltips: tooltipIndexes.map(i => cell(valuesNode, i)),
+            extras: extraIndexes.map(i => cell(valuesNode, i)),
             segments: segmentsOf(valuesNode)
         };
     };
@@ -251,6 +260,7 @@ export function parseMatrix(dv: DataView): ParsedData | null {
         rows, groups, total, axis, legend, measures,
         axisPath: axisLevels.slice(0, -1) as DataViewMetadataColumn[],
         tooltipColumns: tooltipIndexes.map(i => sources[i]),
+        extraColumns: extraIndexes.map(i => sources[i]),
         truncated: rows.length >= ROW_LIMIT,
         rowLevels: matrix.rows?.levels ?? [],
         hasHighlights,

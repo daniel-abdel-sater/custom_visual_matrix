@@ -182,6 +182,25 @@
         white-space: nowrap;
     }
 }
+/* Extra fields: one column each, with its own colour, size and alignment (renderer.ts sets the variables). */
+.rb-x {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.rb-x1 { color: var(--rb-x1-c); font-size: var(--rb-x1-s); }
+.rb-x2 { color: var(--rb-x2-c); font-size: var(--rb-x2-s); }
+.rb-x3 { color: var(--rb-x3-c); font-size: var(--rb-x3-s); }
+.rb-x4 { color: var(--rb-x4-c); font-size: var(--rb-x4-s); }
+.rb-inline .rb-x1, .rb-colhead span.rb-x1 { justify-self: var(--rb-x1-j); text-align: var(--rb-x1-t); }
+.rb-inline .rb-x2, .rb-colhead span.rb-x2 { justify-self: var(--rb-x2-j); text-align: var(--rb-x2-t); }
+.rb-inline .rb-x3, .rb-colhead span.rb-x3 { justify-self: var(--rb-x3-j); text-align: var(--rb-x3-t); }
+.rb-inline .rb-x4, .rb-colhead span.rb-x4 { justify-self: var(--rb-x4-j); text-align: var(--rb-x4-t); }
+/* The header keeps its own muted colour and size, only the alignment follows the column. */
+.rb-colhead span.rb-x { color: var(--rb-sub); font-size: 11px; }
+
 .rb-tgt, .rb-cmpv {
     font-size: var(--rb-pct-size);
     font-variant-numeric: tabular-nums;

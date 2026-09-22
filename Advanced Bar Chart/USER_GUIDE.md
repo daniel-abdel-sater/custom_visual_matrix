@@ -15,6 +15,7 @@
   - [Sort by](#sort-by)
   - [Target](#target)
   - [Compare to](#compare-to)
+  - [Extra fields](#extra-fields)
   - [Tooltips](#tooltips)
   - [Footer 1 and Footer 2](#footer-1-and-footer-2)
 - [Sample data model](#sample-data-model)
@@ -35,6 +36,7 @@
   - [Detail (format card)](#detail-format-card)
   - [Target marker](#target-marker)
   - [Compare to (format card)](#compare-to-format-card)
+  - [Extra fields (format card)](#extra-fields-format-card)
   - [Footer](#footer)
   - [Text tokens](#text-tokens)
 - [Interaction](#interaction)
@@ -184,6 +186,15 @@ Bind these in the Visualizations pane. Required fields are marked ✅; everythin
   ```dax
   Sales PY = CALCULATE([Total Sales Amount], SAMEPERIODLASTYEAR(DimDate[Date]))
   ```
+
+### Extra fields
+
+- **What it is**: up to four more columns of your own — a column or a measure each — shown beside the bars
+- **Required**: ⚪
+- **How to use**: drag up to four fields. Each one gets a column and its own group in [Extra fields](#extra-fields-format-card): **Position** (Before bar / After bar), **Column header**, **Colour**, **Font size**, **Alignment** and **Width**
+- **Where they sit**: *Before bar* puts the column between the category name and the bar; *After bar* puts it after every built-in label (value, % of total, Detail, target, compared value), in well order
+- **Special treatment**: a text column shows what Power BI aggregates for the bar (First, by default — change it in the well); a measure keeps its own format string. The value is repeated in the tooltip, so a column that is too narrow and ends in … never hides anything. The “Other” bar leaves these cells blank, because summing a text column or an average would lie
+- **Layout**: a bound Extra field puts every row on one line, like moving a label right of the bar
 
 ### Tooltips
 
@@ -402,6 +413,17 @@ Shown only when a [Compare to](#compare-to) field is bound.
 - **Fill Detail when empty** — the Detail chip shows the % change from Compare to. Default on. Greyed out while a Detail field is bound (your Detail measure wins)
 - **Show value** — writes the compared value itself next to the bar, in its own format string. Default off
 - **Value position** — Right of bar (default) or Above bar. **Column header** — defaults to the field name
+
+### Extra fields (format card)
+
+Shown only when the [Extra fields](#extra-fields) well has something in it. One group per bound field, named after it:
+
+- **Position** — Before bar or After bar (default)
+- **Column header** — defaults to the field name
+- **Colour** — follows the theme until you pick one
+- **Font size** — default 12
+- **Alignment** — Auto (numbers right, text left), Left or Right
+- **Width** — default 0: the column fits its longest value, up to 20 % of the row, and cuts anything longer with … Set a number of pixels to fix it
 
 ### Footer
 

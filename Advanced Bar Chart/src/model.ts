@@ -59,6 +59,8 @@ export interface ViewRow {
     /** Target and Compare to as their own text, each in its own format string; "" when the column is off. */
     targetText: string;
     compareText: string;
+    /** One string per bound Extra field, in well order; "" when the cell is blank. */
+    extras: string[];
     detail: ViewDetail | null;
     /** Bar geometry as fractions of the track width. */
     barLeft: number;
@@ -95,6 +97,8 @@ export interface ViewModel {
     hasDetail: boolean;
     hasTarget: boolean;
     hasCompare: boolean;
+    /** Extra fields as drawn: header, and whether every value is a number (Auto alignment). */
+    extraCols: { header: string; numeric: boolean }[];
     /** Header per label column: the author's text, else the field name. */
     columnHeaders: { value: string; percent: string; detail: string; target: string; compare: string };
     title: string;
@@ -143,6 +147,7 @@ interface WorkRow {
     /** The Percent cell as it arrived: a measure that returns text (FORMAT(...)) is shown as-is. */
     percentRaw: Cell;
     detail: number | null;
+    extras: Cell[];
     target: number | null;
     sortValue: Cell;
     highlight: number | null;
@@ -250,6 +255,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             sortValue: r.cells.sortBy,
             highlight: data.hasHighlights && v !== null ? (toNumber(r.highlight) ?? 0) : null,
             tooltips: r.tooltips,
+            extras: r.extras,
             memberLabels: [],
             fx: s.highContrast ? {} : r.fx, // high contrast uses the Power BI palette only
             segments: hasLegend ? stackValues(r, r.segments, sg => sg.value) : [],
@@ -305,6 +311,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             detail: autoDetail ? change(value, compare) : null, target: null, sortValue: null,
             highlight: data.hasHighlights ? sum(rest.map(r => r.highlight)) : null,
             tooltips: [], // tooltip measures may not be additive, so "Other" lists its members instead
+            extras: [], // same for the Extra fields columns: they stay blank on "Other"
             memberLabels: rest.map(rowLabel),
             fx: sharedFx(rest.map(r => r.fx)),
             segments: sumVectors(rest.map(r => r.segments), seriesCount),
@@ -407,6 +414,16 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     const showTargetValue = !!m.target && s.target.showValue;
     const showCompareValue = !!m.compare && s.compare.showValue;
     const targetColFmt = showTargetValue ? columnFormatter(m.target, culture, 1, null, maxAbs(list.map(r => r.target))) : null;
+    // Extra fields: a measure keeps its own format string, a text column is shown as it arrives.
+    const extraFmts = data.extraColumns.map((col, i) =>
+        columnFormatter(col, culture, 1, null, maxAbs(list.map(r => toNumber(r.extras[i] ?? null)))));
+    const extraText = (r: WorkRow): string[] => data.extraColumns.map((col, i) => {
+        const raw = r.extras[i] ?? null;
+        if (raw === null || raw === "") return "";
+        return typeof raw === "number" || raw instanceof Date ? extraFmts[i](raw) : String(raw);
+    });
+    const extraNumeric = data.extraColumns.map((col, i) =>
+        list.some(r => typeof r.extras[i] === "number") && !list.some(r => typeof r.extras[i] === "string" && r.extras[i] !== ""));
     const compareColFmt = showCompareValue ? columnFormatter(m.compare, culture, 1, null, maxAbs(list.map(r => r.compare))) : null;
 
     /* ── Levels: one scale and one "visible rows" base per level (a single level without Grouped display) ── */
@@ -479,6 +496,8 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
 
         const valueText = r.label === null ? "" : valueFmt(r.label);
         const targetText = targetColFmt && r.target !== null ? targetColFmt(r.target) : "";
+        // "Other" folds many rows together: summing a text column or an average would lie, so it stays blank.
+        const extras = r.isOther ? data.extraColumns.map(() => "") : extraText(r);
         const compareText = compareColFmt && r.compare !== null ? compareColFmt(r.compare) : "";
 
         // One line per Axis level ("Channel: Online", "Store: Contoso Asia"); "Other" names its level. Built on hover only.
@@ -503,6 +522,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
                 lines.push({ displayName: m.target.displayName ?? "", value: tipTarget(r.target) + (gap === null ? "" : ` (${gap >= 0 ? "+" : ""}${gapFmt(gap)} vs target)`) });
             }
             if (m.sortBy && r.sortValue !== null) lines.push({ displayName: m.sortBy.displayName ?? "", value: tipSort(r.sortValue) });
+            extraText(r).forEach((v, i) => { if (v) lines.push({ displayName: data.extraColumns[i].displayName ?? "", value: v }); });
             r.tooltips.forEach((v, i) => { if (v !== null) lines.push({ displayName: data.tooltipColumns[i].displayName ?? "", value: tipExtra[i](v) }); });
             if (r.isOther) {
                 const shown = r.memberLabels.slice(0, 5).join(", ");
@@ -548,7 +568,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             depth: levelOf(r), isGroup: grouped && r.isGroup, blank: r.blank,
             // A group-level row (parent or a group-level "Other") opens a group, unless it sits right under its own parent.
             groupStart: grouped && i > 0 && r.depth < leafLevel && list[i - 1].key !== r.parentKey,
-            valueText, percentText, targetText, compareText, detail,
+            valueText, percentText, targetText, compareText, extras, detail,
             barLeft: fullWidth || r.value >= 0 ? zero : zero - width, barWidth: width, barColor, zero,
             targetPos: showTarget && r.target !== null && !r.blank ? zero + r.target / span : null,
             highlight: r.highlight === null ? null : (r.value ? Math.max(0, Math.min(1, r.highlight / r.value)) : 0),
@@ -608,6 +628,10 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     return {
         rows, grouped, hasDetail: detailBound, hasHighlights: data.hasHighlights, series,
         hasTarget: !!m.target, hasCompare: !!m.compare,
+        extraCols: data.extraColumns.map((col, i) => ({
+            header: (s.extras[i]?.header || col.displayName || "").trim(),
+            numeric: extraNumeric[i]
+        })),
         columnHeaders: {
             value: s.headers.value || labelCol?.displayName || "Value",
             percent: s.headers.percent || m.percent?.displayName || "%",

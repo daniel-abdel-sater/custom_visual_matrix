@@ -163,7 +163,21 @@ function buildCell(key: ColumnKey, row: ViewRow, s: Settings): HTMLElement {
     return el("span", CELL_CLASS[key], text);
 }
 
-function buildRow(row: ViewRow, vm: ViewModel, s: Settings, plan: { key: ColumnKey; right: boolean }[], grid: boolean): HTMLElement {
+/** The Extra fields on each side of the bar, in well order. */
+function extraPlan(vm: ViewModel, s: Settings): { before: number[]; after: number[] } {
+    const before: number[] = [], after: number[] = [];
+    vm.extraCols.forEach((col, i) => ((s.extras[i]?.position === "before" ? before : after).push(i)));
+    return { before, after };
+}
+
+function buildExtra(i: number, row: ViewRow): HTMLElement {
+    const cell = el("span", `rb-x rb-x${i + 1}`, row.extras[i] ?? "");
+    if (row.extras[i]) cell.title = row.extras[i]; // the whole value, when the column cuts it short
+    return cell;
+}
+
+function buildRow(row: ViewRow, vm: ViewModel, s: Settings, plan: { key: ColumnKey; right: boolean }[], grid: boolean,
+    extras: { before: number[]; after: number[] }): HTMLElement {
     const r = el("div", `rb-row${row.isOther ? " rb-other" : ""}${row.isGroup ? " rb-group" : ""}${row.groupStart ? " rb-group-start" : ""}`);
     r.tabIndex = -1;
     r.dataset.key = row.key;
@@ -206,7 +220,8 @@ function buildRow(row: ViewRow, vm: ViewModel, s: Settings, plan: { key: ColumnK
             barCell.append(line);
         }
         barCell.append(track ?? el("span", "rb-track-empty"));
-        r.append(name, barCell, ...cells);
+        r.append(name, ...extras.before.map(i => buildExtra(i, row)), barCell, ...cells,
+            ...extras.after.map(i => buildExtra(i, row)));
     } else {
         const head = el("div", "rb-rhead");
         const right = el("span", "rb-metrics");
@@ -304,8 +319,9 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings, animat
     // A label right of the bar turns the row into one line: name | bar | columns.
     const plan = labelPlan(vm, s);
     const columns = plan.filter(p => p.right);
-    const grid = columns.length > 0 || s.category.labelPosition === "inline";
-    const rows = el("div", `rb-rows rb-${s.bars.spacing} ${grid ? "rb-inline" : "rb-above"}${columns.length ? " rb-cols" : ""}`
+    const extras = extraPlan(vm, s);
+    const grid = columns.length > 0 || extras.before.length > 0 || extras.after.length > 0 || s.category.labelPosition === "inline";
+    const rows = el("div", `rb-rows rb-${s.bars.spacing} ${grid ? "rb-inline" : "rb-above"}${columns.length || extras.before.length || extras.after.length ? " rb-cols" : ""}`
         + `${vm.average ? " rb-has-avg" : ""}${vm.grouped ? " rb-grouped" : ""}`);
     // Rank numbers share one column as wide as the longest rank (1, 99, 199…), so labels line up.
     rows.style.setProperty("--rb-rank-digits", String(String(Math.max(1, ...vm.rows.map(r => r.rank ?? 0))).length));
@@ -315,15 +331,28 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings, animat
     if (grid) {
         // The name column fits the longest name (never past 45 % of the row) until the author sets a width.
         const nameCol = s.category.labelWidthAuto ? "fit-content(45%)" : "minmax(0, var(--rb-label-w))";
-        rows.style.gridTemplateColumns = [nameCol, "minmax(0, 1fr)", ...columns.map(() => "auto")].join(" ");
-        if (columns.length && s.columns.showHeaders) {
+        // An Extra field fits its longest value, capped at 20 % of the row, until the author sets a width.
+        const extraCol = (i: number): string => (s.extras[i].width > 0 ? `minmax(0, ${s.extras[i].width}px)` : "fit-content(20%)");
+        rows.style.gridTemplateColumns = [nameCol, ...extras.before.map(extraCol), "minmax(0, 1fr)",
+            ...columns.map(() => "auto"), ...extras.after.map(extraCol)].join(" ");
+        // Each Extra field's own colour, size and alignment; Auto puts numbers right and text left.
+        for (const i of [...extras.before, ...extras.after]) {
+            const x = s.extras[i], end = x.align === "auto" ? vm.extraCols[i].numeric : x.align === "right";
+            rows.style.setProperty(`--rb-x${i + 1}-c`, x.color);
+            rows.style.setProperty(`--rb-x${i + 1}-s`, `${x.fontSize}px`);
+            rows.style.setProperty(`--rb-x${i + 1}-j`, end ? "end" : "start");
+            rows.style.setProperty(`--rb-x${i + 1}-t`, end ? "right" : "left");
+        }
+        if (s.columns.showHeaders && (columns.length || extras.before.length || extras.after.length)) {
             const head = el("div", "rb-colhead");
             head.setAttribute("role", "presentation");
-            head.append(el("span"), el("span"), ...columns.map(c => el("span", "", vm.columnHeaders[c.key])));
+            const extraHead = (i: number): HTMLElement => el("span", `rb-x rb-x${i + 1}`, vm.extraCols[i].header);
+            head.append(el("span"), ...extras.before.map(extraHead), el("span"),
+                ...columns.map(c => el("span", "", vm.columnHeaders[c.key])), ...extras.after.map(extraHead));
             rows.append(head);
         }
     }
-    rows.append(...vm.rows.map(row => buildRow(row, vm, s, plan, grid)));
+    rows.append(...vm.rows.map(row => buildRow(row, vm, s, plan, grid, extras)));
     parts.push(rows);
 
     if (vm.more) {
@@ -400,6 +429,6 @@ export function renderLanding(root: HTMLElement, bound: Set<string>): void {
         if (!ok && !nextMarked) { item.append(el("em", "", "← next")); nextMarked = true; }
         list.append(item);
     }
-    box.append(list, el("div", "rb-msg-opt", "Optional: Legend · Data label · Percent · Detail · Sort by · Target · Tooltips · Footer 1–2"));
+    box.append(list, el("div", "rb-msg-opt", "Optional: Legend · Data label · Percent · Detail · Sort by · Target · Compare to · Extra fields · Tooltips · Footer 1–2"));
     root.replaceChildren(box);
 }

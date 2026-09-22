@@ -50,6 +50,8 @@ const DECIMALS: Item[] = [
     { value: "2", displayName: "2" }, { value: "3", displayName: "3" }, { value: "4", displayName: "4" }
 ];
 
+const EXTRA_POSITIONS: Item[] = [{ value: "after", displayName: "After bar" }, { value: "before", displayName: "Before bar" }];
+const ALIGNMENTS: Item[] = [{ value: "auto", displayName: "Auto" }, { value: "left", displayName: "Left" }, { value: "right", displayName: "Right" }];
 const POSITIONS: Item[] = [{ value: "above", displayName: "Above bar" }, { value: "right", displayName: "Right of bar" }];
 const POSITION_HELP = "Above bar keeps the label on the line over the bar; Right of bar gives it its own column, and the name then shares the bar's line.";
 
@@ -73,6 +75,9 @@ const DEFAULT_MEMBERS = 8;
 
 /** Axis levels with their own settings in Format → Levels; deeper levels follow the last one. */
 export const MAX_LEVELS = 5;
+
+/** Fields the Extra fields well takes, each with its own column. Must match the capability’s max. */
+export const MAX_EXTRAS = 4;
 
 function setDisabled(slices: fs.SimpleSlice[], reason: string | null): void {
     for (const slice of slices) {
@@ -418,6 +423,43 @@ class CompareCard extends fs.SimpleCard {
     }
 }
 
+class ExtraGroup extends fs.Group {
+    position: fs.ItemDropdown;
+    header: fs.TextInput;
+    color: fs.ColorPicker;
+    fontSize: fs.NumUpDown;
+    align: fs.ItemDropdown;
+    width: fs.NumUpDown;
+
+    constructor(n: number) {
+        super({ name: `extra${n}`, displayName: `Field ${n}` });
+        this.position = dropdown(`position${n}`, "Position", EXTRA_POSITIONS, "after",
+            "Before bar puts the column between the name and the bar; After bar puts it after every built-in label.");
+        this.header = text(`header${n}`, "Column header", "", "Field name");
+        this.color = color(`color${n}`, "Colour", DARK.cat);
+        this.fontSize = num(`size${n}`, "Font size", 12, 9, 30);
+        this.align = dropdown(`align${n}`, "Alignment", ALIGNMENTS, "auto", "Auto puts numbers on the right and text on the left.");
+        this.width = num(`width${n}`, "Width", 0, 0, 400, "0 fits the longest value, up to 20 % of the row; longer values end in … and stay whole in the tooltip.");
+        this.slices = [this.position, this.header, this.color, this.fontSize, this.align, this.width];
+    }
+}
+class ExtraFieldsCard extends fs.CompositeCard {
+    name = "extraFields";
+    displayName = "Extra fields";
+    description = "One column per field in the Extra fields well: any column or measure, before or after the bar.";
+    groups: ExtraGroup[] = Array.from({ length: MAX_EXTRAS }, (_, i) => new ExtraGroup(i + 1));
+    /** At least one Extra field is bound (the card is hidden otherwise). */
+    active = false;
+
+    /** One group per bound field, named after it. */
+    setExtras(names: string[]): void {
+        this.active = names.length > 0;
+        this.groups.forEach((g, i) => {
+            g.visible = i < names.length;
+            g.displayName = i < names.length ? `Field ${i + 1} · ${names[i]}` : `Field ${i + 1}`;
+        });
+    }
+}
 class ColumnsCard extends fs.SimpleCard {
     showHeaders = toggle("showHeaders", "Show headers", true, "A header row above the bars, named after each field.");
 
@@ -481,16 +523,17 @@ export class VisualSettings extends fs.Model {
     detail = new DetailCard();
     target = new TargetCard();
     compare = new CompareCard();
+    extraFields = new ExtraFieldsCard();
     footer = new FooterCard();
     subTotals = new SubTotalsCard();
     cards: fs.Cards[] = [this.card, this.header, this.legend, this.category, this.levels, this.bars, this.columns, this.valueLabel,
-        this.percentLabel, this.detail, this.target, this.compare, this.footer, this.subTotals];
+        this.percentLabel, this.detail, this.target, this.compare, this.extraFields, this.footer, this.subTotals];
 
     /**
      * Which labels sit right of the bar, and what that disables. A column puts every row on one line,
      * so the name joins the bar there and Category → Label position has nothing left to decide.
      */
-    setColumnState(hasDetail: boolean, hasTarget: boolean, hasCompare: boolean): void {
+    setColumnState(hasDetail: boolean, hasTarget: boolean, hasCompare: boolean, extras = 0): void {
         const at = (slice: fs.ItemDropdown): string => String(slice.value.value);
         const labels: [boolean, fs.ItemDropdown, fs.TextInput, string][] = [
             [this.valueLabel.show.value, this.valueLabel.position, this.valueLabel.header, NEEDS_SHOWN],
@@ -499,7 +542,7 @@ export class VisualSettings extends fs.Model {
             [hasTarget && this.target.showValue.value, this.target.positionValue, this.target.header, NEEDS_SHOW_VALUE],
             [hasCompare && this.compare.showValue.value, this.compare.positionValue, this.compare.header, NEEDS_SHOW_VALUE]
         ];
-        const anyColumn = labels.some(([shown, pos]) => shown && at(pos) === "right");
+        const anyColumn = extras > 0 || labels.some(([shown, pos]) => shown && at(pos) === "right");
         const inline = at(this.category.labelPosition) === "inline";
         setDisabled([this.category.labelPosition], anyColumn && !inline ? COLUMNS_ON : null);
         setDisabled([this.columns.showHeaders], anyColumn ? null : NEEDS_A_COLUMN);
@@ -537,6 +580,8 @@ export interface Settings {
         labelWidthAuto: boolean;
     };
     columns: { showHeaders: boolean };
+    /** One entry per Extra fields slot (always MAX_EXTRAS long; only bound fields are drawn). */
+    extras: ExtraSettings[];
     /** Per Axis level, Grouped display only (index = level depth, capped at MAX_LEVELS - 1). */
     levels: LevelFlags[];
     bars: {
@@ -562,6 +607,16 @@ export interface Settings {
 }
 
 export type LabelPos = "above" | "right";
+
+export interface ExtraSettings {
+    position: "before" | "after";
+    header: string;
+    color: string;
+    fontSize: number;
+    align: "auto" | "left" | "right";
+    /** 0 = fit the content (capped at 20 % of the row). */
+    width: number;
+}
 
 export interface LevelFlags { bar: boolean; label: boolean; value: boolean; percent: boolean; detail: boolean }
 
@@ -629,6 +684,15 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
             bold: m.category.bold.value, labelWidthAuto: !isSet(dv, "category", "labelWidth")
         },
         columns: { showHeaders: m.columns.showHeaders.value },
+        extras: m.extraFields.groups.map((g, i) => ({
+            position: pick<"before" | "after">(g.position),
+            header: g.header.value.trim(),
+            // The colour follows the theme until the author picks one (parent §3.0: absent from objects = default).
+            color: isSet(dv, "extraFields", `color${i + 1}`) ? g.color.value.value : THEMES[theme].cat,
+            fontSize: g.fontSize.value,
+            align: pick<"auto" | "left" | "right">(g.align),
+            width: Math.max(0, Math.round(g.width.value))
+        })),
         levels: m.levels.groups.map(g => ({ bar: g.bar.value, label: g.label.value, value: g.value.value, percent: g.percent.value, detail: g.detail.value })),
         bars: {
             height: m.bars.height.value, radius: m.bars.radius.value, spacing: pick(m.bars.spacing), rowGap: m.bars.rowGap.value, groupGap: m.bars.groupGap.value,
@@ -701,6 +765,9 @@ export function showThemeDefaults(m: VisualSettings, dv: DataView | undefined, t
         for (const [card, slice] of positions) if (!isSet(dv, card, "position")) slice.value = right;
     }
     const fxEntries = Object.entries(FX_PROPERTIES) as [FxTarget, [string, string]][];
+    m.extraFields.groups.forEach((g, i) => {
+        if (!isSet(dv, "extraFields", `color${i + 1}`)) g.color.value = { value: THEMES[theme].cat };
+    });
     for (const [card, prop, token] of THEME_COLOR_SLICES) {
         const slice = (m[card] as unknown as Record<string, fs.ColorPicker>)[prop];
         // fx pickers: a constant pick can reach the rows without appearing in metadata, so show what the rows got.

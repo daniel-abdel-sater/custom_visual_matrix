@@ -55,6 +55,12 @@
       "description": "Optional. Any measure to compare with (previous period, budget, forecast…): adds rank movement, an outline at its value, and the difference in Detail when Detail is empty."
     },
     {
+      "name": "extra",
+      "displayName": "Extra fields",
+      "kind": "Measure",
+      "description": "Optional. Up to four more columns or measures, each shown before or after the bar in its own column."
+    },
+    {
       "name": "tooltips",
       "displayName": "Tooltips",
       "kind": "Measure",
@@ -101,6 +107,9 @@
           },
           "compare": {
             "max": 1
+          },
+          "extra": {
+            "max": 4
           },
           "tooltips": {
             "max": 10
@@ -169,6 +178,11 @@
             {
               "for": {
                 "in": "compare"
+              }
+            },
+            {
+              "for": {
+                "in": "extra"
               }
             },
             {
@@ -1105,6 +1119,171 @@
           "displayName": "Column header",
           "type": {
             "text": true
+          }
+        }
+      }
+    },
+    "extraFields": {
+      "displayName": "Extra fields",
+      "properties": {
+        "position1": {
+          "displayName": "Position (field 1)",
+          "type": {
+            "text": true
+          }
+        },
+        "header1": {
+          "displayName": "Column header (field 1)",
+          "type": {
+            "text": true
+          }
+        },
+        "color1": {
+          "displayName": "Colour (field 1)",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "size1": {
+          "displayName": "Font size (field 1)",
+          "type": {
+            "integer": true
+          }
+        },
+        "align1": {
+          "displayName": "Alignment (field 1)",
+          "type": {
+            "text": true
+          }
+        },
+        "width1": {
+          "displayName": "Width (field 1)",
+          "type": {
+            "integer": true
+          }
+        },
+        "position2": {
+          "displayName": "Position (field 2)",
+          "type": {
+            "text": true
+          }
+        },
+        "header2": {
+          "displayName": "Column header (field 2)",
+          "type": {
+            "text": true
+          }
+        },
+        "color2": {
+          "displayName": "Colour (field 2)",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "size2": {
+          "displayName": "Font size (field 2)",
+          "type": {
+            "integer": true
+          }
+        },
+        "align2": {
+          "displayName": "Alignment (field 2)",
+          "type": {
+            "text": true
+          }
+        },
+        "width2": {
+          "displayName": "Width (field 2)",
+          "type": {
+            "integer": true
+          }
+        },
+        "position3": {
+          "displayName": "Position (field 3)",
+          "type": {
+            "text": true
+          }
+        },
+        "header3": {
+          "displayName": "Column header (field 3)",
+          "type": {
+            "text": true
+          }
+        },
+        "color3": {
+          "displayName": "Colour (field 3)",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "size3": {
+          "displayName": "Font size (field 3)",
+          "type": {
+            "integer": true
+          }
+        },
+        "align3": {
+          "displayName": "Alignment (field 3)",
+          "type": {
+            "text": true
+          }
+        },
+        "width3": {
+          "displayName": "Width (field 3)",
+          "type": {
+            "integer": true
+          }
+        },
+        "position4": {
+          "displayName": "Position (field 4)",
+          "type": {
+            "text": true
+          }
+        },
+        "header4": {
+          "displayName": "Column header (field 4)",
+          "type": {
+            "text": true
+          }
+        },
+        "color4": {
+          "displayName": "Colour (field 4)",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "size4": {
+          "displayName": "Font size (field 4)",
+          "type": {
+            "integer": true
+          }
+        },
+        "align4": {
+          "displayName": "Alignment (field 4)",
+          "type": {
+            "text": true
+          }
+        },
+        "width4": {
+          "displayName": "Width (field 4)",
+          "type": {
+            "integer": true
           }
         }
       }
