@@ -37,3 +37,4 @@
 | L11 | Labels right of the bar: one-line rows, subgrid columns, sticky headers, legacy inline migration | claude-patterns/label-columns-layout.md | Touching label position, the row grid, column headers or Category → Label position / width |
 | L12 | Extra fields: a repeatable role + per-slot static groups + per-slot CSS variables | claude-patterns/extra-fields-role.md | Adding a well that takes several fields, each with its own settings |
 | L13 | Test doubles must throw where the browser throws (shared lesson §P40) | ../claude-patterns/test-double-strictness.md | Trusting the Node suites; adding anything to the fake DOM |
+| L14 | fx per row on matrix — the 5 pieces this visual proves (shared lesson §11.0i) | ../claude-patterns/matrix-fx-per-row.md | Adding or debugging any fx colour here, or porting fx to another matrix visual |
