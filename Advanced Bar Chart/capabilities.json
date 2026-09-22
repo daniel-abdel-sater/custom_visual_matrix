@@ -64,7 +64,7 @@
       "name": "colorBy",
       "displayName": "Colours",
       "kind": "Measure",
-      "description": "Optional. Up to four measures returning a colour (\"#E25C5C\", \"red\"). Each one colours a part of every bar's row: the bar, the category label, the value, the percent or the detail."
+      "description": "Optional. Up to four measures or columns holding a colour (\"#E25C5C\", \"red\"). Each one colours a part of every bar's row: the bar, the category label, the value, the percent or the detail. A column is aggregated, so set it to First."
     },
     {
       "name": "tooltips",

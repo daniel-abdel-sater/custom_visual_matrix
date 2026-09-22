@@ -7,6 +7,7 @@ import {
     AxisType, Formatter, axisSortKey, columnFormatter, compareAxisKeys, detectAxisType, percentFormatter, toNumber
 } from "./format";
 import { Direction, indicatorMark, indicatorShowsDirection } from "./indicators";
+import { asColor } from "./colors";
 
 export type DetailState = "good" | "bad" | "neutral" | "plain";
 
@@ -240,15 +241,15 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
 
     /**
      * Colours a row from the Colours well. A matrix dataView never receives fx rule output (parent §11.0g),
-     * so a measure returning "#E25C5C" (or "red") is what actually paints per bar; anything Power BI does
-     * deliver in `objects` still shows through underneath.
+     * so a measure or a column holding "#E25C5C" (or "red") is what actually paints per bar; anything Power BI
+     * does deliver in `objects` still shows through underneath. A value that is not a colour is ignored, so a
+     * column Power BI aggregated as Count leaves the row at its card colour instead of painting it with "3".
      */
     const colorsOf = (r: ParsedRow): FxColors => {
         if (s.highContrast) return {}; // high contrast uses the Power BI palette only
         const out: FxColors = { ...r.fx };
         data.colorColumns.forEach((col, i) => {
-            const raw = r.colors[i];
-            const color = typeof raw === "string" ? raw.trim() : "";
+            const color = asColor(r.colors[i]);
             if (color) out[s.colorTargets[i]] = color;
         });
         return out;

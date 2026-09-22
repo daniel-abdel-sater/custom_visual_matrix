@@ -202,9 +202,11 @@ Bind these in the Visualizations pane. **Value is the only field the card needs*
 
 ### Colours
 
-- **What it is**: up to four measures that return a colour, one per coloured part of a row
+- **What it is**: up to four measures **or columns** holding a colour, one per coloured part of a row
 - **Required**: ⚪
-- **How to use**: drag a measure that returns a colour string, then pick what it paints in [Colours from data](#colours-from-data-format-card) → Applies to
+- **How to use**: drag a measure or a colour column, then pick what it paints in [Colours from data](#colours-from-data-format-card) → Applies to
+- **A column of hex codes**: drop it straight in. Power BI aggregates a column in this well, so set it to **First** (click the field → the arrow → First) — if it lands on *Count* the card ignores it and keeps its own colour
+- **What counts as a colour**: `#E25C5C`, `#e25c5c80`, a bare `E25C5C`, `rgb(226, 92, 92)`, `hsl(0 71% 61%)` or a name like `red`. Anything else (a category name, a number) is ignored rather than painted, so a wrong field can't wash the card out
 - **Special treatment**: this replaces the fx button, which a matrix data view cannot support — see [Conditional formatting with DAX](#conditional-formatting-with-dax-advanced)
 - **DAX example**:
   ```dax
@@ -267,7 +269,8 @@ Mental model: with `StoreName` on Axis, every measure is evaluated once per stor
 
 - **Where**: the **Colours** field well. Drag up to four measures into it; each one paints one part of every row
 - **Which part**: Format → **Colours from data** gives each measure an **Applies to** choice: Bar, Category label, Value label, Percent label or Detail. The defaults are Bar, Category label, Value label, Percent label in well order
-- **What to return**: any CSS colour as text — `"#E25C5C"`, `"#0f0"` or `"red"`. A blank result leaves that row at its card colour, so you can colour only the rows that matter
+- **What to return**: any CSS colour as text — `"#E25C5C"`, `"#0f0"`, a bare `"E25C5C"`, `"rgb(226, 92, 92)"` or `"red"`. A blank result, or anything that isn't a colour, leaves that row at its card colour — so you can colour only the rows that matter
+- **A column works too**: a colour column from your table goes straight into the well; set its aggregation to **First**
 - **Per bar**: the measure is evaluated once per Axis value, so every bar gets its own colour
 
 > **Why not the fx (conditional formatting) button?** This visual reads its data as a **matrix**, and Power BI never sends rule output back for a matrix data view — the lightning bolt would set one colour for every bar, which is why it is not offered. A measure does the same job with DAX you can see, and it works with rules, thresholds or a palette lookup. Power BI's own **Format → Data colours → fx** on native visuals is unaffected.
