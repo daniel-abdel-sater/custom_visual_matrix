@@ -1,0 +1,25 @@
+{
+    "visual": {
+        "name": "advancedDateSlicer",
+        "displayName": "Advanced Date Slicer",
+        "guid": "dateSlicer8E2F4A6B91C04D7B9F12C5E0A3D89B47",
+        "visualClassName": "Visual",
+        "version": "1.0.0.0",
+        "description": "Two-thumb date range slicer with histogram bars, granularity drill-down (Y/Q/M/W/D), 21 toggleable presets, click-to-pick magnifier tooltip, three-mode out-of-scope handling for default selections that fall outside the bound calendar, wave shimmer animation, light / dark themes, and container-aware scaling.",
+        "supportUrl": "https://danbistudio.com/advanced-date-slicer/docs",
+        "gitHubUrl": "https://github.com/d-abs1/DateSlicer"
+    },
+    "apiVersion": "5.11.0",
+    "author": {
+        "name": "Daniel Abdel Sater",
+        "email": "support@danbistudio.com"
+    },
+    "assets": {
+        "icon": "assets/icon.png"
+    },
+    "externalJS": null,
+    "style": "style/visual.less",
+    "capabilities": "capabilities.json",
+    "dependencies": null,
+    "stringResources": []
+}

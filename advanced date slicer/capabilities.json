@@ -1,0 +1,352 @@
+{
+    "privileges": [],
+    "supportsLandingPage": true,
+    "supportsKeyboardFocus": true,
+    "supportsMultiVisualSelection": false,
+    "supportsHighlight": false,
+    "supportsSynchronizingFilterState": true,
+    "dataRoles": [
+        {
+            "displayName": "Date",
+            "description": "REQUIRED. Bind a single Date / DateTime column from your date dimension table (e.g. DimDate[Date]). Drives the slider min/max bounds, tick spacing, and bucket granularity. Non-date columns are rejected at render.",
+            "name": "date",
+            "kind": "Grouping"
+        },
+        {
+            "displayName": "Default Selection",
+            "description": "OPTIONAL. A column or DAX measure that returns DATES for rows you want pre-selected on first load. The slicer takes [min, max] of the returned dates as the default range. Example measure:  IF ( [Date] >= DATE(2026,1,1) && [Date] <= TODAY (), [Date] ).  Numeric flag-style measures (1/0) are also accepted — when the measure returns a non-zero number, the slicer uses the row's underlying date.",
+            "name": "defaultSelection",
+            "kind": "GroupingOrMeasure"
+        },
+        {
+            "displayName": "Week Start (Field)",
+            "description": "OPTIONAL. A column or measure returning a day name — Monday, Tuesday, …, Sunday. First non-blank value wins, case-insensitive (\"mon\", \"Monday\", \"MONDAY\" all work). When bound, overrides the format-pane Week Starts On dropdown. Useful for pulling the week-start convention from a config table.",
+            "name": "weekStartField",
+            "kind": "GroupingOrMeasure"
+        },
+        {
+            "displayName": "Custom Label",
+            "description": "OPTIONAL. A column or measure returning text. The first non-blank string is shown as a small caption beneath the date readout. Useful for showing the active fiscal period name, a region tag, or any contextual annotation tied to the current report state.",
+            "name": "customLabel",
+            "kind": "GroupingOrMeasure"
+        },
+        {
+            "displayName": "Bar Value",
+            "description": "OPTIONAL. A measure that drives the histogram bar heights along the track (one bar per granularity bucket). Bars within the selection light up; bars outside dim. Use a stable activity proxy like COUNTROWS(Sales) so the bars don't redraw whenever the dashboard switches measures. When unbound, bars render at uniform height as a flat band.",
+            "name": "barValue",
+            "kind": "Measure"
+        }
+    ],
+    "dataViewMappings": [
+        {
+            "conditions": [
+                {
+                    "date": { "min": 1, "max": 1 },
+                    "defaultSelection": { "min": 0, "max": 1 },
+                    "weekStartField":   { "min": 0, "max": 1 },
+                    "customLabel":      { "min": 0, "max": 1 },
+                    "barValue":         { "min": 0, "max": 1 }
+                }
+            ],
+            "categorical": {
+                "categories": {
+                    "for": { "in": "date" },
+                    "dataReductionAlgorithm": { "top": { "count": 30000 } }
+                },
+                "values": {
+                    "select": [
+                        { "bind": { "to": "defaultSelection" } },
+                        { "bind": { "to": "weekStartField" } },
+                        { "bind": { "to": "customLabel" } },
+                        { "bind": { "to": "barValue" } }
+                    ]
+                }
+            }
+        }
+    ],
+    "objects": {
+        "general": {
+            "properties": {
+                "filter": {
+                    "type": { "filter": {} }
+                },
+                "savedRangeStart": {
+                    "type": { "text": true }
+                },
+                "savedRangeEnd": {
+                    "type": { "text": true }
+                }
+            }
+        },
+        "container": {
+            "displayName": "Container",
+            "properties": {
+                "theme": {
+                    "displayName": "Theme",
+                    "description": "Pick a palette. Switching applies a full color palette to the format pane — your custom colors will be replaced.",
+                    "type": {
+                        "enumeration": [
+                            { "value": "dark",  "displayName": "Dark" },
+                            { "value": "light", "displayName": "Light" }
+                        ]
+                    }
+                },
+                "background": { "displayName": "Background", "type": { "fill": { "solid": { "color": true } } } },
+                "borderColor": { "displayName": "Border Color", "type": { "fill": { "solid": { "color": true } } } },
+                "borderRadius": { "displayName": "Corner Radius", "type": { "numeric": true } },
+                "padding": { "displayName": "Padding", "type": { "numeric": true } }
+            }
+        },
+        "header": {
+            "displayName": "Header",
+            "properties": {
+                "show": { "displayName": "Show", "type": { "bool": true } },
+                "labelText": { "displayName": "Label Text", "type": { "text": true } },
+                "labelColor": { "displayName": "Label Color", "type": { "fill": { "solid": { "color": true } } } },
+                "labelFontSize": { "displayName": "Label Font Size", "type": { "numeric": true } },
+                "scopeLabel": { "displayName": "Scope Label (auto if blank)", "type": { "text": true } },
+                "scopeColor": { "displayName": "Scope Color", "type": { "fill": { "solid": { "color": true } } } },
+                "scopeFontSize": { "displayName": "Scope Font Size", "type": { "numeric": true } }
+            }
+        },
+        "readout": {
+            "displayName": "Range Readout",
+            "properties": {
+                "show": { "displayName": "Show", "type": { "bool": true } },
+                "valueColor": { "displayName": "Date Value Color", "type": { "fill": { "solid": { "color": true } } } },
+                "valueFontSize": { "displayName": "Date Value Font Size", "type": { "numeric": true } },
+                "separatorColor": { "displayName": "Separator Color", "type": { "fill": { "solid": { "color": true } } } },
+                "separatorFontSize": { "displayName": "Separator Font Size", "type": { "numeric": true } },
+                "spanColor": { "displayName": "Span Counter Color", "type": { "fill": { "solid": { "color": true } } } },
+                "spanFontSize": { "displayName": "Span Counter Font Size", "type": { "numeric": true } },
+                "dateFormat": {
+                    "displayName": "Date Format",
+                    "type": {
+                        "enumeration": [
+                            { "value": "auto",      "displayName": "Auto" },
+                            { "value": "shortDate", "displayName": "Short Date (Jan 12)" },
+                            { "value": "longDate",  "displayName": "Long Date (Jan 12, 2026)" },
+                            { "value": "iso",       "displayName": "ISO (2026-01-12)" }
+                        ]
+                    }
+                }
+            }
+        },
+        "track": {
+            "displayName": "Track",
+            "properties": {
+                "trackColor":     { "displayName": "Track Color",     "type": { "fill": { "solid": { "color": true } } } },
+                "fillColor":      { "displayName": "Fill Color",      "type": { "fill": { "solid": { "color": true } } } },
+                "fillGlowColor":  { "displayName": "Fill Glow Color", "type": { "fill": { "solid": { "color": true } } } },
+                "fillGlowSize":   { "displayName": "Fill Glow Size",  "type": { "numeric": true } },
+                "trackHeight":    { "displayName": "Track Height",    "type": { "numeric": true } },
+                "animationColor":    { "displayName": "Animation Color",    "type": { "fill": { "solid": { "color": true } } } },
+                "animationDuration": { "displayName": "Animation Duration (s)", "type": { "numeric": true } },
+                "animationOpacity":  { "displayName": "Animation Opacity (0-1)", "type": { "numeric": true } }
+            }
+        },
+        "thumbs": {
+            "displayName": "Thumbs",
+            "properties": {
+                "fillColor":   { "displayName": "Fill Color",   "type": { "fill": { "solid": { "color": true } } } },
+                "borderColor": { "displayName": "Border Color", "type": { "fill": { "solid": { "color": true } } } },
+                "glowColor":   { "displayName": "Glow Color",   "type": { "fill": { "solid": { "color": true } } } },
+                "glowSize":    { "displayName": "Glow Size",    "type": { "numeric": true } },
+                "size":        { "displayName": "Size",         "type": { "numeric": true } },
+                "borderWidth": { "displayName": "Border Width", "type": { "numeric": true } },
+                "thumbStick":  { "displayName": "Stem Height (px)", "type": { "numeric": true } }
+            }
+        },
+        "ticks": {
+            "displayName": "Tick Marks",
+            "properties": {
+                "show":       { "displayName": "Show",       "type": { "bool": true } },
+                "minorColor": { "displayName": "Minor Color", "type": { "fill": { "solid": { "color": true } } } },
+                "majorColor": { "displayName": "Major Color", "type": { "fill": { "solid": { "color": true } } } },
+                "majorEvery": { "displayName": "Major Every (Nth)", "type": { "numeric": true } }
+            }
+        },
+        "axisLabels": {
+            "displayName": "Axis Labels",
+            "properties": {
+                "show":     { "displayName": "Show",     "type": { "bool": true } },
+                "color":    { "displayName": "Color",    "type": { "fill": { "solid": { "color": true } } } },
+                "fontSize": { "displayName": "Font Size", "type": { "numeric": true } }
+            }
+        },
+        "tooltip": {
+            "displayName": "Tooltip",
+            "properties": {
+                "show":            { "displayName": "Show",            "type": { "bool": true } },
+                "background":      { "displayName": "Background",      "type": { "fill": { "solid": { "color": true } } } },
+                "borderColor":     { "displayName": "Border Color",    "type": { "fill": { "solid": { "color": true } } } },
+                "textColor":       { "displayName": "Text Color",      "type": { "fill": { "solid": { "color": true } } } },
+                "fontSize":        { "displayName": "Font Size",       "type": { "numeric": true } },
+                "cellCount":       { "displayName": "Magnifier Cells (3-10)", "type": { "numeric": true } }
+            }
+        },
+        "presets": {
+            "displayName": "Predefined Selections",
+            "properties": {
+                "showPresets":  { "displayName": "Show Presets",   "type": { "bool": true } },
+                "today":        { "displayName": "Today",          "type": { "bool": true } },
+                "yesterday":    { "displayName": "Yesterday",      "type": { "bool": true } },
+                "thisWeek":     { "displayName": "This Week",      "type": { "bool": true } },
+                "thisMonth":    { "displayName": "This Month",     "type": { "bool": true } },
+                "thisQuarter":  { "displayName": "This Quarter",   "type": { "bool": true } },
+                "thisYear":     { "displayName": "This Year",      "type": { "bool": true } },
+                "lastWeek":     { "displayName": "Last Week",      "type": { "bool": true } },
+                "lastMonth":    { "displayName": "Last Month",     "type": { "bool": true } },
+                "lastQuarter":  { "displayName": "Last Quarter",   "type": { "bool": true } },
+                "lastYear":     { "displayName": "Last Year",      "type": { "bool": true } },
+                "mtd":          { "displayName": "Month to Date",  "type": { "bool": true } },
+                "qtd":          { "displayName": "Quarter to Date","type": { "bool": true } },
+                "ytd":          { "displayName": "Year to Date",   "type": { "bool": true } },
+                "last7":        { "displayName": "Last 7 Days",    "type": { "bool": true } },
+                "last14":       { "displayName": "Last 14 Days",   "type": { "bool": true } },
+                "last30":       { "displayName": "Last 30 Days",   "type": { "bool": true } },
+                "last60":       { "displayName": "Last 60 Days",   "type": { "bool": true } },
+                "last90":       { "displayName": "Last 90 Days",   "type": { "bool": true } },
+                "last3Months":  { "displayName": "Last 3 Months",  "type": { "bool": true } },
+                "last6Months":  { "displayName": "Last 6 Months",  "type": { "bool": true } },
+                "last12Months": { "displayName": "Last 12 Months", "type": { "bool": true } },
+                "weekStart": {
+                    "displayName": "Week Starts On",
+                    "type": {
+                        "enumeration": [
+                            { "value": "sun", "displayName": "Sunday" },
+                            { "value": "mon", "displayName": "Monday" }
+                        ]
+                    }
+                },
+                "anchorMode": {
+                    "displayName": "Reference 'Today'",
+                    "type": {
+                        "enumeration": [
+                            { "value": "system",  "displayName": "System Today" },
+                            { "value": "dataMax", "displayName": "Most Recent Date in Data" }
+                        ]
+                    }
+                },
+                "bgColor":         { "displayName": "Chip Background",       "type": { "fill": { "solid": { "color": true } } } },
+                "bgActiveColor":   { "displayName": "Chip Background (Active)", "type": { "fill": { "solid": { "color": true } } } },
+                "borderColor":     { "displayName": "Chip Border",           "type": { "fill": { "solid": { "color": true } } } },
+                "textColor":       { "displayName": "Chip Text",             "type": { "fill": { "solid": { "color": true } } } },
+                "textActiveColor": { "displayName": "Chip Text (Active)",    "type": { "fill": { "solid": { "color": true } } } },
+                "fontSize":        { "displayName": "Chip Font Size",        "type": { "numeric": true } }
+            }
+        },
+        "granularityControl": {
+            "displayName": "Granularity Control",
+            "properties": {
+                "show":            { "displayName": "Show",                 "type": { "bool": true } },
+                "position": {
+                    "displayName": "Position",
+                    "type": {
+                        "enumeration": [
+                            { "value": "right", "displayName": "Right of Readout" },
+                            { "value": "left",  "displayName": "Left of Header" }
+                        ]
+                    }
+                },
+                "bgColor":         { "displayName": "Background",           "type": { "fill": { "solid": { "color": true } } } },
+                "bgActiveColor":   { "displayName": "Background (Active)",  "type": { "fill": { "solid": { "color": true } } } },
+                "borderColor":     { "displayName": "Border",               "type": { "fill": { "solid": { "color": true } } } },
+                "textColor":       { "displayName": "Text",                 "type": { "fill": { "solid": { "color": true } } } },
+                "textActiveColor": { "displayName": "Text (Active)",        "type": { "fill": { "solid": { "color": true } } } },
+                "glowColor":       { "displayName": "Glow Color",           "type": { "fill": { "solid": { "color": true } } } },
+                "glowSize":        { "displayName": "Glow Size",            "type": { "numeric": true } },
+                "fontSize":        { "displayName": "Font Size",            "type": { "numeric": true } },
+                "segmentWidth":    { "displayName": "Segment Width",        "type": { "numeric": true } }
+            }
+        },
+        "behavior": {
+            "displayName": "Behavior",
+            "properties": {
+                "applyOnRelease": {
+                    "displayName": "Apply Filter On Release",
+                    "description": "When on, the filter is applied only when you release the thumb (less re-query churn). When off, the filter is applied live as you drag.",
+                    "type": { "bool": true }
+                },
+                "useDataMin": {
+                    "displayName": "Anchor Min To Data",
+                    "description": "Use the earliest date in the bound data as the slider's lower bound. Off: use today minus one year.",
+                    "type": { "bool": true }
+                },
+                "useDataMax": {
+                    "displayName": "Anchor Max To Data",
+                    "description": "Use the latest date in the bound data as the slider's upper bound. Off: use system today.",
+                    "type": { "bool": true }
+                },
+                "selectionMode": {
+                    "displayName": "Selection Mode (Default)",
+                    "description": "Range = two thumbs, between two dates (current behavior). Single = one thumb, picks a single date. Users can override at runtime via the in-visual control.",
+                    "type": {
+                        "enumeration": [
+                            { "value": "range",  "displayName": "Range" },
+                            { "value": "single", "displayName": "Single Value" }
+                        ]
+                    }
+                },
+                "trackZoom": {
+                    "displayName": "Track Zoom",
+                    "description": "Stretch the slider track horizontally for finer drag precision. The track scrolls inside the visual; the scrollbar is hidden.",
+                    "type": {
+                        "enumeration": [
+                            { "value": "1", "displayName": "1× (Fit)" },
+                            { "value": "2", "displayName": "2×" },
+                            { "value": "3", "displayName": "3×" },
+                            { "value": "5", "displayName": "5×" }
+                        ]
+                    }
+                },
+                "granularity": {
+                    "displayName": "Granularity (Default)",
+                    "description": "Default bucket level. Users can override at runtime via the in-visual Y/Q/M/W/D toggle; the override resets on report refresh.",
+                    "type": {
+                        "enumeration": [
+                            { "value": "day",     "displayName": "Day" },
+                            { "value": "week",    "displayName": "Week" },
+                            { "value": "month",   "displayName": "Month" },
+                            { "value": "quarter", "displayName": "Quarter" },
+                            { "value": "year",    "displayName": "Year" }
+                        ]
+                    }
+                }
+            }
+        },
+        "scaling": {
+            "displayName": "Scaling",
+            "properties": {
+                "scaleMode": {
+                    "displayName": "Scale Mode",
+                    "description": "Auto = container-relative (chrome and fonts grow with the visual's size). Fixed = explicit multiplier you control.",
+                    "type": { "enumeration": [
+                        { "value": "auto",  "displayName": "Auto" },
+                        { "value": "fixed", "displayName": "Fixed" }
+                    ]}
+                },
+                "referenceSize": {
+                    "displayName": "Reference Size (px)",
+                    "description": "Container width/height where scale = 1.0. Smaller values make the visual scale up more aggressively on small containers.",
+                    "type": { "numeric": true }
+                },
+                "fixedScale": {
+                    "displayName": "Fixed Scale Value",
+                    "description": "Explicit scale multiplier when Scale Mode is Fixed. Clamped 0.5 – 4.0.",
+                    "type": { "numeric": true }
+                },
+                "minScale": {
+                    "displayName": "Min Scale",
+                    "description": "Lower clamp for Auto mode. Prevents unreadable text on tiny containers.",
+                    "type": { "numeric": true }
+                },
+                "maxScale": {
+                    "displayName": "Max Scale",
+                    "description": "Upper clamp for Auto mode. Prevents oversized chrome on 4K displays.",
+                    "type": { "numeric": true }
+                }
+            }
+        }
+    }
+}

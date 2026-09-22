@@ -1,0 +1,25 @@
+{
+    "visual": {
+        "name": "bubbleAxisVisual",
+        "displayName": "Beeswarm Chart",
+        "guid": "beeswarmChart_B65FB5241D0DA433_3116800601916F00",
+        "visualClassName": "Visual",
+        "version": "1.1.0.0",
+        "description": "Beeswarm scatter chart grouped by category. Each row (or column) is a category lane; bubbles inside it are individual items distributed along a numeric axis, sized by a measure, colored by an optional legend group. Includes a measure-driven reference line for variance analysis.",
+        "supportUrl": "https://danbistudio.com/support",
+        "gitHubUrl": "https://danbistudio.com"
+    },
+    "apiVersion": "5.11.0",
+    "author": {
+        "name": "Daniel Abdel Sater",
+        "email": "support@danbistudio.com"
+    },
+    "assets": {
+        "icon": "assets/icon.svg"
+    },
+    "externalJS": [],
+    "style": "style/visual.less",
+    "capabilities": "capabilities.json",
+    "dependencies": "dependencies.json",
+    "stringResources": []
+}

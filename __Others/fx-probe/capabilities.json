@@ -1,0 +1,34 @@
+{
+  "dataRoles": [
+    { "displayName": "Category", "name": "category", "kind": "Grouping" },
+    { "displayName": "Values",   "name": "values",   "kind": "Measure"  }
+  ],
+  "dataViewMappings": [
+    {
+      "conditions": [{ "category": { "max": 1 }, "values": { "max": 6 } }],
+      "categorical": {
+        "categories": {
+          "for": { "in": "category" },
+          "dataReductionAlgorithm": { "top": { "count": 1000 } }
+        },
+        "values": { "for": { "in": "values" } }
+      }
+    }
+  ],
+  "objects": {
+    "fx": {
+      "displayName": "FX Probe",
+      "properties": {
+        "m_bgFx": {
+          "displayName": "Measure bg color",
+          "type": { "fill": { "solid": { "color": true } } },
+          "rule": {
+            "inputRole": "values",
+            "output": { "property": "m_bgFx", "selector": ["values"] }
+          }
+        }
+      }
+    }
+  },
+  "privileges": []
+}

@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Beeswarm Chart — Mockup</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --panel: #f7f8fa;
+    --panel-border: #e3e6eb;
+    --ink: #1f2937;
+    --ink-dim: #6b7280;
+    --ink-muted: #9aa3af;
+    --lane-line: #eef0f3;
+    --lane-alt: #fafbfc;
+    --axis: #cfd4dc;
+    --zero: #94a3b8;
+    --tick: #b8bfc9;
+    --shadow: 0 1px 2px rgba(15,23,42,.05), 0 1px 1px rgba(15,23,42,.04);
+    --c-aligned: #2563eb;
+    --c-partial: #f59e0b;
+    --c-misaligned: #ef4444;
+    --c-neutral: #64748b;
+  }
+  body.dark {
+    --bg: #0b0f17;
+    --panel: #121823;
+    --panel-border: #1f2a3a;
+    --ink: #e5e7eb;
+    --ink-dim: #94a3b8;
+    --ink-muted: #64748b;
+    --lane-line: #1a2231;
+    --lane-alt: #101622;
+    --axis: #2a3447;
+    --zero: #64748b;
+    --tick: #3a455a;
+    --shadow: 0 1px 2px rgba(0,0,0,.4);
+    --c-aligned: #60a5fa;
+    --c-partial: #fbbf24;
+    --c-misaligned: #f87171;
+    --c-neutral: #94a3b8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font: 13px/1.45 -apple-system, "Segoe UI", system-ui, sans-serif;
+    background: var(--bg); color: var(--ink);
+    transition: background .2s, color .2s;
+  }
+  .app { display: grid; grid-template-columns: 240px 1fr 220px; height: 100vh; }
+  .controls, .legend-panel {
+    background: var(--panel);
+    border-right: 1px solid var(--panel-border);
+    padding: 16px 14px; overflow-y: auto;
+  }
+  .legend-panel { border-right: none; border-left: 1px solid var(--panel-border); }
+  .controls h3, .legend-panel h3 {
+    margin: 0 0 10px; font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: .06em; color: var(--ink-dim);
+  }
+  .group { margin-bottom: 18px; }
+  .group label {
+    display: block; font-size: 12px; color: var(--ink-dim);
+    margin-bottom: 4px;
+  }
+  .group input[type=range] { width: 100%; }
+  .group input[type=number], .group input[type=text] {
+    width: 70px; padding: 3px 6px; font: inherit;
+    background: var(--bg); color: var(--ink); border: 1px solid var(--panel-border); border-radius: 4px;
+  }
+  .row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .row .v { font-variant-numeric: tabular-nums; color: var(--ink); font-size: 12px; min-width: 30px; text-align: right; }
+  .toggle {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; color: var(--ink-dim); cursor: pointer;
+  }
+  .toggle input { margin: 0; }
+  .field-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 8px; background: rgba(96, 165, 250, .12);
+    border: 1px solid rgba(96, 165, 250, .35); color: var(--ink);
+    border-radius: 4px; font-size: 11px; font-family: ui-monospace, monospace;
+  }
+  .field-pill::before { content: "Σ"; color: var(--c-aligned); font-weight: bold; }
+  .auto-badge {
+    display: inline-block; padding: 1px 6px; margin-left: 6px;
+    background: rgba(100,116,139,.18); color: var(--ink-dim);
+    border-radius: 3px; font-size: 10px; text-transform: uppercase; letter-spacing: .05em;
+  }
+  .canvas-wrap {
+    position: relative; padding: 16px 20px 16px; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .title { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
+  .subtitle { font-size: 12px; color: var(--ink-dim); margin: 0 0 14px; }
+
+  /* Heatmap-style frozen layout: corner | xAxis | yLabels | innerPlot */
+  .chart-frame {
+    flex: 1 1 0; min-height: 0;
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    grid-template-rows: 1fr 36px;
+    border: 1px solid var(--panel-border); border-radius: 6px;
+    overflow: hidden; background: var(--bg);
+  }
+  .y-labels {
+    grid-column: 1; grid-row: 1;
+    overflow: hidden; position: relative; background: var(--bg);
+    border-right: 1px solid var(--panel-border);
+  }
+  .inner-plot {
+    grid-column: 2; grid-row: 1;
+    overflow: hidden; position: relative; background: var(--bg);
+    cursor: grab; touch-action: none;
+  }
+  .inner-plot.grabbing { cursor: grabbing; }
+  .x-axis-bar {
+    grid-column: 2; grid-row: 2;
+    overflow: hidden; position: relative; background: var(--bg);
+    border-top: 1px solid var(--panel-border);
+  }
+  .corner {
+    grid-column: 1; grid-row: 2;
+    background: var(--panel); border-top: 1px solid var(--panel-border);
+    border-right: 1px solid var(--panel-border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; color: var(--ink-muted);
+  }
+
+  .y-labels svg, .inner-plot svg, .x-axis-bar svg { display: block; }
+  /* The inner SVG is sized by JS (data range * zoom × total lane height); pan is via translate transform on the <g>. */
+
+  .lane-bg { fill: var(--lane-alt); }
+  .lane-line { stroke: var(--lane-line); stroke-width: 1; }
+  .lane-label { fill: var(--ink); font-size: 12px; font-weight: 500; text-anchor: end; }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .zero-line { stroke: var(--zero); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .tick-line { stroke: var(--tick); stroke-width: 1; }
+  .tick-label { fill: var(--ink-dim); font-size: 10px; text-anchor: middle; font-variant-numeric: tabular-nums; }
+  .axis-title { fill: var(--ink-dim); font-size: 11px; text-anchor: middle; }
+  .bubble {
+    cursor: pointer;
+    transition: stroke-width .15s, filter .15s;
+    stroke: rgba(255,255,255,.6); stroke-width: 1;
+  }
+  body.dark .bubble { stroke: rgba(0,0,0,.35); }
+  .bubble:hover { stroke-width: 2.5; filter: brightness(1.08); }
+  .bubble.dim { opacity: .25; }
+  .bubble.sel { stroke: var(--ink); stroke-width: 2.5; }
+
+  .legend-item {
+    display: flex; align-items: center; gap: 8px; padding: 5px 6px;
+    border-radius: 4px; cursor: pointer; user-select: none;
+  }
+  .legend-item:hover { background: var(--bg); }
+  .legend-item.muted { opacity: .35; }
+  .legend-swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .legend-name { font-size: 12px; flex: 1; }
+  .legend-count { font-size: 11px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+  .tooltip {
+    position: fixed; pointer-events: none; z-index: 100;
+    background: var(--panel); border: 1px solid var(--panel-border);
+    border-radius: 6px; padding: 8px 10px; box-shadow: var(--shadow);
+    font-size: 12px; color: var(--ink); min-width: 180px;
+    opacity: 0; transition: opacity .12s;
+  }
+  .tooltip.show { opacity: 1; }
+  .tooltip .tt-title { font-weight: 600; margin-bottom: 4px; }
+  .tooltip .tt-row { display: flex; justify-content: space-between; gap: 12px; color: var(--ink-dim); }
+  .tooltip .tt-row b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  .header-actions { position: absolute; top: 16px; right: 20px; display: flex; gap: 6px; align-items: center; }
+  .btn {
+    background: var(--panel); border: 1px solid var(--panel-border);
+    color: var(--ink); padding: 5px 10px; border-radius: 4px;
+    font: inherit; font-size: 12px; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--ink-dim); }
+  .zoom-pill {
+    padding: 4px 8px; background: var(--panel); border: 1px solid var(--panel-border);
+    border-radius: 4px; font-size: 11px; color: var(--ink-dim);
+    font-variant-numeric: tabular-nums; min-width: 56px; text-align: center;
+  }
+
+  .note {
+    margin-top: 14px; padding: 10px; background: var(--bg);
+    border: 1px dashed var(--panel-border); border-radius: 6px;
+    font-size: 11px; color: var(--ink-dim); line-height: 1.5;
+  }
+  .note b { color: var(--ink); }
+  .fx-disabled-note {
+    margin-top: 8px; padding: 8px 10px; border-radius: 4px;
+    background: rgba(245, 158, 11, .12);
+    border-left: 3px solid var(--c-partial);
+    font-size: 11px; color: var(--ink); line-height: 1.45;
+  }
+  .dev-section {
+    margin-top: 14px; padding-top: 12px;
+    border-top: 1px dashed var(--panel-border);
+  }
+  .dev-section h4 {
+    margin: 0 0 8px; font-size: 10px; font-weight: 700;
+    color: var(--c-misaligned); text-transform: uppercase; letter-spacing: .08em;
+  }
+
+  /* Hide scrollbars on the panable surfaces (just in case) */
+  .inner-plot::-webkit-scrollbar, .y-labels::-webkit-scrollbar, .x-axis-bar::-webkit-scrollbar { display: none; }
+  .inner-plot, .y-labels, .x-axis-bar { scrollbar-width: none; -ms-overflow-style: none; }
+
+  /* Right-click hint cursors */
+  .lane-label, .legend-item, .bubble { cursor: context-menu; }
+  .bubble { cursor: pointer; }   /* override — bubbles primarily click-select */
+
+  /* Mock context menu */
+  .ctx-menu {
+    position: fixed; z-index: 200; min-width: 180px;
+    background: var(--bg); border: 1px solid var(--panel-border);
+    border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.18);
+    padding: 4px 0; font-size: 12px; opacity: 0; pointer-events: none;
+    transition: opacity .1s;
+  }
+  .ctx-menu.show { opacity: 1; pointer-events: auto; }
+  .ctx-menu .ctx-header {
+    padding: 6px 12px; font-size: 10px; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--ink-muted); border-bottom: 1px solid var(--panel-border);
+  }
+  .ctx-menu .ctx-item {
+    padding: 7px 12px; cursor: pointer; color: var(--ink);
+    display: flex; justify-content: space-between; gap: 12px;
+  }
+  .ctx-menu .ctx-item:hover { background: var(--panel); }
+  .ctx-menu .ctx-item .ctx-shortcut { color: var(--ink-muted); font-size: 11px; }
+  .ctx-menu .ctx-item.disabled { color: var(--ink-muted); cursor: not-allowed; }
+  .ctx-menu .ctx-item.disabled:hover { background: transparent; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- LEFT: format-pane mock controls -->
+  <aside class="controls">
+    <h3>Format options</h3>
+
+    <div class="group">
+      <label>X-axis range source</label>
+      <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:6px">
+        <div class="row">
+          <span style="color:var(--ink-dim);font-size:11px;min-width:30px">Min</span>
+          <span class="field-pill">[Min Score]</span>
+        </div>
+        <div class="row">
+          <span style="color:var(--ink-dim);font-size:11px;min-width:30px">Max</span>
+          <span class="field-pill">[Max Score]</span>
+        </div>
+      </div>
+      <div style="font-size:10px;color:var(--ink-muted);margin-bottom:8px">
+        Bound to measures via field-well roles "X-axis Min" &amp; "X-axis Max" — recompute per data refresh.
+      </div>
+      <div class="row" style="margin-top:4px">
+        <span style="color:var(--ink-dim);font-size:11px;min-width:36px">Preview</span>
+        <input id="xMin" type="number" value="-100" step="10" />
+        <input id="xMax" type="number" value="100" step="10" />
+      </div>
+      <label class="toggle" style="margin-top:6px"><input id="showZero" type="checkbox" checked> Show zero line</label>
+    </div>
+
+    <div class="group">
+      <label>Bubble size source</label>
+      <div class="row" style="margin-bottom:8px">
+        <span class="field-pill">[Scope Count]</span>
+      </div>
+      <label>Min size <span class="v" id="vMin">6</span> px</label>
+      <input id="rMin" type="range" min="3" max="20" value="6" />
+      <label>Max size <span class="v" id="vMax">42</span> px</label>
+      <input id="rMax" type="range" min="20" max="80" value="42" />
+      <label>Opacity <span class="v" id="vOp">0.78</span></label>
+      <input id="opacity" type="range" min="0.2" max="1" step="0.02" value="0.78" />
+    </div>
+
+    <div class="group">
+      <label>Row height <span class="auto-badge" id="rowAutoBadge">auto</span></label>
+      <label class="toggle" style="margin-bottom:6px"><input id="rowAuto" type="checkbox" checked> Auto-fit lane height</label>
+      <label>Manual height <span class="v" id="vRow">110</span> px</label>
+      <input id="rowH" type="range" min="40" max="260" value="110" disabled />
+      <label>Overlap repulsion <span class="v" id="vRep">0.7</span></label>
+      <input id="repulse" type="range" min="0" max="1" step="0.05" value="0.7" />
+      <label>X-anchor strength <span class="v" id="vAnch">0.85</span></label>
+      <input id="anchor" type="range" min="0" max="1" step="0.05" value="0.85" />
+    </div>
+
+    <div class="group">
+      <label class="toggle"><input id="darkMode" type="checkbox"> Dark mode</label>
+      <label class="toggle" style="margin-top:6px"><input id="useLegend" type="checkbox" checked> Legend role bound</label>
+    </div>
+
+    <div id="fxNote" class="fx-disabled-note" style="display:none">
+      <b>Legend not bound</b> → bubble color FX (conditional formatting) is exposed in the format pane. Authors can write rule-based DAX color measures.
+    </div>
+    <div id="legendNote" class="fx-disabled-note">
+      <b>Legend bound</b> → bubble color is owned by the series grouper. <b>FX is hidden</b> on the bubble color picker (single owner of color channel).
+    </div>
+
+    <!-- DEV ONLY: not exposed in real visual format pane -->
+    <div class="dev-section">
+      <h4>Dev / mockup only</h4>
+      <label>Items per lane (stress test) <span class="v" id="vDens">8</span></label>
+      <input id="density" type="range" min="3" max="120" value="8" />
+      <div style="font-size:10px;color:var(--ink-muted);margin-top:4px">
+        Removed from real format pane.
+      </div>
+    </div>
+  </aside>
+
+  <!-- CENTER: chart -->
+  <section class="canvas-wrap">
+    <h2 class="title">CWP alignment distribution</h2>
+    <p class="subtitle">Drag to pan · Wheel to zoom (anchored at cursor) · Y labels &amp; X axis stay frozen</p>
+    <div class="header-actions">
+      <span class="zoom-pill" id="zoomPill">100%</span>
+      <button class="btn" id="zoomReset">Reset view</button>
+      <button class="btn" id="reseed">Reshuffle data</button>
+    </div>
+    <div class="chart-frame">
+      <div class="y-labels"><svg id="yAxis"></svg></div>
+      <div class="inner-plot" id="innerPlot"><svg id="chart"></svg></div>
+      <div class="corner">x · y</div>
+      <div class="x-axis-bar"><svg id="xAxis"></svg></div>
+    </div>
+  </section>
+
+  <!-- RIGHT: legend -->
+  <aside class="legend-panel">
+    <h3>Legend</h3>
+    <div id="legendList"></div>
+    <div class="note">
+      <b>Drag</b> the plot to pan · <b>Wheel</b> to zoom · <b>Hover</b> a bubble for details · <b>Click</b> a bubble to select · <b>Click</b> a legend item to mute that group.
+    </div>
+  </aside>
+</div>
+
+<div class="tooltip" id="tt"></div>
+
+<script>
+// ---------- mock data ----------
+const Y_CATEGORIES = ["Drilling", "Pipelines", "Facilities", "Subsea", "Topsides", "Power & Utilities"];
+const LEGEND_GROUPS = [
+  { name: "Aligned",     color: "var(--c-aligned)" },
+  { name: "Partial",     color: "var(--c-partial)" },
+  { name: "Misaligned",  color: "var(--c-misaligned)" },
+  { name: "Pending",     color: "var(--c-neutral)" }
+];
+
+// ---------- state ----------
+const state = {
+  xMin: -100, xMax: 100, showZero: true,
+  rMin: 6, rMax: 42, opacity: 0.78,
+  rowAuto: true, rowH: 110,
+  repulse: 0.7, anchor: 0.85,
+  density: 8,
+  dark: false, useLegend: true,
+  mutedGroups: new Set(),
+  selected: null,
+  zoom: 1,           // 1 = fit-to-viewport horizontally; >1 zooms in
+  panX: 0,           // SVG translate X (pixels), clamped to [-(contentW - viewportW), 0]
+  panY: 0            // SVG translate Y, clamped similarly
+};
+
+let data = [];
+function seed() {
+  data = [];
+  let id = 0;
+  const baseN = state.density || 8;
+  for (const cat of Y_CATEGORIES) {
+    const n = Math.max(3, baseN + Math.floor((Math.random() - 0.5) * Math.max(2, baseN * 0.3)));
+    for (let k = 0; k < n; k++) {
+      const grp = LEGEND_GROUPS[Math.floor(Math.random() * LEGEND_GROUPS.length)];
+      const bias = grp.name === "Aligned" ? 35 : grp.name === "Misaligned" ? -45 : grp.name === "Partial" ? -10 : 0;
+      const x = Math.max(-100, Math.min(100, bias + (Math.random() - 0.5) * 110));
+      const size = 1 + Math.pow(Math.random(), 1.5) * 60;
+      data.push({
+        id: `b${id++}`,
+        cat, x, size,
+        legend: grp.name,
+        plotted: `${cat.slice(0,3).toUpperCase()}-${String(100 + id).padStart(3,'0')}`
+      });
+    }
+  }
+}
+seed();
+
+// ---------- bind controls ----------
+const $ = id => document.getElementById(id);
+const bindRange = (id, key, label, transform) => {
+  const el = $(id);
+  el.addEventListener("input", () => {
+    state[key] = transform ? transform(+el.value) : +el.value;
+    if (label) $(label).textContent = state[key];
+    render();
+  });
+};
+bindRange("rMin", "rMin", "vMin");
+bindRange("rMax", "rMax", "vMax");
+bindRange("opacity", "opacity", "vOp", v => +v.toFixed(2));
+bindRange("rowH", "rowH", "vRow");
+bindRange("repulse", "repulse", "vRep", v => +v.toFixed(2));
+bindRange("anchor", "anchor", "vAnch", v => +v.toFixed(2));
+$("density").addEventListener("input", e => {
+  state.density = +e.target.value;
+  $("vDens").textContent = state.density;
+  seed();
+  state.selected = null;
+  resetView();
+});
+$("rowAuto").addEventListener("change", e => {
+  state.rowAuto = e.target.checked;
+  $("rowH").disabled = state.rowAuto;
+  $("rowAutoBadge").textContent = state.rowAuto ? "auto" : "manual";
+  render();
+});
+$("xMin").addEventListener("input", e => { state.xMin = +e.target.value; resetView(); });
+$("xMax").addEventListener("input", e => { state.xMax = +e.target.value; resetView(); });
+$("showZero").addEventListener("change", e => { state.showZero = e.target.checked; render(); });
+$("darkMode").addEventListener("change", e => {
+  state.dark = e.target.checked;
+  document.body.classList.toggle("dark", state.dark);
+  render();
+});
+$("useLegend").addEventListener("change", e => {
+  state.useLegend = e.target.checked;
+  $("fxNote").style.display = state.useLegend ? "none" : "block";
+  $("legendNote").style.display = state.useLegend ? "block" : "none";
+  render();
+});
+$("reseed").addEventListener("click", () => { seed(); state.selected = null; resetView(); });
+$("zoomReset").addEventListener("click", resetView);
+
+function resetView() {
+  state.zoom = 1; state.panX = 0; state.panY = 0;
+  render();
+}
+
+// ---------- DOM refs ----------
+const innerPlot = $("innerPlot");
+const chartSvg  = $("chart");
+const yAxisSvg  = $("yAxis");
+const xAxisSvg  = $("xAxis");
+const NS = "http://www.w3.org/2000/svg";
+const PAD = { top: 12, right: 24, bottom: 8, left: 12 };
+
+function clearNode(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+function el(tag, attrs) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function radius(measure) {
+  const t = Math.min(1, Math.max(0, measure / 60));
+  return state.rMin + (state.rMax - state.rMin) * Math.sqrt(t);
+}
+
+// Beeswarm-style layout: x anchored to data, y free in lane.
+function layoutLane(lanePoints, laneTop, laneBottom, plotL, plotR) {
+  const laneCenter = (laneTop + laneBottom) / 2;
+  const laneH = laneBottom - laneTop;
+  let s = 1;
+  for (const p of lanePoints) {
+    p.targetX = p.cx;
+    s = (s * 9301 + 49297) % 233280;
+    const r = (s / 233280 - 0.5) * 0.7;
+    p.cy = laneCenter + r * laneH;
+  }
+  const iter = 90;
+  const k = state.repulse;
+  const anchor = state.anchor;
+  for (let it = 0; it < iter; it++) {
+    for (let i = 0; i < lanePoints.length; i++) {
+      for (let j = i + 1; j < lanePoints.length; j++) {
+        const a = lanePoints[i], b = lanePoints[j];
+        const dx = b.cx - a.cx, dy = b.cy - a.cy;
+        const dist = Math.sqrt(dx*dx + dy*dy) || 0.01;
+        const minDist = a.r + b.r + 1.5;
+        if (dist < minDist) {
+          const overlap = (minDist - dist) * 0.5 * k;
+          const ux = dx / dist, uy = dy / dist;
+          a.cx -= ux * overlap; b.cx += ux * overlap;
+          a.cy -= uy * overlap; b.cy += uy * overlap;
+        }
+      }
+    }
+    for (const p of lanePoints) p.cx += (p.targetX - p.cx) * anchor * 0.15;
+    for (const p of lanePoints) p.cy += (laneCenter - p.cy) * 0.02;
+    for (const p of lanePoints) {
+      p.cx = Math.max(plotL + p.r, Math.min(plotR - p.r, p.cx));
+      p.cy = Math.max(laneTop + p.r + 1, Math.min(laneBottom - p.r - 1, p.cy));
+    }
+  }
+}
+
+function legendColor(name) {
+  const g = LEGEND_GROUPS.find(g => g.name === name);
+  return g ? g.color : "var(--c-neutral)";
+}
+
+function niceStep(span) {
+  const target = span / 8;
+  const exp = Math.pow(10, Math.floor(Math.log10(target)));
+  const m = target / exp;
+  const step = m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10;
+  return step * exp;
+}
+
+// ---------- render ----------
+function render() {
+  const viewportW = innerPlot.clientWidth;
+  const viewportH = innerPlot.clientHeight;
+  if (!viewportW || !viewportH) return;
+
+  // content size (before pan/zoom):
+  // - horizontal: viewportW * zoom (zoom > 1 → wider than viewport → pan reveals more)
+  // - vertical: lanes total height (auto or manual)
+  const contentW = viewportW * state.zoom;
+  const plotL = PAD.left, plotR = contentW - PAD.right;
+  const plotW = plotR - plotL;
+  const xToPx = v => plotL + ((v - state.xMin) / (state.xMax - state.xMin)) * plotW;
+
+  // --- per-lane heights ---
+  const laneCounts = Y_CATEGORIES.map(c => data.filter(d => d.cat === c).length);
+  const laneHeights = laneCounts.map(n => {
+    if (!state.rowAuto) return state.rowH;
+    const avgR = (state.rMin + state.rMax) / 2;
+    const avgDia = avgR * 2;
+    const horizCapacity = Math.max(6, plotW / (avgDia * 1.4));
+    const visualRows = Math.max(1, n / horizCapacity);
+    const calc = visualRows * avgDia * 1.6 + 16;
+    return Math.max(60, Math.min(Math.max(110, calc), 600));
+  });
+  const totalLanesH = laneHeights.reduce((a, b) => a + b, 0);
+  const contentH = PAD.top + totalLanesH + PAD.bottom;
+
+  const laneTops = []; let yCursor = PAD.top;
+  for (let i = 0; i < Y_CATEGORIES.length; i++) { laneTops.push(yCursor); yCursor += laneHeights[i]; }
+
+  // --- clamp pan ---
+  const maxPanX = Math.min(0, viewportW - contentW);
+  const maxPanY = Math.min(0, viewportH - contentH);
+  state.panX = Math.max(maxPanX, Math.min(0, state.panX));
+  state.panY = Math.max(maxPanY, Math.min(0, state.panY));
+
+  // ===================== INNER PLOT =====================
+  clearNode(chartSvg);
+  chartSvg.setAttribute("width", contentW);
+  chartSvg.setAttribute("height", contentH);
+  chartSvg.style.transform = `translate(${state.panX}px, ${state.panY}px)`;
+  chartSvg.style.transformOrigin = "0 0";
+
+  // lanes background
+  for (let i = 0; i < Y_CATEGORIES.length; i++) {
+    const top = laneTops[i], height = laneHeights[i];
+    if (i % 2 === 0) {
+      chartSvg.appendChild(el("rect", { class: "lane-bg", x: 0, y: top, width: contentW, height }));
+    }
+    chartSvg.appendChild(el("line", { class: "lane-line", x1: 0, x2: contentW, y1: top, y2: top }));
+  }
+  chartSvg.appendChild(el("line", { class: "lane-line", x1: 0, x2: contentW, y1: yCursor, y2: yCursor }));
+
+  // zero line
+  if (state.showZero && state.xMin < 0 && state.xMax > 0) {
+    const zx = xToPx(0);
+    chartSvg.appendChild(el("line", { class: "zero-line", x1: zx, x2: zx, y1: PAD.top, y2: yCursor }));
+  }
+
+  // bubbles per lane
+  Y_CATEGORIES.forEach((cat, i) => {
+    const laneTop = laneTops[i];
+    const laneBottom = laneTop + laneHeights[i];
+    const lanePoints = data
+      .filter(d => d.cat === cat)
+      .map(d => ({ ...d, cx: xToPx(d.x), cy: 0, r: radius(d.size) }));
+    layoutLane(lanePoints, laneTop, laneBottom, plotL, plotR);
+    for (const p of lanePoints) {
+      const muted = state.mutedGroups.has(p.legend);
+      const dim = muted || (state.selected && state.selected !== p.id);
+      const color = state.useLegend ? legendColor(p.legend) : "var(--c-aligned)";
+      const c = el("circle", {
+        class: "bubble" + (dim ? " dim" : "") + (state.selected === p.id ? " sel" : ""),
+        cx: p.cx, cy: p.cy, r: p.r,
+        fill: color, "fill-opacity": state.opacity,
+        "data-id": p.id
+      });
+      c.__data = p;
+      chartSvg.appendChild(c);
+    }
+  });
+
+  // ===================== Y AXIS (sticky left) =====================
+  clearNode(yAxisSvg);
+  const yColW = yAxisSvg.parentElement.clientWidth;
+  yAxisSvg.setAttribute("width", yColW);
+  yAxisSvg.setAttribute("height", contentH);
+  yAxisSvg.style.transform = `translateY(${state.panY}px)`;
+  yAxisSvg.style.transformOrigin = "0 0";
+  for (let i = 0; i < Y_CATEGORIES.length; i++) {
+    const top = laneTops[i], h = laneHeights[i];
+    const tx = el("text", { class: "lane-label", x: yColW - 12, y: top + h / 2 + 4 });
+    tx.textContent = `${Y_CATEGORIES[i]} (${laneCounts[i]})`;
+    yAxisSvg.appendChild(tx);
+  }
+
+  // ===================== X AXIS (sticky bottom) =====================
+  clearNode(xAxisSvg);
+  const xH = xAxisSvg.parentElement.clientHeight;
+  xAxisSvg.setAttribute("width", contentW);
+  xAxisSvg.setAttribute("height", xH);
+  xAxisSvg.style.transform = `translateX(${state.panX}px)`;
+  xAxisSvg.style.transformOrigin = "0 0";
+  xAxisSvg.appendChild(el("line", { class: "axis-line", x1: 0, x2: contentW, y1: 1, y2: 1 }));
+  const tickStep = niceStep(state.xMax - state.xMin);
+  const start = Math.ceil(state.xMin / tickStep) * tickStep;
+  for (let v = start; v <= state.xMax; v += tickStep) {
+    const x = xToPx(v);
+    xAxisSvg.appendChild(el("line", { class: "tick-line", x1: x, x2: x, y1: 1, y2: 6 }));
+    const t = el("text", { class: "tick-label", x, y: 18 });
+    t.textContent = v;
+    xAxisSvg.appendChild(t);
+  }
+  const axTitle = el("text", { class: "axis-title", x: contentW / 2, y: 32 });
+  axTitle.textContent = "X value (alignment score)";
+  xAxisSvg.appendChild(axTitle);
+
+  // zoom indicator
+  $("zoomPill").textContent = `${Math.round(state.zoom * 100)}%`;
+
+  renderLegend();
+}
+
+// ---------- legend ----------
+function renderLegend() {
+  const list = $("legendList");
+  list.innerHTML = "";
+  if (!state.useLegend) {
+    list.innerHTML = `<div class="note" style="margin-top:0">
+      Legend role unbound. Bubbles use the default color or an FX rule.
+    </div>`;
+    return;
+  }
+  const counts = new Map();
+  for (const d of data) counts.set(d.legend, (counts.get(d.legend) || 0) + 1);
+  for (const g of LEGEND_GROUPS) {
+    const item = document.createElement("div");
+    item.className = "legend-item" + (state.mutedGroups.has(g.name) ? " muted" : "");
+    item.innerHTML = `
+      <div class="legend-swatch" style="background:${g.color}"></div>
+      <div class="legend-name">${g.name}</div>
+      <div class="legend-count">${counts.get(g.name) || 0}</div>
+    `;
+    item.addEventListener("click", () => {
+      if (state.mutedGroups.has(g.name)) state.mutedGroups.delete(g.name);
+      else state.mutedGroups.add(g.name);
+      render();
+    });
+    list.appendChild(item);
+  }
+}
+
+// ---------- tooltip ----------
+const tt = $("tt");
+function showTooltip(ev, p) {
+  tt.innerHTML = `
+    <div class="tt-title">${p.plotted}</div>
+    <div class="tt-row"><span>Category</span><b>${p.cat}</b></div>
+    <div class="tt-row"><span>X value</span><b>${p.x.toFixed(1)}</b></div>
+    <div class="tt-row"><span>Size</span><b>${p.size.toFixed(0)}</b></div>
+    ${state.useLegend ? `<div class="tt-row"><span>Legend</span><b>${p.legend}</b></div>` : ``}
+  `;
+  tt.classList.add("show");
+  tt.style.left = (ev.clientX + 14) + "px";
+  tt.style.top = (ev.clientY + 14) + "px";
+}
+function hideTooltip() { tt.classList.remove("show"); }
+
+// ---------- drag-to-pan + wheel-zoom ----------
+let dragging = false, dragStartX = 0, dragStartY = 0, dragOriginPanX = 0, dragOriginPanY = 0, dragMoved = false;
+
+innerPlot.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  dragging = true; dragMoved = false;
+  dragStartX = e.clientX; dragStartY = e.clientY;
+  dragOriginPanX = state.panX; dragOriginPanY = state.panY;
+  innerPlot.classList.add("grabbing");
+  innerPlot.setPointerCapture(e.pointerId);
+});
+innerPlot.addEventListener("pointermove", (e) => {
+  if (!dragging) return;
+  const dx = e.clientX - dragStartX;
+  const dy = e.clientY - dragStartY;
+  if (Math.abs(dx) + Math.abs(dy) > 3) dragMoved = true;
+  state.panX = dragOriginPanX + dx;
+  state.panY = dragOriginPanY + dy;
+  render();
+});
+function endDrag(e) {
+  if (!dragging) return;
+  dragging = false;
+  innerPlot.classList.remove("grabbing");
+  if (dragMoved) {
+    // suppress the click that fires after pointerup
+    const block = (ev) => { ev.stopPropagation(); ev.preventDefault(); innerPlot.removeEventListener("click", block, true); };
+    innerPlot.addEventListener("click", block, true);
+  }
+}
+innerPlot.addEventListener("pointerup", endDrag);
+innerPlot.addEventListener("pointercancel", endDrag);
+
+// Bubble hover/click — delegated to inner plot (so transforms don't break them)
+innerPlot.addEventListener("mousemove", (e) => {
+  const target = e.target;
+  if (target.classList && target.classList.contains("bubble") && target.__data) {
+    showTooltip(e, target.__data);
+  } else {
+    hideTooltip();
+  }
+});
+innerPlot.addEventListener("mouseleave", hideTooltip);
+innerPlot.addEventListener("click", (e) => {
+  const target = e.target;
+  if (target.classList && target.classList.contains("bubble") && target.__data) {
+    state.selected = state.selected === target.__data.id ? null : target.__data.id;
+    render();
+  }
+});
+
+// Wheel: zoom horizontally anchored at cursor X
+innerPlot.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const rect = innerPlot.getBoundingClientRect();
+  const cursorX = e.clientX - rect.left;
+  const cursorY = e.clientY - rect.top;
+  const oldZoom = state.zoom;
+  const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  const newZoom = Math.max(1, Math.min(10, oldZoom * factor));
+  if (newZoom === oldZoom) return;
+  // anchor: the data point under the cursor stays under the cursor
+  // contentX-at-cursor before = (cursorX - panX) / oldZoom  (in pre-zoom units)
+  // after zoom: panX' = cursorX - (oldVal * newZoom)
+  const ratio = newZoom / oldZoom;
+  state.panX = cursorX - (cursorX - state.panX) * ratio;
+  state.panY = cursorY - (cursorY - state.panY) * ratio;
+  state.zoom = newZoom;
+  render();
+}, { passive: false });
+
+// ---------- boot ----------
+window.addEventListener("resize", render);
+new ResizeObserver(render).observe(innerPlot);
+render();
+</script>
+</body>
+</html>

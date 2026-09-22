@@ -1,0 +1,492 @@
+.cs-root {
+    /* Scale factors — JS sets these per update / ResizeObserver tick.
+       --scale       = chrome scale  (padding, gap, sizes, borders)
+       --text-scale  = text scale    (font-size; blends 1..chrome via textScaling 0..100%) */
+    --scale:      1;
+    --text-scale: 1;
+
+    /* Design tokens — light defaults. Dark mode swaps via .cs-dark. */
+    --cs-bg:           #f4f5f7;
+    --cs-surface:      #ffffff;
+    --cs-ink:          #1a1c20;
+    --cs-ink-2:        #3a3f47;
+    --cs-muted:        #8a8f97;
+    --cs-muted-2:      #b3b8c0;
+    --cs-line:         #e6e7ea;
+    --cs-line-strong:  #d6d8dc;
+    --cs-accent:       #2563eb;
+    --cs-accent-soft:  #eff6ff;
+    --cs-danger:       #dc2626;
+
+    /* Component-level overrides (JS sets these from format pane) */
+    --cs-pill-bg:        var(--cs-surface);
+    --cs-pill-text:      var(--cs-ink-2);
+    --cs-area-bg:        transparent;
+    --cs-track-off:      var(--cs-line-strong);
+    --cs-track-on:       var(--cs-accent);
+    --cs-thumb:          var(--cs-ink);
+    --cs-thumb-hover:    var(--cs-accent);
+    --cs-tick-off:       #c4c7cc;
+    --cs-tick-on:        var(--cs-accent);
+    --cs-input-color:    var(--cs-ink);
+    --cs-operator-color: var(--cs-ink-2);
+    --cs-conj-color:     var(--cs-muted);
+
+    /* Outer container fills the visual tile (STRETCH mode requires this) */
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    padding: calc(var(--scale) * 4px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    font-family: "Segoe UI", "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-size: calc(var(--text-scale) * 13px);
+    line-height: 1;
+    color: var(--cs-ink);
+
+    * { box-sizing: border-box; }
+
+    &.cs-dark {
+        --cs-surface:       #1c1f24;
+        --cs-ink:           #ecedef;
+        --cs-ink-2:         #b9bdc5;
+        --cs-muted:         #8b9098;
+        --cs-muted-2:       #5b6068;
+        --cs-line:          #2c3038;
+        --cs-line-strong:   #3a3f47;
+        --cs-accent:        #60a5fa;
+        --cs-accent-soft:   #1e3a5f;
+        --cs-track-off:     #2c3038;
+        --cs-tick-off:      #3a3f47;
+        --cs-thumb:         #ecedef;
+    }
+
+    /* Transparent mode — outer slicer surface + operator pill blend into the
+       report canvas. Per parent §7.9: NO `!important` here; JS clears
+       --cs-pill-bg / --cs-area-bg so the var() fallbacks fire, and color
+       pickers can still override on a per-component basis. Text/border/track
+       tokens still inherit from light or dark (whichever was resolved). */
+    &.cs-transparent {
+        --cs-surface:  transparent;
+        --cs-pill-bg:  transparent;
+        --cs-area-bg:  transparent;
+
+        /* Outer border: transparent by default, but the user's
+           Appearance > Border color picker (sets --cs-border inline via JS)
+           still wins. Scoped to .nsl so input borders and the operator
+           divider — which read --cs-line-strong directly — stay visible. */
+        .nsl { border-color: var(--cs-border, transparent); }
+    }
+
+    /* ── Landing page ────────────────────────────────────────────────── */
+    .cs-landing {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        gap: calc(var(--scale) * 8px);
+        width: 100%;
+        height: 100%;
+        color: var(--cs-muted);
+        font-size: calc(var(--text-scale) * 13px);
+        pointer-events: none;
+
+        svg {
+            width:  calc(var(--scale) * 16px);
+            height: calc(var(--scale) * 16px);
+            opacity: 0.6;
+            flex-shrink: 0;
+        }
+    }
+
+    /* ── The slicer row ──────────────────────────────────────────────── */
+    .nsl {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: stretch;
+        width: 100%;
+        height: calc(var(--scale) * 36px);
+        min-width: 0;
+        background: var(--cs-surface);
+        // --cs-border is set from the Appearance.borderColor format-pane
+        // picker (JS in applyCssVars). Falls back to --cs-line-strong so
+        // dark / light tokens still apply when no override is set.
+        border: 1px solid var(--cs-border, var(--cs-line-strong));
+        border-radius: calc(var(--scale) * 7px);
+        overflow: hidden;
+        position: relative;
+        user-select: none;
+        -webkit-user-select: none;
+
+        &.nsl-sm {
+            height: calc(var(--scale) * 30px);
+            font-size: calc(var(--text-scale) * 12px);
+        }
+        &.nsl-invalid {
+            box-shadow: 0 0 0 2px var(--cs-danger);
+            border-color: transparent;
+        }
+
+        /* ── Operator pill (left section) ─────────────────────────────── */
+        .nsl-operator-pill {
+            -webkit-appearance: none;
+            -moz-appearance:    none;
+            appearance:         none;
+            display: flex;
+            flex-direction: row;
+            flex-wrap: nowrap;
+            align-items: center;
+            gap: calc(var(--scale) * 6px);
+            flex-shrink: 0;
+            height: 100%;
+            margin: 0;
+            padding: 0 calc(var(--scale) * 12px);
+            border: 0;
+            border-radius: 0;
+            outline: none;
+            cursor: pointer;
+            background: var(--cs-pill-bg);
+            color: var(--cs-operator-color);
+            font: inherit;
+            font-weight: 600;
+            white-space: nowrap;
+            line-height: 1;
+
+            &:hover         { filter: brightness(0.97); }
+            &:focus-visible { box-shadow: inset 0 0 0 2px var(--cs-accent); }
+
+            .nsl-sym {
+                font-size: calc(var(--text-scale) * 14px);
+                line-height: 1;
+                color: var(--cs-accent);
+                font-weight: 700;
+                flex-shrink: 0;
+            }
+            .nsl-label {
+                font-size: inherit;
+                font-weight: 600;
+                white-space: nowrap;
+                color: var(--cs-operator-color);
+                flex-shrink: 0;
+                line-height: 1;
+            }
+            .nsl-caret {
+                font-size: calc(var(--text-scale) * 10px);
+                color: var(--cs-muted);
+                line-height: 1;
+                flex-shrink: 0;
+                opacity: 0.7;
+            }
+        }
+
+        /* ── Divider ──────────────────────────────────────────────────── */
+        .nsl-divider {
+            display: block;
+            width: 1px;
+            min-width: 1px;
+            background: var(--cs-line-strong);
+            flex-shrink: 0;
+            align-self: stretch;
+            margin: calc(var(--scale) * 6px) 0;
+        }
+
+        /* ── Slider area (right section) ──────────────────────────────── */
+        .nsl-slider-area {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: nowrap;
+            align-items: center;
+            flex: 1 1 0;
+            min-width: 0;
+            height: 100%;
+            padding: 0 calc(var(--scale) * 10px);
+            gap: calc(var(--scale) * 10px);
+            background: var(--cs-area-bg);
+            overflow: hidden;
+        }
+
+        /* ── Inputs (text + date) ─────────────────────────────────────── */
+        .nsl-input {
+            display: block;
+            background: transparent;
+            border: 1px solid var(--cs-line-strong);
+            outline: none;
+            padding: calc(var(--scale) * 3px) calc(var(--scale) * 6px);
+            margin: 0;
+            width: calc(var(--scale) * 64px);
+            min-width: calc(var(--scale) * 40px);
+            max-width: calc(var(--scale) * 100px);
+            text-align: center;
+            font: inherit;
+            font-size: calc(var(--text-scale) * 13px);
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            color: var(--cs-input-color);
+            flex-shrink: 0;
+            line-height: 1;
+            border-radius: calc(var(--scale) * 4px);
+            transition: border-color 0.12s;
+
+            &:hover { border-color: var(--cs-muted); }
+
+            &:focus {
+                outline: none;
+                border-color: var(--cs-accent);
+                box-shadow: 0 0 0 2px var(--cs-accent-soft);
+            }
+
+            &[data-mode="date"] {
+                width:     calc(var(--scale) * 116px);
+                max-width: calc(var(--scale) * 140px);
+                min-width: calc(var(--scale) * 95px);
+                text-align: left;
+                color-scheme: light;
+                cursor: pointer;
+            }
+
+            &[data-mode="date"]::-webkit-calendar-picker-indicator {
+                opacity: 0;
+                width: 0;
+                margin: 0;
+                padding: 0;
+                cursor: pointer;
+            }
+            &[data-mode="date"]::-webkit-datetime-edit,
+            &[data-mode="date"]::-webkit-datetime-edit-fields-wrapper {
+                padding: 0;
+            }
+        }
+
+        /* ── Slider track wrapper ─────────────────────────────────────── */
+        .nsl-slider-wrap {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            flex: 1 1 0;
+            min-width: calc(var(--scale) * 50px);
+            position: relative;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        .nsl-track {
+            position: absolute;
+            left:  calc(var(--scale) * 8px);
+            right: calc(var(--scale) * 8px);
+            top: 50%;
+            transform: translateY(-50%);
+            height: calc(var(--scale) * 2px);
+            border-radius: 99px;
+            background: var(--cs-track-off);
+            pointer-events: none;
+        }
+
+        .nsl-track-fill {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            height: calc(var(--scale) * 2px);
+            background: var(--cs-track-on);
+            border-radius: 99px;
+            pointer-events: none;
+        }
+
+        .nsl-ticks {
+            position: absolute;
+            left:  calc(var(--scale) * 8px);
+            right: calc(var(--scale) * 8px);
+            top: 50%;
+            transform: translateY(-50%);
+            height: 0;
+            pointer-events: none;
+        }
+
+        .nsl-tick {
+            position: absolute;
+            width: 1px;
+            height: calc(var(--scale) * 5px);
+            background: var(--cs-tick-off);
+            top: 0;
+            transform: translateX(-50%) translateY(-50%);
+            border-radius: 1px;
+            transition: background 0.15s, height 0.1s;
+
+            &.active {
+                height: calc(var(--scale) * 7px);
+                background: var(--cs-tick-on);
+            }
+        }
+
+        .nsl-thumb {
+            position: absolute;
+            top: 50%;
+            transform: translateX(-50%) translateY(-50%);
+            width:  calc(var(--scale) * 3px);
+            height: calc(var(--scale) * 16px);
+            background: var(--cs-thumb);
+            border-radius: calc(var(--scale) * 2px);
+            cursor: ew-resize;
+            touch-action: none;
+            z-index: 2;
+            transition: background 0.1s;
+
+            &:hover,
+            &.dragging {
+                background: var(--cs-thumb-hover);
+                width: calc(var(--scale) * 4px);
+            }
+
+            &:focus-visible {
+                outline: none;
+                box-shadow: 0 0 0 calc(var(--scale) * 3px) var(--cs-accent-soft);
+            }
+        }
+
+        /* ── Generic visibility class (patch-path show/hide) ──────────── */
+        .nsl-hidden {
+            display: none !important;
+        }
+
+        /* ── Clear × button ───────────────────────────────────────────── */
+        .nsl-clear {
+            -webkit-appearance: none;
+            -moz-appearance:    none;
+            appearance:         none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width:     calc(var(--scale) * 22px);
+            height:    calc(var(--scale) * 22px);
+            min-width: calc(var(--scale) * 22px);
+            border: 0;
+            background: transparent;
+            color: var(--cs-muted);
+            font-size: calc(var(--text-scale) * 16px);
+            font-weight: 400;
+            cursor: pointer;
+            border-radius: calc(var(--scale) * 4px);
+            flex-shrink: 0;
+            margin: 0 calc(var(--scale) * 6px) 0 0;
+            padding: 0;
+            line-height: 1;
+            font-family: inherit;
+
+            &:hover {
+                background: var(--cs-line);
+                color: var(--cs-ink);
+            }
+        }
+
+        /* ── Inline reset menu ────────────────────────────────────────── */
+        .nsl-inline-menu {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 1px;
+            height: calc(var(--scale) * 22px);
+            padding: 0 calc(var(--scale) * 2px);
+            margin: 0 calc(var(--scale) * 4px) 0 0;
+            background: var(--cs-bg);
+            border: 1px solid var(--cs-line);
+            border-radius: calc(var(--scale) * 5px);
+            flex-shrink: 0;
+            animation: nsl-inline-in 120ms ease-out;
+        }
+
+        .nsl-mini {
+            -webkit-appearance: none;
+            appearance: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width:     calc(var(--scale) * 22px);
+            height:    calc(var(--scale) * 22px);
+            min-width: calc(var(--scale) * 22px);
+            border: 0;
+            background: transparent;
+            color: var(--cs-muted);
+            border-radius: calc(var(--scale) * 4px);
+            cursor: pointer;
+            padding: 0;
+            margin: 0;
+            position: relative;
+            flex-shrink: 0;
+
+            svg {
+                width:  calc(var(--scale) * 13px);
+                height: calc(var(--scale) * 13px);
+                pointer-events: none;
+                display: block;
+            }
+
+            &:hover {
+                background: var(--cs-surface);
+                box-shadow: 0 0 0 1px var(--cs-line);
+                color: var(--cs-ink);
+            }
+
+            &.nsl-mini-cancel:hover { color: var(--cs-danger); }
+
+            &[data-tooltip]:hover::after {
+                content: attr(data-tooltip);
+                position: absolute;
+                bottom: calc(100% + 7px);
+                left: 50%;
+                transform: translateX(-50%);
+                background: var(--cs-ink);
+                color: var(--cs-surface);
+                font-size: calc(var(--text-scale) * 11px);
+                font-weight: 500;
+                padding: calc(var(--scale) * 4px) calc(var(--scale) * 7px);
+                border-radius: calc(var(--scale) * 4px);
+                white-space: nowrap;
+                pointer-events: none;
+                z-index: 100;
+            }
+
+            &[data-tooltip]:hover::before {
+                content: "";
+                position: absolute;
+                bottom: calc(100% + 2px);
+                left: 50%;
+                transform: translateX(-50%);
+                border: calc(var(--scale) * 4px) solid transparent;
+                border-top-color: var(--cs-ink);
+                pointer-events: none;
+                z-index: 100;
+            }
+        }
+
+        .nsl-mini-divider {
+            display: block;
+            width: 1px;
+            height: calc(var(--scale) * 14px);
+            background: var(--cs-line-strong);
+            flex-shrink: 0;
+            margin: 0 1px;
+        }
+
+        /* ── Compact size overrides ──────────────────────────────────── */
+        &.nsl-sm {
+            .nsl-operator-pill { padding: 0 calc(var(--scale) * 10px); }
+            .nsl-thumb { height: calc(var(--scale) * 13px); }
+            .nsl-clear {
+                width:     calc(var(--scale) * 20px);
+                height:    calc(var(--scale) * 20px);
+                min-width: calc(var(--scale) * 20px);
+            }
+        }
+    }
+
+    /* Dark mode flips the native date picker palette */
+    &.cs-dark .nsl .nsl-input[data-mode="date"] { color-scheme: dark; }
+}
+
+@keyframes nsl-inline-in {
+    from { opacity: 0; transform: scale(0.9); }
+    to   { opacity: 1; transform: scale(1); }
+}

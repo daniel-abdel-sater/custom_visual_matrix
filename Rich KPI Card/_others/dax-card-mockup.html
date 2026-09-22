@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Rich KPI Card — format-pane defaults (image 2)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #060a10; color: #cbd5e1;
+    min-height: 100vh; padding: 28px 28px 60px;
+  }
+  h1 { font-size: 15px; font-weight: 600; color: #e2e8f0; }
+  .sub { font-size: 12px; color: #64748b; margin: 5px 0 32px; }
+
+  /* ── grid ── */
+  .row { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; margin-bottom: 48px; }
+  .col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .lbl { font-size: 10px; color: #4a5568; letter-spacing:.08em; text-transform:uppercase; text-align:center; }
+  .lbl b { color: #94a3b8; }
+
+  /*
+   ══════════════════════════════════════════════════════════
+   SETTINGS (image 2 defaults)
+     Color (rest + hover)     : #3b82f6  →  rgb 59,130,246
+     Border Intensity Rest    : 30  → hairline  1.2px
+     Border Intensity Hover   : 50  → hairline  2.0px
+     Border Spread Rest       : 50  → 50% wide, left offset 25%
+     Border Spread Hover      : 70  → 70% wide, left offset 15%
+     Gradient Intensity Rest  : 30  → wash alpha × 0.22 = 0.066
+     Gradient Intensity Hover : 10  → ::before  × 0.40 = 0.04
+     Gradient Width Rest      : 30  → 0.30×80+20 = 44%
+     Gradient Width Hover     : 30  → 0.30×280   = 84%
+     Glow Intensity Rest      : 40  → ×0.60=0.24, ×0.70=0.28, ×0.45=0.18, ×0.07=0.028
+     Glow Intensity Hover     : 100 → ×0.60=0.60, ×0.70=0.70, ×0.45=0.45, ×0.07=0.07
+     Position                 : Top → wash/surface @ 50% 0%
+   ══════════════════════════════════════════════════════════
+  */
+
+  /* ── shared card shell ── */
+  .card {
+    --rgb: 59,130,246;
+    --bg1: #0d1525; --bg2: #080f1e;
+    position:relative; width:255px; height:164px;
+    border-radius:10px; overflow:hidden; isolation:isolate;
+    border: 0px solid transparent;
+    transition: box-shadow 200ms ease, transform 200ms ease,
+                border-color 200ms ease, background 200ms ease;
+  }
+  .card > * { position:relative; z-index:1; }
+
+  /* ── hairline (real div, no ::after) ── */
+  .hairline {
+    position:absolute; z-index:2;
+    background: linear-gradient(90deg,
+      transparent 0%,
+      rgba(var(--rgb),.55) 30%,
+      rgba(var(--rgb),.85) 50%,
+      rgba(var(--rgb),.55) 70%,
+      transparent 100%);
+    pointer-events:none;
+    transition: top .3s, left .3s, width .3s, height .3s;
+  }
+
+  /* ── inner hover wash (real div, no ::before) ── */
+  .wash {
+    position:absolute; inset:0; pointer-events:none; z-index:0;
+    transition: opacity 200ms ease;
+  }
+
+  /* ════ REST state ════ */
+  .card-rest {
+    background:
+      radial-gradient(120% 140% at 50% 0%, rgba(59,130,246,0.066) 0%, transparent 44%),
+      radial-gradient(120% 120% at 50% 0%, #0d1525 0%, #080f1e 60%, #080f1e 100%);
+    box-shadow:
+      0 1px 0 rgba(255,255,255,.04) inset,
+      inset 0 0 0 1px  rgba(59,130,246,0.24),
+      0 0 18px -2px    rgba(59,130,246,0.28),
+      0 0 45px -8px    rgba(59,130,246,0.18),
+      inset 0 0 40px 0 rgba(59,130,246,0.028);
+  }
+  .card-rest .hairline {
+    /* Position:Top, Border Spread Rest 50 → 50% wide centered (left 25%) */
+    top:0; left:25%; width:50%; height:1.2px;
+  }
+  .card-rest .wash {
+    /* Gradient Intensity Rest wash — present but faint */
+    background:
+      radial-gradient(84% 84% at 50% 0%, rgba(59,130,246,0.013) 0%, rgba(59,130,246,0.003) 45%, transparent 75%),
+      radial-gradient(42% 33% at 50% 0%, rgba(59,130,246,0.007) 0%, transparent 100%);
+    opacity:1;
+  }
+
+  /* ════ HOVER state (frozen — shown always as the "after hover" column) ════ */
+  .card-hover {
+    transform: translateY(-2px);
+    background:
+      radial-gradient(120% 140% at 50% 0%, rgba(59,130,246,0.066) 0%, transparent 44%),
+      radial-gradient(120% 120% at 50% 0%, #0d1525 0%, #080f1e 60%, #080f1e 100%);
+    box-shadow:
+      0 1px 0 rgba(255,255,255,.04) inset,
+      inset 0 0 0 1px  rgba(59,130,246,0.60),
+      0 0 18px -2px    rgba(59,130,246,0.70),
+      0 0 45px -8px    rgba(59,130,246,0.45),
+      inset 0 0 40px 0 rgba(59,130,246,0.07);
+  }
+  .card-hover .hairline {
+    /* Border Intensity Hover 50 → 2px, Border Spread Hover 70 → 70% centered (left 15%) */
+    top:0; left:15%; width:70%; height:2px;
+  }
+  .card-hover .wash {
+    /* Gradient Intensity Hover 10, Gradient Width Hover 30 */
+    background:
+      radial-gradient(84% 84% at 50% 0%, rgba(59,130,246,0.04) 0%, rgba(59,130,246,0.008) 45%, transparent 75%),
+      radial-gradient(42% 33% at 50% 0%, rgba(59,130,246,0.022) 0%, transparent 100%);
+    opacity:1;
+  }
+
+  /* ════ INTERACTIVE card (real :hover, to demo live transition) ════ */
+  .card-live {
+    background:
+      radial-gradient(120% 140% at 50% 0%, rgba(59,130,246,0.066) 0%, transparent 44%),
+      radial-gradient(120% 120% at 50% 0%, #0d1525 0%, #080f1e 60%, #080f1e 100%);
+    box-shadow:
+      0 1px 0 rgba(255,255,255,.04) inset,
+      inset 0 0 0 1px  rgba(59,130,246,0.24),
+      0 0 18px -2px    rgba(59,130,246,0.28),
+      0 0 45px -8px    rgba(59,130,246,0.18),
+      inset 0 0 40px 0 rgba(59,130,246,0.028);
+  }
+  .card-live .hairline { top:0; left:25%; width:50%; height:1.2px; }
+  .card-live .wash {
+    background:
+      radial-gradient(84% 84% at 50% 0%, rgba(59,130,246,0.04) 0%, rgba(59,130,246,0.008) 45%, transparent 75%),
+      radial-gradient(42% 33% at 50% 0%, rgba(59,130,246,0.022) 0%, transparent 100%);
+    opacity:0;
+  }
+  .card-live:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 1px 0 rgba(255,255,255,.04) inset,
+      inset 0 0 0 1px  rgba(59,130,246,0.60),
+      0 0 18px -2px    rgba(59,130,246,0.70),
+      0 0 45px -8px    rgba(59,130,246,0.45),
+      inset 0 0 40px 0 rgba(59,130,246,0.07);
+  }
+  .card-live:hover .hairline { left:15%; width:70%; height:2px; }
+  .card-live:hover .wash { opacity:1; }
+
+  /* content typography */
+  .eyebrow { font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#93c5fd; }
+  .value   { font-size:30px; font-weight:800; color:#f1f5f9; line-height:1.1; margin-top:6px; }
+  .value small { font-size:16px; color:#94a3b8; }
+  .delta   { font-size:12px; font-weight:600; margin-top:6px; }
+  .up   { color:#4ade80; }
+  .down { color:#f87171; }
+  .pad { padding:16px 18px; }
+
+  /* stage gives glow breathing room */
+  .stage { padding:36px; }
+
+  /* divider */
+  hr { border:none; border-top:1px solid #1e2535; margin:0 0 48px; }
+</style>
+</head>
+<body>
+
+<h1>Rich KPI Card — format-pane defaults (image 2)</h1>
+<div class="sub">Blue · Position: Top · Glow Rest 40 → on at rest. Glow Hover 100 → full bloom.</div>
+
+<!-- ROW 1: static rest vs hover comparison -->
+<div class="row">
+
+  <div class="col">
+    <div class="stage">
+      <div class="card card-rest">
+        <div class="wash"></div>
+        <div class="hairline"></div>
+        <div class="pad">
+          <div class="eyebrow">Revenue</div>
+          <div class="value">$2.4<small>M</small></div>
+          <div class="delta up">&#9650; 12.5% vs target</div>
+        </div>
+      </div>
+    </div>
+    <div class="lbl">
+      <b>REST STATE</b><br>
+      Glow 40 · hairline 1.2px · spread 50%
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="stage">
+      <div class="card card-hover">
+        <div class="wash"></div>
+        <div class="hairline"></div>
+        <div class="pad">
+          <div class="eyebrow">Revenue</div>
+          <div class="value">$2.4<small>M</small></div>
+          <div class="delta up">&#9650; 12.5% vs target</div>
+        </div>
+      </div>
+    </div>
+    <div class="lbl">
+      <b>HOVER STATE</b><br>
+      Glow 100 · hairline 2px · spread 70%
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="stage">
+      <div class="card card-live">
+        <div class="wash"></div>
+        <div class="hairline"></div>
+        <div class="pad">
+          <div class="eyebrow">Active Users</div>
+          <div class="value">18,204</div>
+          <div class="delta up">&#9650; 8.1% this week</div>
+        </div>
+      </div>
+    </div>
+    <div class="lbl">
+      <b>INTERACTIVE</b><br>
+      hover to see transition live
+    </div>
+  </div>
+
+</div>
+
+<hr>
+
+<!-- ROW 2: data-driven color -->
+<div class="row">
+
+  <div class="col">
+    <div class="stage">
+      <div class="card card-rest" style="
+        --rgb:74,222,128;
+        background:
+          radial-gradient(120% 140% at 50% 0%, rgba(74,222,128,0.066) 0%, transparent 44%),
+          radial-gradient(120% 120% at 50% 0%, #0d1a12 0%, #080f0a 60%, #080f0a 100%);
+        box-shadow:
+          0 1px 0 rgba(255,255,255,.04) inset,
+          inset 0 0 0 1px  rgba(74,222,128,0.24),
+          0 0 18px -2px    rgba(74,222,128,0.28),
+          0 0 45px -8px    rgba(74,222,128,0.18),
+          inset 0 0 40px 0 rgba(74,222,128,0.028);">
+        <div class="wash" style="background:
+          radial-gradient(84% 84% at 50% 0%, rgba(74,222,128,0.013) 0%, rgba(74,222,128,0.003) 45%, transparent 75%),
+          radial-gradient(42% 33% at 50% 0%, rgba(74,222,128,0.007) 0%, transparent 100%);opacity:1;"></div>
+        <div class="hairline" style="background:linear-gradient(90deg, transparent 0%, rgba(74,222,128,.55) 30%, rgba(74,222,128,.85) 50%, rgba(74,222,128,.55) 70%, transparent 100%);top:0;left:25%;width:50%;height:1.2px;"></div>
+        <div class="pad">
+          <div class="eyebrow" style="color:#86efac;">Churn Rate</div>
+          <div class="value">2.1<small>%</small></div>
+          <div class="delta up">&#9650; On target</div>
+        </div>
+      </div>
+    </div>
+    <div class="lbl"><b>GREEN · rest</b></div>
+  </div>
+
+  <div class="col">
+    <div class="stage">
+      <div class="card card-hover" style="
+        --rgb:239,68,68;
+        background:
+          radial-gradient(120% 140% at 50% 0%, rgba(239,68,68,0.066) 0%, transparent 44%),
+          radial-gradient(120% 120% at 50% 0%, #1a0d0d 0%, #0f0808 60%, #0f0808 100%);
+        box-shadow:
+          0 1px 0 rgba(255,255,255,.04) inset,
+          inset 0 0 0 1px  rgba(239,68,68,0.60),
+          0 0 18px -2px    rgba(239,68,68,0.70),
+          0 0 45px -8px    rgba(239,68,68,0.45),
+          inset 0 0 40px 0 rgba(239,68,68,0.07);">
+        <div class="wash" style="background:
+          radial-gradient(84% 84% at 50% 0%, rgba(239,68,68,0.04) 0%, rgba(239,68,68,0.008) 45%, transparent 75%),
+          radial-gradient(42% 33% at 50% 0%, rgba(239,68,68,0.022) 0%, transparent 100%);opacity:1;"></div>
+        <div class="hairline" style="background:linear-gradient(90deg, transparent 0%, rgba(239,68,68,.55) 30%, rgba(239,68,68,.85) 50%, rgba(239,68,68,.55) 70%, transparent 100%);top:0;left:15%;width:70%;height:2px;"></div>
+        <div class="pad">
+          <div class="eyebrow" style="color:#fca5a5;">Churn Rate</div>
+          <div class="value">6.8<small>%</small></div>
+          <div class="delta down">&#9660; 2.1% above target</div>
+        </div>
+      </div>
+    </div>
+    <div class="lbl"><b>RED · hover (above target)</b></div>
+  </div>
+
+</div>
+
+</body>
+</html>

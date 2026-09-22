@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>DAX target — frozen glow-on, inline-only (HTML Content visual)</title>
+<style>
+  /* This page-chrome <style> is ONLY for the demo backdrop.
+     The CARD itself uses ZERO classes / ZERO <style> / ZERO pseudo-elements —
+     everything is inline, exactly what a DAX measure can concatenate. */
+  body { margin:0; background:#060a10; font-family:"Segoe UI",sans-serif; padding:60px;
+         display:flex; gap:64px; flex-wrap:wrap; }
+  .cap { font-size:11px; color:#475569; text-align:center; margin-top:14px; letter-spacing:.06em; }
+</style>
+</head>
+<body>
+
+<div>
+<!-- ════════ DAX-EMITTED BLOCK (teal) — copy/paste portable ════════ -->
+<div style="padding:45px;">
+  <div style="position:relative;width:320px;height:196px;border-radius:10px;overflow:hidden;
+              background:radial-gradient(120% 140% at 50% 0%, rgba(45,212,191,0.066) 0%, transparent 44%),
+                         radial-gradient(120% 120% at 50% 0%, #0f1620 0%, #0a1118 60%, #0a1118 100%);
+              box-shadow:0 1px 0 rgba(255,255,255,0.04) inset,
+                         inset 0 0 0 1px rgba(45,212,191,0.60),
+                         0 0 18px -2px rgba(45,212,191,0.70),
+                         0 0 45px -8px rgba(45,212,191,0.45),
+                         inset 0 0 40px 0 rgba(45,212,191,0.07);">
+    <!-- hover wash (was ::before) -->
+    <div style="position:absolute;inset:0;
+                background:radial-gradient(156.8% 156.8% at 50% 0%, rgba(45,212,191,0.12) 0%, rgba(45,212,191,0.024) 45%, transparent 75%),
+                           radial-gradient(78.4% 61.6% at 50% 0%, rgba(45,212,191,0.066) 0%, transparent 100%);"></div>
+    <!-- hairline (was ::after) -->
+    <div style="position:absolute;top:0;left:15%;width:70%;height:4px;
+                background:linear-gradient(90deg, transparent 0%, rgba(45,212,191,0.55) 30%, rgba(45,212,191,0.85) 50%, rgba(45,212,191,0.55) 70%, transparent 100%);"></div>
+    <!-- content -->
+    <div style="position:relative;padding:22px 24px;">
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#5eead4;">Revenue</div>
+      <div style="font-size:38px;font-weight:800;color:#f1f5f9;line-height:1.1;margin-top:8px;">$2.4<span style="font-size:20px;color:#94a3b8;">M</span></div>
+      <div style="font-size:12px;font-weight:600;color:#4ade80;margin-top:6px;">&#9650; 12.5% vs target</div>
+    </div>
+  </div>
+</div>
+<div class="cap">frozen glow-on · inline only · no pseudo-elements</div>
+</div>
+
+<div>
+<!-- ════════ same block, data-driven RED (below target) ════════ -->
+<div style="padding:45px;">
+  <div style="position:relative;width:320px;height:196px;border-radius:10px;overflow:hidden;
+              background:radial-gradient(120% 140% at 50% 0%, rgba(239,68,68,0.066) 0%, transparent 44%),
+                         radial-gradient(120% 120% at 50% 0%, #1a1014 0%, #0a0a0e 60%, #0a0a0e 100%);
+              box-shadow:0 1px 0 rgba(255,255,255,0.04) inset,
+                         inset 0 0 0 1px rgba(239,68,68,0.60),
+                         0 0 18px -2px rgba(239,68,68,0.70),
+                         0 0 45px -8px rgba(239,68,68,0.45),
+                         inset 0 0 40px 0 rgba(239,68,68,0.07);">
+    <div style="position:absolute;inset:0;
+                background:radial-gradient(156.8% 156.8% at 50% 0%, rgba(239,68,68,0.12) 0%, rgba(239,68,68,0.024) 45%, transparent 75%),
+                           radial-gradient(78.4% 61.6% at 50% 0%, rgba(239,68,68,0.066) 0%, transparent 100%);"></div>
+    <div style="position:absolute;top:0;left:15%;width:70%;height:4px;
+                background:linear-gradient(90deg, transparent 0%, rgba(239,68,68,0.55) 30%, rgba(239,68,68,0.85) 50%, rgba(239,68,68,0.55) 70%, transparent 100%);"></div>
+    <div style="position:relative;padding:22px 24px;">
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#fca5a5;">Churn Rate</div>
+      <div style="font-size:38px;font-weight:800;color:#f1f5f9;line-height:1.1;margin-top:8px;">6.8<span style="font-size:20px;color:#94a3b8;">%</span></div>
+      <div style="font-size:12px;font-weight:600;color:#f87171;margin-top:6px;">&#9660; 2.1% above target</div>
+    </div>
+  </div>
+</div>
+<div class="cap">same template · color reacts to value</div>
+</div>
+
+</body>
+</html>

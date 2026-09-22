@@ -1,0 +1,22 @@
+{
+  "name": "fxprobe",
+  "version": "1.0.0",
+  "description": "Minimal PBI visual to probe FX rule output location on a categorical dataview",
+  "scripts": {
+    "pbiviz": "pbiviz",
+    "start": "pbiviz start",
+    "package": "pbiviz package"
+  },
+  "dependencies": {
+    "core-js": "^3.38.0",
+    "powerbi-visuals-api": "~5.11.0",
+    "powerbi-visuals-utils-formattingmodel": "~6.2.2",
+    "powerbi-visuals-utils-dataviewutils": "^6.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "less": "^4.2.0",
+    "powerbi-visuals-tools": "~7.0.3",
+    "typescript": "^5.5.0"
+  }
+}

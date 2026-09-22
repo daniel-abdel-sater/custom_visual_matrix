@@ -1,4 +1,4 @@
-# §P40 — A test double must fail where the platform fails
+# §P42 — A test double must fail where the platform fails
 [date: 2026-09-22] [scope: PBI]
 
 **Context**: Ranked Bar Card is tested in Node against a small fake DOM (elements, classes, styles, simple selectors), which lets the real renderer run headlessly against a real dataView. A new feature drew a badge with `node.classList.add(shape === "square" ? "rb-badge rb-sq" : "rb-badge")`.

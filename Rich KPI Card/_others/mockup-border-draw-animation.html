@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Solo Card — Border Draw + Glow Animation Mockup</title>
+<style>
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    padding: 40px;
+    background: #060a12;
+    color: #e2e8f0;
+    font-family: "Segoe UI", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    align-items: center;
+}
+h3 { margin: 0; color: #94a3b8; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 500; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; max-width: 1200px; width: 100%; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.col p { margin: 0; font-size: 11px; color: #64748b; text-align: center; max-width: 260px; line-height: 1.5; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   CARD SHELL — shared between the 3 variants
+   ═══════════════════════════════════════════════════════════════════ */
+.card {
+    position: relative;
+    width: 320px;
+    height: 200px;
+    background:
+        radial-gradient(120% 140% at 100% 0%,
+            rgba(45, 212, 191, 0.05) 0%,
+            transparent 60%),
+        radial-gradient(120% 120% at 100% 0%,
+            #0f1620 0%,
+            #0a1118 60%,
+            #0a1118 100%);
+    border-radius: 14px;
+    padding: 20px;
+    /* Rest border: subtle neutral */
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    cursor: pointer;
+    overflow: visible;
+    transition: border-color 320ms ease;
+}
+.card-body {
+    font-size: 11px;
+    color: #94a3b8;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 500;
+}
+.card-body h2 {
+    margin: 8px 0 0;
+    color: #f1f5f9;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-transform: none;
+}
+.card-body p {
+    margin: 6px 0 0;
+    color: #94a3b8;
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   VARIANT 1 — SVG stroke-dasharray draw, then inset glow fades in
+   ═══════════════════════════════════════════════════════════════════ */
+.card.v1 {
+    border: 1px solid transparent;     /* SVG takes over the border */
+}
+.v1 .border-svg {
+    position: absolute;
+    inset: -1px;                       /* match card border-box */
+    width: calc(100% + 2px);
+    height: calc(100% + 2px);
+    pointer-events: none;
+    overflow: visible;
+    z-index: 1;
+}
+.v1 .border-svg rect {
+    fill: none;
+    stroke: #2dd4bf;
+    stroke-width: 2;
+    stroke-linecap: round;
+    /* pathLength normalizes the perimeter to 1000 for easier math */
+    pathLength: 1000;
+    stroke-dasharray: 1000;
+    stroke-dashoffset: 1000;
+    transition: stroke-dashoffset 600ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+.v1:hover .border-svg rect {
+    stroke-dashoffset: 0;              /* draws 100% of the border */
+}
+/* Glow kicks in AFTER the draw completes (500ms delay) */
+.v1 .glow-layer {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow:
+        inset 0 0 8px 0 rgba(45, 212, 191, 0),
+        inset 0 0 20px -4px rgba(45, 212, 191, 0);
+    transition:
+        box-shadow 400ms ease 500ms;   /* 500ms delay so it fires after draw */
+    pointer-events: none;
+    z-index: 0;
+}
+.v1:hover .glow-layer {
+    box-shadow:
+        inset 0 0 8px 0 rgba(45, 212, 191, 0.45),
+        inset 0 0 20px -4px rgba(45, 212, 191, 0.28);
+}
+.v1 > .card-body { position: relative; z-index: 2; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   VARIANT 2 — same as V1 but faster draw (350ms) + quicker glow
+   ═══════════════════════════════════════════════════════════════════ */
+.card.v2 {
+    border: 1px solid transparent;
+}
+.v2 .border-svg {
+    position: absolute;
+    inset: -1px;
+    width: calc(100% + 2px);
+    height: calc(100% + 2px);
+    pointer-events: none;
+    overflow: visible;
+    z-index: 1;
+}
+.v2 .border-svg rect {
+    fill: none;
+    stroke: #2dd4bf;
+    stroke-width: 2;
+    stroke-linecap: round;
+    pathLength: 1000;
+    stroke-dasharray: 1000;
+    stroke-dashoffset: 1000;
+    transition: stroke-dashoffset 350ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.v2:hover .border-svg rect {
+    stroke-dashoffset: 0;
+}
+.v2 .glow-layer {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow:
+        inset 0 0 8px 0 rgba(45, 212, 191, 0),
+        inset 0 0 20px -4px rgba(45, 212, 191, 0);
+    transition: box-shadow 250ms ease 280ms;
+    pointer-events: none;
+    z-index: 0;
+}
+.v2:hover .glow-layer {
+    box-shadow:
+        inset 0 0 8px 0 rgba(45, 212, 191, 0.45),
+        inset 0 0 20px -4px rgba(45, 212, 191, 0.28);
+}
+.v2 > .card-body { position: relative; z-index: 2; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   VARIANT 3 — "Dual draw" — two halves stream from top-center to bottom-center
+   Creates a symmetric racing effect. Glow starts mid-draw.
+   ═══════════════════════════════════════════════════════════════════ */
+.card.v3 {
+    border: 1px solid transparent;
+}
+.v3 .border-svg {
+    position: absolute;
+    inset: -1px;
+    width: calc(100% + 2px);
+    height: calc(100% + 2px);
+    pointer-events: none;
+    overflow: visible;
+    z-index: 1;
+}
+.v3 .border-svg path {
+    fill: none;
+    stroke: #2dd4bf;
+    stroke-width: 2;
+    stroke-linecap: round;
+    pathLength: 500;                   /* each half = 500 */
+    stroke-dasharray: 500;
+    stroke-dashoffset: 500;
+    transition: stroke-dashoffset 450ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.v3:hover .border-svg path {
+    stroke-dashoffset: 0;
+}
+.v3 .glow-layer {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow:
+        inset 0 0 8px 0 rgba(45, 212, 191, 0),
+        inset 0 0 20px -4px rgba(45, 212, 191, 0);
+    transition: box-shadow 300ms ease 200ms;
+    pointer-events: none;
+    z-index: 0;
+}
+.v3:hover .glow-layer {
+    box-shadow:
+        inset 0 0 8px 0 rgba(45, 212, 191, 0.45),
+        inset 0 0 20px -4px rgba(45, 212, 191, 0.28);
+}
+.v3 > .card-body { position: relative; z-index: 2; }
+
+/* Reset button */
+.reset {
+    margin-top: 8px;
+    padding: 8px 18px;
+    background: #1e2535;
+    color: #cbd5e1;
+    border: 1px solid #2e3648;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+}
+.reset:hover { background: #2e3648; }
+</style>
+</head>
+<body>
+
+<h3>Hover each card — border draws first, then glow fades in</h3>
+
+<div class="grid">
+    <!-- V1 — 600ms draw, glow after -->
+    <div class="col">
+        <div class="card v1">
+            <div class="glow-layer"></div>
+            <svg class="border-svg" preserveAspectRatio="none">
+                <rect x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)"
+                      rx="14" ry="14" />
+            </svg>
+            <div class="card-body">
+                KPI CARD
+                <h2>—15</h2>
+                <p>Variant 1: slow, elegant (600ms + 500ms delayed glow)</p>
+            </div>
+        </div>
+        <p>V1 · Slow & dramatic (600ms draw + glow after 500ms)</p>
+    </div>
+
+    <!-- V2 — 350ms draw, quicker glow -->
+    <div class="col">
+        <div class="card v2">
+            <div class="glow-layer"></div>
+            <svg class="border-svg" preserveAspectRatio="none">
+                <rect x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)"
+                      rx="14" ry="14" />
+            </svg>
+            <div class="card-body">
+                KPI CARD
+                <h2>—15</h2>
+                <p>Variant 2: faster, snappier (350ms + 280ms delayed glow)</p>
+            </div>
+        </div>
+        <p>V2 · Snappy (350ms draw + glow after 280ms) — feels responsive</p>
+    </div>
+
+    <!-- V3 — symmetric dual stroke from top-center -->
+    <div class="col">
+        <div class="card v3">
+            <div class="glow-layer"></div>
+            <svg class="border-svg" preserveAspectRatio="none" viewBox="0 0 322 202">
+                <!-- Two paths starting at top-center, racing down each side to bottom-center -->
+                <path d="M 161 1 L 307 1 Q 321 1 321 15 L 321 187 Q 321 201 307 201 L 161 201" />
+                <path d="M 161 1 L 15 1 Q 1 1 1 15 L 1 187 Q 1 201 15 201 L 161 201" />
+            </svg>
+            <div class="card-body">
+                KPI CARD
+                <h2>—15</h2>
+                <p>Variant 3: symmetric dual stroke from top-center (450ms + mid-draw glow)</p>
+            </div>
+        </div>
+        <p>V3 · Symmetric — two strokes race down each side from top-center</p>
+    </div>
+</div>
+
+<button class="reset" onclick="location.reload()">Reset all (reload)</button>
+
+<p style="color:#64748b; font-size:11px; max-width:640px; text-align:center; line-height:1.6;">
+Each variant uses an SVG overlay for the animated border (stroke-dasharray + dashoffset).
+The glow is a separate inset box-shadow layer with a delayed transition so it only fires
+after the stroke completes. Nothing extends outside the card — no iframe clipping concerns.
+On mouseleave, both reverse: glow fades out first, then the border "undraws".
+</p>
+
+</body>
+</html>

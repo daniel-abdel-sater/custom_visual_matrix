@@ -1,0 +1,417 @@
+{
+    "dataRoles": [
+        {
+            "displayName": "Field",
+            "name": "field",
+            "kind": "Grouping",
+            "description": "Bind a single numeric or date column to filter by."
+        },
+        {
+            "displayName": "Default Selection",
+            "name": "defaultSelection",
+            "kind": "GroupingOrMeasure",
+            "description": "Optional. Two patterns supported. (1) FLAG: measure returns 1 for rows to pre-select, 0 otherwise — slicer uses min/max of those field values as defaults. (2) DIRECT: measure returns the field value itself for matching rows. Either way, min becomes lower bound, max becomes upper bound. Used by the Restore button and as the initial input display."
+        }
+    ],
+    "objects": {
+        "general": {
+            "properties": {
+                "filter": {
+                    "type": {
+                        "filter": {}
+                    }
+                },
+                "state": {
+                    "type": {
+                        "text": true
+                    }
+                }
+            }
+        },
+        "appearance": {
+            "displayName": "Appearance",
+            "properties": {
+                "size": {
+                    "displayName": "Size",
+                    "type": {
+                        "enumeration": [
+                            {
+                                "displayName": "Default (36 px)",
+                                "value": "md"
+                            },
+                            {
+                                "displayName": "Compact (30 px)",
+                                "value": "sm"
+                            }
+                        ]
+                    }
+                },
+                "decimals": {
+                    "displayName": "Allow decimals",
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "accentColor": {
+                    "displayName": "Accent color",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "borderColor": {
+                    "displayName": "Border color (rest)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "themeMode": {
+                    "displayName": "Theme",
+                    "description": "Auto: follow report theme. Dark / Light: explicit. Transparent: no backgrounds — blends into the canvas.",
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "auto",
+                                "displayName": "Auto (follow report)"
+                            },
+                            {
+                                "value": "dark",
+                                "displayName": "Dark"
+                            },
+                            {
+                                "value": "light",
+                                "displayName": "Light"
+                            },
+                            {
+                                "value": "transparent",
+                                "displayName": "Transparent"
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "operatorPill": {
+            "displayName": "Operator pill",
+            "properties": {
+                "background": {
+                    "displayName": "Background",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "textColor": {
+                    "displayName": "Text color",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "sliderArea": {
+            "displayName": "Slider area",
+            "properties": {
+                "background": {
+                    "displayName": "Background",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "track": {
+            "displayName": "Track",
+            "properties": {
+                "inactiveColor": {
+                    "displayName": "Inactive color",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "activeColor": {
+                    "displayName": "Active fill color",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "thumbs": {
+            "displayName": "Thumbs",
+            "properties": {
+                "color": {
+                    "displayName": "Color",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "hoverColor": {
+                    "displayName": "Hover / active color",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "ticks": {
+            "displayName": "Ticks",
+            "properties": {
+                "inactiveColor": {
+                    "displayName": "Inactive color",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "activeColor": {
+                    "displayName": "Active color",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "inputText": {
+            "displayName": "Text",
+            "properties": {
+                "valueColor": {
+                    "displayName": "Input value color",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "operatorColor": {
+                    "displayName": "Operator label color",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "conjunctionColor": {
+                    "displayName": "'and' conjunction color",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "slicerMode": {
+            "displayName": "Slicer mode",
+            "properties": {
+                "defaultOp": {
+                    "displayName": "Default operator",
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "between",
+                                "displayName": "Between"
+                            },
+                            {
+                                "value": "gt",
+                                "displayName": "Greater than"
+                            },
+                            {
+                                "value": "gte",
+                                "displayName": "Greater than or equal"
+                            },
+                            {
+                                "value": "lt",
+                                "displayName": "Less than"
+                            },
+                            {
+                                "value": "lte",
+                                "displayName": "Less than or equal"
+                            },
+                            {
+                                "value": "eq",
+                                "displayName": "Equals"
+                            }
+                        ]
+                    }
+                },
+                "showBetween": {
+                    "displayName": "Show Between",
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "showGt": {
+                    "displayName": "Show Greater than",
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "showGte": {
+                    "displayName": "Show Greater than or equal",
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "showLt": {
+                    "displayName": "Show Less than",
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "showLte": {
+                    "displayName": "Show Less than or equal",
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "showEq": {
+                    "displayName": "Show Equals",
+                    "type": {
+                        "bool": true
+                    }
+                }
+            }
+        },
+        "scaling": {
+            "displayName": "Scaling",
+            "properties": {
+                "scaleMode": {
+                    "displayName": "Scale mode",
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "auto",
+                                "displayName": "Auto"
+                            },
+                            {
+                                "value": "fixed",
+                                "displayName": "Fixed"
+                            }
+                        ]
+                    }
+                },
+                "referenceSize": {
+                    "displayName": "Reference height (px)",
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "textScaling": {
+                    "displayName": "Text scaling (0-100%)",
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "fixedScale": {
+                    "displayName": "Fixed scale value",
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "minScale": {
+                    "displayName": "Min scale",
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "maxScale": {
+                    "displayName": "Max scale",
+                    "type": {
+                        "numeric": true
+                    }
+                }
+            }
+        }
+    },
+    "dataViewMappings": [
+        {
+            "conditions": [
+                {
+                    "field": {
+                        "min": 0,
+                        "max": 1
+                    },
+                    "defaultSelection": {
+                        "min": 0,
+                        "max": 1
+                    }
+                }
+            ],
+            "categorical": {
+                "categories": {
+                    "for": {
+                        "in": "field"
+                    },
+                    "dataReductionAlgorithm": {
+                        "top": {
+                            "count": 30000
+                        }
+                    }
+                },
+                "values": {
+                    "select": [
+                        {
+                            "bind": {
+                                "to": "defaultSelection"
+                            }
+                        }
+                    ]
+                }
+            }
+        }
+    ],
+    "supportsLandingPage": true,
+    "supportsKeyboardFocus": true,
+    "supportsSynchronizingFilterState": true,
+    "supportsHighlight": false,
+    "supportsMultiVisualSelection": false,
+    "privileges": []
+}

@@ -1,0 +1,226 @@
+{
+    "privileges": [],
+    "supportsKeyboardFocus": true,
+    "supportsLandingPage": true,
+    "supportsMultiVisualSelection": true,
+    "supportsHighlight": true,
+    "supportsSynchronizingFilterState": true,
+    "dataRoles": [
+        {
+            "displayName": "Y category",
+            "name": "yCategory",
+            "kind": "Grouping",
+            "description": "One lane per unique value (e.g. CWP)"
+        },
+        {
+            "displayName": "Plotted value",
+            "name": "plottedValue",
+            "kind": "Grouping",
+            "description": "Each individual bubble (e.g. IWP)"
+        },
+        {
+            "displayName": "Legend",
+            "name": "legend",
+            "kind": "Grouping",
+            "description": "Optional. Bubble color group. Bind any categorical column — works in flat tables, star schemas, and snowflake schemas. When bound, FX is hidden on the bubble color picker."
+        },
+        {
+            "displayName": "X value",
+            "name": "xValue",
+            "kind": "Grouping",
+            "description": "Position on the X axis. Accepts number, date, or text columns — no aggregation. Bound at the leaf of the row hierarchy so each bubble inherits its own value directly from the model."
+        },
+        {
+            "displayName": "X axis min",
+            "name": "xMin",
+            "kind": "Measure",
+            "description": "Optional. Dynamic min of X axis (numeric or date). Falls back to data extent when unbound. Ignored when X value is text."
+        },
+        {
+            "displayName": "X axis max",
+            "name": "xMax",
+            "kind": "Measure",
+            "description": "Optional. Dynamic max of X axis (numeric or date). Falls back to data extent when unbound. Ignored when X value is text."
+        },
+        {
+            "displayName": "Bubble size",
+            "name": "size",
+            "kind": "Measure",
+            "description": "Numeric measure controlling bubble area (sqrt-scaled)"
+        },
+        {
+            "displayName": "Reference line value",
+            "name": "referenceLine",
+            "kind": "Measure",
+            "description": "Optional. X-axis position for the reference line (numeric or date). Falls back to the format-pane value when unbound. Hidden when X value is text."
+        },
+        {
+            "displayName": "Tooltips",
+            "name": "tooltips",
+            "kind": "Measure",
+            "description": "Optional extra fields shown in tooltip"
+        }
+    ],
+    "dataViewMappings": [
+        {
+            "conditions": [
+                {
+                    "yCategory":    { "max": 1 },
+                    "plottedValue": { "max": 1 },
+                    "legend":       { "max": 1 },
+                    "xValue":       { "max": 1 },
+                    "xMin":         { "max": 1 },
+                    "xMax":         { "max": 1 },
+                    "size":         { "max": 1 }
+                }
+            ],
+            "matrix": {
+                "rows": {
+                    "select": [
+                        { "for": { "in": "yCategory" } },
+                        { "for": { "in": "plottedValue" } },
+                        { "for": { "in": "legend" } },
+                        { "for": { "in": "xValue" } }
+                    ],
+                    "dataReductionAlgorithm": { "top": { "count": 5000 } }
+                },
+                "values": {
+                    "select": [
+                        { "for": { "in": "xMin" } },
+                        { "for": { "in": "xMax" } },
+                        { "for": { "in": "size" } },
+                        { "for": { "in": "referenceLine" } },
+                        { "for": { "in": "tooltips" } }
+                    ]
+                }
+            }
+        }
+    ],
+    "objects": {
+        "xAxis": {
+            "properties": {
+                "titleText":           { "type": { "text": true } },
+                "titleColor":          { "type": { "fill": { "solid": { "color": true } } } },
+                "titleFontSize":       { "type": { "numeric": true } },
+                "showZero":            { "type": { "bool": true } },
+                "referenceValue":      { "type": { "numeric": true } },
+                "referenceColor":      { "type": { "fill": { "solid": { "color": true } } } },
+                "referenceThickness":  { "type": { "numeric": true } },
+                "referenceDashed":     { "type": { "bool": true } },
+                "axisColor":           { "type": { "fill": { "solid": { "color": true } } } },
+                "tickFontSize":        { "type": { "numeric": true } }
+            }
+        },
+        "yAxis": {
+            "properties": {
+                "fontSize": { "type": { "numeric": true } },
+                "color":    { "type": { "fill": { "solid": { "color": true } } } },
+                "bold":     { "type": { "bool": true } }
+            }
+        },
+        "bubbles": {
+            "properties": {
+                "minRadius":    { "type": { "numeric": true } },
+                "maxRadius":    { "type": { "numeric": true } },
+                "opacity":      { "type": { "numeric": true } },
+                "defaultColor": {
+                    "type": { "fill": { "solid": { "color": true } } },
+                    "rule": {
+                        "inputRole": "plottedValue",
+                        "output": { "property": "defaultColor", "selector": ["plottedValue"] }
+                    }
+                }
+            }
+        },
+        "layout": {
+            "properties": {
+                "rowHeightAuto": { "type": { "bool": true } },
+                "rowHeight":     { "type": { "numeric": true } },
+                "repulsion":     { "type": { "numeric": true } },
+                "xAnchor":       { "type": { "numeric": true } }
+            }
+        },
+        "legendCard": {
+            "properties": {
+                "show":     { "type": { "bool": true } },
+                "position": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "right",  "displayName": "Right" },
+                            { "value": "top",    "displayName": "Top" },
+                            { "value": "bottom", "displayName": "Bottom" },
+                            { "value": "hidden", "displayName": "Hidden" }
+                        ]
+                    }
+                },
+                "fontSize":      { "type": { "numeric": true } },
+                "countFontSize": { "type": { "numeric": true } },
+                "swatchSize":    { "type": { "numeric": true } },
+                "bold":          { "type": { "bool": true } }
+            }
+        },
+        "legendColors": {
+            "properties": {
+                "indexMap": { "type": { "text": true } },
+                "s0":  { "type": { "fill": { "solid": { "color": true } } } },
+                "s1":  { "type": { "fill": { "solid": { "color": true } } } },
+                "s2":  { "type": { "fill": { "solid": { "color": true } } } },
+                "s3":  { "type": { "fill": { "solid": { "color": true } } } },
+                "s4":  { "type": { "fill": { "solid": { "color": true } } } },
+                "s5":  { "type": { "fill": { "solid": { "color": true } } } },
+                "s6":  { "type": { "fill": { "solid": { "color": true } } } },
+                "s7":  { "type": { "fill": { "solid": { "color": true } } } },
+                "s8":  { "type": { "fill": { "solid": { "color": true } } } },
+                "s9":  { "type": { "fill": { "solid": { "color": true } } } },
+                "s10": { "type": { "fill": { "solid": { "color": true } } } },
+                "s11": { "type": { "fill": { "solid": { "color": true } } } },
+                "s12": { "type": { "fill": { "solid": { "color": true } } } },
+                "s13": { "type": { "fill": { "solid": { "color": true } } } },
+                "s14": { "type": { "fill": { "solid": { "color": true } } } },
+                "s15": { "type": { "fill": { "solid": { "color": true } } } },
+                "s16": { "type": { "fill": { "solid": { "color": true } } } },
+                "s17": { "type": { "fill": { "solid": { "color": true } } } },
+                "s18": { "type": { "fill": { "solid": { "color": true } } } },
+                "s19": { "type": { "fill": { "solid": { "color": true } } } }
+            }
+        },
+        "panZoom": {
+            "properties": {
+                "dragToPan": { "type": { "bool": true } },
+                "wheelZoom": { "type": { "bool": true } },
+                "maxZoom":   { "type": { "numeric": true } }
+            }
+        },
+        "general": {
+            "properties": {
+                "darkMode": { "type": { "bool": true } },
+                "orientation": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "rows",    "displayName": "Rows" },
+                            { "value": "columns", "displayName": "Columns" }
+                        ]
+                    }
+                }
+            }
+        },
+        "scaling": {
+            "displayName": "Scaling",
+            "properties": {
+                "scaleMode": {
+                    "displayName": "Scale Mode",
+                    "type": {
+                        "enumeration": [
+                            { "value": "auto",  "displayName": "Auto" },
+                            { "value": "fixed", "displayName": "Fixed" }
+                        ]
+                    }
+                },
+                "referenceSize": { "displayName": "Reference Size (px)", "type": { "numeric": true } },
+                "fixedScale":    { "displayName": "Fixed Scale Value",   "type": { "numeric": true } },
+                "minScale":      { "displayName": "Min Scale",           "type": { "numeric": true } },
+                "maxScale":      { "displayName": "Max Scale",           "type": { "numeric": true } }
+            }
+        }
+    }
+}

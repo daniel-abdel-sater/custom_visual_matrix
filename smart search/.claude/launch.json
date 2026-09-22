@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "site-dev",
+      "runtimeExecutable": "C:\\Users\\danie\\start-site.cmd",
+      "runtimeArgs": [],
+      "port": 3000
+    }
+  ]
+}

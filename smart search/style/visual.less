@@ -1,0 +1,1193 @@
+.smart-ai-slicer {
+    font-family: "Segoe UI", sans-serif;
+    height: 100%;
+    position: relative;
+    box-sizing: border-box;
+    padding: var(--pad, 10px);
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap, 6px);
+    overflow: hidden;
+    // PBI's built-in Background setting (Size and Style → Background) controls this — keep transparent
+    background: transparent;
+    color: #1e293b;
+
+    * { box-sizing: border-box; }
+
+    // ── Chips (legacy — now hidden; chips are accessed via badges + popover) ──
+    .chips-container {
+        display: none;
+    }
+
+    .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--gap, 4px);
+        background: var(--chip-bg, #e2e8f0);
+        color: var(--chip-color, #334155);
+        border-radius: var(--chip-radius, 12px);
+        padding: var(--chip-pad-v, 2px) var(--chip-pad-h, 8px);
+        font-size: var(--chip-fs, 11px);
+        line-height: 1.4;
+        white-space: nowrap;
+    }
+
+    .chip-text {
+        max-width: 120px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .chip-x {
+        cursor: pointer;
+        font-weight: bold;
+        color: #94a3b8;
+        margin-left: 2px;
+        &:hover { color: #ef4444; }
+    }
+
+    // Negative chips (when negation is enabled and chip starts with ! or -)
+    .chip.chip--negative {
+        background: #fee2e2;
+        color: #991b1b;
+        .chip-text { text-decoration: line-through; }
+        .chip-x { color: #dc2626; &:hover { color: #7f1d1d; } }
+    }
+
+    // Inline edit input (appears during chip double-click edit)
+    .chip-edit-input {
+        background: #ffffff;
+        color: #1e293b;
+        border: 1px solid #3b82f6;
+        border-radius: 10px;
+        padding: 0 6px;
+        font-size: var(--chip-fs, 11px);
+        font-family: inherit;
+        outline: none;
+        min-width: 60px;
+        max-width: 160px;
+        margin: -1px 0;
+    }
+
+    // ── Input Row ────────────────────────────────────────────────────
+    .input-row {
+        display: flex;
+        gap: var(--gap, 4px);
+        // [fit-container] flex: 1 1 0; min-height: 32px; max-height: 80px; align-items: stretch;  // disabled
+        flex-shrink: 0;
+    }
+
+    // [fit-container] disabled — when mode row is hidden, search input no longer absorbs the space
+    // &.no-modes {
+    //     .input-row {
+    //         flex: 1 1 auto;
+    //         max-height: none;
+    //     }
+    //     .chips-container {
+    //         flex: 0 0 auto;
+    //         max-height: 30%;
+    //     }
+    // }
+
+    .input-wrap {
+        position: relative;
+        flex: 1;
+        display: flex;
+        // [fit-container] align-items: stretch;  // disabled
+    }
+
+    .search-input {
+        flex: 1;
+        padding: var(--input-pad-v, 6px) var(--input-pad-h, 10px);
+        // Right padding reserves room for up to 2 badges + clear btn + spacing (all scale with --s)
+        padding-right: calc(var(--input-pad-h, 10px) + 80px * var(--s, 1));
+        font-size: var(--input-fs, 14px);
+        border: 1px solid #cbd5e1;
+        border-radius: var(--input-radius, 4px);
+        outline: none;
+        background: var(--search-bg, #ffffff);
+        color: var(--input-color, #1e293b);
+        width: 100%;
+        // [fit-container] height: 100%;  // disabled
+        &:focus { border-color: var(--focus-border, #3b82f6); box-shadow: 0 0 0 2px rgba(59,130,246,0.15); }
+        &::placeholder { color: #94a3b8; }
+    }
+
+    .clear-btn {
+        position: absolute;
+        right: calc(6px * var(--s, 1));
+        top: 50%;
+        transform: translateY(-50%);
+        width: calc(18px * var(--s, 1));
+        height: calc(18px * var(--s, 1));
+        padding: 0;
+        border: none;
+        background: #cbd5e1;
+        color: #475569;
+        border-radius: 50%;
+        font-size: calc(14px * var(--s, 1));
+        line-height: 1;
+        font-weight: bold;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2;
+        &:hover { background: #94a3b8; color: #ffffff; }
+    }
+
+    // ── Chip Badges (in-input counters) ─────────────────────────────
+    .chip-badge {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        min-width: calc(22px * var(--s, 1));
+        height: calc(18px * var(--s, 1));
+        padding: 0 calc(6px * var(--s, 1));
+        border: none;
+        border-radius: calc(10px * var(--s, 1));
+        font-size: calc(10px * var(--s, 1));
+        font-weight: 700;
+        font-family: inherit;
+        line-height: 1;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2;
+        transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+        &.active {
+            outline: 2px solid rgba(59, 130, 246, 0.4);
+            outline-offset: 1px;
+        }
+        &.pop { animation: chip-badge-pop 0.25s ease-out; }
+    }
+    .chip-badge--pos {
+        right: calc(54px * var(--s, 1));
+        background: var(--included-bg, #3b82f6);
+        color: #ffffff;
+        &:hover { filter: brightness(0.9); }
+    }
+    .chip-badge--neg {
+        right: calc(30px * var(--s, 1));
+        background: var(--excluded-bg, #ef4444);
+        color: #ffffff;
+        &:hover { filter: brightness(0.9); }
+    }
+    // When only one badge is shown, it sits where the other would be
+    .chip-badge--pos:only-of-type,
+    .chip-badge--neg:only-of-type { right: calc(30px * var(--s, 1)); }
+
+    @keyframes chip-badge-pop {
+        0%   { transform: translateY(-50%) scale(1); }
+        40%  { transform: translateY(-50%) scale(1.25); }
+        100% { transform: translateY(-50%) scale(1); }
+    }
+
+    // ── Chip Popover ────────────────────────────────────────────────
+    .chips-popover {
+        position: absolute;
+        top: calc(100% + 2px);
+        left: 0;
+        right: 0;
+        display: flex;
+        flex-direction: column;
+        background: var(--search-bg, #ffffff);
+        border: 1px solid #3b82f6;
+        border-radius: var(--input-radius, 4px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        z-index: 101;
+    }
+
+    .chips-popover-header {
+        padding: calc(6px * var(--s, 1)) calc(10px * var(--s, 1));
+        font-size: var(--status-fs, 11px);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        background: #f1f5f9;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .chips-popover-header--pos { background: var(--included-bg, #f1f5f9); }
+    .chips-popover-header--neg { background: var(--excluded-bg, #fef2f2); }
+
+    .chips-popover-list {
+        overflow-y: auto;
+        flex: 1 1 auto;
+        min-height: 0;
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 transparent;
+        &::-webkit-scrollbar { width: 4px; }
+        &::-webkit-scrollbar-track { background: transparent; }
+        &::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 2px; }
+    }
+
+    .chips-popover-empty {
+        padding: calc(14px * var(--s, 1));
+        text-align: center;
+        color: #94a3b8;
+        font-size: var(--btn-fs, 12px);
+        font-style: italic;
+    }
+
+    .chips-popover-item {
+        display: flex;
+        align-items: center;
+        padding: calc(6px * var(--s, 1)) calc(10px * var(--s, 1));
+        font-size: var(--btn-fs, 12px);
+        color: #1e293b;
+        border-bottom: 1px solid #f1f5f9;
+        &:last-child { border-bottom: none; }
+        &:hover { background: #eff6ff; }
+        &.chips-popover-item--neg {
+            color: #991b1b;
+            .chips-popover-text { text-decoration: line-through; }
+            &:hover { background: #fef2f2; }
+        }
+    }
+
+    .chips-popover-text {
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        cursor: text;
+    }
+
+    .chips-popover-x {
+        cursor: pointer;
+        font-weight: bold;
+        color: #94a3b8;
+        padding: 0 4px;
+        margin-left: 6px;
+        &:hover { color: #ef4444; }
+    }
+
+    // ── Suggestions Dropdown ─────────────────────────────────────────
+    .suggest-dropdown {
+        position: absolute;
+        top: calc(100% + 2px);
+        left: 0;
+        right: 0;
+        max-height: calc(320px * var(--s, 1));
+        display: flex;
+        flex-direction: column;
+        background: var(--search-bg, #ffffff);
+        border: 1px solid #3b82f6;
+        border-radius: var(--input-radius, 4px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        z-index: 100;
+        overflow: hidden;
+    }
+
+    .suggest-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: calc(4px * var(--s, 1));
+        padding: calc(6px * var(--s, 1)) calc(8px * var(--s, 1));
+        border-bottom: 1px solid #e2e8f0;
+        background: #f8fafc;
+        flex-shrink: 0;
+    }
+
+    .suggest-pill {
+        padding: calc(3px * var(--s, 1)) calc(10px * var(--s, 1));
+        font-size: calc(var(--btn-fs, 12px) * 0.92);
+        font-family: inherit;
+        color: #475569;
+        background: #e2e8f0;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: background 0.15s, color 0.15s, border-color 0.15s;
+        white-space: nowrap;
+        &:hover { background: #cbd5e1; color: #1e293b; }
+        &.active { background: #3b82f6; color: #ffffff; border-color: #2563eb; }
+    }
+
+    .suggest-list {
+        position: relative;
+        flex: 1 1 auto;
+        overflow-y: auto;
+        min-height: 0;
+        max-height: calc(200px * var(--s, 1));
+        // Hide scrollbar visually but keep it functional
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+        &::-webkit-scrollbar { display: none; width: 0; height: 0; }
+    }
+
+    .suggest-group-header {
+        padding: calc(4px * var(--s, 1)) calc(10px * var(--s, 1));
+        font-size: calc(var(--status-fs, 11px) * 0.95);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        background: #f1f5f9;
+        border-bottom: 1px solid #e2e8f0;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+    }
+
+    .suggest-item {
+        padding: calc(5px * var(--s, 1)) calc(10px * var(--s, 1)) calc(5px * var(--s, 1)) calc(16px * var(--s, 1));
+        font-size: var(--btn-fs, 12px);
+        color: #1e293b;
+        cursor: pointer;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        &:hover, &.highlighted { background: #eff6ff; color: #1d4ed8; }
+    }
+
+    .search-btn {
+        padding: var(--btn-pad-v, 6px) var(--btn-pad-h, 14px);
+        font-size: var(--btn-fs, 12px);
+        border: 1px solid #3b82f6;
+        border-radius: var(--input-radius, 4px);
+        background: #3b82f6;
+        color: #ffffff;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        // [fit-container] height: 100%;  // disabled
+        &:hover { background: #2563eb; }
+        &:disabled { opacity: 0.5; cursor: not-allowed; }
+    }
+
+    // ── Mode Toggle ──────────────────────────────────────────────────
+    .mode-row {
+        display: flex;
+        flex: 1 1 0;            // grow to fill remaining width after pv-dot
+        min-width: 0;
+        flex-shrink: 0;
+        border-radius: var(--input-radius, 4px);
+        overflow: hidden;
+        border: 1px solid #cbd5e1;
+    }
+
+    .mode-btn {
+        flex: 1;
+        padding: var(--mode-pad, 4px) 0;
+        font-size: var(--btn-fs, 12px);
+        border: none;
+        background: var(--mode-btn-bg, transparent);
+        color: var(--mode-btn-color, #000000);
+        cursor: pointer;
+        transition: background 0.15s, color 0.15s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        &:not(:last-child) { border-right: 1px solid #cbd5e1; }
+        &:hover:not([data-mode="ai"]) { background: var(--mode-btn-hover-bg, #e2e8f0); color: var(--mode-btn-hover-color, #334155); }
+        &.active:not([data-mode="ai"]) { background: var(--mode-btn-active-bg, transparent); color: var(--mode-btn-active-color, inherit); }
+        &[data-mode="ai"] { background: var(--ai-btn-bg, transparent); }
+    }
+
+    .mode-icon { display: none; }
+    .mode-label { }
+
+    // ── Status Area ──────────────────────────────────────────────────
+    .status-area {
+        font-size: var(--status-fs, 11px);
+        min-height: 18px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: var(--gap, 4px);
+    }
+
+    .status-info { color: var(--status-color, #64748b); }
+    .status-error { color: var(--status-color, #ef4444); }
+
+    .spinner {
+        display: inline-block;
+        width: var(--spinner-size, 14px);
+        height: var(--spinner-size, 14px);
+        border: var(--spinner-border, 2px) solid #e2e8f0;
+        border-top-color: #3b82f6;
+        border-radius: 50%;
+        animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+
+    // ── Landing Page ─────────────────────────────────────────────────
+    .landing-page {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        gap: var(--gap, 8px);
+        color: #94a3b8;
+    }
+
+    .landing-icon { font-size: var(--landing-icon, 32px); }
+    .landing-title { font-size: var(--landing-title, 16px); font-weight: 600; color: #64748b; }
+    .landing-desc { font-size: var(--landing-desc, 12px); text-align: center; }
+
+    // ── Compact Toolbar Mode ─────────────────────────────────────────
+    &.compact-toolbar {
+        .mode-icon { display: inline; }
+        .mode-label { display: none; }
+        .search-btn { padding: var(--btn-pad-v, 4px) var(--input-pad-h, 8px); }
+    }
+
+    // ── Condensed (Option F) Mode ────────────────────────────────────
+    &.condensed-mode {
+        padding: 4px var(--pad, 10px);
+        gap: 0;
+        overflow: visible; // allow suggest-dropdown / chips-popover to escape the 40px row
+
+        .condensed-row {
+            display: flex;
+            align-items: center;
+            flex: none;
+            width: 100%;
+            height: calc(32px * var(--s, 1));
+            gap: calc(6px * var(--s, 1));
+            overflow: visible;
+            position: relative;
+            background: transparent;
+        }
+
+        .condensed-input-shell {
+            display: flex;
+            align-items: center;
+            flex: 1;
+            min-width: 0;
+            height: 100%;
+            border: 1px solid #cbd5e1;
+            border-radius: var(--input-radius, 4px);
+            background: var(--search-bg, #ffffff);
+            overflow: visible;
+            position: relative;
+            transition: margin 250ms ease;
+            &:focus-within {
+                border-color: var(--focus-border, #3b82f6);
+                box-shadow: 0 0 0 2px rgba(59,130,246,0.15);
+            }
+        }
+
+        .condensed-pill {
+            display: flex;
+            align-items: center;
+            gap: calc(5px * var(--s, 1));
+            height: 100%;
+            padding: 0 calc(10px * var(--s, 1));
+            border: 0;
+            background: var(--mode-btn-active-bg, transparent);
+            border-right: 1px solid #cbd5e1;
+            border-radius: var(--input-radius, 4px) 0 0 var(--input-radius, 4px);
+            font: inherit;
+            font-size: var(--btn-fs, 12px);
+            color: var(--mode-btn-active-color, #1e293b);
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 120ms ease;
+            &:hover  { background: var(--mode-btn-hover-bg, #f6f7f9); color: var(--mode-btn-hover-color, inherit); }
+            &:active { background: var(--mode-btn-hover-bg, #eef0f3); }
+            &:focus-visible { outline: 2px solid #3b82f6; outline-offset: -2px; }
+        }
+
+        .condensed-glyph {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            color: #3b82f6;
+            font-size: var(--input-fs, 14px);
+        }
+
+        .condensed-label { font-weight: 500; min-width: calc(44px * var(--s, 1)); }
+
+        .condensed-caret {
+            opacity: 0.5;
+            flex-shrink: 0;
+            width: calc(9px * var(--s, 1));
+            height: calc(10px * var(--s, 1));
+        }
+        .condensed-caret path {
+            stroke: #64748b;
+            stroke-width: 1.2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .condensed-field {
+            display: flex;
+            align-items: center;
+            flex: 1;
+            height: 100%;
+            padding: 0 calc(8px * var(--s, 1));
+            gap: calc(6px * var(--s, 1));
+            position: relative;
+        }
+
+        .condensed-search-icon {
+            flex-shrink: 0;
+            opacity: 0.45;
+            width: calc(14px * var(--s, 1));
+            height: calc(14px * var(--s, 1));
+        }
+        .condensed-search-icon circle,
+        .condensed-search-icon path {
+            stroke: #64748b;
+            stroke-width: 1.5;
+            fill: none;
+            stroke-linecap: round;
+        }
+
+        .search-input {
+            border: 0;
+            box-shadow: none !important;
+            background: transparent;
+            padding: 0;
+            padding-right: 80px;
+        }
+
+        // Ghost in condensed mode: parent .condensed-field already pads horizontally,
+        // but keep a generous right padding so the ghost text clips before the badges / clear button.
+        .gc-ghost {
+            padding-top: 0;
+            padding-bottom: 0;
+            padding-left: 0;
+            padding-right: calc(80px * var(--s, 1));
+        }
+
+        .mode-row { display: none; }
+        // AI search button sits inline at the right of the condensed-row
+        .search-btn {
+            margin-left: calc(6px * var(--s, 1));
+            height: calc(32px * var(--s, 1));
+            padding: 0 calc(12px * var(--s, 1));
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+    }
+
+    // Dark mode + condensed
+    &.slicer-dark.condensed-mode {
+        .condensed-input-shell { border-color: #2a3347; background: var(--search-bg, #1e2433); }
+        .condensed-pill {
+            color: var(--mode-btn-active-color, #e2e8f0);
+            border-right-color: #2a3347;
+            &:hover  { background: var(--mode-btn-hover-bg, #252c3d); color: var(--mode-btn-hover-color, inherit); }
+            &:active { background: var(--mode-btn-hover-bg, #1a2035); }
+        }
+        .condensed-glyph { color: #3b82f6; }
+        .condensed-caret path { stroke: #94a3b8; }
+        .condensed-search-icon circle,
+        .condensed-search-icon path { stroke: #64748b; }
+        .condensed-input-shell:focus-within {
+            border-color: var(--focus-border, #3b82f6);
+            box-shadow: 0 0 0 2px rgba(59,130,246,0.2);
+        }
+    }
+
+    // ── Inline Ghost Completion ──────────────────────────────────────
+    .gc-input-wrap {
+        position: relative;
+        flex: 1;
+        display: flex;
+        align-items: center;
+        height: 100%;
+    }
+
+    .gc-ghost {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        pointer-events: none;
+        white-space: pre;
+        font: inherit;
+        font-size: var(--input-fs, 14px);
+        padding-top: var(--input-pad-v, 6px);
+        padding-bottom: var(--input-pad-v, 6px);
+        padding-left: var(--input-pad-h, 10px);
+        // Match the input's right padding so ghost text clips at the icon zone
+        padding-right: calc(var(--input-pad-h, 10px) + 80px * var(--s, 1));
+        overflow: hidden;
+        box-sizing: border-box;
+    }
+
+    .gc-ghost-typed { color: transparent; flex-shrink: 0; }
+    .gc-ghost-rest  {
+        color: #94a3b8;
+        opacity: 0.7;
+        // Truncate the rest segment so it never bleeds under icons
+        overflow: hidden;
+        text-overflow: clip;
+        white-space: nowrap;
+        min-width: 0;
+    }
+
+    .gc-hint {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        position: absolute;
+        right: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        pointer-events: none;
+        font-size: calc(var(--input-fs, 14px) * 0.75);
+        color: #94a3b8;
+        background: rgba(148, 163, 184, 0.12);
+        border-radius: 4px;
+        padding: 1px 4px;
+        white-space: nowrap;
+        line-height: 1.4;
+    }
+    .gc-hint-count { font-weight: 500; }
+    .gc-hint-keys  { opacity: 0.7; }
+
+    // When inline search is active, input must be transparent so ghost shows through
+    &.inline-search-active {
+        .search-input {
+            background: transparent !important;
+            position: relative;
+            z-index: 1;
+        }
+        .input-wrap {
+            background: var(--search-bg, #ffffff);
+            position: relative;
+        }
+        .condensed-field {
+            position: relative;
+        }
+        // hide dropdown suggestions when inline mode is active
+        .suggest-dropdown { display: none !important; }
+    }
+
+    // Dark mode ghost colors
+    &.slicer-dark {
+        .gc-ghost-rest  { color: #475569; opacity: 0.9; }
+        .gc-hint        { color: #64748b; background: rgba(100, 116, 139, 0.15); }
+        &.inline-search-active .input-wrap { background: var(--search-bg, #1e2433); }
+    }
+
+    // ── Per-Value Dot ─────────────────────────────────────────────────
+    .mode-row-wrap {
+        display: flex;
+        align-items: center;
+        gap: calc(8px * var(--s, 1));
+        width: 100%;
+    }
+
+    .pv-dot {
+        width: calc(12px * var(--s, 1));
+        height: calc(12px * var(--s, 1));
+        border-radius: 50%;
+        padding: 0;
+        cursor: pointer;
+        flex-shrink: 0;
+        position: relative;
+        overflow: visible;
+        transition: background 200ms ease, border-color 200ms ease;
+    }
+    .pv-dot::before,
+    .pv-dot::after {
+        content: '';
+        position: absolute;
+        inset: -1px;
+        border-radius: inherit;
+        pointer-events: none;
+    }
+    .pv-dot.pv-off {
+        background: var(--pv-off, #ffffff);
+        border: 1px solid var(--pv-off, #c9ccd1);
+    }
+    .pv-dot.pv-on {
+        background: var(--pv-on, rgb(var(--pv-rgb)));
+        border: 1px solid var(--pv-on, rgba(var(--pv-rgb), 0.95));
+    }
+
+    @keyframes pv-halo-glow {
+        0%, 100% { box-shadow: 0 0 6px 2px rgba(var(--pv-rgb), 0.55); }
+        50%      { box-shadow: 0 0 14px 4px rgba(var(--pv-rgb), 0.90); }
+    }
+    @keyframes pv-ring-1 {
+        0%   { box-shadow: 0 0 0 0    rgba(var(--pv-rgb), 0.70); }
+        100% { box-shadow: 0 0 0 12px rgba(var(--pv-rgb), 0.00); }
+    }
+    @keyframes pv-ring-2 {
+        0%   { box-shadow: 0 0 0 0    rgba(var(--pv-rgb), 0.55); }
+        100% { box-shadow: 0 0 0 18px rgba(var(--pv-rgb), 0.00); }
+    }
+
+    // Halo only when both per-value is ON and animation toggle is ON (root carries pv-anim-on)
+    &.pv-anim-on .pv-dot.pv-halo          { animation: pv-halo-glow 2.2s ease-in-out infinite; }
+    &.pv-anim-on .pv-dot.pv-halo::before  { animation: pv-ring-1   2.2s ease-out      infinite; }
+    &.pv-anim-on .pv-dot.pv-halo::after   {
+        animation: pv-ring-2 2.2s ease-out infinite;
+        animation-delay: 0.9s;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .pv-dot.pv-halo, .pv-dot.pv-halo::before, .pv-dot.pv-halo::after {
+            animation: none !important;
+        }
+        .pv-dot.pv-on { box-shadow: 0 0 0 2px rgba(var(--pv-rgb), 0.30); }
+    }
+
+    .condensed-row .pv-dot {
+        margin: 0 calc(6px * var(--s, 1)) 0 calc(8px * var(--s, 1));
+    }
+
+    // Mode label inside the chip popover (only rendered when per-value is ON)
+    .chips-popover-mode-label {
+        display: inline-block;
+        font-size: calc(10px * var(--s, 1));
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #3b82f6;
+        background: rgba(59, 130, 246, 0.10);
+        padding: calc(2px * var(--s, 1)) calc(6px * var(--s, 1));
+        border-radius: calc(8px * var(--s, 1));
+        margin: 0 calc(8px * var(--s, 1));
+        white-space: nowrap;
+    }
+
+    // ── AI Aurora ───────────────────────────────────────────────────
+    & { --ai-c1: #4F8CFF; --ai-c2: #7B61FF; --ai-c3: #00D1FF; }
+
+    // AI label always uses the brand gradient (mode button + condensed pill, both themes)
+    .mode-btn[data-mode="ai"] .mode-label,
+    .mode-btn[data-mode="ai"] .mode-icon {
+        background: linear-gradient(90deg, var(--ai-c1), var(--ai-c2), var(--ai-c3));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        font-weight: 600;
+    }
+    &.aurora-idle, &.aurora-busy {
+        .condensed-glyph, .condensed-label {
+            background: linear-gradient(90deg, var(--ai-c1), var(--ai-c2), var(--ai-c3));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            font-weight: 600;
+        }
+        // Search button label uses the same gradient — readable on both light and dark backgrounds
+        .search-btn.aurora-host .search-btn-label {
+            background: linear-gradient(90deg, var(--ai-c1), var(--ai-c2), var(--ai-c3));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            font-weight: 600;
+        }
+    }
+
+    .input-wrap, .condensed-input-shell, .search-btn.aurora-host {
+        .aurora-bloom, .aurora-svg {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 400ms ease, background 400ms ease, filter 400ms ease, inset 400ms ease;
+            z-index: 0;
+        }
+        .aurora-svg {
+            width: 100%; height: 100%;
+            overflow: visible;
+            z-index: 1;
+        }
+        .aurora-svg .aurora-tint,
+        .aurora-svg .aurora-comet {
+            x: 1; y: 1;
+            width: calc(100% - 2px); height: calc(100% - 2px);
+            rx: var(--input-radius, 4px);
+            fill: none;
+            transition: opacity 400ms ease, stroke-width 200ms ease;
+        }
+        .aurora-svg .aurora-comet { stroke-linecap: round; stroke-dashoffset: 0; }
+    }
+
+    .search-btn.aurora-host {
+        position: relative;
+        overflow: visible;
+        .aurora-svg .aurora-tint  { stroke: url(#btnTint); }
+        .aurora-svg .aurora-comet { stroke: url(#btnComet); stroke-dasharray: 21 79; }
+        .search-btn-label { position: relative; z-index: 2; transform-origin: center; }
+    }
+
+    .input-wrap, .condensed-input-shell {
+        .aurora-svg .aurora-tint  { stroke: url(#inputTint); }
+        .aurora-svg .aurora-comet { stroke: url(#inputComet); stroke-dasharray: 22 78; }
+    }
+
+    // Light-mode defaults (alphas = half of dark per spec)
+    .input-wrap, .condensed-input-shell {
+        .aurora-bloom {
+            inset: calc(-6px * var(--s, 1));
+            border-radius: calc(var(--input-radius, 4px) + 6px);
+            filter: blur(10px);
+            background: linear-gradient(90deg, #4F8CFF14, #7B61FF22, #00D1FF14);
+        }
+        .aurora-tint  { opacity: 0.35; stroke-width: 1.5; }
+        .aurora-comet { opacity: 1;    stroke-width: 2.5; }
+    }
+    .search-btn.aurora-host {
+        .aurora-bloom {
+            inset: calc(-4px * var(--s, 1));
+            border-radius: calc(var(--input-radius, 4px) + 4px);
+            filter: blur(6px);
+            background: linear-gradient(90deg, #4F8CFF0C, #7B61FF14, #00D1FF0C);
+        }
+        .aurora-tint  { opacity: 0.2; stroke-width: 1.5; }
+        .aurora-comet { stroke-width: 3; }
+    }
+
+    // Shared: in any AI aurora state the inner fills go transparent so the aurora is the visible chrome
+    &.aurora-idle, &.aurora-busy {
+        .input-wrap, .condensed-input-shell {
+            background: transparent !important;
+            border-color: transparent !important;
+            box-shadow: none !important;
+        }
+        .search-input {
+            background: transparent !important;
+            border-color: transparent !important;
+            box-shadow: none !important;
+        }
+        .condensed-pill {
+            background: var(--ai-btn-bg, transparent) !important;
+            border-right-color: transparent !important;     // hide compartment divider
+        }
+        // Detach the search button from the shell with extra breathing room
+        .condensed-row { gap: calc(10px * var(--s, 1)); }
+        .search-btn.aurora-host { margin-left: calc(4px * var(--s, 1)); }
+    }
+
+    // State: aurora-idle — input animates, button is static, no button comet
+    &.aurora-idle {
+        .input-wrap, .condensed-input-shell {
+            .aurora-bloom, .aurora-svg { opacity: 1; }
+            .aurora-comet { animation: aurora-orbit-input 2.8s linear infinite; }
+        }
+
+        .search-btn.aurora-host {
+            .aurora-bloom, .aurora-svg { opacity: 1; }
+            .aurora-comet { display: none; }
+            background: transparent !important;
+            border-color: transparent !important;
+        }
+    }
+
+    // State: aurora-busy — input aurora fades out; button breathes + pulses + comet
+    &.aurora-busy {
+        .input-wrap, .condensed-input-shell {
+            .aurora-bloom, .aurora-svg { opacity: 0; }
+        }
+        .search-btn.aurora-host {
+            .aurora-bloom, .aurora-svg { opacity: 1; }
+            .aurora-bloom {
+                inset: calc(-8px * var(--s, 1));
+                filter: blur(14px);
+                animation: aurora-bloom-breathe-light 1.4s ease-in-out infinite;
+            }
+            .aurora-tint  { animation: aurora-tint-pulse-light 1.4s ease-in-out infinite; }
+            .aurora-comet { display: block; animation: aurora-orbit-btn 1.2s linear infinite; stroke-width: 3; }
+            background: transparent !important;
+            border-color: transparent !important;
+        }
+    }
+
+    @keyframes aurora-orbit-input { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
+    @keyframes aurora-orbit-btn   { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
+    @keyframes aurora-bloom-breathe-light {
+        0%, 100% { opacity: 0.5; transform: scale(1);    background: linear-gradient(90deg, #4F8CFF18, #7B61FF28, #00D1FF18); }
+        50%      { opacity: 1.0; transform: scale(1.06); background: linear-gradient(90deg, #4F8CFF35, #7B61FF55, #00D1FF35); }
+    }
+    @keyframes aurora-tint-pulse-light {
+        0%, 100% { stroke-width: 1.5; opacity: 0.35; }
+        50%      { stroke-width: 2.5; opacity: 0.65; }
+    }
+    @keyframes aurora-bloom-breathe-dark {
+        0%, 100% { opacity: 0.5; transform: scale(1);    background: linear-gradient(90deg, #4F8CFF33, #7B61FF55, #00D1FF33); }
+        50%      { opacity: 1.0; transform: scale(1.06); background: linear-gradient(90deg, #4F8CFF66, #7B61FFaa, #00D1FF66); }
+    }
+    @keyframes aurora-tint-pulse-dark {
+        0%, 100% { stroke-width: 1.5; opacity: 0.5; }
+        50%      { stroke-width: 2.5; opacity: 0.9; }
+    }
+
+    // No tap-shrink — the button keeps its size on click
+    // Fixed-size search button so its width doesn't shrink between label and dots
+    .search-btn.aurora-host {
+        min-width: calc(72px * var(--s, 1));
+        text-align: center;
+    }
+
+    // ── Searching dots (input overlay + button) ────────────────────────
+    .searching-overlay {
+        position: absolute;
+        inset: 0;
+        display: none;
+        align-items: center;
+        gap: calc(6px * var(--s, 1));
+        padding: 0 calc(12px * var(--s, 1));
+        pointer-events: none;
+        z-index: 3; // above aurora layers but below dropdowns
+        .searching-dot {
+            width: calc(6px * var(--s, 1));
+            height: calc(6px * var(--s, 1));
+            border-radius: 50%;
+            background: var(--ai-c2, #7B61FF);
+            animation: searching-bounce 0.85s ease-in-out infinite;
+        }
+        .searching-dot:nth-child(2) { animation-delay: 0.20s; }
+        .searching-dot:nth-child(3) { animation-delay: 0.40s; }
+        .searching-text {
+            font-size: var(--btn-fs, 12px);
+            color: #94a3b8;
+            margin-left: calc(4px * var(--s, 1));
+        }
+    }
+    // Condensed: overlay covers the .condensed-field area
+    .condensed-field { position: relative; }
+
+    .search-btn.aurora-host .search-btn-dots {
+        display: none;
+        align-items: center;
+        gap: calc(4px * var(--s, 1));
+        position: relative;
+        z-index: 2;
+        .search-btn-dot {
+            width: calc(4px * var(--s, 1));
+            height: calc(4px * var(--s, 1));
+            border-radius: 50%;
+            background: var(--ai-c2, #7B61FF);
+            animation: searching-fade 0.8s ease-in-out infinite;
+        }
+        .search-btn-dot:nth-child(2) { animation-delay: 0.18s; }
+        .search-btn-dot:nth-child(3) { animation-delay: 0.36s; }
+    }
+
+    @keyframes searching-bounce {
+        0%, 100% { opacity: 0.3; transform: translateY(0); }
+        50%      { opacity: 1;   transform: translateY(calc(-3px * var(--s, 1))); }
+    }
+    @keyframes searching-fade {
+        0%, 100% { opacity: 0.3; }
+        50%      { opacity: 1; }
+    }
+
+    // Swap label ↔ dots and hide typed input text while AI is searching
+    &.aurora-busy {
+        .search-input { opacity: 0; }
+        .searching-overlay { display: inline-flex; }
+        .gc-ghost { display: none !important; }
+        // Hide the magnifying glass while the dots are running — it returns when results arrive
+        .condensed-search-icon { display: none; }
+
+        .search-btn.aurora-host {
+            .search-btn-label { display: none; }
+            .search-btn-dots  { display: inline-flex; }
+        }
+    }
+
+    // Reduced motion: animations off, static tint stays as the AI-mode cue
+    @media (prefers-reduced-motion: reduce) {
+        .aurora-bloom, .aurora-comet, .aurora-tint {
+            animation: none !important;
+            transition-duration: 0ms !important;
+        }
+        &.aurora-idle .input-wrap .aurora-comet,
+        &.aurora-idle .condensed-input-shell .aurora-comet,
+        &.aurora-busy .search-btn.aurora-host .aurora-comet { display: none; }
+        &.aurora-busy .input-wrap .aurora-bloom, &.aurora-busy .condensed-input-shell .aurora-bloom { opacity: 0; }
+    }
+
+    // ── Dark Mode ────────────────────────────────────────────────────
+    &.slicer-dark {
+        // Dark mode also stays transparent — PBI's built-in Background controls the visual canvas.
+        // Users should set PBI's background to dark when pairing with dark mode.
+        background: transparent;
+        color: #e2e8f0;
+
+        .chip {
+            background: #1e2433;
+            color: #cbd5e1;
+        }
+        .chip-x { color: #64748b; &:hover { color: #ef4444; } }
+
+        .chip.chip--negative {
+            background: #4c1d1d;
+            color: #fecaca;
+            .chip-x { color: #fca5a5; &:hover { color: #fff; } }
+        }
+
+        .chip-edit-input {
+            background: #0f1117;
+            color: #e2e8f0;
+            border-color: #3b82f6;
+        }
+
+        .chips-popover {
+            background: var(--search-bg, #1a1f2e);
+            border-color: #3b82f6;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+        .chips-popover-header {
+            color: #94a3b8;
+            background: #252c3d;
+            border-bottom-color: #2a3347;
+        }
+        .chips-popover-item {
+            color: #e2e8f0;
+            border-bottom-color: #2a3347;
+            &:hover { background: #1e3a5f; }
+            &.chips-popover-item--neg {
+                color: #fecaca;
+                &:hover { background: #4c1d1d; }
+            }
+        }
+        .chips-popover-empty { color: #64748b; }
+        .chips-popover-x { color: #64748b; &:hover { color: #ef4444; } }
+
+        .search-input {
+            background: var(--search-bg, #1e2433);
+            border-color: #2a3347;
+            color: #e2e8f0;
+            &:focus { border-color: var(--focus-border, #3b82f6); box-shadow: 0 0 0 2px rgba(59,130,246,0.2); }
+            &::placeholder { color: #64748b; }
+        }
+
+        .clear-btn {
+            background: #2a3347;
+            color: #94a3b8;
+            &:hover { background: #475569; color: #ffffff; }
+        }
+
+        .suggest-dropdown {
+            background: var(--search-bg, #1a1f2e);
+            border-color: #3b82f6;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+        .suggest-pills {
+            background: #161b26;
+            border-bottom-color: #2a3347;
+        }
+        .suggest-pill {
+            background: #252c3d;
+            color: #cbd5e1;
+            &:hover { background: #334155; color: #ffffff; }
+            &.active { background: #3b82f6; color: #ffffff; border-color: #2563eb; }
+        }
+        .suggest-group-header {
+            color: #94a3b8;
+            background: #252c3d;
+            border-bottom-color: #2a3347;
+        }
+        .suggest-item {
+            color: #e2e8f0;
+            &:hover, &.highlighted { background: #1e3a5f; color: #93c5fd; }
+        }
+
+        .mode-row { border-color: #2a3347; }
+        .mode-btn {
+            background: var(--mode-btn-bg, #161b26);
+            color: var(--mode-btn-color, #94a3b8);
+            &:not(:last-child) { border-right-color: #2a3347; }
+            &:hover:not([data-mode="ai"]) { background: var(--mode-btn-hover-bg, #1e2433); color: var(--mode-btn-hover-color, #e2e8f0); }
+            &.active:not([data-mode="ai"]) { background: var(--mode-btn-active-bg, transparent); color: var(--mode-btn-active-color, inherit); }
+            &[data-mode="ai"] { background: var(--ai-btn-bg, transparent); }
+        }
+
+        .search-btn {
+            &:disabled { opacity: 0.4; }
+        }
+
+        .status-info { color: #94a3b8; }
+
+        .spinner { border-color: #2a3347; border-top-color: #3b82f6; }
+
+        .landing-page { color: #64748b; }
+        .landing-title { color: #94a3b8; }
+        .landing-desc { color: #64748b; }
+
+        .pv-dot.pv-off { background: var(--pv-off, #1e2433); border-color: var(--pv-off, #475569); }
+        .pv-dot.pv-on  { background: var(--pv-on,  rgb(var(--pv-rgb))); border-color: var(--pv-on,  rgba(var(--pv-rgb), 0.95)); }
+        .chips-popover-mode-label {
+            color: #93c5fd;
+            background: rgba(147, 197, 253, 0.12);
+        }
+
+        // AI Aurora — dark-mode alphas (doubled from light)
+        .input-wrap, .condensed-input-shell {
+            .aurora-bloom { background: linear-gradient(90deg, #4F8CFF28, #7B61FF44, #00D1FF28); }
+            .aurora-tint  { opacity: 0.5; }
+            .aurora-comet { stroke-width: 3; }
+        }
+        .search-btn.aurora-host {
+            .aurora-bloom { background: linear-gradient(90deg, #4F8CFF18, #7B61FF22, #00D1FF18); }
+            .aurora-tint  { opacity: 0.3; }
+        }
+        &.aurora-busy .search-btn.aurora-host {
+            .aurora-bloom { animation: aurora-bloom-breathe-dark 1.4s ease-in-out infinite; }
+            .aurora-tint  { animation: aurora-tint-pulse-dark 1.4s ease-in-out infinite; }
+            .aurora-comet { stroke-width: 3.5; }
+        }
+    }
+
+    // ── License bar (compact inline strip at the bottom of the visual) ───
+    .license-bar {
+        margin-top: calc(6px * var(--s, 1));
+        padding: calc(4px * var(--s, 1)) 0;
+        display: flex;
+        align-items: center;
+        gap: calc(6px * var(--s, 1));
+        flex-shrink: 0;
+        font-size: calc(11px * var(--s, 1));
+        font-family: "Segoe UI", sans-serif;
+        color: #64748b;
+    }
+    .license-bar-label {
+        white-space: nowrap;
+        font-size: calc(11px * var(--s, 1));
+    }
+    .license-bar-input {
+        flex: 1;
+        min-width: 0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: calc(11px * var(--s, 1));
+        padding: calc(3px * var(--s, 1)) calc(6px * var(--s, 1));
+        border: 1px solid #cbd5e1;
+        border-radius: calc(3px * var(--s, 1));
+        outline: none;
+        background: #ffffff;
+        color: #1e293b;
+        &:focus { border-color: #3b82f6; }
+    }
+    .license-bar-activate {
+        flex-shrink: 0;
+        padding: calc(3px * var(--s, 1)) calc(10px * var(--s, 1));
+        background: #3b82f6;
+        color: #ffffff;
+        border: 0;
+        border-radius: calc(3px * var(--s, 1));
+        font-size: calc(11px * var(--s, 1));
+        font-weight: 500;
+        cursor: pointer;
+        &:hover  { background: #2563eb; }
+        &:active { background: #1d4ed8; }
+    }
+    .license-bar-error {
+        color: #dc2626;
+        font-size: calc(11px * var(--s, 1));
+        white-space: nowrap;
+    }
+    &.slicer-dark .license-bar {
+        color: #94a3b8;
+        .license-bar-input  { background: #1e2433; color: #e2e8f0; border-color: #2a3347; }
+    }
+}

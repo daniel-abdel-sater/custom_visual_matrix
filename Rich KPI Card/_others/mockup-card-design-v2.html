@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Solo Card — Design v2 Mockup (shell only)</title>
+<style>
+/* ── Design tokens ─────────────────────────────────────────────── */
+:root {
+  --accent-h: 155;                                            /* swap: 0=red, 155=green, 230=blue */
+
+  --accent:        oklch(0.78 0.17 var(--accent-h));
+  --accent-strong: oklch(0.82 0.19 var(--accent-h));
+  --accent-soft:   oklch(0.78 0.17 var(--accent-h) / 0.14);
+  --hover-inner-wash: oklch(0.78 0.17 var(--accent-h) / 0.05);
+}
+
+/* DARK */
+.theme-dark {
+  --card-bg-1: #0f1620;
+  --card-bg-2: #0a1118;
+  --card-border:       rgba(255,255,255,0.06);
+  --card-border-hover: oklch(0.78 0.17 var(--accent-h) / 0.55);
+  --text-primary:   #ffffff;
+  --text-secondary: rgba(255,255,255,0.55);
+
+  --rest-shadow:
+    0 1px 0 rgba(255,255,255,0.03) inset,
+    0 20px 40px -20px rgba(0,0,0,0.6);
+
+  --glow-outer:
+    0 0 60px 2px   oklch(0.78 0.17 var(--accent-h) / 0.35),
+    0 0 120px 10px oklch(0.78 0.17 var(--accent-h) / 0.18);
+
+  --inset-glow:
+    inset 0 0 18px -2px oklch(0.78 0.17 var(--accent-h) / 0.18),
+    inset 0 1px 0 rgba(255,255,255,0.04);
+}
+
+/* LIGHT */
+.theme-light {
+  --card-bg-1: #ffffff;
+  --card-bg-2: #f6f8fa;
+  --card-border:       rgba(15,22,32,0.08);
+  --card-border-hover: oklch(0.62 0.15 var(--accent-h) / 0.6);
+  --text-primary:   #0b1220;
+  --text-secondary: rgba(11,18,32,0.55);
+
+  --accent:        oklch(0.58 0.15 var(--accent-h));
+  --accent-strong: oklch(0.52 0.17 var(--accent-h));
+  --accent-soft:   oklch(0.58 0.15 var(--accent-h) / 0.14);
+
+  --rest-shadow:
+    0 1px 0 rgba(255,255,255,0.9) inset,
+    0 10px 30px -16px rgba(15,22,32,0.2);
+
+  --glow-outer:
+    0 0 50px 2px  oklch(0.62 0.15 var(--accent-h) / 0.28),
+    0 0 100px 8px oklch(0.62 0.15 var(--accent-h) / 0.14);
+
+  --inset-glow:
+    inset 0 0 14px -2px oklch(0.62 0.15 var(--accent-h) / 0.14),
+    inset 0 1px 0 rgba(255,255,255,0.8);
+}
+
+/* ── Page chrome ───────────────────────────────────────────────── */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Inter", "Segoe UI", -apple-system, sans-serif;
+  background: #070a10;
+  color: #e6eaf1;
+  padding: 40px;
+  min-height: 100vh;
+}
+.theme-light-bg { background: #f1f3f6; color: #0b1220; }
+
+header {
+  max-width: 1200px;
+  margin: 0 auto 30px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+h1 { margin: 0; font-size: 20px; font-weight: 600; }
+.controls { display: flex; gap: 16px; align-items: center; font-size: 13px; color: #9aa5b8; }
+.controls label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.controls input[type="range"] { width: 160px; }
+.hue-swatch {
+  display: inline-block;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: oklch(0.78 0.17 var(--accent-h));
+  border: 2px solid rgba(255,255,255,0.15);
+  vertical-align: middle;
+  margin-left: 6px;
+}
+.theme-light-bg .hue-swatch { background: oklch(0.58 0.15 var(--accent-h)); }
+
+.grid {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+}
+.label { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #6b7a99; margin-bottom: 12px; }
+.theme-light-bg .label { color: #6b7a99; }
+
+/* ── The card (shell only — no inside components) ──────────────── */
+.card {
+  position: relative;
+  border-radius: 22px;
+  padding: 22px 26px;
+  isolation: isolate;
+  cursor: pointer;
+  min-height: 220px;
+
+  /* Diagonal surface gradient — subtle, from top-left */
+  background: radial-gradient(
+    120% 120% at 0% 0%,
+    var(--card-bg-1) 0%,
+    var(--card-bg-2) 60%,
+    var(--card-bg-2) 100%
+  );
+
+  border: 1px solid var(--card-border);
+  box-shadow: var(--rest-shadow);
+
+  transition:
+    border-color 320ms ease,
+    box-shadow  320ms ease,
+    transform   320ms ease,
+    background  320ms ease;
+}
+
+/* Inner hover wash — hugs border, never reaches center */
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    120% 140% at 50% 50%,
+    transparent 70%,
+    var(--hover-inner-wash) 100%
+  );
+  opacity: 0;
+  transition: opacity 320ms ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Top edge highlight — accent-tinted, brightest at center, fades at ends */
+.card::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in oklab, var(--accent) 55%, transparent) 35%,
+    color-mix(in oklab, var(--accent) 75%, transparent) 50%,
+    color-mix(in oklab, var(--accent) 55%, transparent) 65%,
+    transparent 100%
+  );
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 2;
+}
+.theme-light .card::after { opacity: 0.7; }
+
+/* Keep content above layers */
+.card > * { position: relative; z-index: 1; }
+
+/* HOVER */
+.card:hover {
+  border-color: var(--card-border-hover);
+  box-shadow: var(--glow-outer), var(--inset-glow);
+  transform: translateY(-1px);
+}
+.card:hover::before { opacity: 1; }
+
+/* Placeholder content ghost — just to give the card some body */
+.ghost {
+  color: var(--text-secondary);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+.ghost h2 {
+  color: var(--text-primary);
+  font-size: 28px;
+  font-weight: 700;
+  margin: 10px 0 0;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+.ghost .sub {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-top: 8px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.state-hint {
+  position: absolute;
+  top: 14px; right: 18px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--text-secondary);
+  opacity: 0.5;
+  z-index: 3;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+/* Force-hover variant to show hover state without actually hovering */
+.card.state-hover {
+  border-color: var(--card-border-hover);
+  box-shadow: var(--glow-outer), var(--inset-glow);
+  transform: translateY(-1px);
+}
+.card.state-hover::before { opacity: 1; }
+</style>
+</head>
+<body class="theme-dark">
+
+<header>
+  <h1>Solo Card — Shell Design v2</h1>
+  <div class="controls">
+    <label>
+      Accent hue
+      <input id="hue" type="range" min="0" max="360" value="155">
+      <span id="hueVal">155°</span>
+      <span class="hue-swatch"></span>
+    </label>
+    <label>
+      <input id="themeTog" type="checkbox">
+      Light mode
+    </label>
+    <span style="margin-left: auto; opacity: 0.6; font-size: 12px;">Hover the right card to see the live hover state</span>
+  </div>
+</header>
+
+<div class="grid">
+  <div>
+    <div class="label">Rest state</div>
+    <div class="card theme-dark" id="cardRest">
+      <span class="state-hint">REST</span>
+      <div class="ghost">
+        KPI Label
+        <h2>Card shell</h2>
+        <p class="sub">This card has only the design-v2 shell applied — surface gradient, top-edge hairline, subtle rest-shadow. Inner content is placeholder only.</p>
+      </div>
+    </div>
+  </div>
+  <div>
+    <div class="label">Hover state (forced + interactive)</div>
+    <div class="card theme-dark state-hover" id="cardHover">
+      <span class="state-hint">HOVER</span>
+      <div class="ghost">
+        KPI Label
+        <h2>Card shell</h2>
+        <p class="sub">Outer green halo (2-layer bloom) + inner edge wash (radial 70%→100%) + inset glow (-2px spread hugs border) + hover lift (-1px). Transitions 320ms.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const hue = document.getElementById("hue");
+  const hueVal = document.getElementById("hueVal");
+  const themeTog = document.getElementById("themeTog");
+  const cards = document.querySelectorAll(".card");
+
+  hue.addEventListener("input", () => {
+    document.documentElement.style.setProperty("--accent-h", hue.value);
+    hueVal.textContent = hue.value + "°";
+  });
+
+  themeTog.addEventListener("change", () => {
+    const light = themeTog.checked;
+    document.body.classList.toggle("theme-light-bg", light);
+    cards.forEach(c => {
+      c.classList.toggle("theme-dark", !light);
+      c.classList.toggle("theme-light", light);
+    });
+  });
+</script>
+
+</body>
+</html>

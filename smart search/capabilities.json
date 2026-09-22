@@ -1,0 +1,181 @@
+{
+    "dataRoles": [
+        {
+            "displayName": "Search Fields",
+            "name": "searchFields",
+            "kind": "Grouping",
+            "description": "Add one or more columns to search and filter on"
+        },
+        {
+            "displayName": "Default Selection",
+            "name": "defaultSelection",
+            "kind": "Measure",
+            "description": "Optional boolean measure (1/0). Rows evaluating to 1 are pre-selected on first load."
+        }
+    ],
+    "objects": {
+        "pro": {
+            "properties": {
+                "licenseKey":    { "type": { "text": true } },
+                "aiMode":        { "type": { "bool": true } },
+                "aiWebhookUrl":  { "type": { "text": true } },
+                "inlineSearch":  { "type": { "bool": true } },
+                "condensed":     { "type": { "bool": true } },
+                "perValue":      { "type": { "bool": true } },
+                "dotColorOn":    { "type": { "fill": { "solid": { "color": true } } } },
+                "dotColorOff":   { "type": { "fill": { "solid": { "color": true } } } },
+                "haloAnimation": { "type": { "bool": true } },
+                "aiBtnBgColor":  { "type": { "fill": { "solid": { "color": true } } } }
+            }
+        },
+        "searchSettings": {
+            "properties": {
+                "fuzzyThreshold": {
+                    "type": { "numeric": true }
+                },
+                "maxRows": {
+                    "type": { "numeric": true }
+                },
+                "defaultMode": {
+                    "type": { "text": true }
+                }
+            }
+        },
+        "appearance": {
+            "properties": {
+                "darkMode": {
+                    "type": { "bool": true }
+                },
+                "inputTextColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "chipTextColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "chipBgColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "statusTextColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "bgColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "searchBgColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "focusBorderColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "includedBgColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "excludedBgColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "modeBtnBgColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "modeBtnTextColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "modeBtnHoverBgColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "modeBtnHoverTextColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "modeBtnActiveBgColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "modeBtnActiveTextColor": {
+                    "type": { "fill": { "solid": { "color": true } } }
+                }
+            }
+        },
+        "modeVisibility": {
+            "properties": {
+                "showContains": { "type": { "bool": true } },
+                "showExact": { "type": { "bool": true } },
+                "showFuzzy": { "type": { "bool": true } },
+                "enableNegation": { "type": { "bool": true } }
+            }
+        },
+        "toolbar": {
+            "properties": {
+                "searchMode": {
+                    "type": { "text": true }
+                },
+                "searchModeDefault": {
+                    "type": { "text": true }
+                },
+                "chipsJson": {
+                    "type": { "text": true }
+                },
+                "chipModesJson": {
+                    "type": { "text": true }
+                },
+                "defaultValuesHash": {
+                    "type": { "text": true }
+                },
+                "perValueOn": {
+                    "type": { "bool": true }
+                },
+                "perValueDefault": {
+                    "type": { "bool": true }
+                }
+            }
+        },
+        "scale": {
+            "properties": {
+                "scaleMode": {
+                    "type": { "text": true }
+                },
+                "refSize": {
+                    "type": { "numeric": true }
+                },
+                "minScale": {
+                    "type": { "numeric": true }
+                },
+                "maxScale": {
+                    "type": { "numeric": true }
+                },
+                "fixedScale": {
+                    "type": { "numeric": true }
+                }
+            }
+        }
+    },
+    "dataViewMappings": [
+        {
+            "conditions": [
+                {
+                    "searchFields": { "min": 0, "max": 10 },
+                    "defaultSelection": { "min": 0, "max": 1 }
+                }
+            ],
+            "table": {
+                "rows": {
+                    "select": [
+                        { "for": { "in": "searchFields" } },
+                        { "bind": { "to": "defaultSelection" } }
+                    ],
+                    "dataReductionAlgorithm": {
+                        "top": { "count": 10000 }
+                    }
+                }
+            }
+        }
+    ],
+    "privileges": [
+        {
+            "name": "WebAccess",
+            "essential": true,
+            "parameters": ["*"]
+        }
+    ],
+    "supportsHighlight": true,
+    "supportsLandingPage": true,
+    "supportsKeyboardFocus": true,
+    "supportsMultiVisualSelection": true
+}

@@ -1,0 +1,2113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rich KPI Card · Walkthrough</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000}
+body{font-family:"Segoe UI","Segoe UI Variable Text",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:#9aa6b5;-webkit-font-smoothing:antialiased}
+body.clean{cursor:none}
+
+/* ── Stage: 1280 × 720 design size, scaled to fit ── */
+#viewport{position:fixed;inset:0;background:#01040d}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;overflow:hidden;background:#020617;pointer-events:none;transform:translate(-50%,-50%)}
+.bg{position:absolute;inset:0;overflow:hidden}
+.blob{position:absolute;border-radius:50%;will-change:transform}
+.b1{left:-160px;top:-240px;width:680px;height:680px;background:radial-gradient(circle,rgba(37,99,235,.26),rgba(37,99,235,0) 64%);animation:drift1 15s ease-in-out infinite alternate}
+.b2{right:-80px;bottom:-300px;width:620px;height:620px;background:radial-gradient(circle,rgba(16,185,129,.18),rgba(16,185,129,0) 64%);animation:drift2 18s ease-in-out infinite alternate}
+.grid{position:absolute;inset:0;opacity:.35;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:40px 40px}
+@keyframes drift1{from{transform:translate(0,0) scale(1)}to{transform:translate(420px,260px) scale(1.2)}}
+@keyframes drift2{from{transform:translate(0,0) scale(.9)}to{transform:translate(-300px,-200px) scale(1.1)}}
+
+#brand{position:absolute;left:64px;top:58px;display:flex;align-items:center;gap:10px;color:#c3cdd9;font-size:13px;font-weight:600;letter-spacing:.01em}
+#brand svg{width:22px;height:22px}
+
+/* Captions */
+#caps{position:absolute;left:64px;top:56px;width:360px;height:608px}
+.cap{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center}
+.eyebrow{display:flex;align-items:center;gap:10px;color:#4cc3f5;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+.eyebrow .n{color:#6b7685;font-variant-numeric:tabular-nums;letter-spacing:.06em}
+.eyebrow .ln{width:22px;height:1px;background:#2b3a4d}
+.hl{margin-top:16px;color:#f1f5f9;font-size:38px;font-weight:600;line-height:1.12;letter-spacing:-.02em}
+.sub{margin-top:18px;color:#9aa6b5;font-size:16px;line-height:1.55}
+
+/* Power BI window */
+#win{position:absolute;left:460px;top:56px;width:772px;height:608px;border:1px solid rgba(59,130,246,.22);border-radius:16px;overflow:hidden;background:linear-gradient(145deg,#0d1a2e,#0a1526);box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.chrome{display:flex;align-items:center;justify-content:space-between;height:34px;padding:0 14px;border-bottom:1px solid rgba(255,255,255,.06)}
+.chrome .cl{display:flex;align-items:center;gap:8px;color:#7ea3cc;font-size:11px;letter-spacing:.04em}
+.chrome .pbi{display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;background:linear-gradient(135deg,#f2c811,#e8a000)}
+.chrome .pg{color:#4b6584}
+.chrome .dots{display:flex;gap:6px}
+.chrome .dots i{width:10px;height:10px;border-radius:50%;opacity:.6}
+.chrome .dots i:nth-child(1){background:#ff5f57}
+.chrome .dots i:nth-child(2){background:#febc2e}
+.chrome .dots i:nth-child(3){background:#28c840}
+#canvas{position:absolute;left:0;top:34px;right:0;bottom:0;overflow:hidden;background:#0d1218}
+.lay{position:absolute;inset:0}
+#over{position:absolute;inset:0}
+
+/* Progress */
+#prog{position:absolute;left:64px;top:688px;width:1152px;height:3px;display:flex;gap:4px}
+#prog .sg{position:relative;flex:none;height:3px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
+#prog .sf{position:absolute;inset:0;background:#4cc3f5;transform-origin:left center;transform:scaleX(0)}
+
+/* ═════════ THE VISUAL (port of style/visual.less + src/themeTokens.ts; every px scales with --s = Zoom %) ═════════
+   Pseudo-elements that animate in the visual (::before hover wash, ::after edge line, hover box-shadow) are real
+   elements here (.sc-hov, .sc-hair, .sc-glow) so they can fade through A(). */
+#canvas{background:#131922}
+.sc-root{--s:1;--sc-bg:#0f1117;--sc-card:#161b26;--sc-widget:#1c2333;--sc-border:#1e2535;--sc-text1:#f1f5f9;--sc-text2:#e2e8f0;--sc-text3:#c8d3e8;--sc-text4:#94a3b8;--sc-text5:#6b7a99;--sc-blue:#3b82f6;--sc-blue-light:#60a5fa;--sc-red:#ef4444;--sc-yellow:#eab308;--sc-green:#4ade80;--sc-orange:#f97316;--sc-card-bg-1:#0f1620;--sc-card-bg-2:#0a1118;
+  position:absolute;font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,sans-serif;user-select:none}
+.sc-root.sc-light{--sc-bg:#f1f5f9;--sc-card:#ffffff;--sc-widget:#f8fafc;--sc-border:#e8ecf0;--sc-text1:#111827;--sc-text2:#1e293b;--sc-text3:#475569;--sc-text4:#64748b;--sc-text5:#94a3b8;--sc-blue-light:#2563eb;--sc-green:#22c55e;--sc-card-bg-1:#ffffff;--sc-card-bg-2:#f6f8fa}
+.sc-root *{box-sizing:border-box}
+.sc-lift{position:absolute;inset:0}
+.sc-glow{position:absolute;inset:0;border-radius:calc(var(--s)*10px);box-shadow:0 0 18px -2px rgba(var(--h),.7),0 0 45px -8px rgba(var(--h),.45)}
+.sc-card{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;isolation:isolate;border-radius:calc(var(--s)*10px);box-shadow:0 1px 0 rgba(255,255,255,.04) inset;
+  background:radial-gradient(120% 140% at var(--wx,50%) var(--wy,0%),rgba(var(--r),.066) 0%,transparent 44%),radial-gradient(120% 120% at var(--sx,50%) var(--sy,0%),var(--sc-card-bg-1) 0%,var(--sc-card-bg-2) 60%,var(--sc-card-bg-2) 100%)}
+.sc-light .sc-card{box-shadow:0 1px 3px rgba(15,22,32,.08)}
+.sc-hov{position:absolute;inset:0;z-index:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(var(--h),.6),inset 0 0 40px 0 rgba(var(--h),.07);
+  background:radial-gradient(156.8% 156.8% at var(--wx,50%) var(--wy,0%),rgba(var(--h),.12) 0%,rgba(var(--h),.024) 45%,transparent 75%),radial-gradient(78.4% 61.6% at var(--sx,50%) var(--sy,0%),rgba(var(--h),.066) 0%,transparent 100%)}
+.sc-hair{position:absolute;top:0;left:15%;width:70%;height:1.6px;z-index:2;border-radius:inherit;background:linear-gradient(90deg,transparent 0%,rgba(var(--r),.55) 30%,rgba(var(--r),.85) 50%,rgba(var(--r),.55) 70%,transparent 100%)}
+.sc-hair.h{height:4px;background:linear-gradient(90deg,transparent 0%,rgba(var(--h),.55) 30%,rgba(var(--h),.85) 50%,rgba(var(--h),.55) 70%,transparent 100%)}
+.sc-hair.corner,.sc-hair.h.corner{inset:0;width:auto;height:auto;background:none;border-style:solid;border-width:1.6px 0 0 1.6px;border-color:rgba(var(--r),.85);clip-path:inset(0 30% 30% 0);-webkit-mask:radial-gradient(farthest-corner at 0% 0%,#000 10%,transparent 100%);mask:radial-gradient(farthest-corner at 0% 0%,#000 10%,transparent 100%)}
+.sc-hair.h.corner{border-width:4px 0 0 4px;border-color:rgba(var(--h),.85)}
+.sc-inner{position:relative;z-index:1;flex:1;min-height:0;display:flex;flex-direction:column;transform-origin:0 0}
+.sc-preview-chip{position:absolute;top:calc(var(--s)*8px);right:calc(var(--s)*10px);z-index:20;padding:calc(var(--s)*3px) calc(var(--s)*9px);font-size:calc(var(--s)*9.5px);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--sc-text4);background:rgba(148,163,184,.12);border:1px solid rgba(148,163,184,.22);border-radius:calc(var(--s)*6px)}
+/* Header bar */
+.sc-header{display:flex;align-items:center;gap:calc(var(--s)*7px);flex-wrap:nowrap;flex-shrink:0;padding:calc(var(--s)*9px) calc(var(--s)*14px) calc(var(--s)*8px);border-bottom:1px solid var(--sc-border)}
+.sc-h-id{flex-shrink:0;font-size:calc(var(--s)*10px);font-weight:700;color:var(--sc-text5);text-transform:uppercase;letter-spacing:.08em}
+.sc-h-sep{flex-shrink:0;width:1px;height:calc(var(--s)*12px);background:var(--sc-border)}
+.sc-h-territory{flex:1 1 auto;min-width:0;font-size:calc(var(--s)*11.5px);color:var(--sc-text4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-h-chip{flex-shrink:0;display:inline-flex;align-items:center;gap:calc(var(--s)*5px);padding:calc(var(--s)*1px) calc(var(--s)*7px);font-size:calc(var(--s)*11px);font-weight:600;border:1px solid;border-radius:calc(var(--s)*3px);white-space:nowrap}
+.sc-h-chip-red{color:#fca5a5;border-color:rgba(239,68,68,.2)}
+.sc-h-chip-yellow{color:#fbbf24;border-color:rgba(234,179,8,.18)}
+.sc-h-chip-red .sc-h-chip-count{color:#f87171;font-weight:700}
+.sc-h-chip-yellow .sc-h-chip-count{color:#fbbf24;font-weight:700}
+.sc-h-dot{flex-shrink:0;width:calc(var(--s)*5px);height:calc(var(--s)*5px);border-radius:50%}
+.sc-h-dot-red{background:#f87171}
+.sc-h-dot-yellow{background:#fbbf24}
+.sc-h-right{flex-shrink:0;margin-left:auto;display:flex;align-items:center;gap:calc(var(--s)*6px)}
+.sc-h-badge{display:inline-flex;align-items:center;gap:calc(var(--s)*4px);padding:calc(var(--s)*3px) calc(var(--s)*8px);font-size:calc(var(--s)*10.5px);color:#eab308;background:var(--sc-widget);border:1px solid var(--sc-border);border-radius:calc(var(--s)*4px);white-space:nowrap}
+.sc-h-badge b{color:#eab308;font-weight:700}
+.sc-h-status{display:inline-flex;align-items:center;gap:calc(var(--s)*4px);font-size:calc(var(--s)*10.5px);color:#4ade80;white-space:nowrap}
+.sc-h-status::before{content:"";width:calc(var(--s)*5px);height:calc(var(--s)*5px);border-radius:50%;background:#4ade80}
+/* Body + sections */
+.sc-body{position:relative;flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.sc-content,.sc-snap-inner{display:flex;flex-direction:column;justify-content:flex-start;gap:calc(var(--s)*21px);min-height:100%;padding:calc(var(--s)*14px) calc(var(--s)*14px) calc(var(--s)*16px) calc(var(--s)*22px)}
+.sc-top-group{flex-shrink:0;display:flex;align-items:stretch;gap:calc(var(--s)*14px)}
+.sc-top-left{flex:1.2;min-width:0;display:flex;flex-direction:column;gap:calc(var(--s)*8px)}
+.sc-top-left.shrink{flex:0 0 auto;max-width:56%}
+.sc-title-h2{margin:0;min-width:0;color:var(--sc-text1);font-size:calc(var(--s)*16.5px);font-weight:700;line-height:1.25;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sc-kpi{display:flex;align-items:center;padding-top:calc(var(--s)*4px)}
+.sc-kpi-val{color:var(--sc-text1);font-size:calc(var(--s)*31px);font-weight:700;line-height:1;letter-spacing:-.02em}
+.sc-title-meta{display:flex;flex-wrap:wrap;align-items:center;gap:calc(var(--s)*12px)}
+.sc-title-meta-item{display:inline-flex;align-items:center;gap:calc(var(--s)*4px);max-width:100%;font-size:calc(var(--s)*11px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-title-meta-item svg{flex-shrink:0;width:calc(var(--s)*10px);height:calc(var(--s)*10px)}
+.sc-meta-region{color:var(--sc-blue-light)}
+.sc-meta-segment{color:var(--sc-text4)}
+.sc-desc{margin:0;color:var(--sc-text4);font-size:calc(var(--s)*11.5px);line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sc-chips{display:grid;grid-template-columns:repeat(2,1fr);row-gap:calc(var(--s)*7px);column-gap:calc(var(--s)*7px);margin-top:calc(var(--s)*5px)}
+.sc-chip{display:inline-flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:calc(var(--s)*4px);min-width:0;padding:calc(var(--s)*3px) calc(var(--s)*7px);border:1px solid;border-radius:calc(var(--s)*4px);overflow:hidden}
+.sc-chip>span{white-space:nowrap}
+.sc-chip-label{min-width:0;flex-shrink:1;overflow:hidden;text-overflow:ellipsis;color:var(--sc-text4);font-size:calc(var(--s)*9.5px)}
+.sc-chip-up{background:rgba(74,222,128,.09);border-color:rgba(74,222,128,.2)}
+.sc-chip-down{background:rgba(239,68,68,.09);border-color:rgba(239,68,68,.2)}
+.sc-chip-plain{border-color:transparent}
+.sc-chip-val,.sc-chip-val-up,.sc-chip-val-down{display:inline-flex;align-items:center;gap:calc(var(--s)*3px);font-size:calc(var(--s)*10.5px);font-weight:700}
+.sc-chip-val{color:var(--sc-text1)}
+.sc-chip-val-up{color:var(--sc-green)}
+.sc-chip-val-down{color:var(--sc-red)}
+.sc-light .sc-chip-up{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.2)}
+.sc-light .sc-chip-down{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.2)}
+.sc-light .sc-chip-val-up{color:#16a34a}
+.sc-light .sc-chip-val-down{color:#dc2626}
+.sc-light .sc-h-chip-red{color:#dc2626;border-color:rgba(220,38,38,.3)}
+.sc-light .sc-h-chip-yellow{color:#d97706;border-color:rgba(217,119,6,.3)}
+/* Chart (line / bar / combo) */
+.sc-top-right{flex:1;min-width:0;display:flex;flex-direction:column;padding-left:calc(var(--s)*10px)}
+.sc-top-right.below{flex:none;padding-left:0}
+.sc-mini-chart-header{display:flex;justify-content:space-between;align-items:baseline;gap:calc(var(--s)*8px);margin-bottom:calc(var(--s)*14px)}
+.sc-mini-chart-title{min-width:0;overflow:hidden;color:var(--sc-text5);font-size:calc(var(--s)*9px);font-weight:600;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;text-overflow:ellipsis}
+.sc-chart-legend-wrap{flex-shrink:0;display:flex;align-items:center;min-width:0}
+.sc-chart-legend{flex:1;min-width:0;display:flex;flex-wrap:nowrap;gap:calc(var(--s)*10px);padding:calc(var(--s)*2px) 0 calc(var(--s)*4px)}
+.sc-chart-legend-item{flex-shrink:0;display:inline-flex;align-items:center;gap:calc(var(--s)*4px);color:var(--sc-text4);font-size:calc(var(--s)*8.5px)}
+.sc-chart-legend-dot{flex-shrink:0;width:calc(var(--s)*6px);height:calc(var(--s)*6px);border-radius:50%}
+.sc-mini-chart{position:relative;flex:1;min-height:calc(var(--s)*80px)}
+.sc-top-right.below .sc-mini-chart{flex:none;height:calc(var(--s)*96px)}
+.cl,.cwipe,.cwin{position:absolute;inset:0}
+.cwipe{overflow:hidden}
+.cwin svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+.cbar{position:absolute;bottom:3%;border-radius:calc(var(--s)*5px) calc(var(--s)*5px) 0 0;transform-origin:50% 100%}
+.cend,.cpt,.chd{position:absolute;width:0;height:0}
+.cend i,.chd i{position:absolute;left:0;top:0;border-radius:50%;background:var(--c)}
+.cend .e1{width:10px;height:10px;margin:-5px 0 0 -5px;opacity:.15}
+.cend .e2{width:6px;height:6px;margin:-3px 0 0 -3px}
+.cend .e3,.chd .h3{width:3px;height:3px;margin:-1.5px 0 0 -1.5px;background:#ffffff}
+.chd .h1{width:12px;height:12px;margin:-6px 0 0 -6px;opacity:.2}
+.chd .h2{width:7px;height:7px;margin:-3.5px 0 0 -3.5px;box-shadow:0 0 0 1.2px var(--sc-card)}
+.cxh{position:absolute;top:4%;bottom:3%;width:0;border-left:1px dashed var(--sc-text5)}
+/* Progress bar */
+.sc-progress{flex-shrink:0;padding-bottom:calc(var(--s)*16px)}
+.sc-prog-header{display:flex;justify-content:space-between;align-items:baseline;gap:calc(var(--s)*8px);margin-bottom:calc(var(--s)*5px)}
+.sc-prog-label{min-width:0;overflow:hidden;color:var(--sc-text4);font-size:calc(var(--s)*11px);white-space:nowrap;text-overflow:ellipsis}
+.sc-prog-pct{flex-shrink:0;font-weight:700}
+.sc-prog-pct .val{color:var(--sc-blue-light);font-size:calc(var(--s)*11px)}
+.sc-prog-pct .of{color:var(--sc-text5);font-size:calc(var(--s)*11px);font-weight:400}
+.sc-prog-track{position:relative;height:calc(var(--s)*6px);background:var(--sc-widget);border:1px solid transparent;border-radius:calc(var(--s)*3px)}
+.sc-prog-fill{height:100%;border-radius:calc(var(--s)*3px);transform-origin:left center}
+.sc-prog-target{position:absolute;top:calc(var(--s)*-3px);width:calc(var(--s)*2px);height:calc(var(--s)*12px);background:#f97316;border-radius:1px}
+.sc-prog-target-lbl{position:absolute;top:calc(var(--s)*10px);transform:translateX(-50%);padding:calc(var(--s)*1px) calc(var(--s)*5px);color:#f97316;font-size:calc(var(--s)*9px);font-weight:600;white-space:nowrap;background:rgba(249,115,22,.1);border:1px solid rgba(249,115,22,.25);border-radius:calc(var(--s)*3px)}
+/* Table */
+.sc-table{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;margin:0 calc(var(--s)*-14px) calc(var(--s)*-16px) calc(var(--s)*-22px);border-top:1px solid var(--sc-border)}
+.sc-snap-table-anchor{flex-shrink:0;margin:0 calc(var(--s)*-14px) calc(var(--s)*-16px) calc(var(--s)*-22px)}
+.sc-snap-table-anchor .sc-table{margin:0}
+.sc-tbody{flex:1;min-height:0}
+.sc-trow{position:relative;display:flex;align-items:center;gap:calc(var(--s)*13px);padding:calc(var(--s)*15px) calc(var(--s)*22px)}
+.sc-trow-header{padding:calc(var(--s)*4px) calc(var(--s)*22px)}
+.sc-theader-label{color:var(--sc-text3);font-size:calc(var(--s)*9px);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.sc-tinfo{position:relative;flex:1 1 0;min-width:0}
+.sc-tname{display:inline-block;color:var(--sc-text3);font-size:calc(var(--s)*11.5px);font-weight:500}
+.sc-tval{position:relative;flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:flex-start;color:var(--sc-text1);font-size:calc(var(--s)*13px);font-weight:700;white-space:nowrap}
+.sc-tval-chip{display:inline-flex;align-items:center;white-space:nowrap}
+.sc-tval-chip.bar{flex:1;display:flex;flex-direction:column;align-items:stretch;gap:calc(var(--s)*3px)}
+.sc-tval-bar-text{display:flex;justify-content:space-between;align-items:baseline;width:100%}
+.sc-tval-bar-pct{font-size:calc(var(--s)*10px);font-weight:400;opacity:.55}
+.sc-tval-bar-track{position:relative;display:block;width:100%;height:calc(var(--s)*5px);overflow:hidden;border-radius:calc(var(--s)*3px);background:rgba(255,255,255,.05)}
+.sc-tval-bar-fill{position:absolute;left:0;top:0;bottom:0;border-radius:calc(var(--s)*3px);transform-origin:left center}
+.sc-tval-chip.ind{min-width:calc(var(--s)*66px);padding:calc(var(--s)*1px) calc(var(--s)*5px);border:1px solid;border-radius:calc(var(--s)*5px)}
+.sc-tval-ind-wrap{display:flex;align-items:center;gap:calc(var(--s)*4px);width:100%}
+.sc-tval-ind-arrow{flex-shrink:0;line-height:1}
+.sc-trow-header .sc-theader-label{min-width:0;overflow:hidden;color:var(--sc-text3);font-size:calc(var(--s)*9px);font-weight:600;text-overflow:ellipsis}
+.sc-trow-selected{background:rgba(59,130,246,.18);border-left:calc(var(--s)*3px) solid #3b82f6}
+/* Row hover styles (Table → Row Hover Glow + Hover Style); .hov stands in for :hover */
+.sc-trow .rs{position:absolute;left:0;top:calc(var(--s)*6px);bottom:calc(var(--s)*6px);width:calc(var(--s)*2px);border-radius:0 2px 2px 0;background:rgb(96,165,250);opacity:0}
+.sc-trow .rw{position:absolute;inset:0;border-radius:inherit;opacity:0}
+.hs-refined .sc-trow .rw{background:linear-gradient(90deg,rgba(96,165,250,.07) 0%,transparent 55%)}
+.hs-refined .sc-trow.hov .rs,.hs-terminal .sc-trow.hov .rs,.hs-inline .sc-trow.hov .rs,.sc-trow.hov .rw{opacity:1}
+.hs-aurora.sc-table{margin:0 calc(var(--s)*-10px) calc(var(--s)*-12px) calc(var(--s)*-18px);border:1px solid transparent;border-radius:calc(var(--s)*10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.hs-aurora .sc-tbody{padding-top:calc(var(--s)*6px)}
+.hs-aurora .sc-trow{margin-left:calc(var(--s)*16px);margin-right:calc(var(--s)*16px);border-radius:calc(var(--s)*12px)}
+.hs-aurora .sc-trow .rw{background:linear-gradient(90deg,rgba(96,165,250,.14) 0%,transparent 70%);box-shadow:inset 0 0 0 1px rgba(96,165,250,.35),0 0 32px 0 rgba(96,165,250,.22)}
+.hs-terminal .sc-trow .rs{top:0;bottom:0;width:calc(var(--s)*3px);border-radius:0;opacity:.25}
+.hs-terminal .sc-trow-header .rs{opacity:0}
+.hs-terminal .sc-trow .rw{background:linear-gradient(90deg,rgba(96,165,250,.28) 0%,transparent 70%)}
+.hs-inline .sc-trow .rw{background:linear-gradient(90deg,rgba(96,165,250,.1) 0%,transparent 65%);box-shadow:inset 0 0 0 1px rgba(96,165,250,.22)}
+/* Alert / warning detail panel */
+.sc-alert-panel{flex:1;display:flex;flex-direction:column;gap:calc(var(--s)*8px);overflow:hidden;padding:calc(var(--s)*14px) calc(var(--s)*14px) calc(var(--s)*16px) calc(var(--s)*22px)}
+.sc-ap-header{display:flex;align-items:center;gap:calc(var(--s)*8px);margin-bottom:calc(var(--s)*4px)}
+.sc-ap-back{flex-shrink:0;display:inline-flex;align-items:center;gap:calc(var(--s)*4px);color:var(--sc-text4);font-size:calc(var(--s)*11px)}
+.sc-ap-back svg{width:calc(var(--s)*12px);height:calc(var(--s)*12px)}
+.sc-ap-title{flex:1 1 auto;min-width:0;font-size:calc(var(--s)*12px);font-weight:700;white-space:nowrap}
+.sc-ap-title-red{color:var(--sc-red)}
+.sc-ap-title-yellow{color:var(--sc-yellow)}
+.sc-ap-count{flex-shrink:0;padding:0 calc(var(--s)*5px);font-size:calc(var(--s)*10px);font-weight:700;line-height:calc(var(--s)*16px);border-radius:calc(var(--s)*3px)}
+.sc-ap-count-red{background:#f87171;color:#ffffff}
+.sc-ap-count-yellow{background:#fbbf24;color:#0f1117}
+.sc-ap-item{padding:calc(var(--s)*10px) calc(var(--s)*12px);border:1px solid;border-left:calc(var(--s)*3px) solid;border-radius:calc(var(--s)*5px)}
+.sc-ap-item-red{background:rgba(239,68,68,.09);border-color:rgba(239,68,68,.2);border-left-color:#f87171}
+.sc-ap-item-yellow{background:rgba(234,179,8,.07);border-color:rgba(234,179,8,.18);border-left-color:#fbbf24}
+.sc-ap-item-title{font-size:calc(var(--s)*12px);font-weight:600}
+.sc-ap-item-title-red{color:var(--sc-red)}
+.sc-ap-item-title-yellow{color:var(--sc-yellow)}
+/* Scroll-snap gesture dots */
+.sc-gesture{position:absolute;left:calc(var(--s)*6px);top:50%;z-index:8;margin-top:calc(var(--s)*-20px);display:flex;flex-direction:column;align-items:center;gap:calc(var(--s)*5px)}
+.sc-g-pill{width:calc(var(--s)*6px);border-radius:calc(var(--s)*3px)}
+.sc-g-pill.active{height:calc(var(--s)*18px);background:var(--sc-blue-light)}
+.sc-g-pill.inactive{height:calc(var(--s)*6px);background:var(--sc-widget)}
+.sc-g-chev{color:var(--sc-text5);font-size:calc(var(--s)*8px);line-height:1}
+/* Indicator library animations (style/visual.less, "INDICATOR SVG ICONS") */
+.sc-ind-icon{display:inline-block;flex-shrink:0;width:1.1em;height:1.1em;overflow:visible}
+@keyframes sc-bounce-up{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes sc-bounce-down{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+@keyframes sc-ind-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+@keyframes sc-glow-pulse{0%,100%{opacity:1;transform:scale(1);filter:drop-shadow(0 0 5px currentColor) drop-shadow(0 0 14px currentColor)}50%{opacity:.92;transform:scale(1.06);filter:drop-shadow(0 0 10px currentColor) drop-shadow(0 0 28px currentColor)}}
+@keyframes sc-trend-draw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes sc-trend-bounce-up{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes sc-trend-bounce-down{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+@keyframes sc-trend-bounce-neut{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.sc-anim-bounce-up{animation:sc-bounce-up 1.5s ease-in-out infinite}
+.sc-anim-bounce-down{animation:sc-bounce-down 1.5s ease-in-out infinite}
+.sc-anim-pulse{animation:sc-ind-pulse 1.8s ease-in-out infinite}
+.sc-anim-glow-pulse{animation:sc-glow-pulse 2s ease-in-out infinite}
+.sc-anim-trend-up{stroke-dasharray:100;stroke-dashoffset:100;animation:sc-trend-draw 1.5s ease forwards,sc-trend-bounce-up 1.5s ease-in-out 1.5s infinite}
+.sc-anim-trend-down{stroke-dasharray:100;stroke-dashoffset:100;animation:sc-trend-draw 1.5s ease forwards,sc-trend-bounce-down 1.5s ease-in-out 1.5s infinite}
+.sc-anim-trend-neut{stroke-dasharray:100;stroke-dashoffset:100;animation:sc-trend-draw 1.5s ease forwards,sc-trend-bounce-neut 1.5s ease-in-out 1.5s infinite}
+
+/* ═════════ Scene props for this walkthrough ═════════ */
+.tile{position:absolute;padding:10px 12px;overflow:hidden;border:1px solid #2a3340;border-radius:6px;background:#1a212b;color:#c3cdd9;font-size:12px}
+.tile .ty{position:absolute;right:9px;top:7px;color:#5b6778;font-size:9.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.tile .big{margin-top:16px;color:#f1f5f9;font-size:30px;font-weight:600;letter-spacing:-.02em}
+.tile .sm{margin-top:4px;color:#8593a3;font-size:11px}
+.tile .ty + .sm{margin-top:20px}
+.tile .tx{margin-top:12px;color:#e6edf3;font-size:15px;font-weight:600}
+.tile .mr{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #26303c;font-size:11.5px}
+.tile .mr:first-of-type{margin-top:14px}
+.tile .mr b{color:#e6edf3;font-weight:600}
+.tile svg{position:absolute;left:12px;top:34px;width:calc(100% - 24px);height:calc(100% - 48px)}
+.tile .pb{height:7px;margin-top:10px;overflow:hidden;border-radius:4px;background:#26303c}
+.tile .pb i{display:block;width:72%;height:100%;background:#118dff}
+.fld.sel{border-color:#1e6bff;background:rgba(30,107,255,.2)}
+.pane .dd{min-width:120px;max-width:140px}
+.pane.tight .psec{padding:5px 12px}
+.pane.tight .psec h5{margin-bottom:4px}
+.pane.tight .chip{min-height:22px;padding:2px 8px}
+.wheel{position:absolute;left:0;top:0;z-index:48;padding:3px 8px;border-radius:999px;background:#4cc3f5;color:#04121c;font-size:11px;font-weight:700;white-space:nowrap}
+.close .ic{background:transparent;border-radius:21px}
+.close .ic svg{width:104px;height:104px}
+
+/* ═════════ Mock Power BI context ═════════ */
+.pane{position:absolute;display:flex;flex-direction:column;overflow:hidden;background:#11161d;border:1px solid #222b37;border-radius:10px;color:#9aa6b5;font-size:12px}
+.ptabs{position:relative;flex:none;display:flex;border-bottom:1px solid #222b37}
+.ptabs b{flex:1;padding:10px 0;text-align:center;color:#9aa6b5;font-weight:600}
+.ptabs b.on{color:#e6edf3}
+.ptabs .ul{position:absolute;left:0;bottom:-1px;width:50%;height:2px;background:#1e6bff}
+.pbody{position:relative;flex:1;min-height:0}
+.pview{position:absolute;inset:0;overflow:hidden}
+.psec{padding:7px 12px;border-bottom:1px solid #1c242e}
+.psec h5{display:flex;justify-content:space-between;margin:0 0 6px;color:#e6edf3;font-size:11px;font-weight:600}
+.psec h5 em{color:#6b7685;font-style:normal;font-weight:400}
+.fields{display:flex;flex-wrap:wrap;gap:5px}
+.fld{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border:1px solid #2b3546;border-radius:5px;background:#18202a;color:#d3dae3;font-size:11px}
+.fld i,.gchip i{color:#6b7685;font-size:10px;font-style:normal}
+.wbox{display:flex;flex-direction:column;gap:4px}
+.chip{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;padding:3px 8px;border:1px solid #2b3546;border-radius:6px;background:#0e141b;color:#e6edf3}
+.chip.empty{border-style:dashed;background:none;color:#6b7685}
+.chip .x{color:#6b7685}
+.fcard + .fcard{border-top:1px solid #222b37}
+.fh{display:flex;justify-content:space-between;padding:9px 12px;color:#e6edf3;font-weight:600}
+.fh i{color:#6b7685;font-style:normal}
+.fgrp{padding:6px 12px 2px;color:#8593a3;font-size:11px;font-weight:600}
+.ctl{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px;padding:3px 12px}
+.pane.compact .ctl{min-height:24px;padding:1px 12px}
+.ctl label{position:relative;display:flex;align-items:center;gap:6px;color:#b8c3d1}
+.ctl .why{display:none;align-items:center;justify-content:center;width:14px;height:14px;border:1px solid #6b7685;border-radius:50%;color:#9aa6b5;font-size:9px;font-style:normal}
+.ctl.off .why{display:inline-flex}
+.ctl .fl{position:absolute;inset:0;background:rgba(30,107,255,.16);opacity:0}
+.ctl.note{min-height:16px;padding-top:0;justify-content:flex-end}
+.ctl .nt{color:#6b7685;font-size:11px}
+.dd,.num,.txt{position:relative;padding:4px 7px;border:1px solid #2b3546;border-radius:6px;background:#0d131a;color:#e6edf3;white-space:nowrap}
+.dd{min-width:132px;max-width:152px;padding-right:22px;overflow:hidden;text-overflow:ellipsis}
+.dd::after{content:"";position:absolute;right:8px;top:50%;width:5px;height:5px;margin-top:-4px;border-right:1.5px solid #6b7685;border-bottom:1.5px solid #6b7685;transform:rotate(45deg)}
+.num{min-width:52px;text-align:right;font-variant-numeric:tabular-nums}
+.txt{min-width:110px}
+.sw{width:30px;height:18px;border:1px solid #2b3546;border-radius:4px}
+.tg{position:relative;flex:none;width:30px;height:16px;border-radius:999px;background:#2b3546}
+.tg .on-bg{position:absolute;inset:0;border-radius:999px;background:#1e6bff;opacity:0}
+.tg.on .on-bg{opacity:1}
+.tg .kn{position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#e6edf3}
+.tg.on .kn{transform:translateX(14px)}
+.slw{display:flex;align-items:center;gap:10px}
+.sl{position:relative;width:110px;height:4px;border-radius:2px;background:#2b3546}
+.sl .fill{position:absolute;left:0;top:0;bottom:0;width:100%;border-radius:2px;background:#1e6bff;transform-origin:left center}
+.sl .kb{position:absolute;left:-7px;top:-5px;width:14px;height:14px;border-radius:50%;background:#e6edf3;box-shadow:0 0 0 3px rgba(30,107,255,.3)}
+.sv{min-width:20px;color:#e6edf3;text-align:right;font-variant-numeric:tabular-nums}
+.ddlist{position:absolute;z-index:5;padding:4px 0;border:1px solid #333d4a;border-radius:6px;background:#1b2129;box-shadow:0 12px 28px rgba(0,0,0,.5)}
+.ddlist .hi{position:absolute;left:0;right:0;top:4px;height:24px;background:rgba(30,107,255,.3)}
+.ddlist .it{position:relative;height:24px;padding:0 10px;line-height:24px;color:#dfe5ec;white-space:nowrap}
+.gchip{position:absolute;left:0;top:0;z-index:40;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid #1e6bff;border-radius:6px;background:#18202a;color:#e6edf3;font-size:11px;box-shadow:0 10px 22px rgba(0,0,0,.5)}
+.ptip{position:absolute;z-index:45;max-width:250px;padding:6px 9px;border:1px solid #3a4553;border-radius:5px;background:#1b2129;color:#e6edf3;font-size:11.5px;line-height:1.4;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.tip{position:absolute;z-index:45;min-width:210px;padding:8px 10px;border:1px solid #2b3546;border-radius:8px;background:#0b1016;color:#d3dae3;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.tip div{display:flex;justify-content:space-between;gap:18px;line-height:1.6}
+.tip span{color:#8593a3}
+.tip b{color:#e6edf3;font-weight:600}
+.tip hr{margin:4px 0;border:0;border-top:1px solid #2b3546}
+.menu{position:absolute;z-index:44;min-width:176px;padding:4px 0;border:1px solid #333d4a;border-radius:6px;background:#1b2129;box-shadow:0 10px 28px rgba(0,0,0,.5);font-size:12px}
+.menu .mi{display:flex;justify-content:space-between;gap:20px;padding:7px 14px;color:#dfe5ec}
+.menu .mi.hov{background:#26303c}
+.menu .k{color:#8593a3}
+.menu hr{margin:4px 0;border:0;border-top:1px solid #333d4a}
+.toastw{position:absolute;left:0;right:0;bottom:22px;z-index:44;display:flex;justify-content:center}
+.toast{padding:9px 14px;border:1px solid #2b3546;border-radius:9px;background:#0b1016;color:#e6edf3;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.cur{position:absolute;left:0;top:0;z-index:50;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
+.cur svg{display:block;width:20px;height:26px;margin:-2px 0 0 -2px;transform-origin:2px 2px}
+.ripple{position:absolute;z-index:49;width:30px;height:30px;border:2px solid rgba(76,195,245,.9);border-radius:50%;transform:translate(-50%,-50%);opacity:0}
+.spot{position:absolute;z-index:30;border:1px solid rgba(76,195,245,.55);border-radius:7px;background:rgba(76,195,245,.08)}
+.tag{position:absolute;left:0;top:0;z-index:31;padding:3px 9px;border-radius:999px;background:#4cc3f5;color:#04121c;font-size:11px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.panel,.sib,.stat{position:absolute;padding:14px 16px;border:1px solid #29323f;border-radius:14px;background:#19212b}
+.panel h4,.sib h4,.stat h4{margin:0 0 2px;color:#e8edf3;font-size:13px;font-weight:600}
+.panel p,.sib p{margin:0 0 10px;color:#8593a3;font-size:11px}
+.sb{padding:6px 0}
+.sb .l{display:flex;justify-content:space-between;margin-bottom:5px;color:#d3dae3;font-size:12px}
+.sb .l b{color:#f1f5f9;font-weight:600}
+.sb .t{position:relative;height:6px;overflow:hidden;border-radius:3px;background:#242e3b}
+.sb .t i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#94a3b8}
+.sb .t u{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#5dd0f5;transform-origin:left center;opacity:0}
+.years{position:relative;display:flex;gap:6px}
+.yhi{position:absolute;left:0;top:0;bottom:0;border:1px solid #1e6bff;border-radius:8px;background:rgba(30,107,255,.25)}
+.yb{position:relative;flex:1;padding:6px 0;border:1px solid #2f3a49;border-radius:8px;color:#9aa6b5;text-align:center}
+.yb.on{color:#ffffff}
+.vh{position:absolute;display:flex;justify-content:flex-end;align-items:center;gap:2px;height:26px}
+.vh span{position:relative;display:inline-flex;align-items:center;justify-content:center;width:26px;height:22px;color:#aab6c4}
+.vh span.dis{opacity:.35}
+.vh .hov{position:absolute;inset:0;border-radius:4px;background:#26303c;opacity:0}
+.vh svg{position:relative;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dax{position:absolute;width:600px;overflow:hidden;border:1px solid #2b3546;border-radius:12px;background:#0b1016;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.dax .dh{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid #1f2833;background:#11161d;color:#e6edf3;font-size:12px;font-weight:600}
+.dax .dh em{color:#6b7685;font-style:normal;font-weight:400}
+.dax .dl{padding:9px 16px;white-space:nowrap}
+.dax .dl + .dl{border-top:1px solid #151c25}
+.dax .cw{position:relative;display:inline-block}
+.dax code{color:#9aa6b5;font:12.5px/1.4 Consolas,"Cascadia Mono","Courier New",monospace}
+.dax .km{color:#e6edf3}
+.dax .kf{color:#4cc3f5}
+.dax .kr{color:#f5b34b}
+.dax .st{position:absolute;left:-4px;right:-4px;top:50%;height:2px;margin-top:-1px;border-radius:2px;background:#e25c5c;transform-origin:left center;opacity:0}
+.stampw{position:absolute;left:0;right:0;display:flex;justify-content:center}
+.stamp{padding:8px 16px;border:1px solid rgba(86,194,138,.55);border-radius:999px;background:rgba(86,194,138,.14);color:#56c28a;font-size:14px;font-weight:600}
+.page{position:absolute;inset:0;opacity:0}
+.page.light{background:#e9edf2}
+.page.report{background:radial-gradient(circle at 18% 22%,rgba(76,195,245,.28),rgba(76,195,245,0) 42%),radial-gradient(circle at 86% 82%,rgba(167,139,250,.28),rgba(167,139,250,0) 48%),linear-gradient(135deg,#0b1f3a,#141a33 55%,#1d1233)}
+.keys{display:flex;gap:6px;margin-top:2px}
+.kc{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:32px;padding:0 10px;overflow:hidden;border:1px solid #3a4553;border-bottom-width:3px;border-radius:7px;background:#161d26;color:#e6edf3;font-size:12px;font-weight:600}
+.kc .kg{position:absolute;inset:0;background:rgba(76,195,245,.4);opacity:0}
+.kc b{position:relative;font-weight:600}
+.kact{margin-top:12px;min-height:16px;color:#c3cdd9;font-size:12px}
+.stat{overflow:hidden}
+.stat .k{color:#8593a3;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+.stat .big{margin-top:6px;color:#f1f5f9;font-size:46px;font-weight:700;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat .d{margin-top:4px;color:#9aa6b5;font-size:12px}
+.mwin{position:absolute;left:18px;right:18px;bottom:16px;height:170px;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,transparent,#000 20%,#000 80%,transparent);mask-image:linear-gradient(180deg,transparent,#000 20%,#000 80%,transparent)}
+.mlist{animation:mscroll 10s linear infinite}
+.mrow{display:flex;align-items:center;gap:8px;height:22px;color:#d3dae3;font-size:11px}
+.mrow .mr{width:42px;color:#8593a3;text-align:right;font-variant-numeric:tabular-nums}
+.mrow .mn{width:74px;white-space:nowrap}
+.mrow .mt{position:relative;flex:1;height:5px;overflow:hidden;border-radius:3px;background:#242e3b}
+.mrow .mt i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#5dd0f5}
+@keyframes mscroll{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+
+/* Closing scene (danbistudio §14, popIn) */
+.close{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.bloom{position:absolute;left:50%;top:42%;width:760px;height:760px;margin:-380px 0 0 -380px;border-radius:50%;background:radial-gradient(circle,rgba(76,195,245,.22),rgba(76,195,245,0) 62%)}
+.ic{position:relative;display:flex;align-items:center;justify-content:center;width:104px;height:104px;overflow:hidden;border-radius:26px;background:#ffffff;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.ic svg{width:64px;height:64px}
+.shim{position:absolute;top:-20%;bottom:-20%;left:0;width:40%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(76,195,245,.45),rgba(255,255,255,0));transform:translateX(-140%) skewX(-20deg)}
+.cname{position:relative;margin-top:28px;color:#f8fafc;font-size:56px;font-weight:700;letter-spacing:-.025em}
+.csub{position:relative;margin-top:10px;color:#9aa6b5;font-size:18px}
+.cline{position:relative;width:160px;height:2px;margin-top:24px;border-radius:2px;background:linear-gradient(90deg,rgba(76,195,245,0),#4cc3f5,rgba(76,195,245,0))}
+.curl{position:relative;margin-top:16px;color:#4cc3f5;font-size:17px;font-weight:600;letter-spacing:.04em}
+
+/* ═════════ Recording controls (outside the stage; H hides them) ═════════ */
+#ctrl{position:fixed;left:50%;bottom:14px;z-index:10;display:flex;align-items:center;gap:4px;padding:6px 10px;transform:translateX(-50%);border:1px solid #2b3546;border-radius:12px;background:rgba(11,16,22,.94);color:#9aa6b5;font-size:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);white-space:nowrap}
+#ctrl button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;min-width:30px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:#d3dae3;font:inherit;cursor:pointer}
+#ctrl button:hover{background:#1f2833;color:#ffffff}
+#ctrl svg{width:14px;height:14px;fill:currentColor}
+#ctrl .sep{width:1px;height:18px;margin:0 4px;background:#2b3546}
+#cName{min-width:230px;padding:0 6px;color:#e6edf3}
+#cTime{min-width:86px;font-variant-numeric:tabular-nums}
+#ctrl kbd{padding:1px 5px;border:1px solid #3a4553;border-radius:4px;color:#c3cdd9;font-family:inherit;font-size:11px}
+#list{position:fixed;left:50%;bottom:62px;z-index:11;display:none;width:380px;max-height:72vh;overflow:auto;padding:6px;transform:translateX(-50%);border:1px solid #2b3546;border-radius:12px;background:rgba(11,16,22,.97);box-shadow:0 12px 34px rgba(0,0,0,.55)}
+#list.open{display:block}
+#list button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:7px;background:none;color:#c3cdd9;font:12px "Segoe UI",system-ui,sans-serif;text-align:left;cursor:pointer}
+#list button:hover{background:#1f2833}
+#list button.on{background:rgba(30,107,255,.22);color:#ffffff}
+#list .n{width:20px;color:#6b7685;font-variant-numeric:tabular-nums}
+#list .d{margin-left:auto;color:#6b7685;font-variant-numeric:tabular-nums}
+body.clean #ctrl,body.clean #list{display:none !important}
+
+@media (prefers-reduced-motion: reduce){
+  .blob,.mlist,.sc-anim-bounce-up,.sc-anim-bounce-down,.sc-anim-pulse,.sc-anim-glow-pulse,.sc-anim-trend-up,.sc-anim-trend-down,.sc-anim-trend-neut{animation:none !important}
+  .sc-anim-trend-up,.sc-anim-trend-down,.sc-anim-trend-neut{stroke-dashoffset:0}
+}
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+    <div class="bg" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="grid"></div></div>
+    <div id="brand"><svg viewBox="0 0 600 600" aria-hidden="true"><rect width="600" height="600" rx="120" fill="#0e1729"/><rect x="122" y="92" width="94" height="348" fill="#ffffff"/><path d="M215 252 340 92h105L325 238l130 202H345l-83-135-47 52z" fill="#ffffff"/><circle cx="492" cy="140" r="42" fill="#2563eb"/></svg><span>Rich KPI Card</span></div>
+    <div id="caps"></div>
+    <div id="win">
+      <div class="chrome">
+        <div class="cl"><span class="pbi"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="1" y="4" width="2" height="5" fill="#fff" rx=".5"/><rect x="4" y="2" width="2" height="7" fill="#fff" rx=".5"/><rect x="7" y=".5" width="2" height="8.5" fill="#fff" rx=".5"/></svg></span><span>Microsoft Power BI</span><span class="pg">· Sales overview</span></div>
+        <div class="dots"><i></i><i></i><i></i></div>
+      </div>
+      <div id="canvas"></div>
+    </div>
+    <div id="over"></div>
+    <div id="prog"></div>
+  </div>
+</div>
+<div id="ctrl" role="toolbar" aria-label="Walkthrough controls">
+  <button type="button" tabindex="-1" data-a="restart" title="Restart (R)"><svg viewBox="0 0 16 16"><path d="M8 2.2a5.8 5.8 0 1 1-5.5 4l1.5.5A4.2 4.2 0 1 0 8 3.8v2.1L4.4 3 8 0z"/></svg></button>
+  <button type="button" tabindex="-1" data-a="prev" title="Previous scene (←)"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+  <button type="button" tabindex="-1" data-a="play" title="Play / pause (Space)" id="bPlay"></button>
+  <button type="button" tabindex="-1" data-a="next" title="Next scene (→)"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2l8 6-8 6z"/></svg></button>
+  <span class="sep"></span>
+  <button type="button" tabindex="-1" data-a="list" title="Scene list">Scenes</button>
+  <span id="cName"></span>
+  <span id="cTime"></span>
+  <span class="sep"></span>
+  <span><kbd>H</kbd> hide</span>
+</div>
+<div id="list" role="menu"></div>
+<script>
+(() => {
+'use strict';
+
+/* ───────────────────────── Motion helpers ─────────────────────────
+   Every animation goes through A(): Web Animations API, transform + opacity only.
+   With prefers-reduced-motion, transforms are dropped and only short cross-fades remain. */
+const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
+const MOVE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';   // the visual's own re-rank easing (visual.less)
+const BACK = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+const LAYW = 770, LAYH = 572;                     // canvas area inside the Power BI window
+const $ = id => document.getElementById(id);
+const stage = $('stage'), capsEl = $('caps'), canvasEl = $('canvas'), overEl = $('over'), winEl = $('win'), brandEl = $('brand'), progEl = $('prog');
+let SCALE = 1;
+let playing = true;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function svgEl(html) {
+  const t = document.createElement('span');
+  t.innerHTML = html;
+  return t.firstElementChild;
+}
+function place(e, b) {
+  if (b.x != null) e.style.left = b.x + 'px';
+  if (b.y != null) e.style.top = b.y + 'px';
+  if (b.w != null) e.style.width = b.w + 'px';
+  if (b.h != null) e.style.height = b.h + 'px';
+  return e;
+}
+function A(e, frames, opts) {
+  if (!e) return null;
+  let f = frames;
+  const o = Object.assign({duration: 400, easing: EASE}, opts);
+  if (REDUCED) {
+    f = frames.map(k => { const c = Object.assign({}, k); delete c.transform; return c; });
+    if (!f.some(k => 'opacity' in k)) return null;
+    o.duration = Math.min(o.duration, 300);
+    o.easing = 'ease';
+  }
+  const a = e.animate(f, o);
+  if (!playing) a.pause();
+  return a;
+}
+function fadeTo(e, to, dur = 250, delay = 0) {
+  const from = getComputedStyle(e).opacity;
+  e.style.opacity = String(to);
+  return A(e, [{opacity: from}, {opacity: to}], {duration: dur, delay, easing: 'ease', fill: 'backwards'});
+}
+function kill(e, dur = 220) {
+  if (!e || !e.parentNode) return;
+  const a = A(e, [{opacity: getComputedStyle(e).opacity}, {opacity: 0}], {duration: dur, easing: 'ease', fill: 'forwards'});
+  if (a) a.onfinish = () => e.remove(); else e.remove();
+}
+function enter(e, delay = 0, dy = 12) {
+  return A(e, [{opacity: 0, transform: `translateY(${dy}px)`}, {opacity: 1, transform: 'none'}], {duration: 520, delay, easing: EASE, fill: 'backwards'});
+}
+/** Position of an element in a layer's own (unscaled) pixels. */
+function pos(e, layer) {
+  const r = e.getBoundingClientRect(), L = layer.getBoundingClientRect();
+  return {x: (r.left - L.left) / SCALE, y: (r.top - L.top) / SCALE, w: r.width / SCALE, h: r.height / SCALE};
+}
+function union(list, layer) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const e of list) {
+    const p = pos(e, layer);
+    x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + p.w); y1 = Math.max(y1, p.y + p.h);
+  }
+  return {x: x0, y: y0, w: x1 - x0, h: y1 - y0};
+}
+function clampBox(e, x, y) {
+  const w = e.offsetWidth, h = e.offsetHeight;
+  e.style.left = Math.max(8, Math.min(x, LAYW - 8 - w)) + 'px';
+  e.style.top = Math.max(8, Math.min(y, LAYH - 8 - h)) + 'px';
+}
+
+/* ───────────────────────── Formatting + colours ───────────────────────── */
+const money = (v, d = 1) => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(d) + 'M';
+const pct = (p, d = 1) => (p * 100).toFixed(d) + '%';
+const signPct = x => (x >= 0 ? '+' : '−') + pct(Math.abs(x));
+const arrowPct = x => (x > 0 ? '▲ ' : x < 0 ? '▼ ' : '— ') + pct(Math.abs(x));
+const pad2 = n => String(n).padStart(2, '0');
+const fmtT = s => Math.floor(s / 60) + ':' + pad2(Math.floor(s % 60));
+
+/* ───────────────────────── Sample data: the project's own sample model (sample-data/SalesData.csv + DAX_Measures.dax, table "Sales") ─────────────────────────
+   Closed Won YTD and deal counts per month come from the CSV; the 4th indicator, the table columns and the
+   "Deals by Country" visual are derived from it for the demo. */
+const eur = v => '€' + (v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : Math.round(v / 1e3) + 'K');
+const RGB = hex => { const n = parseInt(hex.slice(1), 16); return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`; };
+const rgbaHex = (hex, a) => `rgba(${RGB(hex)}, ${a})`;
+const TEAL = '#2dd4bf', VIOLET = '#a78bfa';              // Card Style → Resting / Hover Color default, and a second pick
+const THEME_C = {dark: {green: '#4ade80', red: '#ef4444', blue: '#60a5fa'}, light: {green: '#22c55e', red: '#ef4444', blue: '#2563eb'}};
+const TITLE = 'FY25 Q3 Enterprise Quota — EMEA';
+const DESC = 'Enterprise SaaS quota for EMEA. Pipeline coverage at 1.8× with 3 at-risk deals. Q3 close target: 30 Sep.';
+const MONTHS = ['Apr 2025', 'May 2025', 'Jun 2025', 'Jul 2025', 'Aug 2025', 'Sep 2025'];
+const CLOSED = [680, 820, 940, 1050, 1150, 1250].map(v => v * 1000);   // Closed Won YTD by month
+const DEALS = [16, 21, 23, 23, 27, 23];                                  // DealCount, all departments, by month
+const INDS = [
+  {k: 'i1', label: 'vs Last Qtr', v: 127000, txt: '€127K'},
+  {k: 'i2', label: 'vs Forecast', v: 267000, txt: '€267K'},
+  {k: 'i3', label: 'Close Slip', v: -15, txt: '15d'},
+  {k: 'i4', label: 'At-Risk', v: -340000, txt: '€340K'}];
+const DEPTS = [   // Department rows: Amount (Sep), Deals (Sep, Bar Max Value 15), vs Prior Month (Aug → Sep)
+  {k: 'Open Pipeline', cells: [{txt: '€890K'}, {txt: '12', n: 12, max: 15}, {txt: '-12.7%', n: -.127, abs: '12.7%'}]},
+  {k: 'Closed Won YTD', cells: [{txt: '€1.25M'}, {txt: '8', n: 8, max: 15}, {txt: '8.7%', n: .087, abs: '8.7%'}]},
+  {k: 'At-Risk Deals', cells: [{txt: '€340K'}, {txt: '3', n: 3, max: 15}, {txt: '0.0%', n: 0, abs: '0.0%'}]}];
+const ALERTS = ['Budget exceeded by €45K'];
+const WARNS = ['Resource shortage in Q3', 'Vendor contract expires Jul 15'];
+const STOPS = '#ef4444|865000, #f97316|1300000, #22c55e';                // Bar Color Gradient measure (colour|threshold, …)
+const COUNTRIES = ['United Kingdom', 'Germany', 'France', 'Spain'];
+const BY_COUNTRY = {all: [8, 6, 6, 3], 'Closed Won YTD': [3, 2, 2, 1], 'Aug 2025': [9, 7, 7, 4]};
+
+/* Indicator library (src/visual.ts ARROW_GLYPHS / SVG_ARROW_ICONS, src/settings.ts ARROW_STYLE_ITEMS). */
+const ARROW_GLYPHS = {
+  'triangles': ['▲', '▼', '—'], 'triangles-sm': ['▴', '▾', '—'], 'triangles-out': ['△', '▽', '—'], 'chevron': ['∧', '∨', '—'],
+  'arrows': ['↑', '↓', '→'], 'arrows-bold': ['⬆', '⬇', '➡'], 'arrows-dbl': ['⇑', '⇓', '⇔'], 'arrows-long': ['⇧', '⇩', '⇨'],
+  'arrows-diag': ['↗', '↘', '↔'], 'arrows-rotate': ['↻', '↺', '○'], 'plus-minus': ['+', '−', '='], 'caret': ['^', 'v', '—'],
+  'bars-dbl': ['⇈', '⇊', '⇹'], 'circle': ['⊕', '⊖', '⊙'], 'dot': ['●', '●', '●'], 'square': ['■', '■', '■'], 'star': ['★', '★', '☆'],
+  'flag': ['⚑', '⚐', '—'], 'delta': ['Δ', '▽', '—'], 'bold-diag': ['➚', '➘', '➔'], 'arrows-curved': ['⤴', '⤵', '↔'],
+  'check-x': ['✓', '✗', '—'], 'wedge': ['⋀', '⋁', '—'], 'arrows-bar': ['↟', '↡', '↔'], 'pointer': ['▶', '◀', '●'], 'none': ['', '', '']
+};
+const SV = (cls, attrs, body) => `<svg class="sc-ind-icon${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" ${attrs}>${body}</svg>`;
+const ST = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
+const SVG_ARROWS = {
+  'svg-solid-arrow': [SV('sc-anim-bounce-up', 'fill="currentColor"', '<path d="M12 4 4 12h5v8h6v-8h5z"/>'), SV('sc-anim-bounce-down', 'fill="currentColor"', '<path d="M12 20 20 12h-5V4H9v8H4z"/>'), SV('sc-anim-pulse', ST + ' stroke-width="3"', '<path d="M5 12h14"/>')],
+  'svg-trend-arrow': [SV('sc-anim-trend-up', ST + ' stroke-width="2.5"', '<path pathLength="100" d="M2 21 L7 13 L11 17 L21 4 M16 4 L21 4 L21 11"/>'), SV('sc-anim-trend-down', ST + ' stroke-width="2.5"', '<path pathLength="100" d="M2 3 L7 11 L11 7 L21 20 M16 20 L21 20 L21 13"/>'), SV('sc-anim-trend-neut', ST + ' stroke-width="2.5"', '<path pathLength="100" d="M3 12 L21 12 M17 8 L21 12 L17 16"/>')],
+  'svg-glow-trend': [SV('sc-anim-glow-pulse', ST + ' stroke-width="2.8"', '<path d="M3 17L9 11L13 15L21 7"/><path d="M16 7H21V12"/>'), SV('sc-anim-glow-pulse', ST + ' stroke-width="2.8"', '<path d="M3 7L9 13L13 9L21 17"/><path d="M16 17H21V12"/>'), SV('sc-anim-glow-pulse', ST + ' stroke-width="2.8"', '<path d="M5 12H19"/>')]
+};
+const ARROW_ITEMS = [['triangles', 'Filled Triangles ▲▼'], ['triangles-sm', 'Small Triangles ▴▾'], ['triangles-out', 'Outlined Triangles △▽'], ['chevron', 'Chevrons ∧∨'],
+  ['arrows', 'Arrows ↑↓'], ['arrows-bold', 'Bold Arrows ⬆⬇'], ['arrows-dbl', 'Double Arrows ⇑⇓'], ['arrows-long', 'Long Arrows ⇧⇩'], ['arrows-diag', 'Diagonal ↗↘'],
+  ['arrows-rotate', 'Rotate ↻↺'], ['plus-minus', 'Plus / Minus +−'], ['caret', 'Caret ^v'], ['bars-dbl', 'Double Lines ⇈⇊'], ['circle', 'Circle ⊕⊖'], ['dot', 'Dot ●'],
+  ['square', 'Square ■'], ['star', 'Star ★☆'], ['flag', 'Flag ⚑⚐'], ['delta', 'Delta Δ▽'], ['bold-diag', 'Diagonal Bold ➚➘'], ['arrows-curved', 'Curved ⤴⤵'],
+  ['check-x', 'Check / X ✓✗'], ['wedge', 'Wedge ⋀⋁'], ['arrows-bar', 'Arrow Bar ↟↡'], ['pointer', 'Pointer ▶◀'],
+  ['svg-solid-arrow', 'Solid Arrow (anim)'], ['svg-trend-line', 'Trend Line (anim)'], ['svg-bars', 'Bar Chart (anim)'], ['svg-circle-arrow', 'Circle Arrow (anim)'],
+  ['svg-chevron-dbl', 'Dbl Chevron (anim)'], ['svg-curve', 'Smooth Curve (anim)'], ['svg-trend-arrow', 'Trend Arrow (anim)'], ['svg-glow-trend', 'Glow Trend (anim)'],
+  ['svg-neon-scan', 'Neon Scan (anim)'], ['svg-glow-kpi', 'Glow KPI (anim)'], ['svg-glow-dot', 'Glow Dot (anim)'], ['none', 'None']];
+const arrowName = a => ARROW_ITEMS.find(x => x[0] === a)[1];
+const arrowPos = a => ARROW_ITEMS.findIndex(x => x[0] === a);
+function glyph(style, dir) {
+  if (SVG_ARROWS[style]) return {svg: SVG_ARROWS[style][dir]};
+  return {t: (ARROW_GLYPHS[style] || ARROW_GLYPHS.triangles)[dir]};
+}
+/* src/icons.ts */
+const IC_LOC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 1118 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+const IC_BAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v3"/></svg>';
+const IC_BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>';
+
+/* buildBarGradient() from src/visual.ts: "colour|threshold, …" stops scaled to the goal; Smooth Blend interpolates. */
+function barGradient(scaleV, smooth, raw) {
+  const stops = raw.split(',').map(s => s.trim()).filter(Boolean).map(seg => {
+    const i = seg.indexOf('|');
+    return i < 0 ? {color: seg, t: null} : {color: seg.slice(0, i).trim(), t: parseFloat(seg.slice(i + 1))};
+  });
+  const pcts = stops.slice(0, -1).map(s => s.t != null ? Math.min(s.t / scaleV * 100, 100) : 100);
+  const last = stops[stops.length - 1].color, parts = [`${stops[0].color} 0%`];
+  if (smooth) {
+    for (let i = 1; i < stops.length; i++) parts.push(`${stops[i].color} ${pcts[i - 1].toFixed(1)}%`);
+    if (pcts[pcts.length - 1] < 100) parts.push(`${last} 100%`);
+  } else {
+    for (let i = 0; i < stops.length - 1; i++) parts.push(`${stops[i].color} ${pcts[i].toFixed(1)}%`, `${stops[i + 1].color} ${pcts[i].toFixed(1)}%`);
+    parts.push(`${last} 100%`);
+  }
+  return `linear-gradient(90deg, ${parts.join(', ')})`;
+}
+/* computeYTicks() top value from src/visual.ts (max 4 ticks, nice 1/2/5/10 step). */
+function niceTop(v) {
+  const raw = v / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / mag;
+  const step = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag;
+  return Math.ceil(v / step) * step;
+}
+
+/* ───────────────────────── View models ─────────────────────────
+   Flags say which field wells are bound; every region is opt-in, exactly like the visual. */
+function vm(f) {
+  const hdr = f.id || f.htitle || f.badge || f.status || f.alerts || f.warns;
+  return {
+    header: hdr ? {id: f.id ? 'REP-087' : null, title: f.htitle ? 'W. Europe' : null, alerts: f.alerts ? ALERTS.length : 0, warns: f.warns ? WARNS.length : 0,
+      badge: f.badge ? ['Confidence', 'Medium'] : null, status: f.status ? 'On Track' : null} : null,
+    title: f.title ? TITLE : null,
+    kpi: f.kpi ? '€1.25M' : null,
+    labels: [f.l1 ? 'London, UK' : null, f.l2 ? 'Enterprise SaaS' : null],
+    desc: f.desc ? DESC : null,
+    chips: f.chips ? INDS : null, arrow: f.arrow || 'triangles', auto: f.auto !== 0,
+    prog: f.prog ? {label: 'Quota Attainment', pct: 72, goal: '€1.73M', goalV: 1730000, stops: f.stops ? STOPS : null, smooth: !!f.smooth} : null,
+    chart: f.chart ? {title: 'Value Over Time', n: MONTHS.length, lines: [{name: 'Closed Won', color: '#60a5fa', ys: CLOSED}],
+      bars: f.bars ? [{name: 'Deals', color: VIOLET, ys: DEALS}] : [], hideBars: !!f.hideBars, placement: f.below ? 'below' : 'side'} : null,
+    table: f.table ? {cat: 'Department', cols: ['Amount', 'Deals', 'vs Prior Month'], rows: DEPTS, types: f.types || ['number', 'number', 'number'],
+      hs: f.hs || null, hov: f.hov || null, sel: null} : null,
+    panel: f.panel || null, alertLines: ALERTS, warnLines: WARNS
+  };
+}
+/* The visual's no-data preview (dataParser.ts previewCardData): every region filled with the field's own name. */
+function previewVM() {
+  const cell = t => ({txt: t});
+  return {
+    preview: true,
+    header: {id: 'IDENTIFIER', title: 'Header Title', alerts: 2, warns: 1, badge: ['Badge', 'Medium'], status: 'On Track'},
+    title: 'Main Title', kpi: '62', labels: ['Label 1', 'Label 2'],
+    desc: 'Description — a short sentence describing this card. Bind a Description measure to replace.',
+    chips: [{k: 'i1', label: 'Indicator 1', v: 5, txt: '5'}, {k: 'i2', label: 'Indicator 2', v: 12, txt: '12'}, {k: 'i3', label: 'Indicator 3', v: -3, txt: '3'}, {k: 'i4', label: 'Indicator 4', v: 8, txt: '8'}],
+    arrow: 'triangles', auto: true,
+    prog: {label: 'Target Label', pct: 72, goal: '100', goalV: 100, stops: null, smooth: false},
+    chart: {title: 'Line Chart Title', n: 8, lines: [{name: 'Line Chart Y-Axis', color: '#60a5fa', ys: [120, 145, 170, 160, 195, 220, 260, 340].map(v => v * 1000)}], bars: [], hideBars: false, placement: 'side'},
+    table: {cat: 'Category', cols: ['Values 1', 'Values 2', 'Values 3'], types: ['number', 'number', 'number'], hs: null, hov: null, sel: null,
+      rows: [{k: 'Row 1', cells: ['128', '72%', '+5'].map(cell)}, {k: 'Row 2', cells: ['94', '61%', '-2'].map(cell)}, {k: 'Row 3', cells: ['57', '43%', '+8'].map(cell)}]},
+    panel: null, alertLines: ['Alert line 1', 'Alert line 2'], warnLines: ['Warning line 1']
+  };
+}
+const HDR = {id: 1, htitle: 1, badge: 1, status: 1};
+const P04 = Object.assign({}, HDR, {title: 1, kpi: 1, l1: 1, l2: 1, desc: 1});    // before indicators
+const P05 = Object.assign({}, P04, {chips: 1});                                   // before alerts
+const P06 = Object.assign({}, P05, {alerts: 1, warns: 1});                        // before the progress bar
+const P07 = Object.assign({}, P06, {prog: 1, stops: 1, smooth: 1});               // before the chart
+const P08 = Object.assign({}, P07, {chart: 1, bars: 1});                          // before the table
+const FULL = Object.assign({}, P08, {table: 1, types: ['number', 'bar', 'indicator']});
+const chartTip = i => [['Month', MONTHS[i]], ['Closed Won', eur(CLOSED[i])], ['Deals', String(DEALS[i])]];
+const rowTip = k => { const r = DEPTS.find(x => x.k === k); return [[k, ''], ['Amount', r.cells[0].txt], ['Deals', r.cells[1].txt], ['vs Prior Month', r.cells[2].txt]]; };
+
+/* The Data list in the Build pane, per scene (measures from DAX_Measures.dax, columns from the Sales table). */
+const FIELDS = [['Main Title', 'm'], ['KPI Value', 'm'], ['Label 1', 'm'], ['Label 2', 'm'], ['Description', 'm']];
+const F03 = [['Identifier', 'm'], ['Header Title', 'm'], ['Confidence', 'm'], ['Status', 'm'], ['Label 1', 'm'], ['Label 2', 'm'], ['Description', 'm']];
+const F04 = INDS.map(i => [i.label, 'm']);
+const F05 = [['Alert Text', 'm'], ['Warning Text', 'm']];
+const F06 = [['Target Label', 'm'], ['Target Value', 'm'], ['Target Goal', 'm'], ['Bar Color Stops', 'm']];
+const F07 = [['Month', 'col'], ['Line Chart Title', 'm'], ['Closed Won', 'm'], ['Deals', 'm']];
+const F09 = [['Department', 'col'], ['Amount', 'm'], ['Deals', 'm'], ['vs Prior Month', 'm']];
+const W = (names, bound = {}) => names.map(n => [n, bound[n] || [], false]);   // field wells (capabilities.json role names; none is required)
+
+/* Format pane cards: display names copied from src/settings.ts. */
+const FMT = {
+  indicators: () => ({title: 'Indicators', items: [
+    {k: 'cfg', label: 'Configure Indicator', type: 'dd', v: 'All Indicators'},
+    {k: 'auto', label: 'Color by Direction', type: 'tg', v: true},
+    {k: 'arrow', label: 'Arrow Style', type: 'dd', v: arrowName('triangles')},
+    {k: 'arrown', type: 'note', v: '1 of 37 styles'},
+    {k: 'showlbl', label: 'Show Label', type: 'tg', v: true},
+    {k: 'invert', label: 'Invert Direction', type: 'tg', v: false},
+    {k: 'cols', label: 'Columns', type: 'num', v: 2}]}),
+  progress: () => ({title: 'Progress Bar', items: [
+    {type: 'group', label: 'Bar'},
+    {k: 'barc', label: 'Bar Color', type: 'sw', v: '#3b82f6'},
+    {k: 'barbg', label: 'Bar Background', type: 'sw', v: '#1c2333'},
+    {k: 'smooth', label: 'Smooth Blend', type: 'tg', v: false},
+    {type: 'group', label: 'Marker'},
+    {k: 'mfs', label: 'Marker Font Size', type: 'num', v: 11},
+    {k: 'mc', label: 'Marker Color', type: 'sw', v: '#f97316'}]}),
+  chart: () => ({title: 'Chart', items: [
+    {type: 'group', label: 'Layout'},
+    {k: 'ch', label: 'Chart Height (0=fill)', type: 'num', v: 0},
+    {k: 'place', label: 'Placement', type: 'dd', v: 'Right'},
+    {k: 'drill', label: 'Enable Drill', type: 'tg', v: true},
+    {type: 'group', label: 'Bars'},
+    {k: 'btype', label: 'Bar Type', type: 'dd', v: 'Clustered'},
+    {type: 'group', label: 'Animation'},
+    {k: 'anim', label: 'Enable Animation', type: 'tg', v: true},
+    {k: 'lds', label: 'Line Draw Speed (ms)', type: 'num', v: 600}]}),
+  table: () => ({title: 'Table', items: [
+    {type: 'group', label: 'Table Settings'},
+    {k: 'tt', label: 'Show Tooltips', type: 'tg', v: true},
+    {k: 'glow', label: 'Row Hover Glow', type: 'tg', v: false},
+    {k: 'hs', label: 'Hover Style', type: 'dd', v: 'Refined dark'},
+    {type: 'group', label: 'Values'},
+    {k: 'cv', label: 'Configure Value', type: 'dd', v: 'All Values'},
+    {k: 'vt', label: 'Value Type', type: 'dd', v: 'Number'},
+    {k: 'swap', label: 'Switch Columns to Rows', type: 'tg', v: false}]}),
+  cardStyle: () => ({title: 'Card Style', items: [
+    {type: 'group', label: 'General'},
+    {k: 'mode', label: 'Color Mode', type: 'dd', v: 'Dark'},
+    {k: 'rad', label: 'Border Radius', type: 'num', v: 10},
+    {type: 'group', label: 'Gradient & Glow'},
+    {k: 'pos', label: 'Position', type: 'dd', v: 'Top'},
+    {k: 'rc', label: 'Resting Color', type: 'sw', v: TEAL},
+    {k: 'hc', label: 'Hover Color', type: 'sw', v: TEAL},
+    {k: 'gih', label: 'Glow Intensity (Hover)', type: 'num', v: 100}]}),
+  behavior: () => ({title: 'Behavior', items: [
+    {type: 'group', label: 'Scaling'},
+    {k: 'zoom', label: 'Zoom %', type: 'num', v: 100},
+    {type: 'group', label: 'Scroll'},
+    {k: 'snap', label: 'Enable Scroll Snap', type: 'tg', v: false},
+    {k: 'tol', label: 'Enable Snap Tolerance', type: 'tg', v: false},
+    {k: 'tolpx', label: 'Snap Tolerance (px)', type: 'num', v: 20}]})
+};
+
+const CARD = {x: 20, y: 36, w: 490, h: 520};    // the visual on the report canvas (LAYW × LAYH = 770 × 572)
+const SIDE = {x: 526, y: 36, w: 224, h: 520};   // the Build / Format pane, or another visual
+const HOOK = {x: 140, y: 36, w: 490, h: 520};   // the card centred on the canvas (hook scene)
+const side = extra => Object.assign({}, SIDE, extra);
+
+/* ───────────────────────── Mock Power BI panes (Build / Format), generic ───────────────────────── */
+class Pane {
+  constructor(parent, o) {
+    this.o = o; this.ctls = {}; this.fields = {}; this.wells = {}; this.list = null;
+    this.el = el('div', 'pane' + (o.compact ? ' compact' : ''));
+    place(this.el, o);
+    const tabs = el('div', 'ptabs');
+    this.tb = el('b', '', 'Build visual'); this.tf = el('b', '', 'Format visual'); this.ul = el('i', 'ul');
+    tabs.append(this.tb, this.tf, this.ul);
+    this.body = el('div', 'pbody');
+    this.vb = el('div', 'pview'); this.vf = el('div', 'pview');
+    this.body.append(this.vb, this.vf);
+    this.el.append(tabs, this.body);
+    parent.append(this.el);
+    if (o.wells) this.buildWells(o.wells);
+    if (o.format) this.buildFormat(o.format);
+    this.tab = o.tab || 'build';
+    this.applyTab();
+  }
+  applyTab() {
+    const f = this.tab === 'format';
+    this.tb.classList.toggle('on', !f); this.tf.classList.toggle('on', f);
+    this.ul.style.transform = f ? 'translateX(100%)' : 'translateX(0%)';
+    this.vb.style.opacity = f ? '0' : '1'; this.vf.style.opacity = f ? '1' : '0';
+  }
+  setTab(tab) {
+    if (tab === this.tab) return;
+    const from = this.ul.style.transform;
+    this.tab = tab;
+    this.applyTab();
+    const f = tab === 'format';
+    A(this.ul, [{transform: from}, {transform: this.ul.style.transform}], {duration: 320, easing: MOVE});
+    A(this.vb, [{opacity: f ? 1 : 0}, {opacity: f ? 0 : 1}], {duration: 260, easing: 'ease'});
+    A(this.vf, [{opacity: f ? 0 : 1, transform: f ? 'translateY(6px)' : 'none'}, {opacity: f ? 1 : 0, transform: 'none'}], {duration: 360});
+  }
+  buildWells(wells) {
+    const v = this.vb;
+    const s = el('div', 'psec'), h = el('h5'), fl = el('div', 'fields');
+    h.append(el('span', '', 'Data'), el('em', '', 'Sales'));
+    for (const [n, kind] of (this.o.fields || FIELDS)) { const f = el('span', 'fld'); f.append(el('i', '', kind === 'm' ? 'Σ' : '▦'), n); fl.append(f); this.fields[n] = f; }
+    s.append(h, fl);
+    v.append(s);
+    for (const [name, vals, req] of wells) {
+      const sec = el('div', 'psec'), wh = el('h5'), box = el('div', 'wbox');
+      wh.append(el('span', '', name), el('em', '', req ? 'required' : 'optional'));
+      sec.append(wh, box);
+      v.append(sec);
+      this.wells[name] = box;
+      this.setWell(name, vals, false);
+    }
+  }
+  setWell(name, vals, anim = true) {
+    const box = this.wells[name];
+    box.replaceChildren();
+    if (!vals.length) { box.append(el('div', 'chip empty', 'Add data fields here')); return; }
+    for (const x of vals) {
+      const c = el('div', 'chip');
+      c.append(el('span', '', x), el('span', 'x', '✕'));
+      box.append(c);
+      if (anim) A(c, [{opacity: 0, transform: 'scale(.92)'}, {opacity: 1, transform: 'none'}], {duration: 360, easing: BACK});
+    }
+  }
+  buildFormat(cards) {
+    for (const c of cards) {
+      const card = el('div', 'fcard'), fh = el('div', 'fh');
+      fh.append(el('span', '', c.title), el('i', '', '⌄'));
+      card.append(fh);
+      for (const it of c.items) {
+        if (it.type === 'group') { card.append(el('div', 'fgrp', it.label)); continue; }
+        if (it.type === 'note') { const n = el('div', 'ctl note'); n.append(el('span', 'nt', it.v)); card.append(n); this.ctls[it.k] = n; continue; }
+        const row = el('div', 'ctl');
+        const lab = el('label', '', it.label);
+        lab.append(el('i', 'why', 'i'));
+        row.append(lab, this.control(it), el('span', 'fl'));
+        if (it.off) { row.classList.add('off'); row.style.opacity = '.45'; row.dataset.reason = it.off; }
+        card.append(row);
+        this.ctls[it.k] = row;
+      }
+      this.vf.append(card);
+    }
+  }
+  control(it) {
+    if (it.type === 'tg') { const t = el('span', 'tg' + (it.v ? ' on' : '')); t.append(el('span', 'on-bg'), el('span', 'kn')); return t; }
+    if (it.type === 'dd') return el('span', 'dd', it.v);
+    if (it.type === 'num') return el('span', 'num', String(it.v));
+    if (it.type === 'txt') return el('span', 'txt', it.v);
+    if (it.type === 'sw') { const s = el('span', 'sw'); s.style.background = it.v; return s; }
+    if (it.type === 'sl') {
+      const w = el('span', 'slw'), s = el('span', 'sl');
+      s.append(el('span', 'fill'), el('span', 'kb'));
+      w.append(s, el('span', 'sv', String(it.v)));
+      w.dataset.max = String(it.max);
+      this.slSet(w, it.v, false);
+      return w;
+    }
+    throw new Error('Unknown control type ' + it.type);
+  }
+  ctlEl(k) { const r = this.ctls[k]; return r.querySelector('.kb') || r.querySelector('.tg,.dd,.num,.txt,.sw'); }
+  flash(k) { A(this.ctls[k].querySelector('.fl'), [{opacity: 0}, {opacity: 1}, {opacity: 0}], {duration: 800, easing: 'ease'}); }
+  tg(k, on) {
+    const t = this.ctls[k].querySelector('.tg');
+    if (t.classList.contains('on') === on) return;
+    t.classList.toggle('on', on);
+    A(t.querySelector('.kn'), [{transform: on ? 'translateX(0px)' : 'translateX(14px)'}, {transform: on ? 'translateX(14px)' : 'translateX(0px)'}], {duration: 240, easing: MOVE});
+    A(t.querySelector('.on-bg'), [{opacity: on ? 0 : 1}, {opacity: on ? 1 : 0}], {duration: 240, easing: 'ease'});
+    this.flash(k);
+  }
+  dd(k, text) {
+    const d = this.ctls[k].querySelector('.dd');
+    d.textContent = text;
+    A(d, [{opacity: .2}, {opacity: 1}], {duration: 300, easing: 'ease'});
+    this.flash(k);
+  }
+  num(k, v) {
+    const n = this.ctls[k].querySelector('.num');
+    n.textContent = String(v);
+    A(n, [{opacity: .2}, {opacity: 1}], {duration: 300, easing: 'ease'});
+    this.flash(k);
+  }
+  note(k, text) { const n = this.ctls[k].querySelector('.nt'); n.textContent = text; A(n, [{opacity: .2}, {opacity: 1}], {duration: 300, easing: 'ease'}); }
+  /** Moves a slider; returns how far its knob travelled (px) so the cursor can follow. */
+  slSet(w, v, anim = true) {
+    const max = +w.dataset.max, f = w.querySelector('.fill'), k = w.querySelector('.kb'), sv = w.querySelector('.sv');
+    const r = Math.max(0, Math.min(1, v / max)), r0 = w.dataset.r == null ? r : +w.dataset.r;
+    const ft = `scaleX(${r})`, kt = `translateX(${r * 110}px)`;
+    if (anim) {
+      A(f, [{transform: `scaleX(${r0})`}, {transform: ft}], {duration: 600, easing: MOVE});
+      A(k, [{transform: `translateX(${r0 * 110}px)`}, {transform: kt}], {duration: 600, easing: MOVE});
+    }
+    f.style.transform = ft; k.style.transform = kt; sv.textContent = String(v); w.dataset.r = String(r);
+    return (r - r0) * 110;
+  }
+  sl(k, v) { const w = this.ctls[k].querySelector('.slw'); const dx = this.slSet(w, v, true); this.flash(k); return dx; }
+  off(k, reason) {
+    const r = this.ctls[k], was = r.classList.contains('off');
+    r.classList.toggle('off', !!reason);
+    r.dataset.reason = reason || '';
+    if (!!reason !== was) fadeTo(r, reason ? .45 : 1, 260);
+  }
+  /** Power BI's tooltip on a greyed-out setting. */
+  explain(k, layer) {
+    const r = this.ctls[k], p = pos(r.querySelector('label'), layer);
+    return ptip(layer, r.dataset.reason, p.x - 4, p.y + p.h + 8);
+  }
+  openList(k, items, sel) {
+    const d = this.ctls[k].querySelector('.dd'), p = pos(d, this.el);
+    const L = el('div', 'ddlist');
+    place(L, {x: p.x, y: p.y + p.h + 4, w: Math.max(p.w, 172)});
+    const hi = el('div', 'hi');
+    L.append(hi);
+    const its = items.map(t => { const e = el('div', 'it', t); L.append(e); return e; });
+    hi.style.transform = `translateY(${sel * 24}px)`;
+    this.el.append(L);
+    this.list = {L, hi, its};
+    A(L, [{opacity: 0, transform: 'translateY(-6px)'}, {opacity: 1, transform: 'none'}], {duration: 260});
+  }
+  listItem(i) { return this.list.its[i]; }
+  listSel(i) {
+    const hi = this.list.hi, from = hi.style.transform, to = `translateY(${i * 24}px)`;
+    hi.style.transform = to;
+    A(hi, [{transform: from}, {transform: to}], {duration: 260, easing: MOVE});
+  }
+  closeList() { kill(this.list.L, 200); this.list = null; }
+}
+
+/* ───────────────────────── Widgets: cursor, drag, tooltips, menus, other visuals ───────────────────────── */
+const CURSOR_SVG = '<svg viewBox="0 0 20 26" aria-hidden="true"><path d="M2 2 L2 20 L6.8 15.6 L10 23 L13.2 21.6 L10.1 14.4 L16.5 14.4 Z" fill="#ffffff" stroke="#0b1016" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+class Cursor {
+  constructor(layer, x, y) {
+    this.layer = layer; this.x = x; this.y = y;
+    this.el = el('div', 'cur');
+    this.el.append(svgEl(CURSOR_SVG));
+    this.el.style.transform = `translate(${x}px, ${y}px)`;
+    layer.append(this.el);
+  }
+  to(x, y, dur = 650) {
+    const from = this.el.style.transform, to = `translate(${x}px, ${y}px)`;
+    this.x = x; this.y = y;
+    this.el.style.transform = to;
+    A(this.el, [{transform: from}, {transform: to}], {duration: dur, easing: MOVE});
+  }
+  toEl(e, fx = .5, fy = .5, dur = 650) { const p = pos(e, this.layer); this.to(p.x + p.w * fx, p.y + p.h * fy, dur); }
+  press() { A(this.el.firstElementChild, [{transform: 'scale(1)'}, {transform: 'scale(.82)'}, {transform: 'scale(1)'}], {duration: 240, easing: 'ease'}); }
+  click(right) {
+    this.press();
+    const r = el('div', 'ripple');
+    place(r, {x: this.x, y: this.y});
+    if (right) r.style.borderColor = 'rgba(245,179,75,.9)';
+    this.layer.append(r);
+    const a = A(r, [{opacity: .95, transform: 'translate(-50%, -50%) scale(.3)'}, {opacity: 0, transform: 'translate(-50%, -50%) scale(1.6)'}], {duration: 520, easing: 'ease-out'});
+    if (a) a.onfinish = () => r.remove(); else r.remove();
+  }
+}
+function ghostChip(layer, text, x, y) {
+  const g = el('div', 'gchip');
+  g.append(el('i', '', '⋮⋮'), text);
+  g.style.transform = `translate(${x + 10}px, ${y + 12}px)`;
+  layer.append(g);
+  A(g, [{opacity: 0}, {opacity: 1}], {duration: 160, easing: 'ease'});
+  return g;
+}
+function moveGhost(g, x, y, dur) {
+  const from = g.style.transform, to = `translate(${x + 10}px, ${y + 12}px)`;
+  g.style.transform = to;
+  A(g, [{transform: from}, {transform: to}], {duration: dur, easing: MOVE});
+}
+/** Drag a field from the Data list into a field well (1.5 s). P returns the pane once it exists. */
+function dragBeats(L, t0, P, field, well, vals, onDrop) {
+  let g = null;
+  L.at(t0, () => L.cur().toEl(P().fields[field], .45, .6, 650));
+  L.at(t0 + 700, () => { const c = L.cur(); c.press(); g = ghostChip(L.lay, field, c.x, c.y); });
+  L.at(t0 + 800, () => {
+    const c = L.cur(), p = pos(P().wells[well], L.lay);
+    const x = p.x + Math.min(60, p.w * .3), y = p.y + p.h * .5;
+    c.to(x, y, 650);
+    moveGhost(g, x, y, 650);
+  });
+  L.at(t0 + 1500, () => { kill(g, 160); g = null; P().setWell(well, vals); if (onDrop) onDrop(); });
+}
+function ptip(layer, text, x, y) {
+  const t = el('div', 'ptip', text);
+  place(t, {x, y});
+  layer.append(t);
+  clampBox(t, x, y);
+  A(t, [{opacity: 0, transform: 'translateY(4px)'}, {opacity: 1, transform: 'none'}], {duration: 220});
+  return t;
+}
+/** The visual's tooltip. */
+function vtip(layer, lines, x, y) {
+  const t = el('div', 'tip');
+  for (const ln of lines) {
+    if (!ln) { t.append(el('hr')); continue; }
+    const d = el('div');
+    d.append(el('span', '', ln[0]), el('b', '', ln[1]));
+    t.append(d);
+  }
+  place(t, {x, y});
+  layer.append(t);
+  const h = t.offsetHeight;
+  clampBox(t, x, y + h > LAYH - 8 ? y - h - 34 : y);
+  A(t, [{opacity: 0, transform: 'translateY(4px)'}, {opacity: 1, transform: 'none'}], {duration: 220});
+  return t;
+}
+function ctxMenu(layer, x, y) {
+  const m = el('div', 'menu'), rows = [];
+  for (const it of [['Drill through', '›'], ['Include', ''], ['Exclude', ''], null, ['Copy', '›']]) {
+    if (!it) { m.append(el('hr')); continue; }
+    const d = el('div', 'mi');
+    d.append(el('span', '', it[0]), el('span', 'k', it[1]));
+    m.append(d);
+    rows.push(d);
+  }
+  place(m, {x, y});
+  layer.append(m);
+  clampBox(m, x, y);
+  A(m, [{opacity: 0, transform: 'scale(.97)'}, {opacity: 1, transform: 'none'}], {duration: 170, easing: 'ease-out'});
+  const api = {
+    el: m, rows, sub: null, subRows: [],
+    hover(i) { rows.forEach((r, k) => r.classList.toggle('hov', k === i)); },
+    openSub(items) {
+      const s = el('div', 'menu');
+      api.subRows = items.map(t => { const d = el('div', 'mi'); d.append(el('span', '', t)); s.append(d); return d; });
+      place(s, {x: m.offsetLeft + m.offsetWidth - 4, y: m.offsetTop + rows[0].offsetTop - 4});
+      layer.append(s);
+      api.sub = s;
+      A(s, [{opacity: 0, transform: 'translateX(-6px)'}, {opacity: 1, transform: 'none'}], {duration: 200});
+    },
+    subHover(i) { api.subRows.forEach((r, k) => r.classList.toggle('hov', k === i)); },
+    close() { kill(m, 160); if (api.sub) kill(api.sub, 160); }
+  };
+  return api;
+}
+function toast(layer, text) {
+  const w = el('div', 'toastw'), t = el('div', 'toast', text);
+  w.append(t);
+  layer.append(w);
+  A(t, [{opacity: 0, transform: 'translateY(10px)'}, {opacity: 1, transform: 'none'}], {duration: 360});
+  return w;
+}
+/** Column spotlight + label used to point at the value, % and Detail columns. */
+function spotlight(layer, maxRight) {
+  let band = null, tag = null;
+  return {
+    show(list, text) {
+      const u = union([...list], layer);
+      if (band) kill(band, 200);
+      band = el('div', 'spot');
+      place(band, {x: u.x - 6, y: u.y - 4, w: u.w + 12, h: u.h + 8});
+      layer.append(band);
+      A(band, [{opacity: 0}, {opacity: 1}], {duration: 320, easing: 'ease'});
+      const fresh = !tag;
+      if (fresh) { tag = el('div', 'tag'); layer.append(tag); }
+      tag.textContent = text;
+      const tx = Math.min(u.x + u.w / 2 - tag.offsetWidth / 2, maxRight - tag.offsetWidth), ty = u.y - 32;
+      const from = tag.style.transform, to = `translate(${tx}px, ${ty}px)`;
+      tag.style.transform = to;
+      if (fresh) A(tag, [{opacity: 0, transform: to + ' translateY(6px)'}, {opacity: 1, transform: to}], {duration: 360});
+      else A(tag, [{transform: from}, {transform: to}], {duration: 460, easing: MOVE});
+    },
+    hide() { kill(band, 260); kill(tag, 260); band = null; tag = null; }
+  };
+}
+function yearSlicer(layer, box, years, sel) {
+  const w = el('div', 'panel');
+  place(w, box);
+  w.append(el('h4', '', 'Year'), el('p', '', 'A slicer on the page'));
+  const row = el('div', 'years'), hi = el('i', 'yhi');
+  row.append(hi);
+  const btns = years.map(y => { const b = el('span', 'yb' + (y === sel ? ' on' : ''), String(y)); row.append(b); return b; });
+  w.append(row);
+  layer.append(w);
+  const i0 = years.indexOf(sel);
+  hi.style.width = btns[i0].offsetWidth + 'px';
+  hi.style.transform = `translateX(${btns[i0].offsetLeft}px)`;
+  return {
+    btn: y => btns[years.indexOf(y)],
+    sel(y) {
+      const i = years.indexOf(y), from = hi.style.transform, to = `translateX(${btns[i].offsetLeft}px)`;
+      hi.style.transform = to;
+      A(hi, [{transform: from}, {transform: to}], {duration: 360, easing: MOVE});
+      btns.forEach((b, k) => b.classList.toggle('on', k === i));
+    }
+  };
+}
+/** Power BI's visual header with the drill buttons. */
+function drillHeader(layer, box) {
+  const h = el('div', 'vh');
+  place(h, {x: box.x, y: box.y, w: box.w});
+  const mk = (svg, dis) => { const s = el('span', dis ? 'dis' : ''); s.append(el('i', 'hov'), svgEl(svg)); h.append(s); return s; };
+  const up = mk('<svg viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></svg>', true);
+  mk('<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2"/><path d="M8 5v6M5.5 8.5 8 11l2.5-2.5"/></svg>', false);
+  mk('<svg viewBox="0 0 16 16"><path d="M4.5 3 8 6.5 11.5 3M4.5 8.5 8 12l3.5-3.5"/></svg>', false);
+  const expand = mk('<svg viewBox="0 0 16 16"><path d="M8 2v5M8 7 4 11M8 7l4 4M4 11v3M12 11v3"/></svg>', false);
+  layer.append(h);
+  return {
+    expand,
+    hover(on) { fadeTo(expand.querySelector('.hov'), on ? 1 : 0, 160); },
+    enableUp() { up.classList.remove('dis'); fadeTo(up, 1, 260); }
+  };
+}
+
+/* ───────────────────────── The card: a DOM port of src/visual.ts renderCard() ─────────────────────────
+   renderHeader → buildHeader, renderTopGroup → buildTop, restoreOrRenderChart / renderComboChart → buildChart,
+   renderProgressBar → buildProg, renderTable → buildTable, renderDetailPanel → buildPanel, injectGlowStyle → decor.
+   update() rebuilds, then animates the difference: keyed parts (class k + data-k) slide from where they were (FLIP),
+   new parts enter, removed parts fade out in place, changed parts cross-fade. */
+function key(e, k, sig) {
+  e.classList.add('k');
+  e.dataset.k = k;
+  if (sig != null) e.dataset.sig = String(sig);
+  return e;
+}
+/** One line series as SVG (bezier with the renderer's dx / 2.6 control points, glow halo, 20 % area fill). */
+function lineSvg(p, c) {
+  const f = n => n.toFixed(2);
+  let d = `M ${f(p[0][0])} ${f(p[0][1])}`;
+  for (let i = 1; i < p.length; i++) {
+    const a = p[i - 1], b = p[i], cx = (b[0] - a[0]) / 2.6;
+    d += ` C ${f(a[0] + cx)} ${f(a[1])} ${f(b[0] - cx)} ${f(b[1])} ${f(b[0])} ${f(b[1])}`;
+  }
+  const area = `M ${f(p[0][0])} 97 L ${f(p[0][0])} ${f(p[0][1])}${d.slice(d.indexOf(' C'))} L ${f(p[p.length - 1][0])} 97 Z`;
+  const g = 'ga' + c.slice(1), ns = 'fill="none" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"';
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${c}" stop-opacity="0.2"/><stop offset="100%" stop-color="${c}" stop-opacity="0"/></linearGradient></defs>` +
+    `<path d="${area}" fill="url(#${g})"/><path d="${d}" stroke="${c}" stroke-width="10" stroke-opacity="0.18" ${ns}/><path d="${d}" stroke="${c}" stroke-width="1.6" ${ns}/></svg>`;
+}
+
+class Card {
+  constructor(layer, box, o = {}) {
+    this.o = Object.assign({theme: 'dark', pos: 'top', color: TEAL, hcolor: TEAL, zoom: 1, snap: false}, o);
+    this.root = place(el('div', 'sc-root'), box);
+    this.lift = el('div', 'sc-lift');
+    this.card = el('div', 'sc-card');
+    this.inner = el('div', 'sc-inner');
+    this.card.append(this.inner);
+    this.lift.append(this.card);
+    this.root.append(this.lift);
+    layer.append(this.root);
+    this.el = this.root;
+    this.s = null; this.dec = null; this.hovering = false;
+    this.legend = {}; this.pts = []; this.geo = null; this.hoverEls = []; this.dots = [];
+    this.anchor = null; this.contentEl = null; this.backEl = null;
+    this.applyVars();
+    this.decor(false);
+  }
+  q(sel) { return this.inner.querySelector(sel); }
+  rows() { return [...this.inner.querySelectorAll('.sc-trow')].filter(r => (r.dataset.k || '').startsWith('row:')); }
+  row(k) { return this.rows().find(r => r.dataset.k === 'row:' + k) || null; }
+  chartPoint(i) { return this.pts[i]; }
+  legendItem(name) { return this.legend[name]; }
+  applyVars() {
+    const o = this.o, r = this.root, xy = o.pos === 'topLeft' ? ['0%', '0%'] : ['50%', '0%'];
+    r.classList.toggle('sc-light', o.theme === 'light');
+    r.style.setProperty('--s', String(o.zoom));
+    r.style.setProperty('--r', RGB(o.color));
+    r.style.setProperty('--h', RGB(o.hcolor));
+    r.style.setProperty('--sx', xy[0]); r.style.setProperty('--sy', xy[1]);
+    r.style.setProperty('--wx', xy[0]); r.style.setProperty('--wy', xy[1]);
+  }
+  /** Hover glow, hover wash and the edge line (Card Style → Position, Resting / Hover Color). anim cross-fades a change. */
+  decor(anim) {
+    const o = this.o, old = this.dec, corner = o.pos === 'topLeft' ? ' corner' : '';
+    const d = {glow: el('div', 'sc-glow'), hov: el('div', 'sc-hov'), hair: el('div', 'sc-hair' + corner), hairH: el('div', 'sc-hair h' + corner)};
+    const on = this.hovering, target = {glow: on ? 1 : 0, hov: on ? 1 : 0, hair: .9, hairH: on ? .9 : 0};
+    for (const k of Object.keys(d)) {
+      d[k].style.setProperty('--r', RGB(o.color));
+      d[k].style.setProperty('--h', RGB(o.hcolor));
+      d[k].style.opacity = String(target[k]);
+    }
+    this.lift.prepend(d.glow);
+    this.card.prepend(d.hov, d.hair, d.hairH);
+    this.dec = d;
+    if (!old) return;
+    for (const e of Object.values(old)) { if (anim) kill(e, 420); else e.remove(); }
+    if (anim) for (const k of Object.keys(d)) if (target[k] > 0) A(d[k], [{opacity: 0}, {opacity: target[k]}], {duration: 480, easing: 'ease'});
+  }
+  /** The pointer is over the card (.kpi-card:hover): it lifts 2 px while the hover glow, wash and edge line fade in. */
+  hover(on) {
+    if (this.hovering === on) return;
+    this.hovering = on;
+    const d = this.dec, from = this.lift.style.transform || 'none', to = on ? 'translateY(-2px)' : 'none';
+    fadeTo(d.glow, on ? 1 : 0, 220);
+    fadeTo(d.hov, on ? 1 : 0, 220);
+    fadeTo(d.hairH, on ? .9 : 0, 300);
+    this.lift.style.transform = to;
+    A(this.lift, [{transform: from}, {transform: to}], {duration: 200, easing: 'ease'});
+  }
+
+  /* ── Builders (one per render method) ── */
+  build(s) {
+    const out = [];
+    if (s.preview) out.push(key(el('span', 'sc-preview-chip', '◌ Preview'), 'pchip'));
+    if (s.header) out.push(this.buildHeader(s.header));
+    const body = el('div', 'sc-body');
+    if (s.panel) body.append(this.buildPanel(s));
+    else {
+      const snap = this.o.snap && !!s.table, c = key(el('div', snap ? 'sc-snap-inner' : 'sc-content'), 'content');
+      if (snap) body.append(key(this.gesture(), 'gest'));
+      c.append(this.buildTop(s));
+      if (s.prog) c.append(this.buildProg(s.prog));
+      if (s.chart && s.chart.placement === 'below') c.append(this.buildChart(s.chart, 'below'));   // compact layout: chart after the progress bar
+      if (s.table) {
+        const t = this.buildTable(s.table);
+        if (snap) { this.anchor = el('div', 'sc-snap-table-anchor'); this.anchor.append(t); c.append(this.anchor); } else c.append(t);
+      }
+      body.append(c);
+      this.contentEl = c;
+    }
+    out.push(body);
+    return out;
+  }
+  buildHeader(h) {
+    const hd = key(el('div', 'sc-header'), 'hdr');
+    if (h.id) hd.append(key(el('span', 'sc-h-id', h.id), 'h-id'));
+    if (h.id && (h.title || h.alerts || h.warns)) hd.append(el('span', 'sc-h-sep'));
+    if (h.title) hd.append(key(el('span', 'sc-h-territory', h.title), 'h-title'));
+    const chip = (c, n, word) => {
+      const ch = key(el('span', 'sc-h-chip sc-h-chip-' + c), 'h-' + c);
+      ch.append(el('span', 'sc-h-dot sc-h-dot-' + c), el('span', 'sc-h-chip-count', String(n)), el('span', 'sc-h-chip-label', ' ' + word + (n > 1 ? 's' : '')));
+      return ch;
+    };
+    if (h.alerts) hd.append(chip('red', h.alerts, 'Alert'));
+    if (h.warns) hd.append(chip('yellow', h.warns, 'Warning'));
+    const right = el('span', 'sc-h-right');
+    if (h.badge) {
+      const b = key(el('span', 'sc-h-badge'), 'h-badge');
+      b.append(document.createTextNode(h.badge[0] + ': '), el('b', '', h.badge[1]));   // "<Badge field name>: <value>"
+      right.append(b);
+    }
+    if (h.status) {
+      if (h.badge) right.append(el('span', 'sc-h-sep'));
+      right.append(key(el('span', 'sc-h-status', h.status), 'h-status'));
+    }
+    hd.append(right);
+    return hd;
+  }
+  /** renderHeader's responsive rule: while the header overflows, hide the chip labels, then chips right to left. */
+  fitHeader() {
+    const h = this.q('.sc-header');
+    if (!h) return;
+    const chips = [...h.querySelectorAll('.sc-h-chip')], over = () => h.scrollWidth > h.clientWidth + 1;
+    if (over()) chips.forEach(c => { c.querySelector('.sc-h-chip-label').style.display = 'none'; });
+    for (let i = chips.length - 1; i >= 0 && over(); i--) chips[i].style.display = 'none';
+  }
+  buildTop(s) {
+    const g = key(el('div', 'sc-top-group'), 'top'), sideChart = !!(s.chart && s.chart.placement === 'side');
+    const left = el('div', 'sc-top-left' + (sideChart ? ' shrink' : ''));
+    if (s.title) left.append(key(el('h2', 'sc-title-h2', s.title), 'title', s.title));
+    if (s.kpi) {
+      const hero = el('div', 'sc-hero'), w = el('div', 'sc-kpi');
+      w.append(key(el('div', 'sc-kpi-val', s.kpi), 'kpi', s.kpi));
+      hero.append(w);
+      left.append(hero);
+    }
+    if (s.labels[0] || s.labels[1]) {
+      const meta = key(el('div', 'sc-title-meta'), 'meta');
+      [[0, 'sc-meta-region', IC_LOC], [1, 'sc-meta-segment', IC_BAG]].forEach(([i, cls, ic]) => {
+        if (!s.labels[i]) return;
+        const it = key(el('span', 'sc-title-meta-item ' + cls), 'l' + (i + 1), s.labels[i]);
+        it.append(svgEl(ic), document.createTextNode(' ' + s.labels[i]));
+        meta.append(it);
+      });
+      left.append(meta);
+    }
+    if (s.desc) left.append(key(el('div', 'sc-desc', s.desc), 'desc', s.desc));
+    if (s.chips) {
+      const ch = key(el('div', 'sc-chips'), 'chips');
+      s.chips.forEach(c => ch.append(this.chip(c, s)));
+      left.append(ch);
+    }
+    g.append(left);
+    if (sideChart) g.append(this.buildChart(s.chart, 'side'));
+    return g;
+  }
+  /** One indicator chip: the sign picks the arrow and the colour (Color by Direction); the value shows unsigned. */
+  chip(c, s) {
+    const dir = c.v > 0 ? 0 : c.v < 0 ? 1 : 2;
+    const ch = key(el('div', s.auto ? 'sc-chip ' + (dir === 1 ? 'sc-chip-down' : 'sc-chip-up') : 'sc-chip sc-chip-plain'), 'chip:' + c.k, (s.auto ? s.arrow : 'plain') + c.txt);
+    const val = el('span', s.auto ? (dir === 1 ? 'sc-chip-val-down' : 'sc-chip-val-up') : 'sc-chip-val'), g = s.auto ? glyph(s.arrow, dir) : {t: ''};
+    if (g.svg) val.append(svgEl(g.svg), document.createTextNode(c.txt));
+    else val.textContent = (g.t ? g.t + ' ' : '') + c.txt;
+    ch.append(el('span', 'sc-chip-label', c.label), val);
+    return ch;
+  }
+  buildChart(c, where) {
+    const w = key(el('div', 'sc-top-right' + (where === 'below' ? ' below' : '')), 'chart:' + where), hd = el('div', 'sc-mini-chart-header');
+    hd.append(el('span', 'sc-mini-chart-title', c.title));
+    w.append(hd);
+    this.legend = {};
+    if (c.bars.length + c.lines.length > 1) {
+      const lw = key(el('div', 'sc-chart-legend-wrap'), 'clegend'), lg = el('div', 'sc-chart-legend');
+      const item = (sr, bar) => {
+        const it = key(el('div', 'sc-chart-legend-item'), 'lg:' + sr.name), dot = el('span', 'sc-chart-legend-dot');
+        it.dataset.op = bar && c.hideBars ? '0.35' : '1';
+        it.style.opacity = it.dataset.op;
+        dot.style.background = sr.color;
+        if (bar) dot.style.borderRadius = '2px';   // bars ■ first, then lines ●
+        it.append(dot, el('span', '', sr.name));
+        lg.append(it);
+        this.legend[sr.name] = it;
+      };
+      c.bars.forEach(b => item(b, true));
+      c.lines.forEach(l => item(l, false));
+      lw.append(lg);
+      w.append(lw);
+    }
+    const area = el('div', 'sc-mini-chart'), n = c.n, bars = c.hideBars ? [] : c.bars, combo = bars.length > 0;
+    const xAt = i => combo ? (i + .5) * 100 / n : 4 + i * 92 / (n - 1);          // combo: group centres; line only: edge to edge
+    const top = niceTop(Math.max(...c.lines[0].ys) * 1.05), yAt = v => 4 + (1 - v / top) * 93;   // lines on the second Y-axis (default)
+    if (combo) {
+      const bl = key(el('div', 'cl'), 'cbars'), btop = niceTop(Math.max(...bars[0].ys) * 1.05), bw = 60 / n;
+      bars[0].ys.forEach((v, i) => {
+        const b = el('div', 'cbar');
+        Object.assign(b.style, {left: (xAt(i) - bw / 2) + '%', width: bw + '%', height: (v / btop * 93) + '%', background: rgbaHex(bars[0].color, .8)});
+        bl.append(b);
+      });
+      area.append(bl);
+    }
+    const l = c.lines[0], p = l.ys.map((v, i) => [xAt(i), yAt(v)]);
+    const wp = key(el('div', 'cwipe'), 'cline', (combo ? 'combo-' : 'line-') + where), win = el('div', 'cwin'), end = el('div', 'cend');
+    win.append(svgEl(lineSvg(p, l.color)));
+    Object.assign(end.style, {left: p[n - 1][0] + '%', top: p[n - 1][1] + '%'});
+    end.style.setProperty('--c', l.color);
+    end.append(el('i', 'e1'), el('i', 'e2'), el('i', 'e3'));   // endpoint glow on the first series
+    win.append(end);
+    wp.append(win);
+    area.append(wp);
+    this.pts = p.map(q => { const a = el('i', 'cpt'); Object.assign(a.style, {left: q[0] + '%', top: q[1] + '%'}); area.append(a); return a; });
+    this.geo = {area, p, c};
+    w.append(area);
+    return w;
+  }
+  buildProg(p) {
+    const w = key(el('div', 'sc-progress'), 'prog', p.label + p.pct), hd = el('div', 'sc-prog-header'), pc = el('span', 'sc-prog-pct');
+    pc.append(el('span', 'val', p.pct + '%'), document.createTextNode(' '), el('span', 'of', 'of ' + p.goal));
+    hd.append(el('span', 'sc-prog-label', p.label), pc);
+    const tr = el('div', 'sc-prog-track'), f = key(el('div', 'sc-prog-fill'), 'pfill', (p.stops ? 'stops' : 'bar') + (p.smooth ? '-smooth' : ''));
+    f.style.width = Math.min(100, p.pct) + '%';
+    f.style.background = p.stops ? barGradient(p.goalV, p.smooth, p.stops) : 'linear-gradient(90deg, #3b82f688, #3b82f6)';
+    tr.append(f);
+    const m = el('div', 'sc-prog-target'), lb = el('div', 'sc-prog-target-lbl', '80% target');   // renderProgressBar draws its marker at 80 %
+    m.style.left = '80%';
+    lb.style.left = '80%';
+    tr.append(m, lb);
+    w.append(hd, tr);
+    return w;
+  }
+  buildTable(t) {
+    const tb = key(el('div', 'sc-table' + (t.hs ? ' hs-' + t.hs : '')), 'table', t.hs || ''), th = key(el('div', 'sc-trow sc-trow-header'), 'thead'), ci = el('div', 'sc-tinfo');
+    ci.append(el('div', 'sc-tname sc-theader-label', t.cat));
+    th.append(ci);
+    t.cols.forEach(c => th.append(el('span', 'sc-tval sc-theader-label', c)));
+    const body = el('div', 'sc-tbody');
+    t.rows.forEach((r, i) => {
+      const tr = key(el('div', 'sc-trow ' + (i % 2 ? 'sc-trow-odd' : 'sc-trow-even') + (t.hov === r.k ? ' hov' : '')), 'row:' + r.k), info = el('div', 'sc-tinfo');
+      info.append(el('div', 'sc-tname', r.k));
+      tr.append(el('span', 'rs'), el('span', 'rw'), info);
+      r.cells.forEach((c, j) => tr.append(this.cell(r, c, j, t.types[j])));
+      body.append(tr);
+    });
+    tb.append(th, body);
+    return tb;
+  }
+  /** A value cell: Number, Bar (renderTableBar) or Indicator (renderTableIndicator + applyIndicatorCellDefaults). */
+  cell(r, c, j, type) {
+    const v = key(el('span', 'sc-tval'), `cell:${r.k}:${j}`, type), chip = el('span', 'sc-tval-chip');
+    if (type === 'bar') {
+      const pc = Math.round(Math.max(0, Math.min(1, c.n / c.max)) * 100) + '%', tx = el('span', 'sc-tval-bar-text'), trk = el('span', 'sc-tval-bar-track'), f = el('span', 'sc-tval-bar-fill');
+      chip.classList.add('bar');
+      tx.append(el('span', 'sc-tval-bar-raw', c.txt), el('span', 'sc-tval-bar-pct', pc));
+      f.style.width = pc;
+      f.style.background = `linear-gradient(90deg, ${rgbaHex(this.o.color, 1)}, ${rgbaHex(this.o.color, .35)})`;   // bar colour falls back to the card's resting colour
+      f.style.boxShadow = `0 0 10px ${rgbaHex(this.o.color, .3)}`;
+      trk.append(f);
+      chip.append(tx, trk);
+    } else if (type === 'indicator') {
+      const T = THEME_C[this.o.theme], col = c.n > 0 ? T.green : c.n < 0 ? T.red : T.blue, wr = el('span', 'sc-tval-ind-wrap');
+      const ar = el('span', 'sc-tval-ind-arrow', c.n > 0 ? '▲' : c.n < 0 ? '▼' : '—'), val = el('span', 'sc-tval-ind-value', c.abs);
+      chip.classList.add('ind');
+      chip.style.background = rgbaHex(col, .2);
+      chip.style.borderColor = col;
+      ar.style.color = col;
+      val.style.color = col;
+      wr.append(ar, val);
+      chip.append(wr);
+    } else chip.textContent = c.txt;
+    v.append(chip);
+    return v;
+  }
+  buildPanel(s) {
+    const a = s.panel === 'alert', lines = a ? s.alertLines : s.warnLines, c = a ? 'red' : 'yellow';
+    const p = key(el('div', 'sc-alert-panel ' + (a ? 'sc-panel-alert' : 'sc-panel-warning')), 'panel'), hd = el('div', 'sc-ap-header');
+    this.backEl = el('span', 'sc-ap-back');
+    this.backEl.append(svgEl(IC_BACK), document.createTextNode('Back'));
+    hd.append(this.backEl, el('span', 'sc-ap-title sc-ap-title-' + c, a ? 'Alerts' : 'Warnings'), el('span', 'sc-ap-count sc-ap-count-' + c, String(lines.length)));
+    p.append(hd);
+    for (const ln of lines) {
+      const it = el('div', 'sc-ap-item sc-ap-item-' + c);
+      it.append(el('div', 'sc-ap-item-title sc-ap-item-title-' + c, ln));
+      p.append(it);
+    }
+    return p;
+  }
+  gesture() {
+    const g = el('div', 'sc-gesture');
+    this.dots = [el('div', 'sc-g-pill active'), el('div', 'sc-g-pill inactive')];
+    g.append(this.dots[0], el('span', 'sc-g-chev', '›'), this.dots[1]);
+    return g;
+  }
+
+  /* ── Update + animation ── */
+  update(s, opt = {}) {
+    const first = !this.s, mode = opt.anim === 'none' ? 'none' : REDUCED ? 'reduced' : 'flip';
+    const old = mode === 'flip' && !first ? this.snapshot() : null, wasPanel = !!(this.s && this.s.panel);
+    this.s = s;
+    this.legend = {}; this.pts = []; this.geo = null; this.hoverEls = []; this.anchor = null; this.contentEl = null; this.backEl = null;
+    this.inner.replaceChildren(...this.build(s));
+    this.fitHeader();
+    if (mode === 'none') return;
+    if (mode === 'reduced') { A(this.inner, [{opacity: .35}, {opacity: 1}], {duration: 300}); return; }
+    if (first) this.intro(opt.delay || 0);
+    else this.flip(old, opt, wasPanel);
+  }
+  snapshot() {
+    const m = new Map();
+    for (const e of this.inner.querySelectorAll('.k')) m.set(e.dataset.k, {el: e, p: pos(e, this.card), sig: e.dataset.sig || '', op: e.dataset.op, pk: this.pkey(e)});
+    return m;
+  }
+  pkey(e) {
+    for (let x = e.parentNode; x && x !== this.inner; x = x.parentNode) if (x.classList && x.classList.contains('k')) return x.dataset.k;
+    return null;
+  }
+  flip(old, opt, wasPanel) {
+    const now = new Set(), fresh = new Set(), deltas = new Map(), st = opt.stagger == null ? 45 : opt.stagger, ps = opt.partStagger == null ? 30 : opt.partStagger;
+    let ni = 0, ci = 0;
+    for (const e of this.inner.querySelectorAll('.k')) {
+      const k = e.dataset.k, pk = this.pkey(e), w = old.get(k);
+      now.add(k);
+      if (!w) {
+        fresh.add(k);
+        this.enterEl(e, k, (opt.delay || 0) + (ni++) * st, pk != null && fresh.has(pk), wasPanel);
+        continue;
+      }
+      const p = pos(e, this.card), d = [w.p.x - p.x, w.p.y - p.y], pd = (pk && deltas.get(pk)) || [0, 0];
+      deltas.set(k, d);
+      const rx = d[0] - pd[0], ry = d[1] - pd[1];
+      if ((w.p.w || w.p.h) && (Math.abs(rx) > .5 || Math.abs(ry) > .5)) A(e,[{transform: `translate(${rx}px, ${ry}px)`}, {transform: 'none'}], {duration: 550, easing: MOVE});
+      if (w.sig !== (e.dataset.sig || '') || w.op !== e.dataset.op) this.changed(e, k, w, (ci++) * ps);
+    }
+    for (const [k, w] of old) if (!now.has(k) && !(w.pk && !now.has(w.pk))) this.exitEl(w, k);
+  }
+  enterEl(e, k, d, parentNew, wasPanel) {
+    const fade = dur => A(e, [{opacity: 0}, {opacity: 1}], {duration: dur, delay: d, easing: 'ease', fill: 'backwards'});
+    const pop = () => A(e, [{opacity: 0, transform: 'scale(.6)'}, {opacity: 1, transform: 'none'}], {duration: 420, delay: d, easing: BACK, fill: 'backwards'});
+    if (parentNew && wasPanel) return null;   // back from the alert panel: the body just fades in (sc-back-fade)
+    if (k.startsWith('chip:')) return pop();
+    if (k.startsWith('row:')) return A(e, [{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], {duration: 420, delay: d, fill: 'backwards'});
+    if (k === 'pfill') return A(e, [{transform: 'scaleX(0)'}, {transform: 'none'}], {duration: 900, delay: d + 120, easing: MOVE, fill: 'backwards'});
+    if (k === 'cline') return this.wipe(e, d + 150);
+    if (k === 'cbars') return this.barsIn(e, d + 60);
+    if (parentNew || k === 'chips') return null;
+    if (k === 'content' || k === 'panel') return A(e, [{opacity: 0}, {opacity: 1}], {duration: k === 'panel' || wasPanel ? 900 : 420, easing: 'ease', fill: 'backwards'});   // panelFadeIn / sc-back-fade
+    if (k === 'table' || k === 'gest' || k === 'clegend' || k.startsWith('chart:')) return fade(420);
+    if (k === 'hdr') return A(e, [{opacity: 0, transform: 'translateY(-10px)'}, {opacity: 1, transform: 'none'}], {duration: 480, delay: d, fill: 'backwards'});
+    if (k === 'kpi' || k === 'l1' || k === 'l2' || k.startsWith('h-') || k.startsWith('lg:')) return pop();
+    return A(e, [{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], {duration: 460, delay: d, fill: 'backwards'});
+  }
+  changed(e, k, w, d) {
+    if (k === 'pfill') {   // new colour stops / blend: the old fill fades out on top of the new one
+      const o = w.el;
+      o.classList.remove('k');
+      Object.assign(o.style, {position: 'absolute', left: '0', top: '0', height: '100%'});
+      e.after(o);
+      const a = A(o, [{opacity: 1}, {opacity: 0}], {duration: 600, easing: 'ease', fill: 'forwards'});
+      if (a) a.onfinish = () => o.remove(); else o.remove();
+      return;
+    }
+    if (k === 'cline') return this.wipe(e, 80, 650);   // the chart erases and redraws when its series change
+    if (w.op !== e.dataset.op) return A(e, [{opacity: w.op || 1}, {opacity: e.dataset.op}], {duration: 300, easing: 'ease'});
+    if (k.startsWith('cell:') && e.dataset.sig === 'indicator') return A(e, [{opacity: 0, transform: 'scale(.7)'}, {opacity: 1, transform: 'none'}], {duration: 420, delay: d, easing: BACK, fill: 'backwards'});
+    if (k.startsWith('cell:') && e.dataset.sig === 'bar') {
+      const f = e.querySelector('.sc-tval-bar-fill');
+      if (f) A(f, [{transform: 'scaleX(0)'}, {transform: 'none'}], {duration: 750, delay: d + 80, easing: MOVE, fill: 'backwards'});
+    }
+    A(e, [{opacity: .15}, {opacity: 1}], {duration: 340, delay: d, fill: 'backwards'});
+  }
+  exitEl(w, k) {
+    const e = w.el;
+    e.classList.remove('k');
+    Object.assign(e.style, {position: 'absolute', left: w.p.x + 'px', top: w.p.y + 'px', right: 'auto', bottom: 'auto', width: w.p.w + 'px', height: w.p.h + 'px', margin: '0', zIndex: '1'});
+    this.card.append(e);
+    if (k === 'cbars') [...e.children].forEach((b, i) => A(b, [{transform: 'none'}, {transform: 'scaleY(0)'}], {duration: 380, delay: i * 40, easing: 'ease-in', fill: 'forwards'}));
+    kill(e, k === 'cbars' ? 600 : 260);
+  }
+  /** First render: regions rise in top to bottom; chips pop, the line draws, bars and the progress fill grow. */
+  intro(d0) {
+    const qa = s => [...this.inner.querySelectorAll(s)];
+    const rise = (e, d, dy) => A(e, [{opacity: 0, transform: `translateY(${dy}px)`}, {opacity: 1, transform: 'none'}], {duration: 520, delay: d, fill: 'backwards'});
+    let t = d0;
+    qa('.sc-preview-chip').forEach(e => A(e, [{opacity: 0}, {opacity: 1}], {duration: 400, delay: t + 300, fill: 'backwards'}));
+    qa('.sc-header').forEach(e => rise(e, t, -8));
+    t += 90;
+    qa('.sc-title-h2,.sc-hero,.sc-title-meta,.sc-desc').forEach(e => { rise(e, t, 10); t += 60; });
+    qa('.sc-chip').forEach((e, i) => A(e, [{opacity: 0, transform: 'scale(.6)'}, {opacity: 1, transform: 'none'}], {duration: 420, delay: t + i * 50, easing: BACK, fill: 'backwards'}));
+    qa('.sc-top-right').forEach(e => {
+      A(e, [{opacity: 0}, {opacity: 1}], {duration: 400, delay: t, fill: 'backwards'});
+      const ln = e.querySelector('.cwipe'), bl = e.querySelector('.cl');
+      if (bl) this.barsIn(bl, t + 100);
+      if (ln) this.wipe(ln, t + 200);
+    });
+    t += 160;
+    qa('.sc-progress').forEach(e => {
+      rise(e, t, 10);
+      const f = e.querySelector('.sc-prog-fill');
+      if (f) A(f, [{transform: 'scaleX(0)'}, {transform: 'none'}], {duration: 900, delay: t + 150, easing: MOVE, fill: 'backwards'});
+    });
+    t += 90;
+    qa('.sc-trow').forEach((e, i) => rise(e, t + i * 60, 8));
+  }
+  /** The line draws left to right: an overflow-hidden window slides in while its content slides the other way (transform only). */
+  wipe(e, d, dur = 800) {
+    const inn = e.firstElementChild, end = inn.querySelector('.cend'), o = {duration: dur, delay: d, easing: 'cubic-bezier(0.45, 0, 0.25, 1)', fill: 'backwards'};
+    A(e, [{transform: 'translateX(-100%)'}, {transform: 'none'}], o);
+    A(inn, [{transform: 'translateX(100%)'}, {transform: 'none'}], o);
+    if (end) A(end, [{opacity: 0, transform: 'scale(0)'}, {opacity: 1, transform: 'none'}], {duration: 380, delay: d + dur - 120, easing: BACK, fill: 'backwards'});
+  }
+  barsIn(e, d) {
+    [...e.children].forEach((b, i) => A(b, [{transform: 'scaleY(0)'}, {transform: 'none'}], {duration: 450, delay: d + i * 60, easing: MOVE, fill: 'backwards'}));
+  }
+
+  /* ── Interaction that does not rebuild the card ── */
+  /** Chart hover: dashed crosshair + highlight dot (renderComboChart). Returns the dot, to anchor the tooltip. */
+  chartHover(i) {
+    this.chartOut();
+    const g = this.geo, q = g.p[i], xh = el('div', 'cxh'), dot = el('div', 'chd');
+    xh.style.left = q[0] + '%';
+    Object.assign(dot.style, {left: q[0] + '%', top: q[1] + '%'});
+    dot.style.setProperty('--c', g.c.lines[0].color);
+    dot.append(el('i', 'h1'), el('i', 'h2'), el('i', 'h3'));
+    g.area.append(xh, dot);
+    A(xh, [{opacity: 0}, {opacity: 1}], {duration: 160, easing: 'ease'});
+    A(dot, [{opacity: 0, transform: 'scale(.4)'}, {opacity: 1, transform: 'none'}], {duration: 240, easing: BACK});
+    this.hoverEls = [xh, dot];
+    return dot;
+  }
+  chartOut() { this.hoverEls.forEach(e => kill(e, 140)); this.hoverEls = []; }
+  /** The pointer over a table row (Row Hover Glow on): the Hover Style's strip, wash or ring fade in. */
+  hoverRow(k) {
+    for (const r of this.rows()) {
+      const on = !!k && r.dataset.k === 'row:' + k;
+      if (r.classList.contains('hov') === on) continue;
+      const parts = [r.querySelector('.rs'), r.querySelector('.rw')], from = parts.map(p => getComputedStyle(p).opacity);
+      r.classList.toggle('hov', on);
+      parts.forEach((p, i) => A(p, [{opacity: from[i]}, {opacity: getComputedStyle(p).opacity}], {duration: on ? 220 : 160, easing: 'ease'}));
+    }
+  }
+  /** Click a row: it is selected and the other rows dim to 30 % (dimNonSelectedRows); null clears. */
+  selectRow(k) {
+    for (const r of this.rows()) {
+      const on = !!k && r.dataset.k === 'row:' + k;
+      r.classList.toggle('sc-trow-selected', on);
+      fadeTo(r, !k || on ? 1 : .3, 200);
+    }
+  }
+  /** Scroll snap: one wheel notch slides the content up to the table (the visual's ease-out cubic) or back. */
+  snapTo(down) {
+    const c = this.contentEl, a = this.anchor;
+    if (!c || !a) return;
+    const y = down ? -(pos(a, c).y - 14 * this.o.zoom) : 0, from = c.style.transform || 'none', to = down ? `translateY(${y}px)` : 'none';
+    c.style.transform = to;
+    A(c, [{transform: from}, {transform: to}], {duration: 380, easing: 'cubic-bezier(0.33, 1, 0.68, 1)'});
+    this.dots[0].className = 'sc-g-pill ' + (down ? 'inactive' : 'active');
+    this.dots[1].className = 'sc-g-pill ' + (down ? 'active' : 'inactive');
+    this.dots.forEach(d => A(d, [{opacity: .3}, {opacity: 1}], {duration: 350, easing: 'ease'}));
+  }
+}
+
+/* ───────────────────────── Scene props ───────────────────────── */
+/** The "before" picture: the same KPI story spread over seven plain visuals. */
+function hookTiles(layer) {
+  const T = [
+    [{x: 30, y: 48, w: 170, h: 116}, 'Card', t => t.append(el('div', 'big', '€1.25M'), el('div', 'sm', 'Closed Won YTD'))],
+    [{x: 216, y: 48, w: 330, h: 60}, 'Text box', t => t.append(el('div', 'tx', TITLE))],
+    [{x: 562, y: 48, w: 180, h: 176}, 'Multi-row card', t => INDS.slice(0, 3).forEach(i => { const r = el('div', 'mr'); r.append(el('span', '', i.label), el('b', '', (i.v < 0 ? '-' : '+') + i.txt)); t.append(r); })],
+    [{x: 216, y: 124, w: 330, h: 196}, 'Line chart', t => t.append(svgEl('<svg viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,42 20,36 40,30 60,25 80,20 100,15" fill="none" stroke="#118dff" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>'))],
+    [{x: 30, y: 180, w: 170, h: 140}, 'Text box', t => [...ALERTS, ...WARNS].forEach((x, i) => t.append(el('div', 'sm', (i ? '• ' : '⚠ ') + x)))],
+    [{x: 562, y: 240, w: 180, h: 80}, 'Shape', t => { const pb = el('div', 'pb'); pb.append(el('i')); t.append(el('div', 'sm', 'Quota attainment 72%'), pb); }],
+    [{x: 30, y: 336, w: 712, h: 168}, 'Table', t => DEPTS.forEach(r => { const row = el('div', 'mr'); row.append(el('span', '', r.k), el('b', '', r.cells[0].txt)); t.append(row); })]
+  ];
+  return T.map(([b, ty, fill]) => {
+    const t = place(el('div', 'tile'), b);
+    t.append(el('span', 'ty', ty));
+    fill(t);
+    layer.append(t);
+    return t;
+  });
+}
+/** Another visual on the page ("Deals by Country"): the card's clicks filter it. */
+function countryVisual(layer, box) {
+  const w = place(el('div', 'sib'), box), p = el('p', '', 'Another visual on the page');
+  w.append(el('h4', '', 'Deals by Country'), p);
+  let cur = BY_COUNTRY.all;
+  const rows = COUNTRIES.map((n, i) => {
+    const b = el('div', 'sb'), l = el('div', 'l'), val = el('b', '', String(cur[i])), t = el('div', 't'), bi = el('i');
+    Object.assign(bi.style, {width: (cur[i] / Math.max(...cur) * 100) + '%', background: '#118dff', transformOrigin: 'left center'});
+    l.append(el('span', '', n), val);
+    t.append(bi);
+    b.append(l, t);
+    w.append(b);
+    return {val, bi};
+  });
+  layer.append(w);
+  const show = (vals, note) => {
+    const m0 = Math.max(...cur), m1 = Math.max(...vals);
+    rows.forEach((r, i) => {
+      const w0 = cur[i] / m0, w1 = vals[i] / m1;
+      r.bi.style.width = (w1 * 100) + '%';
+      if (w1 > 0) A(r.bi, [{transform: `scaleX(${w0 / w1})`}, {transform: 'none'}], {duration: 550, easing: MOVE});
+      r.val.textContent = String(vals[i]);
+      A(r.val, [{opacity: .2}, {opacity: 1}], {duration: 300, easing: 'ease'});
+    });
+    cur = vals;
+    p.textContent = note;
+    A(p, [{opacity: 0}, {opacity: 1}], {duration: 300, easing: 'ease'});
+  };
+  return {filter: show, clear: () => show(BY_COUNTRY.all, 'Another visual on the page')};
+}
+/** A small "scroll" cue next to the cursor for a wheel notch. */
+function wheelCue(L, at, down) {
+  let w = null;
+  L.at(at, () => {
+    const c = L.cur();
+    w = el('div', 'wheel', down ? 'scroll ↓' : 'scroll ↑');
+    w.style.transform = `translate(${c.x + 16}px, ${c.y - 10}px)`;
+    L.lay.append(w);
+    A(w, [{opacity: 0}, {opacity: 1}], {duration: 180, easing: 'ease'});
+  });
+  L.at(at + 900, () => kill(w, 200));
+}
+const pick = (pane, names, on) => names.forEach(n => pane.fields[n].classList.toggle('sel', on));   // multi-select in the Data list
+function setSwatch(pane, k, hex) {
+  const sw = pane.ctlEl(k);
+  sw.style.background = hex;
+  A(sw, [{opacity: .3}, {opacity: 1}], {duration: 300, easing: 'ease'});
+  pane.flash(k);
+}
+
+/* ───────────────────────── Scenes (walkthrough-storyboard.md) ─────────────────────────
+   Each scene: one idea, a duration, a caption (eyebrow / head / sub), and setup(L) that builds the frame and
+   schedules beats with L.at(ms, fn) on the scene clock. */
+const PARK = [700, 548];   // where the cursor rests when it is not needed
+/** The visual's own zoom (--s) at which the table fits the card without clipping rows. Measured in the browser with an
+    invisible copy of the card before the real one is built, so the real card never jumps. Without layout (the
+    headless verifier) it returns the requested zoom unchanged. */
+function fitZoom(layer, box, state, o = {}) {
+  const probe = new Card(layer, box, o);
+  probe.root.style.visibility = 'hidden';
+  let z = probe.o.zoom;
+  for (let i = 0; i < 4; i++) {
+    probe.update(state, {anim: 'none'});
+    const t = probe.q('.sc-table'), avail = probe.inner.clientHeight, extra = t ? t.scrollHeight - t.clientHeight : 0;
+    if (!(extra > 1) || !(avail > 0)) break;
+    z = Math.max(.6, Math.floor(z * avail / (avail + extra) * 100) / 100);
+    probe.o.zoom = z;
+    probe.applyVars();
+  }
+  probe.root.remove();
+  return z;
+}
+
+const SCENES = [
+{
+  title: 'Hook: seven visuals, one card', dur: 10000,
+  eyebrow: 'Power BI custom visual', head: 'One card. The whole KPI story.',
+  sub: 'Header, KPI, indicators, alerts, progress, a chart and a table in one tile, instead of a stack of visuals.',
+  setup(L) {
+    const tiles = hookTiles(L.lay);
+    tiles.forEach((t, i) => A(t, [{opacity: 0, transform: 'translateY(10px)'}, {opacity: 1, transform: 'none'}], {duration: 460, delay: 100 + i * 60, fill: 'backwards'}));
+    const sp = spotlight(L.lay, HOOK.x + HOOK.w);
+    let tag = null, card = null;
+    L.at(900, () => {
+      tag = el('div', 'tag', '7 visuals for one KPI');
+      L.lay.append(tag);
+      tag.style.transform = `translate(${(LAYW - tag.offsetWidth) / 2}px, 522px)`;
+      A(tag, [{opacity: 0}, {opacity: 1}], {duration: 320, easing: 'ease'});
+    });
+    L.at(2300, () => {
+      kill(tag, 200);
+      tiles.forEach((t, i) => {
+        const p = pos(t, L.lay), dx = HOOK.x + HOOK.w / 2 - (p.x + p.w / 2), dy = HOOK.y + HOOK.h / 2 - (p.y + p.h / 2);
+        const a = A(t, [{opacity: 1, transform: 'none'}, {opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(.3)`}], {duration: 650, delay: i * 40, easing: MOVE, fill: 'forwards'});
+        if (a) a.onfinish = () => t.remove(); else t.remove();
+      });
+    });
+    L.at(2800, () => { card = new Card(L.lay, HOOK, {zoom: fitZoom(L.lay, HOOK, vm(FULL))}); card.update(vm(FULL)); });
+    [['.sc-header', 'Header bar'], ['.sc-title-h2,.sc-hero,.sc-title-meta,.sc-desc', 'Hero KPI'], ['.sc-chips', 'Indicators'],
+      ['.sc-top-right', 'Line and bar chart'], ['.sc-progress', 'Progress bar'], ['.sc-table', 'Table']]
+      .forEach(([sel, text], i) => L.at(4200 + i * 750, () => sp.show(card.inner.querySelectorAll(sel), text)));
+    L.at(8800, () => sp.hide());
+  }
+},
+{
+  title: 'Quick start: preview, then two fields', dur: 11000,
+  eyebrow: 'Quick start', head: 'Two fields. A working card.',
+  sub: 'Bind Main Title and KPI Value and the card renders. Until then, a preview shows where every field goes.',
+  setup(L) {
+    const card = new Card(L.lay, CARD);
+    card.update(previewVM(), {anim: 'none'});
+    const pane = new Pane(L.lay, side({wells: W(['Main Title', 'KPI Value', 'Label 1', 'Label 2', 'Description'])}));
+    const sp = spotlight(L.lay, CARD.x + CARD.w);
+    L.at(800, () => sp.show([card.q('.sc-preview-chip')], 'Preview: every field in place'));
+    L.at(2300, () => sp.hide());
+    dragBeats(L, 2600, () => pane, 'Main Title', 'Main Title', ['Main Title'], () => card.update(vm({title: 1})));
+    dragBeats(L, 4800, () => pane, 'KPI Value', 'KPI Value', ['KPI Value'], () => card.update(vm({title: 1, kpi: 1})));
+    L.at(6800, () => L.cur().to(PARK[0], PARK[1], 800));
+  }
+},
+{
+  title: 'Header bar, labels and description', dur: 11000,
+  eyebrow: 'Header and hero', head: 'Context around the number.',
+  sub: 'Identifier, header title, badge and status up top; two labels and a description under the KPI.',
+  setup(L) {
+    const f = {title: 1, kpi: 1}, card = new Card(L.lay, CARD);
+    card.update(vm(f), {anim: 'none'});
+    const pane = new Pane(L.lay, side({fields: F03, wells: W(['Identifier', 'Header Title', 'Badge', 'Status', 'Label 1', 'Label 2', 'Description'])}));
+    pane.el.classList.add('tight');
+    const bind = (flag, well, field) => { if (well) pane.setWell(well, [field]); f[flag] = 1; card.update(vm(f)); };
+    dragBeats(L, 600, () => pane, 'Status', 'Status', ['Status'], () => bind('status'));
+    L.at(2400, () => bind('id', 'Identifier', 'Identifier'));
+    L.at(2750, () => bind('htitle', 'Header Title', 'Header Title'));
+    L.at(3100, () => bind('badge', 'Badge', 'Confidence'));
+    dragBeats(L, 3800, () => pane, 'Label 1', 'Label 1', ['Label 1'], () => bind('l1'));
+    L.at(5600, () => bind('l2', 'Label 2', 'Label 2'));
+    L.at(5950, () => bind('desc', 'Description', 'Description'));
+    const sp = spotlight(L.lay, CARD.x + CARD.w);
+    L.at(6900, () => { L.cur().to(PARK[0], PARK[1], 800); sp.show([card.q('.sc-header')], 'Header bar'); });
+    L.at(8100, () => sp.show([card.q('.sc-title-meta'), card.q('.sc-desc')], 'Labels and description'));
+    L.at(9600, () => sp.hide());
+  }
+},
+{
+  title: 'Indicators and arrow styles', dur: 12000,
+  eyebrow: 'Indicators', head: 'Direction at a glance.',
+  sub: 'Up to 10 indicator chips, coloured by direction, with 37 arrow styles including animated ones.',
+  setup(L) {
+    const S = o => vm(Object.assign({}, P04, o)), card = new Card(L.lay, CARD), names = INDS.map(i => i.label);
+    card.update(S({}), {anim: 'none'});
+    const pane = new Pane(L.lay, side({fields: F04, wells: W(['Indicator Value']), format: [FMT.indicators()]}));
+    L.at(400, () => pick(pane, names, true));
+    dragBeats(L, 600, () => pane, names[0], 'Indicator Value', names, () => { pick(pane, names, false); card.update(S({chips: 1}), {stagger: 70}); });
+    L.at(2900, () => pane.setTab('format'));
+    L.at(3400, () => L.cur().toEl(pane.ctlEl('arrow'), .55, .6, 600));
+    ['chevron', 'arrows', 'svg-solid-arrow', 'svg-trend-arrow', 'svg-glow-trend'].forEach((a, i) => L.at(4000 + i * 750, () => {
+      L.cur().click();
+      pane.dd('arrow', arrowName(a));
+      pane.note('arrown', `${arrowPos(a) + 1} of 37 styles`);
+      card.update(S({chips: 1, arrow: a}), {partStagger: 25});
+    }));
+    L.at(8200, () => L.cur().toEl(pane.ctlEl('auto'), .5, .5, 600));
+    L.at(8800, () => { L.cur().click(); pane.tg('auto', false); card.update(S({chips: 1, arrow: 'svg-glow-trend', auto: 0}), {partStagger: 25}); });
+    L.at(10300, () => { L.cur().click(); pane.tg('auto', true); card.update(S({chips: 1, arrow: 'svg-glow-trend'}), {partStagger: 25}); });
+  }
+},
+{
+  title: 'Alerts and warnings', dur: 10000,
+  eyebrow: 'Alerts and warnings', head: 'Flag what needs attention.',
+  sub: 'Bind alert and warning text: counts appear in the header, and a click opens the full list.',
+  setup(L) {
+    const S = o => vm(Object.assign({}, P05, o)), card = new Card(L.lay, CARD);
+    card.update(S({}), {anim: 'none'});
+    const pane = new Pane(L.lay, side({fields: F05, wells: W(['Alerts', 'Warnings'])}));
+    dragBeats(L, 600, () => pane, 'Alert Text', 'Alerts', ['Alert Text'], () => card.update(S({alerts: 1})));
+    L.at(2450, () => { pane.setWell('Warnings', ['Warning Text']); card.update(S({alerts: 1, warns: 1})); });
+    L.at(3300, () => L.cur().toEl(card.q('.sc-h-chip-yellow'), .5, .6, 600));
+    L.at(3700, () => card.hover(true));
+    L.at(3900, () => { L.cur().click(); card.update(S({alerts: 1, warns: 1, panel: 'warning'})); });
+    L.at(6500, () => L.cur().toEl(card.backEl, .4, .6, 600));
+    L.at(7100, () => { L.cur().click(); card.update(S({alerts: 1, warns: 1})); });
+    L.at(8300, () => { card.hover(false); L.cur().to(PARK[0], PARK[1], 800); });
+  }
+},
+{
+  title: 'Progress bar and colour stops', dur: 10000,
+  eyebrow: 'Progress bar', head: 'Progress toward the goal.',
+  sub: 'Target value against goal, with colour stops from a measure and a Smooth Blend toggle.',
+  setup(L) {
+    const S = o => vm(Object.assign({}, P06, o)), card = new Card(L.lay, CARD);
+    card.update(S({}), {anim: 'none'});
+    const pane = new Pane(L.lay, side({fields: F06, wells: W(['Target Label', 'Target Value', 'Target Goal', 'Bar Color Gradient']), format: [FMT.progress()]}));
+    dragBeats(L, 600, () => pane, 'Target Value', 'Target Value', ['Target Value'], () => {
+      pane.setWell('Target Goal', ['Target Goal']);
+      pane.setWell('Target Label', ['Target Label']);
+      card.update(S({prog: 1}));
+    });
+    dragBeats(L, 3400, () => pane, 'Bar Color Stops', 'Bar Color Gradient', ['Bar Color Stops'], () => card.update(S({prog: 1, stops: 1})));
+    L.at(5800, () => pane.setTab('format'));
+    L.at(6300, () => L.cur().toEl(pane.ctlEl('smooth'), .5, .5, 600));
+    L.at(6900, () => { L.cur().click(); pane.tg('smooth', true); card.update(S({prog: 1, stops: 1, smooth: 1})); });
+    L.at(8200, () => L.cur().to(PARK[0], PARK[1], 800));
+  }
+},
+{
+  title: 'Line and bar chart (Pro)', dur: 12000,
+  eyebrow: 'Line and bar chart · Pro', head: 'The trend beside the number.',
+  sub: 'Up to 4 line and 4 bar series on a shared X-axis, with a second Y-axis, a legend and a hover crosshair.',
+  setup(L) {
+    const S = o => vm(Object.assign({}, P07, o)), card = new Card(L.lay, CARD);
+    card.update(S({}), {anim: 'none'});
+    const pane = new Pane(L.lay, side({fields: F07, wells: W(['Line Chart Title', 'Line Chart X-Axis', 'Line Chart Y-Axis', 'Bar Chart Y-Axis'], {'Line Chart Title': ['Line Chart Title'], 'Line Chart X-Axis': ['Month']})}));
+    let tip = null;
+    dragBeats(L, 600, () => pane, 'Closed Won', 'Line Chart Y-Axis', ['Closed Won'], () => card.update(S({chart: 1})));
+    dragBeats(L, 3200, () => pane, 'Deals', 'Bar Chart Y-Axis', ['Deals'], () => card.update(S({chart: 1, bars: 1})));
+    const hoverAt = i => { const p = pos(card.chartHover(i), L.lay); tip = vtip(L.lay, chartTip(i), p.x + 14, p.y + 18); };
+    L.at(5600, () => L.cur().toEl(card.chartPoint(4), .5, .5, 700));
+    L.at(6000, () => card.hover(true));
+    L.at(6300, () => hoverAt(4));
+    L.at(8200, () => { kill(tip, 150); L.cur().toEl(card.chartPoint(5), .5, .5, 450); });
+    L.at(8700, () => hoverAt(5));
+    L.at(10300, () => { kill(tip, 180); card.chartOut(); card.hover(false); L.cur().to(PARK[0], PARK[1], 800); });
+  }
+},
+{
+  title: 'Legend and placement (Pro)', dur: 10000,
+  eyebrow: 'Chart layout · Pro', head: 'Beside the KPI, or below it.',
+  sub: 'Click the legend to hide a series. Placement puts the chart right of the KPI or under the progress bar.',
+  setup(L) {
+    const S = o => vm(Object.assign({}, P08, o)), card = new Card(L.lay, CARD);
+    card.update(S({}), {anim: 'none'});
+    const pane = new Pane(L.lay, side({tab: 'format', format: [FMT.chart()]}));
+    L.at(800, () => L.cur().toEl(card.legendItem('Deals'), .5, .6, 650));
+    L.at(1200, () => card.hover(true));
+    L.at(1450, () => { L.cur().click(); card.update(S({hideBars: 1})); });
+    L.at(3000, () => { L.cur().click(); card.update(S({})); });
+    L.at(4300, () => { card.hover(false); L.cur().toEl(pane.ctlEl('place'), .5, .6, 650); });
+    L.at(4900, () => { L.cur().click(); pane.dd('place', 'Below'); card.update(S({below: 1})); });
+    L.at(7400, () => { L.cur().click(); pane.dd('place', 'Right'); card.update(S({})); });
+  }
+},
+{
+  title: 'Table value types (Pro)', dur: 12000,
+  eyebrow: 'Table · Pro', head: 'A breakdown inside the card.',
+  sub: 'Up to 10 value columns per category. Show each one as a number, a bar or an indicator.',
+  setup(L) {
+    const S = o => vm(Object.assign({}, P08, o)), card = new Card(L.lay, CARD, {zoom: fitZoom(L.lay, CARD, vm(FULL))}), vals = ['Amount', 'Deals', 'vs Prior Month'];
+    card.update(S({}), {anim: 'none'});
+    const pane = new Pane(L.lay, side({fields: F09, wells: W(['Table Category', 'Table Values']), format: [FMT.table()]}));
+    dragBeats(L, 600, () => pane, 'Department', 'Table Category', ['Department']);   // no rows yet: the table needs a measure too
+    L.at(2300, () => pick(pane, vals, true));
+    dragBeats(L, 2500, () => pane, 'Amount', 'Table Values', vals, () => { pick(pane, vals, false); card.update(S({table: 1}), {stagger: 70}); });
+    L.at(4900, () => pane.setTab('format'));
+    L.at(5100, () => L.cur().toEl(pane.ctlEl('cv'), .5, .6, 500));
+    L.at(5600, () => { L.cur().click(); pane.dd('cv', 'Deals'); pane.dd('vt', 'Use Global'); });
+    L.at(6300, () => L.cur().toEl(pane.ctlEl('vt'), .5, .6, 550));
+    L.at(6900, () => { L.cur().click(); pane.dd('vt', 'Bar'); card.update(S({table: 1, types: ['number', 'bar', 'number']})); });
+    L.at(7700, () => L.cur().toEl(pane.ctlEl('cv'), .5, .6, 550));
+    L.at(8300, () => { L.cur().click(); pane.dd('cv', 'vs Prior Month'); pane.dd('vt', 'Use Global'); });
+    L.at(9000, () => L.cur().toEl(pane.ctlEl('vt'), .5, .6, 550));
+    L.at(9600, () => { L.cur().click(); pane.dd('vt', 'Indicator'); card.update(S({table: 1, types: ['number', 'bar', 'indicator']})); });
+  }
+},
+{
+  title: 'Row hover styles (Pro)', dur: 11000,
+  eyebrow: 'Row hover · Pro', head: 'Rows that light up on hover.',
+  sub: 'Turn on Row Hover Glow and pick a style: Refined dark, Aurora bloom, Terminal or Inline.',
+  setup(L) {
+    const S = o => vm(Object.assign({}, FULL, o)), ROW = 'Closed Won YTD';
+    // Fit the tallest hover style (Aurora adds padding), so switching styles never clips.
+    const card = new Card(L.lay, CARD, {zoom: Math.min(...['refined', 'aurora', 'terminal', 'inline'].map(hs => fitZoom(L.lay, CARD, S({hs}))))});
+    card.update(S({}), {anim: 'none'});
+    const f = FMT.table();
+    f.items[f.items.findIndex(x => x.k === 'vt')].v = 'Indicator';
+    f.items[f.items.findIndex(x => x.k === 'cv')].v = 'vs Prior Month';
+    const pane = new Pane(L.lay, side({tab: 'format', format: [f]}));
+    const toRow = t => { L.at(t, () => L.cur().toEl(card.row(ROW), .3, .5, 600)); L.at(t + 300, () => card.hover(true)); L.at(t + 600, () => card.hoverRow(ROW)); };
+    L.at(600, () => L.cur().toEl(pane.ctlEl('glow'), .5, .5, 550));
+    L.at(1100, () => { L.cur().click(); pane.tg('glow', true); card.update(S({hs: 'refined'})); });
+    toRow(1600);
+    [['aurora', 'Aurora bloom', 3000], ['terminal', 'Terminal / trading-desk', 5400], ['inline', 'Inline visualization', 7800]].forEach(([hs, name, t]) => {
+      L.at(t, () => { card.hoverRow(null); card.hover(false); L.cur().toEl(pane.ctlEl('hs'), .5, .6, 500); });
+      L.at(t + 500, () => { L.cur().click(); pane.dd('hs', name); card.update(S({hs})); });
+      toRow(t + 1000);
+    });
+  }
+},
+{
+  title: 'Filters, drillthrough, tooltips', dur: 13000,
+  eyebrow: 'Interaction', head: 'Works like a native visual.',
+  sub: 'Click a table row or a chart point to filter the page. Right-click to drill through; hover for tooltips.',
+  setup(L) {
+    const card = new Card(L.lay, CARD, {zoom: fitZoom(L.lay, CARD, vm(FULL))}), sib = countryVisual(L.lay, {x: SIDE.x, y: SIDE.y, w: SIDE.w}), ROW = 'Closed Won YTD';
+    card.update(vm(FULL), {anim: 'none'});
+    let tip = null, menu = null, tst = null;
+    L.at(700, () => L.cur().toEl(card.row('Open Pipeline'), .45, .5, 650));
+    L.at(1100, () => card.hover(true));
+    L.at(1300, () => { const c = L.cur(); tip = vtip(L.lay, rowTip('Open Pipeline'), c.x + 14, c.y + 18); });
+    L.at(2700, () => { kill(tip, 160); L.cur().toEl(card.row(ROW), .3, .5, 500); });
+    L.at(3300, () => { L.cur().click(); card.selectRow(ROW); sib.filter(BY_COUNTRY[ROW], 'Filtered: Department = ' + ROW); });
+    L.at(5000, () => { const c = L.cur(); c.click(true); menu = ctxMenu(L.lay, c.x + 4, c.y + 4); });
+    L.at(5600, () => { menu.hover(0); L.cur().toEl(menu.rows[0], .4, .5, 400); });
+    L.at(6000, () => menu.openSub(['Department details']));
+    L.at(6300, () => L.cur().toEl(menu.subRows[0], .4, .5, 400));
+    L.at(6700, () => menu.subHover(0));
+    L.at(7000, () => { L.cur().click(); menu.close(); tst = toast(L.lay, 'Drill through → Department details, filtered to Department = ' + ROW); });
+    L.at(8500, () => { kill(tst, 200); L.cur().toEl(card.row(ROW), .3, .5, 350); });
+    L.at(8900, () => { L.cur().click(); card.selectRow(null); sib.clear(); });
+    L.at(10000, () => L.cur().toEl(card.chartPoint(4), .5, .5, 650));
+    L.at(10700, () => { L.cur().click(); card.chartHover(4); sib.filter(BY_COUNTRY['Aug 2025'], 'Filtered: Month = Aug 2025'); });
+  }
+},
+{
+  title: 'Card style and colour mode', dur: 12000,
+  eyebrow: 'Card style', head: 'Styled to match your report.',
+  sub: 'Resting and hover colours drive the gradient, edge line and glow. Colour mode: Auto, Dark or Light.',
+  setup(L) {
+    const st = vm(FULL), light = el('div', 'page light');
+    L.lay.append(light);
+    const z = fitZoom(L.lay, CARD, st), card = new Card(L.lay, CARD, {zoom: z}), card2 = new Card(L.lay, CARD, {theme: 'light', pos: 'topLeft', hcolor: VIOLET, zoom: z});
+    card.update(st, {anim: 'none'});
+    card2.update(st, {anim: 'none'});
+    card2.root.style.opacity = '0';
+    const pane = new Pane(L.lay, side({tab: 'format', format: [FMT.cardStyle()]}));
+    L.at(800, () => L.cur().toEl(card.q('.sc-kpi-val'), .7, .5, 700));
+    L.at(1300, () => card.hover(true));
+    L.at(2900, () => { card.hover(false); L.cur().toEl(pane.ctlEl('hc'), .5, .5, 600); });
+    L.at(3500, () => { L.cur().click(); setSwatch(pane, 'hc', VIOLET); card.o.hcolor = VIOLET; card.decor(true); });
+    L.at(4300, () => L.cur().toEl(card.q('.sc-kpi-val'), .7, .5, 650));
+    L.at(4900, () => card.hover(true));
+    L.at(5800, () => { card.hover(false); L.cur().toEl(pane.ctlEl('pos'), .5, .6, 600); });
+    L.at(6400, () => { L.cur().click(); pane.dd('pos', 'Top Left'); card.o.pos = 'topLeft'; card.applyVars(); card.decor(true); });
+    L.at(7800, () => L.cur().toEl(pane.ctlEl('mode'), .5, .6, 600));
+    L.at(8400, () => { L.cur().click(); pane.dd('mode', 'Light'); fadeTo(card2.root, 1, 500); fadeTo(card.root, 0, 420, 120); fadeTo(light, 1, 500); });
+    L.at(9500, () => L.cur().toEl(card2.q('.sc-kpi-val'), .7, .5, 650));
+    L.at(10100, () => card2.hover(true));
+  }
+},
+{
+  title: 'Zoom and scroll snap', dur: 10000,
+  eyebrow: 'Zoom and scroll snap', head: 'Size it once, snap between views.',
+  sub: 'Zoom % scales text and spacing together (25–400 %). Scroll snap jumps between the KPI and the table.',
+  setup(L) {
+    const st = vm(FULL), c1 = new Card(L.lay, CARD), c2 = new Card(L.lay, CARD, {zoom: 1.3});
+    c1.update(st, {anim: 'none'});
+    c2.update(st, {anim: 'none'});
+    c2.root.style.opacity = '0';
+    const pane = new Pane(L.lay, side({tab: 'format', format: [FMT.behavior()]}));
+    L.at(800, () => L.cur().toEl(pane.ctlEl('zoom'), .5, .6, 600));
+    L.at(1400, () => {
+      L.cur().click();
+      pane.num('zoom', 130);
+      fadeTo(c2.root, 1, 350);
+      A(c2.inner, [{transform: `scale(${1 / 1.3})`}, {transform: 'none'}], {duration: 650, easing: MOVE});
+      fadeTo(c1.root, 0, 300, 150);
+    });
+    L.at(3000, () => L.cur().toEl(pane.ctlEl('snap'), .5, .5, 600));
+    L.at(3600, () => { L.cur().click(); pane.tg('snap', true); c2.o.snap = true; c2.update(st); });
+    L.at(4600, () => L.cur().toEl(c2.q('.sc-kpi-val'), .6, .5, 650));
+    L.at(5000, () => c2.hover(true));
+    wheelCue(L, 5300, true);
+    L.at(5400, () => c2.snapTo(true));
+    wheelCue(L, 7400, false);
+    L.at(7500, () => c2.snapTo(false));
+  }
+},
+{
+  title: 'Close', dur: 4000, bare: true,
+  setup(L) {
+    const w = el('div', 'close'), bloom = el('div', 'bloom'), ic = el('div', 'ic'), shim = el('i', 'shim');
+    ic.append(svgEl(brandEl.querySelector('svg').outerHTML), shim);
+    const name = el('div', 'cname', 'Rich KPI Card'), sub = el('div', 'csub', 'The whole KPI story in one tile'), line = el('div', 'cline'), url = el('div', 'curl', 'danbistudio.com');
+    w.append(bloom, ic, name, sub, line, url);
+    L.over.append(w);
+    A(bloom, [{opacity: 0, transform: 'scale(.6)'}, {opacity: 1, transform: 'none'}], {duration: 1300});
+    A(ic, [{opacity: 0, transform: 'translateY(58px) scale(0) rotate(-18deg)'}, {opacity: 1, transform: 'translateY(-4px) scale(1.08) rotate(3deg)', offset: .62}, {opacity: 1, transform: 'none'}],
+      {duration: 820, delay: 50, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards'});
+    A(name, [{opacity: 0, transform: 'translateY(60px) scale(.88)'}, {opacity: 1, transform: 'none'}], {duration: 760, delay: 220, easing: BACK, fill: 'backwards'});
+    A(sub, [{opacity: 0, transform: 'translateY(10px)'}, {opacity: 1, transform: 'none'}], {duration: 650, delay: 550, fill: 'backwards'});
+    A(line, [{transform: 'scaleX(0)'}, {transform: 'none'}], {duration: 700, delay: 780, fill: 'backwards'});
+    A(url, [{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], {duration: 600, delay: 900, fill: 'backwards'});
+    A(shim, [{transform: 'translateX(-140%) skewX(-20deg)'}, {transform: 'translateX(260%) skewX(-20deg)'}], {duration: 550, delay: 620, easing: 'ease-in-out', fill: 'backwards'});
+  }
+}
+];
+
+/* ───────────────────────── Timeline engine ─────────────────────────
+   A scene clock (t) advances only while playing; beats fire when t passes their time.
+   Pause also pauses every running animation on the stage, so nothing drifts. */
+const TOTAL = SCENES.reduce((s, x) => s + x.dur, 0);
+const OFFS = [];
+SCENES.reduce((s, x, i) => { OFFS[i] = s; return s + x.dur; }, 0);
+let idx = 0, t = 0, cur = null, winShown = true, autoPaused = false;
+const fills = [];
+
+function stageAnims() {
+  return document.getAnimations().filter(a => a.effect && a.effect.target && stage.contains(a.effect.target));
+}
+function pauseAll() { stageAnims().forEach(a => a.pause()); playing = false; syncUI(); }
+function resumeAll() { stageAnims().forEach(a => { if (a.playState === 'paused') a.play(); }); playing = true; syncUI(); }
+
+function caption(cap, S, i) {
+  const eb = el('div', 'eyebrow');
+  eb.append(el('span', 'n', pad2(i + 1)), el('i', 'ln'), el('span', '', S.eyebrow));
+  const hl = el('div', 'hl', S.head), sub = el('div', 'sub', S.sub);
+  cap.append(eb, hl, sub);
+  [eb, hl, sub].forEach((e, k) => A(e, [{opacity: 0, transform: 'translateY(12px)'}, {opacity: 1, transform: 'none'}], {duration: 650, delay: 300 + k * 90, fill: 'backwards'}));
+}
+function setWindow(show) {
+  if (show === winShown) return;
+  winShown = show;
+  fadeTo(winEl, show ? 1 : 0, 450);
+  fadeTo(brandEl, show ? 1 : 0, 450);
+}
+function fireBeats() {
+  const c = cur;
+  while (c.bi < c.L.beats.length && c.L.beats[c.bi][0] <= t) {
+    const fn = c.L.beats[c.bi][1];
+    c.bi++;
+    fn();
+    if (cur !== c) return;
+  }
+}
+/** Jumps to scene i (wraps around) and plays it from its start. */
+function go(i) {
+  resumeAll();
+  for (const x of stage.querySelectorAll('.old')) x.remove();   // a transition that was still running
+  if (cur) {
+    const L0 = cur.L;
+    [L0.lay, L0.cap, L0.over].forEach(e => e.classList.add('old'));
+    A(L0.cap, [{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'translateY(-8px)'}], {duration: 280, easing: 'ease', fill: 'forwards'});
+    A(L0.over, [{opacity: 1}, {opacity: 0}], {duration: 350, easing: 'ease', fill: 'forwards'});
+    const a = A(L0.lay, [{opacity: 1}, {opacity: 0}], {duration: 300, delay: 250, easing: 'ease', fill: 'forwards'});
+    const rm = () => { L0.lay.remove(); L0.cap.remove(); L0.over.remove(); };
+    if (a) a.onfinish = rm; else rm();
+  }
+  idx = ((i % SCENES.length) + SCENES.length) % SCENES.length;
+  const S = SCENES[idx];
+  const L = {lay: el('div', 'lay'), cap: el('div', 'cap'), over: el('div', 'lay'), beats: [], c: null};
+  L.at = (tt, fn) => { L.beats.push([tt, fn]); };
+  L.cur = () => L.c || (L.c = new Cursor(L.lay, 720, 610));
+  canvasEl.append(L.lay);
+  capsEl.append(L.cap);
+  overEl.append(L.over);
+  cur = {S, L, bi: 0};
+  t = 0;
+  setWindow(!S.bare);
+  if (!S.bare) caption(L.cap, S, idx);
+  S.setup(L);
+  L.beats.sort((a, b) => a[0] - b[0]);
+  A(L.lay, [{opacity: 0}, {opacity: 1}], {duration: 450, easing: 'ease'});
+  A(L.over, [{opacity: 0}, {opacity: 1}], {duration: 450, easing: 'ease'});
+  fireBeats();
+  syncUI();
+  drawProgress();
+}
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(100, Math.max(0, now - last));
+  last = now;
+  if (!playing || !cur) return;
+  t += dt;
+  fireBeats();
+  if (t >= cur.S.dur) { go(idx + 1); return; }   // after the closing scene this wraps to 0: the loop
+  drawProgress();
+}
+
+/* ───────────────────────── Progress + recording controls ───────────────────────── */
+const bPlay = $('bPlay'), cName = $('cName'), cTime = $('cTime'), listEl = $('list');
+const IC_PLAY = '<svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg>';
+const IC_PAUSE = '<svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>';
+let lastTime = '';
+function drawProgress() {
+  fills.forEach((f, i) => { f.style.transform = `scaleX(${i < idx ? 1 : i > idx ? 0 : Math.min(1, t / SCENES[idx].dur)})`; });
+  const txt = `${fmtT((OFFS[idx] + Math.min(t, SCENES[idx].dur)) / 1000)} / ${fmtT(TOTAL / 1000)}`;
+  if (txt !== lastTime) { cTime.textContent = txt; lastTime = txt; }
+}
+function syncUI() {
+  bPlay.innerHTML = playing ? IC_PAUSE : IC_PLAY;
+  if (!cur) return;
+  cName.textContent = `${pad2(idx + 1)} / ${SCENES.length} · ${SCENES[idx].title}`;
+  [...listEl.children].forEach((b, i) => b.classList.toggle('on', i === idx));
+}
+function buildChrome() {
+  const avail = 1152 - (SCENES.length - 1) * 4;
+  SCENES.forEach((S, i) => {
+    const g = el('div', 'sg'), f = el('div', 'sf');
+    g.style.width = (avail * S.dur / TOTAL) + 'px';
+    g.append(f);
+    progEl.append(g);
+    fills.push(f);
+    const b = el('button');
+    b.type = 'button';
+    b.tabIndex = -1;
+    b.append(el('span', 'n', pad2(i + 1)), el('span', '', S.title), el('span', 'd', (S.dur / 1000).toFixed(1) + ' s'));
+    b.addEventListener('click', () => { b.blur(); listEl.classList.remove('open'); go(i); });
+    listEl.append(b);
+  });
+}
+function togglePlay() { if (playing) pauseAll(); else resumeAll(); }
+function toggleClean() { document.body.classList.toggle('clean'); listEl.classList.remove('open'); }
+$('ctrl').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  b.blur();
+  const a = b.dataset.a;
+  if (a === 'play') togglePlay();
+  else if (a === 'prev') go(idx - 1);
+  else if (a === 'next') go(idx + 1);
+  else if (a === 'restart') go(0);
+  else if (a === 'list') listEl.classList.toggle('open');
+});
+window.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const k = e.key;
+  if (k === ' ' || k === 'Spacebar') { e.preventDefault(); togglePlay(); }
+  else if (k === 'ArrowRight') { e.preventDefault(); go(idx + 1); }
+  else if (k === 'ArrowLeft') { e.preventDefault(); go(idx - 1); }
+  else if (k === 'r' || k === 'R') go(0);
+  else if (k === 'h' || k === 'H') toggleClean();
+  else if (k === 'Escape') listEl.classList.remove('open');
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (playing) { autoPaused = true; pauseAll(); } }
+  else if (autoPaused) { autoPaused = false; resumeAll(); }
+});
+function fit() {
+  SCALE = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  stage.style.transform = `translate(-50%, -50%) scale(${SCALE})`;
+}
+window.addEventListener('resize', fit);
+fit();
+buildChrome();
+go(0);
+last = performance.now();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

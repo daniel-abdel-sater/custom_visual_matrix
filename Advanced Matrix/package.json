@@ -1,0 +1,24 @@
+{
+  "name": "heatmapvisual",
+  "version": "1.0.0",
+  "description": "Power BI Heatmap custom visual with animated alerts, severity tiers, and smart search",
+  "scripts": {
+    "pbiviz": "pbiviz",
+    "start": "pbiviz start",
+    "package": "pbiviz package",
+    "lint": "eslint \"src/**/*.ts\""
+  },
+  "dependencies": {
+    "core-js": "^3.38.0",
+    "powerbi-visuals-api": "~5.11.0",
+    "powerbi-visuals-utils-formattingmodel": "~6.2.2",
+    "powerbi-visuals-utils-formattingutils": "~6.1.2",
+    "powerbi-visuals-utils-tooltiputils": "~6.0.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "less": "^4.2.0",
+    "powerbi-visuals-tools": "~7.0.3",
+    "typescript": "^5.5.0"
+  }
+}

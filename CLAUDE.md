@@ -24,6 +24,7 @@
 - For ≥ 2 categorical dimensions: matrix dataView with all-Grouping rows. **Don't** use categorical `for.in + group.by` for new visuals — see §2.0 + §11.0.
 - **Matrix subtotals**: 4 traps, all 4 must be avoided simultaneously OR no subtotal nodes appear (§2.10).
 - `update()` MUST wrap data parsing in **inner try/catch** — exception inside `if(dv){}` silently kills render and the visual freezes (§4.3, §12).
+- **Per-row FX on a matrix visual = 5 pieces** (§11.0i): the 4 below **plus** resolving `node.values` through the column-leaf map. It does work on matrix — confirmed in Desktop.
 - **Per-row FX on categorical visuals = 4-piece protocol** (§11.0d): `instanceKind: ConstantOrRule` + capability `rule` block + slice's `dataViewWildcard` selector + slot-aware reader. Missing any one → "FX applies one color to everything" with subtly different symptoms per missing piece.
 - **`getFormattingModel()` kills `enumerateObjectInstances()` entirely** (§11.0g): visuals that implement `getFormattingModel()` will NEVER have `enumerateObjectInstances()` called — `catCol.objects` is always `undefined`, FX evaluation never runs. Use a Measure data role returning a hex string for any per-row color that must vary by data.
 - Text-typed `ItemDropdown` with **dynamic items** (computed from runtime data) does NOT bind reliably through `populateFormattingSettingsModel` — read directly from `dv.metadata.objects.<card>.<picker>` (§11.0c). **Static** dropdowns (items fixed at build time in settings.ts) bind correctly — applying §11.0c to them overwrites the correctly-bound live value with stale metadata, causing "needs page switch."
@@ -76,6 +77,7 @@
 | §11.1 | Dual `dataViewMappings` role collision | claude-patterns/retry-dual-dataviewmappings.md | Two mappings sharing any data role (silent query-engine crash) |
 | §15.28 | Never mutate `formattingSettings` — use effective values | claude-patterns/retry-no-mutate-formattingsettings.md | Toolbar override + format-pane setting must coexist independently |
 | §11.0g | `getFormattingModel()` kills `enumerateObjectInstances()` — use Measure role for per-row color | claude-patterns/retry-getformattingmodel-vs-enumerateobjectinstances.md | Adding per-row color to a visual that uses `getFormattingModel()` |
+| §11.0i | fx per row on a **matrix** visual: five pieces + a diagnostic table (confirmed working) | claude-patterns/matrix-fx-per-row.md | Any fx colour on a matrix-mapped visual, or fx that paints every row the same |
 
 ### Build & API setup
 | Anchor | Topic | File | Relevant when… |
@@ -223,5 +225,6 @@
 | §P39 | In-visual view state needs a way back when its control disappears | claude-patterns/view-state-reset-with-control.md | Adding a non-persisted in-visual toggle (Show all, expand, zoom, search) |
 | §P40 | Percent format strings: fraction vs literal suffix | claude-patterns/percent-format-fraction-vs-literal.md | Deciding "is this measure a %"; drawing a gauge/ring/arc; picking a 0-100 domain |
 | §P41 | Exposing a hardcoded dimension: audit its coupled values first | claude-patterns/exposing-hardcoded-dimension.md | Turning any literal size/height/width in a stylesheet into a user setting |
+| §P42 | A test double must fail where the platform fails (classList.add whitespace crash passed a green suite) | claude-patterns/test-double-strictness.md | Testing a visual against a fake DOM, or any stand-in for a browser API |
 
 ---

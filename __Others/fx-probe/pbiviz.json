@@ -1,0 +1,25 @@
+{
+  "visual": {
+    "name": "fxProbe",
+    "displayName": "FX Probe",
+    "guid": "fxProbeE7F8G9H0I1J2",
+    "visualClassName": "Visual",
+    "version": "1.0.0.0",
+    "description": "Minimal probe to determine where PBI emits FX rule output on a categorical dataview.",
+    "supportUrl": "support@danbistudio.com",
+    "gitHubUrl": ""
+  },
+  "apiVersion": "5.11.0",
+  "author": {
+    "name": "Daniel Abdel Sater",
+    "email": "support@danbistudio.com"
+  },
+  "assets": {
+    "icon": "assets/icon.png"
+  },
+  "externalJS": [],
+  "style": "style/visual.less",
+  "capabilities": "capabilities.json",
+  "dependencies": "dependencies.json",
+  "stringResources": []
+}

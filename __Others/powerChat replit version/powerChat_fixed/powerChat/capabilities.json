@@ -1,0 +1,140 @@
+{
+    "dataRoles": [
+        {
+            "name": "messages",
+            "kind": "GroupingOrMeasure",
+            "displayName": "Messages"
+        }
+    ],
+    "dataViewMappings": [
+        {
+            "table": {
+                "rows": {
+                    "select": [
+                        { "for": { "in": "messages" } }
+                    ],
+                    "dataReductionAlgorithm": {
+                        "top": { "count": 1000 }
+                    }
+                }
+            }
+        }
+    ],
+    "objects": {
+        "colorSettings": {
+            "displayName": "Colors",
+            "properties": {
+                "darkMode": {
+                    "displayName": "Dark Mode",
+                    "type": { "bool": true }
+                },
+                "panelBackground": {
+                    "displayName": "Panel background",
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "panelBorder": {
+                    "displayName": "Panel border",
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "pageBackground": {
+                    "displayName": "Page / widget background",
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "titleText": {
+                    "displayName": "Title text",
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "bodyText": {
+                    "displayName": "Body text",
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "mutedText": {
+                    "displayName": "Muted / timestamp text",
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "iconColor": {
+                    "displayName": "Icon color",
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "badgeBackground": {
+                    "displayName": "Badge background",
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "badgeText": {
+                    "displayName": "Badge text",
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "accentColor": {
+                    "displayName": "Accent (active icon, Send button)",
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "inputBackground": {
+                    "displayName": "Input background",
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "inputBorder": {
+                    "displayName": "Input border",
+                    "type": { "fill": { "solid": { "color": true } } }
+                },
+                "inputText": {
+                    "displayName": "Input text",
+                    "type": { "fill": { "solid": { "color": true } } }
+                }
+            }
+        },
+        "flowTriggers": {
+            "displayName": "Power Automate Triggers",
+            "properties": {
+                "sendMessageUrl": {
+                    "displayName": "Send Message flow URL",
+                    "description": "HTTP trigger URL of the Power Automate flow that inserts a new message.",
+                    "type": { "text": true }
+                },
+                "markReadUrl": {
+                    "displayName": "Mark Read flow URL",
+                    "description": "HTTP trigger URL of the Power Automate flow that sets is_read=true.",
+                    "type": { "text": true }
+                }
+            }
+        },
+        "scaling": {
+            "displayName": "Scaling",
+            "properties": {
+                "scaleMode": {
+                    "displayName": "Scale Mode",
+                    "type": { "enumeration": [
+                        { "value": "auto", "displayName": "Auto" },
+                        { "value": "fixed", "displayName": "Fixed" }
+                    ]}
+                },
+                "referenceSize": {
+                    "displayName": "Reference Size (px)",
+                    "type": { "numeric": true }
+                },
+                "minScale": {
+                    "displayName": "Min Scale",
+                    "type": { "numeric": true }
+                },
+                "maxScale": {
+                    "displayName": "Max Scale",
+                    "type": { "numeric": true }
+                },
+                "fixedScale": {
+                    "displayName": "Fixed Scale Value",
+                    "type": { "numeric": true }
+                }
+            }
+        }
+    },
+    "privileges": [
+        {
+            "name": "WebAccess",
+            "essential": true,
+            "parameters": ["https://*.logic.azure.com/*"]
+        }
+    ],
+    "supportsHighlight": false,
+    "supportsLandingPage": true,
+    "supportsKeyboardFocus": true,
+    "sorting": { "default": {} }
+}

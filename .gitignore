@@ -1,3 +1,30 @@
 MultiGaugeVisual-source/
 interactiveMap/
 projectinfo/
+
+# Build output and dependencies — every visual regenerates these
+node_modules/
+dist/
+*.pbiviz
+*.zip
+
+# Marketing media: large binaries bloat history permanently and cannot be
+# removed without a rewrite. Keep them outside git (or use LFS if needed).
+*.mp4
+*.mp3
+
+# Windows artifact from a stray `> nul` redirect
+nul
+
+# pbiviz dev-server scratch and bundle-analyzer output — regenerated every build
+.tmp/
+webpack.statistics.*.html
+
+# Independently versioned projects (each has its own .git). Committing them here
+# would create broken gitlinks, not content.
+MapConnect/
+Project Pulse/
+apex-visuals/
+chart multiplier/
+command center/
+halo slicer/

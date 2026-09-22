@@ -1,0 +1,396 @@
+i want to create a simple custom visual  :
+the visual should do the follwoing :
+smart slicer : 
+1 field  :
+search fields
+S
+the slicer is a text taking any input from the user 
+it connects to n8n workflow and triggrer it :through a webhook defined in n8n 
+send the input from the user to the workflow 
+
+
+tthe workflow returns a list of values . it doesnt matter the workflow what is doing 
+the important thing is that the worflow result should be a list of values 
+the value filteered by the n8n workflow  are defined by the logic created in n8n 
+the simople idea is that the user search for word card per exmaple : 
+the worflow connects to chatgpt ai and to a table or tables in dtabae . per exmaple and check this word what it means and search in all columns of that table for that word ( doesnt ened to be the same, rather to have thesame context bae on ai model how it sees things ) 
+
+
+after finishing , the workflow will return a list of values ( the list of values is an exactextarct of all values from the table columns that matche the context of the input ) 
+
+the custom visual read that respone, and for each value of the respone it compare it with the values of the list of fields adding to the field search fieldas 
+and then it filters all the rows base on that comparison 
+
+
+question 1 :  level of difficulty
+question 2  : doable or not 
+quyestion 3 :  generic or not ? i think from what i expalined it is as generic as it can be 
+
+
+  question4 :  rating the idea 
+question 5 :  value of the visual 
+question 6 :  do you think people would be interest in such thing 
+
+
+remember to be honest, straught topoint , dont gazelight me,  be direct, dont be gentle , if the idea is not good say it . i prefer the truth rather than gzlighting me  and working on smething that wont be useful 
+
+
+
+chatgpr plan : 
+You are a senior TypeScript engineer and Power BI custom visual expert.
+
+Your task is to build a clean, maintainable, and performant Power BI custom visual called:
+
+"Smart Multi-Mode Slicer"
+
+---
+
+## 🎯 OBJECTIVE
+
+Create a custom slicer visual that allows users to filter data using a text input with multiple modes:
+
+1. Exact match
+2. Contains match
+3. Fuzzy match
+4. AI-powered match (via webhook)
+
+The visual must work within Power BI sandbox constraints and follow best practices for performance, structure, and maintainability.
+
+---
+
+## 🧩 CORE REQUIREMENTS
+
+INPUT:
+
+* Single text input field
+* Debounced input (300–500ms)
+
+MODES:
+
+* Exact
+* Contains (default)
+* Fuzzy
+* AI
+
+UI:
+
+* Input field at top
+* Mode toggle (radio buttons or segmented control)
+* Optional: loading indicator for AI mode
+* Optional: tooltip explaining each mode
+
+---
+
+## ⚙️ FUNCTIONAL BEHAVIOR
+
+1. DATA HANDLING
+
+* Read values from dataView (categorical or table)
+* Extract target column values
+* Normalize values (lowercase, trim)
+
+2. FILTERING LOGIC
+
+Implement a modular filtering engine:
+
+* Exact:
+  strict equality match
+
+* Contains:
+  substring match
+
+* Fuzzy:
+  use Fuse.js OR implement lightweight similarity scoring
+  must be efficient (avoid O(n^2) behavior)
+
+* AI:
+  send POST request to webhook endpoint
+  payload:
+  {
+  "query": "<user input>",
+  "column": "<column name>"
+  }
+
+  expected response:
+  {
+  "values": ["value1", "value2", ...]
+  }
+
+  then:
+
+  * normalize response values
+  * match them against dataset values
+  * apply filter
+
+3. FILTER APPLICATION
+
+* Use Power BI selection manager OR JSON filter
+* Ensure filtering is stable and does not break cross-filtering
+
+---
+
+## 🏗️ ARCHITECTURE REQUIREMENTS
+
+Code must be modular and split into clear components:
+
+* UIController (input + mode toggle)
+* FilterEngine
+
+  * exactMatch()
+  * containsMatch()
+  * fuzzyMatch()
+  * aiMatch()
+* DataService (extract + normalize data)
+* ApiService (handle webhook calls)
+* StateManager (manage current input, mode, results)
+
+NO monolithic files.
+
+---
+
+## ⚠️ POWER BI CONSTRAINTS (CRITICAL)
+
+* Respect sandbox limitations
+* External API calls must use fetch and be safe (CORS, HTTPS)
+* Do NOT block UI during async calls
+* Handle cases where API fails or is slow
+
+---
+
+## 🚀 PERFORMANCE REQUIREMENTS
+
+* Debounce input
+* Cache results for repeated queries (especially AI)
+* Limit maximum processed values if dataset is large
+* Avoid unnecessary re-renders
+* Cancel or ignore outdated async requests
+
+---
+
+## 🧠 UX REQUIREMENTS
+
+* Default mode = Contains
+* Show loading indicator in AI mode
+* Gracefully handle:
+
+  * no results
+  * API errors
+* Optional: suggest switching modes based on input
+
+---
+
+## 🔐 SECURITY
+
+* Do not hardcode secrets
+* Validate API responses
+* Handle malformed data safely
+
+---
+
+## 🧪 TESTING
+
+Include testable logic for:
+
+* empty input
+* large datasets
+* invalid AI responses
+* rapid typing (debounce validation)
+
+---
+
+## 📦 OUTPUT FORMAT
+
+Provide:
+
+1. Project structure (folders + files)
+2. TypeScript code for each module
+3. Clear comments explaining logic
+4. Any required external libraries (e.g., Fuse.js)
+5. Example webhook call implementation
+6. Instructions to integrate into Power BI visual lifecycle (update, constructor, etc.)
+
+---
+
+## 🧨 IMPORTANT RULES
+
+* DO NOT overcomplicate UI
+* DO NOT mix logic and UI
+* DO NOT ignore Power BI limitations
+* PRIORITIZE performance over cleverness
+* KEEP code readable and production-ready
+
+---
+
+## 🎯 GOAL
+
+The final result should feel like a professional-grade custom visual that could pass Microsoft certification (or be close to it).
+
+Build step by step, and explain key decisions briefly where needed.
+
+
+
+
+
+
+replit prompt : 
+PROMPT START
+
+You are a senior TypeScript engineer with deep expertise in Power BI custom visuals using the powerbi-visuals-tools (pbiviz) SDK.
+
+Your task is to build a complete, production-ready Power BI custom visual called "Smart AI Slicer".
+
+This visual will NOT be submitted for Microsoft certification. Build accordingly — no certification constraints apply.
+
+WHAT THE VISUAL DOES
+The user drags one or more columns into a single data role called "Search Fields." The visual renders a text input and a mode toggle. As the user types, the visual filters the report based on the selected matching mode.
+
+There are four modes:
+
+Contains (default) — substring match
+Exact — strict equality
+Fuzzy — similarity-based match using Fuse.js
+AI — sends the user's input to an n8n webhook, receives a list of matching values back, and uses that list to filter the data
+The AI mode is the core differentiator. The webhook URL is configured by the user in the visual's format panel — it is never hardcoded.
+
+PROJECT STRUCTURE
+Initialize with pbiviz new SmartAISlicer then structure the src/ folder as follows:
+
+src/
+├── visual.ts              # Power BI lifecycle: constructor, update, destroy
+├── ui/
+│   └── UIController.ts    # Renders input + mode toggle + loading + error display
+├── engine/
+│   └── FilterEngine.ts    # exactMatch, containsMatch, fuzzyMatch, aiMatch
+├── services/
+│   ├── DataService.ts     # Extracts and normalizes values from dataView
+│   └── ApiService.ts      # Handles webhook POST, AbortController, response parsing
+└── state/
+    └── StateManager.ts    # Holds current query, mode, cached results
+style/
+└── visual.less            # Minimal styles only
+capabilities.json
+pbiviz.json
+CAPABILITIES (capabilities.json)
+Define one data role:
+
+{
+  "name": "searchFields",
+  "kind": "Grouping",
+  "displayName": "Search Fields",
+  "description": "Add one or more columns to search and filter on"
+}
+One dataViewMapping: categorical, mapping to searchFields.
+
+Format panel settings:
+
+webhookUrl — text, default empty string, label "AI Webhook URL"
+fuzzyThreshold — numeric, default 0.35, min 0, max 1, label "Fuzzy Match Threshold"
+maxRows — numeric, default 10000, label "Max Rows to Process"
+EACH MODULE — WHAT TO BUILD
+DataService.ts
+Receives the DataView from the update call
+Extracts all values from all columns in the searchFields role
+Returns a flat array of normalized strings: value.toString().toLowerCase().trim()
+Also returns the raw DataViewCategoryColumn[] so the filter can reference the correct column source
+StateManager.ts
+Stores: currentQuery: string, currentMode: Mode, cache: Map<string, string[]>
+Mode is a union type: "contains" | "exact" | "fuzzy" | "ai"
+Cache key: "${mode}:${query}"
+Methods: get, set, getCached, setCached, clearCache
+FilterEngine.ts
+containsMatch(values, query) — returns values where value.includes(query)
+exactMatch(values, query) — returns values where value === query
+fuzzyMatch(values, query, threshold) — uses Fuse.js, returns matched values above threshold
+aiMatch(values, apiService, query, columns, webhookUrl) — calls ApiService.callWebhook, receives { values: string[] }, normalizes response values, cross-matches against values array, returns intersection
+All methods return string[].
+
+ApiService.ts
+callWebhook(url, query, columns) — sends a POST request:
+{
+  "query": "<user input>",
+  "columns": ["col1", "col2"]
+}
+Expected response: { "values": ["val1", "val2", ...] }
+Uses AbortController — cancels any in-flight request before sending a new one
+Validates response shape before returning — if malformed, throws a typed error
+On network error or non-2xx response, throws a typed error
+UIController.ts
+Renders into the visual's root div
+Elements: text input, four mode buttons (radio-style toggle), loading spinner (hidden by default), error message area (hidden by default)
+Attaches a debounced (400ms) input event listener — calls the provided onQuery callback
+Attaches click listeners on mode buttons — calls the provided onModeChange callback
+showLoading(), hideLoading(), showError(msg), hideError() methods
+Does not contain any filtering logic
+visual.ts (main entry point)
+constructor: initialize DataService, StateManager, UIController, ApiService, FilterEngine. Create the root container div. Instantiate UIController with onQuery and onModeChange callbacks.
+update(options): call DataService to extract values. If query is non-empty, re-run the current filter and re-apply.
+On query or mode change:
+Check StateManager cache — if hit, skip to step 4
+If mode is AI, show loading spinner
+Run the appropriate FilterEngine method
+Hide spinner
+Cache the result
+Apply filter via host.applyJsonFilter
+destroy: cancel any in-flight API request, remove DOM
+Filter Application
+Use the Power BI Advanced Filter API:
+
+import { FilterType } from "powerbi-models";
+const filter = {
+  $schema: "http://powerbi.com/product/schema#advanced",
+  target: {
+    table: column.source.queryName.split(".")[0],
+    column: column.source.displayName
+  },
+  filterType: FilterType.Advanced,
+  logicalOperator: "Or",
+  conditions: matchedValues.map(v => ({
+    operator: "Is",
+    value: v
+  }))
+};
+host.applyJsonFilter(filter, "general", "filter", FilterAction.merge);
+If matchedValues is empty or query is empty, call host.applyJsonFilter(null, "general", "filter", FilterAction.remove) to clear the filter.
+
+STYLING (visual.less)
+Keep it minimal and clean:
+
+Input: full width, border-radius 4px, 8px padding, 1px solid border
+Mode toggle: four inline buttons, selected state has a distinct background
+Loading spinner: simple CSS animation, shown inline next to input
+Error message: small red text below input
+No external CSS frameworks
+DEPENDENCIES
+In package.json, add:
+
+"fuse.js": "^7.0.0"
+Import in FilterEngine:
+
+import Fuse from "fuse.js";
+ERROR HANDLING RULES
+Webhook unreachable or returns non-2xx: show "Could not reach AI service" in UI, clear filter, do not throw
+Response is not { values: string[] }: show "Unexpected response from AI service", clear filter, do not throw
+Empty result from any mode: show "No matching values found", clear filter
+Empty query: always clear filter and hide error, no API call
+TESTING CONSIDERATIONS
+Make the following units independently testable (pure functions, no Power BI SDK dependency):
+
+All four FilterEngine methods
+DataService.normalizeValues
+ApiService.parseResponse
+StateManager.getCached / setCached
+WHAT NOT TO DO
+Do not hardcode any URL, key, or secret
+Do not mix UI logic into FilterEngine or DataService
+Do not block the UI thread during async operations
+Do not ignore AbortController — always cancel stale requests
+Do not skip response validation in ApiService
+DELIVERABLES
+Provide:
+
+All source files with full TypeScript code
+Complete capabilities.json
+Complete pbiviz.json with display name "Smart AI Slicer", icon path, and guid
+style/visual.less with all styles
+Brief note on how to build and package: pbiviz package
+Build step by step, module by module. Explain key decisions briefly where needed.

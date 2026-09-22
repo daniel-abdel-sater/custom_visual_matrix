@@ -1,0 +1,1534 @@
+{
+  "privileges": [],
+  "supportsKeyboardFocus": true,
+  "supportsLandingPage": true,
+  "supportsMultiVisualSelection": true,
+  "supportsHighlight": true,
+  "dataRoles": [
+    {
+      "name": "rowCategory",
+      "kind": "Grouping",
+      "displayName": "Row"
+    },
+    {
+      "name": "colCategory",
+      "kind": "Grouping",
+      "displayName": "Column"
+    },
+    {
+      "name": "values",
+      "kind": "GroupingOrMeasure",
+      "displayName": "Values",
+      "description": "Numeric, text, date \u2014 any data type. Each bound measure gets its own sub-box. Format pane adapts color options to the detected type."
+    },
+    {
+      "name": "severity",
+      "kind": "GroupingOrMeasure",
+      "displayName": "Alerts"
+    },
+    {
+      "name": "alertReason",
+      "kind": "GroupingOrMeasure",
+      "displayName": "Alerts Description"
+    },
+    {
+      "name": "isNew",
+      "kind": "Measure",
+      "displayName": "New flag (0/1)"
+    },
+    {
+      "name": "outlierFlag",
+      "kind": "GroupingOrMeasure",
+      "displayName": "Outlier flag"
+    },
+    {
+      "name": "animStyle",
+      "kind": "GroupingOrMeasure",
+      "displayName": "Animation"
+    },
+    {
+      "name": "animSpeed",
+      "kind": "Measure",
+      "displayName": "Animation speed (0-100)"
+    },
+    {
+      "name": "tooltips",
+      "kind": "Measure",
+      "displayName": "Tooltips"
+    },
+    {
+      "name": "filterTargets",
+      "kind": "GroupingOrMeasure",
+      "displayName": "Filter target columns",
+      "description": "Optional. Bind the underlying COLUMN (not a measure) corresponding to each Values measure. Clicking a cell cross-filters other visuals by these columns; drillthrough carries them too. Paired positionally with Values. Does not affect cell values, colors, or animations."
+    }
+  ],
+  "dataViewMappings": [
+    {
+      "conditions": [
+        {
+          "rowCategory": {
+            "max": 2
+          },
+          "colCategory": {
+            "max": 1
+          },
+          "values": {
+            "max": 6
+          },
+          "severity": {
+            "max": 1
+          },
+          "alertReason": {
+            "max": 1
+          },
+          "isNew": {
+            "max": 1
+          },
+          "outlierFlag": {
+            "max": 1
+          },
+          "animStyle": {
+            "max": 1
+          },
+          "animSpeed": {
+            "max": 1
+          },
+          "filterTargets": {
+            "max": 6
+          }
+        }
+      ],
+      "table": {
+        "rows": {
+          "select": [
+            {
+              "for": {
+                "in": "rowCategory"
+              }
+            },
+            {
+              "for": {
+                "in": "colCategory"
+              }
+            },
+            {
+              "for": {
+                "in": "values"
+              }
+            },
+            {
+              "for": {
+                "in": "severity"
+              }
+            },
+            {
+              "for": {
+                "in": "alertReason"
+              }
+            },
+            {
+              "for": {
+                "in": "isNew"
+              }
+            },
+            {
+              "for": {
+                "in": "outlierFlag"
+              }
+            },
+            {
+              "for": {
+                "in": "animStyle"
+              }
+            },
+            {
+              "for": {
+                "in": "animSpeed"
+              }
+            },
+            {
+              "for": {
+                "in": "tooltips"
+              }
+            },
+            {
+              "for": {
+                "in": "filterTargets"
+              }
+            }
+          ],
+          "dataReductionAlgorithm": {
+            "top": {
+              "count": 60000
+            }
+          }
+        }
+      }
+    }
+  ],
+  "tooltips": {
+    "supportedTypes": {
+      "default": true,
+      "canvas": true
+    },
+    "roles": [
+      "tooltips"
+    ],
+    "supportEnhancedTooltips": true
+  },
+  "objects": {
+    "general": {
+      "displayName": "General",
+      "properties": {
+        "filter": {
+          "type": { "filter": true }
+        },
+        "themeMode": {
+          "displayName": "Theme",
+          "type": {
+            "enumeration": [
+              {
+                "value": "auto",
+                "displayName": "Auto (follow report)"
+              },
+              {
+                "value": "dark",
+                "displayName": "Dark"
+              },
+              {
+                "value": "light",
+                "displayName": "Light"
+              }
+            ]
+          }
+        },
+        "defaultAnimation": {
+          "displayName": "Default animation",
+          "type": {
+            "enumeration": [
+              { "value": "none",       "displayName": "none" },
+              { "value": "shimmer",    "displayName": "shimmer" },
+              { "value": "blink",      "displayName": "blink" },
+              { "value": "pulse",      "displayName": "pulse" },
+              { "value": "bounce",     "displayName": "bounce" },
+              { "value": "shake",      "displayName": "shake" },
+              { "value": "spin",       "displayName": "spin" },
+              { "value": "breathe",    "displayName": "breathe" },
+              { "value": "colorshift", "displayName": "colorshift" },
+              { "value": "wobble",     "displayName": "wobble" },
+              { "value": "siren",      "displayName": "siren" },
+              { "value": "radar",      "displayName": "radar" },
+              { "value": "ripple",     "displayName": "ripple" },
+              { "value": "strobe",     "displayName": "strobe" },
+              { "value": "heartbeat",  "displayName": "heartbeat" },
+              { "value": "flicker",    "displayName": "flicker" },
+              { "value": "scanner",    "displayName": "scanner" },
+              { "value": "stripes",    "displayName": "stripes" },
+              { "value": "corner",     "displayName": "corner" },
+              { "value": "alertCrit",  "displayName": "alertCrit" },
+              { "value": "alertWarn",  "displayName": "alertWarn" }
+            ]
+          }
+        },
+        "shimmerIntensity": {
+          "displayName": "Shimmer intensity (0-100)",
+          "type": {
+            "numeric": true
+          }
+        },
+        "defaultAnimationSpeed": {
+          "displayName": "Default speed (0-100)",
+          "type": {
+            "numeric": true
+          }
+        },
+        "animationRandomness": {
+          "displayName": "Animation randomness (0-100)",
+          "type": {
+            "numeric": true
+          }
+        },
+        "maxAnimatedCells": {
+          "displayName": "Max animated cells",
+          "type": {
+            "numeric": true
+          }
+        }
+      }
+    },
+    "toolbar": {
+      "displayName": "Toolbar (runtime overrides)",
+      "properties": {
+        "showLabels": {
+          "type": {
+            "bool": true
+          }
+        },
+        "showTotals": {
+          "type": {
+            "bool": true
+          }
+        },
+        "showOutliers": {
+          "type": {
+            "bool": true
+          }
+        },
+        "showRowMax": {
+          "type": {
+            "bool": true
+          }
+        },
+        "showNewBadge": {
+          "type": {
+            "bool": true
+          }
+        },
+        "showAlertPanel": {
+          "type": {
+            "bool": true
+          }
+        },
+        "showSearch": {
+          "type": {
+            "bool": true
+          }
+        },
+        "pivot": {
+          "type": {
+            "bool": true
+          }
+        },
+        "diverging": {
+          "type": {
+            "bool": true
+          }
+        },
+        "scaleName": {
+          "type": {
+            "text": true
+          }
+        },
+        "sortMode": {
+          "type": {
+            "text": true
+          }
+        },
+        "rowSort": {
+          "type": {
+            "text": true
+          }
+        },
+        "colSort": {
+          "type": {
+            "text": true
+          }
+        },
+        "zoomLevel": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "themeMode": {
+          "type": {
+            "text": true
+          }
+        },
+        "showLabelsDefault": {
+          "type": {
+            "bool": true
+          }
+        },
+        "showTotalsDefault": {
+          "type": {
+            "bool": true
+          }
+        },
+        "showOutliersDefault": {
+          "type": {
+            "bool": true
+          }
+        },
+        "showRowMaxDefault": {
+          "type": {
+            "bool": true
+          }
+        },
+        "showNewBadgeDefault": {
+          "type": {
+            "bool": true
+          }
+        },
+        "showAlertPanelDefault": {
+          "type": {
+            "bool": true
+          }
+        },
+        "showSearchDefault": {
+          "type": {
+            "bool": true
+          }
+        },
+        "pivotDefault": {
+          "type": {
+            "bool": true
+          }
+        },
+        "divergingDefault": {
+          "type": {
+            "bool": true
+          }
+        },
+        "scaleNameDefault": {
+          "type": {
+            "text": true
+          }
+        },
+        "themeModeDefault": {
+          "type": {
+            "text": true
+          }
+        }
+      }
+    },
+    "grid": {
+      "displayName": "Grid",
+      "properties": {
+        "cellRadius": {
+          "displayName": "Cell radius (px)",
+          "type": {
+            "numeric": true
+          }
+        },
+        "cellGap": {
+          "displayName": "Cell gap (px)",
+          "type": {
+            "numeric": true
+          }
+        },
+        "cellGapV": {
+          "displayName": "Vertical cell gap",
+          "type": {
+            "numeric": true
+          }
+        },
+        "cellHeightMax": {
+          "displayName": "Cell height",
+          "type": {
+            "numeric": true
+          }
+        },
+        "cellWidth": {
+          "displayName": "Cell width",
+          "type": {
+            "numeric": true
+          }
+        },
+        "rowLabelWidth": {
+          "displayName": "Row label width",
+          "type": {
+            "numeric": true
+          }
+        },
+        "totalColWidth": {
+          "displayName": "Total col width",
+          "type": {
+            "numeric": true
+          }
+        },
+        "colHeaderHeight": {
+          "displayName": "Column header height (0 = dynamic)",
+          "type": {
+            "numeric": true
+          }
+        },
+        "multiValueLayout": {
+          "displayName": "Multi-value layout",
+          "type": {
+            "enumeration": [
+              { "value": "split", "displayName": "Split \u2014 one box per measure" },
+              { "value": "stack", "displayName": "Stack \u2014 all measures in one box" }
+            ]
+          }
+        },
+        "multiValueGroupBg": {
+          "displayName": "Group background (multi-value)",
+          "type": { "bool": true }
+        },
+        "multiValueBoxGap": {
+          "displayName": "Space between boxes (px)",
+          "type": { "numeric": true }
+        },
+        "multiValueColumnGap": {
+          "displayName": "Extra space between columns (multi-value, px)",
+          "type": { "numeric": true }
+        },
+        "multiValueGroupPadding": {
+          "displayName": "Group background padding (px)",
+          "type": { "numeric": true }
+        }
+      }
+    },
+    "colorsByMeasure": {
+      "displayName": "Per Measure Settings",
+      "properties": {
+        "measurePicker": {
+          "displayName": "Apply settings to",
+          "type": { "text": true }
+        },
+        "bgScale": {
+          "displayName": "Background color scale",
+          "type": { "text": true }
+        },
+        "bgColorFx": {
+          "displayName": "Background color",
+          "type": { "fill": { "solid": { "color": true } } }
+        },
+        "textScale": {
+          "displayName": "Text color scale",
+          "type": { "text": true }
+        },
+        "textColorFx": {
+          "displayName": "Text color",
+          "type": { "fill": { "solid": { "color": true } } }
+        },
+        "boxWidth": {
+          "displayName": "Box width (px, 0 = auto)",
+          "type": { "numeric": true }
+        },
+        "measureSettings": {
+          "displayName": "Measure settings (internal)",
+          "type": { "text": true }
+        },
+        "m0_bgFx":   { "displayName": "Background color (M1)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m0_bgFx",   "selector": ["values"] } } },
+        "m0_textFx": { "displayName": "Text color (M1)",       "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m0_textFx", "selector": ["values"] } } },
+        "m1_bgFx":   { "displayName": "Background color (M2)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m1_bgFx",   "selector": ["values"] } } },
+        "m1_textFx": { "displayName": "Text color (M2)",       "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m1_textFx", "selector": ["values"] } } },
+        "m2_bgFx":   { "displayName": "Background color (M3)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m2_bgFx",   "selector": ["values"] } } },
+        "m2_textFx": { "displayName": "Text color (M3)",       "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m2_textFx", "selector": ["values"] } } },
+        "m3_bgFx":   { "displayName": "Background color (M4)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m3_bgFx",   "selector": ["values"] } } },
+        "m3_textFx": { "displayName": "Text color (M4)",       "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m3_textFx", "selector": ["values"] } } },
+        "m4_bgFx":   { "displayName": "Background color (M5)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m4_bgFx",   "selector": ["values"] } } },
+        "m4_textFx": { "displayName": "Text color (M5)",       "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m4_textFx", "selector": ["values"] } } },
+        "m5_bgFx":   { "displayName": "Background color (M6)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m5_bgFx",   "selector": ["values"] } } },
+        "m5_textFx": { "displayName": "Text color (M6)",       "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "values", "output": { "property": "m5_textFx", "selector": ["values"] } } },
+        "m0_boxWidth": { "displayName": "Box width (M1)", "type": { "numeric": true } },
+        "m1_boxWidth": { "displayName": "Box width (M2)", "type": { "numeric": true } },
+        "m2_boxWidth": { "displayName": "Box width (M3)", "type": { "numeric": true } },
+        "m3_boxWidth": { "displayName": "Box width (M4)", "type": { "numeric": true } },
+        "m4_boxWidth": { "displayName": "Box width (M5)", "type": { "numeric": true } },
+        "m5_boxWidth": { "displayName": "Box width (M6)", "type": { "numeric": true } },
+        "m0_fontSize": { "displayName": "Font size (M1)", "type": { "numeric": true } },
+        "m1_fontSize": { "displayName": "Font size (M2)", "type": { "numeric": true } },
+        "m2_fontSize": { "displayName": "Font size (M3)", "type": { "numeric": true } },
+        "m3_fontSize": { "displayName": "Font size (M4)", "type": { "numeric": true } },
+        "m4_fontSize": { "displayName": "Font size (M5)", "type": { "numeric": true } },
+        "m5_fontSize": { "displayName": "Font size (M6)", "type": { "numeric": true } }
+      }
+    },
+    "typography": {
+      "displayName": "Typography",
+      "properties": {
+        "rowLabelFontSize":   { "displayName": "Row label font size (px)",        "type": { "numeric": true } },
+        "rowLabelFontColor":  { "displayName": "Row label font color",            "type": { "fill": { "solid": { "color": true } } } },
+        "rowLabelBgColor":    { "displayName": "Row label background",            "type": { "fill": { "solid": { "color": true } } } },
+        "colLabelFontSize":   { "displayName": "Column label font size (px)",     "type": { "numeric": true } },
+        "colLabelFontColor":  { "displayName": "Column label font color",         "type": { "fill": { "solid": { "color": true } } } },
+        "colLabelBgColor":    { "displayName": "Column label background",         "type": { "fill": { "solid": { "color": true } } } }
+      }
+    },
+    "bindingFields": {
+      "displayName": "Binding fields",
+      "properties": {
+        "rowTotalMeasure":  { "displayName": "Row total measure",      "type": { "text": true } },
+        "outlierMeasure":   { "displayName": "Outlier measure",        "type": { "text": true } },
+        "rowMaxMeasure":    { "displayName": "Row-max measure",        "type": { "text": true } },
+        "compareMeasure":   { "displayName": "Compare delta measure",  "type": { "text": true } },
+        "glowMeasure":      { "displayName": "Animation glow measure", "type": { "text": true } }
+      }
+    },
+    "filterBehavior": {
+      "displayName": "Filter behavior",
+      "properties": {
+        "mode": { "displayName": "Scope when clicking cell", "type": { "text": true } },
+        "m0_includeInFilter": { "displayName": "Include M1 in filter", "type": { "bool": true } },
+        "m1_includeInFilter": { "displayName": "Include M2 in filter", "type": { "bool": true } },
+        "m2_includeInFilter": { "displayName": "Include M3 in filter", "type": { "bool": true } },
+        "m3_includeInFilter": { "displayName": "Include M4 in filter", "type": { "bool": true } },
+        "m4_includeInFilter": { "displayName": "Include M5 in filter", "type": { "bool": true } },
+        "m5_includeInFilter": { "displayName": "Include M6 in filter", "type": { "bool": true } }
+      }
+    },
+    "colors": {
+      "displayName": "Colors",
+      "properties": {
+        "scaleName": {
+          "displayName": "Color scale",
+          "type": {
+            "enumeration": [
+              {
+                "value": "fixed",
+                "displayName": "Fixed color"
+              },
+              {
+                "value": "Viridis",
+                "displayName": "Viridis"
+              },
+              {
+                "value": "Plasma",
+                "displayName": "Plasma"
+              },
+              {
+                "value": "Magma",
+                "displayName": "Magma"
+              },
+              {
+                "value": "Inferno",
+                "displayName": "Inferno"
+              },
+              {
+                "value": "Cividis",
+                "displayName": "Cividis"
+              },
+              {
+                "value": "Turbo",
+                "displayName": "Turbo"
+              },
+              {
+                "value": "Rainbow",
+                "displayName": "Rainbow"
+              },
+              {
+                "value": "Spectrum",
+                "displayName": "Spectrum"
+              },
+              {
+                "value": "Jet",
+                "displayName": "Jet"
+              },
+              {
+                "value": "HSV",
+                "displayName": "HSV"
+              },
+              {
+                "value": "Warm",
+                "displayName": "Warm"
+              },
+              {
+                "value": "Cool",
+                "displayName": "Cool"
+              },
+              {
+                "value": "Heat",
+                "displayName": "Heat"
+              },
+              {
+                "value": "Fire",
+                "displayName": "Fire"
+              },
+              {
+                "value": "Ocean",
+                "displayName": "Ocean"
+              },
+              {
+                "value": "Sunset",
+                "displayName": "Sunset"
+              },
+              {
+                "value": "Sunrise",
+                "displayName": "Sunrise"
+              },
+              {
+                "value": "Forest",
+                "displayName": "Forest"
+              },
+              {
+                "value": "Earth",
+                "displayName": "Earth"
+              },
+              {
+                "value": "Pastel",
+                "displayName": "Pastel"
+              },
+              {
+                "value": "Twilight",
+                "displayName": "Twilight"
+              },
+              {
+                "value": "Candy",
+                "displayName": "Candy"
+              },
+              {
+                "value": "Blues",
+                "displayName": "Blues"
+              },
+              {
+                "value": "Sky",
+                "displayName": "Sky"
+              },
+              {
+                "value": "Cyan",
+                "displayName": "Cyan"
+              },
+              {
+                "value": "Teal",
+                "displayName": "Teal"
+              },
+              {
+                "value": "CyanTeal",
+                "displayName": "Cyan \u2192 Teal"
+              },
+              {
+                "value": "Greens",
+                "displayName": "Greens"
+              },
+              {
+                "value": "Emerald",
+                "displayName": "Emerald"
+              },
+              {
+                "value": "Mint",
+                "displayName": "Mint"
+              },
+              {
+                "value": "Lime",
+                "displayName": "Lime"
+              },
+              {
+                "value": "Yellow",
+                "displayName": "Yellow"
+              },
+              {
+                "value": "Oranges",
+                "displayName": "Oranges"
+              },
+              {
+                "value": "Reds",
+                "displayName": "Reds"
+              },
+              {
+                "value": "Rose",
+                "displayName": "Rose"
+              },
+              {
+                "value": "Pink",
+                "displayName": "Pink"
+              },
+              {
+                "value": "Berry",
+                "displayName": "Berry"
+              },
+              {
+                "value": "Purples",
+                "displayName": "Purples"
+              },
+              {
+                "value": "Indigo",
+                "displayName": "Indigo"
+              },
+              {
+                "value": "Royal",
+                "displayName": "Royal Blue"
+              },
+              {
+                "value": "Slate",
+                "displayName": "Slate"
+              },
+              {
+                "value": "Greys",
+                "displayName": "Greys"
+              },
+              {
+                "value": "Dusk",
+                "displayName": "Dusk"
+              },
+              {
+                "value": "Dawn",
+                "displayName": "Dawn"
+              },
+              {
+                "value": "Aurora",
+                "displayName": "Aurora"
+              },
+              {
+                "value": "Neon",
+                "displayName": "Neon"
+              },
+              {
+                "value": "Copper",
+                "displayName": "Copper"
+              },
+              {
+                "value": "Sand",
+                "displayName": "Sand"
+              },
+              {
+                "value": "Ice",
+                "displayName": "Ice"
+              },
+              {
+                "value": "BlueRed",
+                "displayName": "Blue \u2192 Red"
+              },
+              {
+                "value": "GreenRed",
+                "displayName": "Green \u2192 Red"
+              },
+              {
+                "value": "RdBu",
+                "displayName": "RdBu"
+              },
+              {
+                "value": "RdYlGn",
+                "displayName": "RdYlGn"
+              },
+              {
+                "value": "PiYG",
+                "displayName": "PiYG"
+              },
+              {
+                "value": "PRGn",
+                "displayName": "PRGn"
+              },
+              {
+                "value": "BrBG",
+                "displayName": "BrBG"
+              },
+              {
+                "value": "SpectralRev",
+                "displayName": "Spectral (reversed)"
+              },
+              {
+                "value": "Sapphire",
+                "displayName": "Sapphire"
+              },
+              {
+                "value": "Amethyst",
+                "displayName": "Amethyst"
+              },
+              {
+                "value": "Crimson",
+                "displayName": "Crimson"
+              }
+            ]
+          }
+        },
+        "cellColor": {
+          "displayName": "Cell color",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "diverging": {
+          "displayName": "Diverging (RdBu, centered at mean)",
+          "type": {
+            "bool": true
+          }
+        },
+        "rowMaxColor": {
+          "displayName": "Row-max outline",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "newDotColor": {
+          "displayName": "New dot color",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "outlierTop": {
+          "displayName": "Outlier top",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "outlierBot": {
+          "displayName": "Outlier bottom",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "features": {
+      "displayName": "Features (defaults)",
+      "properties": {
+        "showRowLabels": {
+          "displayName": "Row labels",
+          "type": {
+            "bool": true
+          }
+        },
+        "showColLabels": {
+          "displayName": "Column labels",
+          "type": {
+            "bool": true
+          }
+        },
+        "colHeaderPos": {
+          "displayName": "Column header position",
+          "type": {
+            "enumeration": [
+              { "value": "top",    "displayName": "Top" },
+              { "value": "bottom", "displayName": "Bottom" }
+            ]
+          }
+        },
+        "showLabels": {
+          "displayName": "Cell value",
+          "type": {
+            "bool": true
+          }
+        },
+        "labelDensity": {
+          "displayName": "Cell value density (0-100)",
+          "type": {
+            "numeric": true
+          }
+        },
+        "showCellText": {
+          "displayName": "Cell text",
+          "type": {
+            "bool": true
+          }
+        },
+        "cellTextDensity": {
+          "displayName": "Cell text density (0-100)",
+          "type": {
+            "numeric": true
+          }
+        },
+        "showTotals": {
+          "displayName": "Row/Col totals",
+          "type": {
+            "bool": true
+          }
+        },
+        "showOutliers": {
+          "displayName": "Outlier markers",
+          "type": {
+            "bool": true
+          }
+        },
+        "showRowMax": {
+          "displayName": "Row-max outline",
+          "type": {
+            "bool": true
+          }
+        },
+        "showNewBadge": {
+          "displayName": "New dot",
+          "type": {
+            "bool": true
+          }
+        },
+        "showAlertPanel": {
+          "displayName": "Alerts side panel",
+          "type": {
+            "bool": true
+          }
+        },
+        "showSearch": {
+          "displayName": "Search bar",
+          "type": {
+            "bool": true
+          }
+        },
+        "compare": {
+          "displayName": "Compare mode (delta)",
+          "type": {
+            "bool": true
+          }
+        },
+        "pivot": {
+          "displayName": "Pivot rows\u2194cols",
+          "type": {
+            "bool": true
+          }
+        }
+      }
+    },
+    "scaling": {
+      "displayName": "Scaling",
+      "properties": {
+        "view": {
+          "displayName": "View",
+          "type": { "text": true }
+        },
+        "scaleMode": {
+          "displayName": "Scale Mode",
+          "type": {
+            "enumeration": [
+              { "value": "auto",  "displayName": "Auto" },
+              { "value": "fixed", "displayName": "Fixed" }
+            ]
+          }
+        },
+        "referenceSize":  { "displayName": "Reference Size (px)", "type": { "numeric": true } },
+        "fixedScale":     { "displayName": "Fixed Scale Value",   "type": { "numeric": true } },
+        "minScale":       { "displayName": "Min Scale",           "type": { "numeric": true } },
+        "maxScale":       { "displayName": "Max Scale",           "type": { "numeric": true } },
+        "toolbarScaleMode": {
+          "displayName": "Toolbar Scale Mode",
+          "type": {
+            "enumeration": [
+              { "value": "sync",  "displayName": "Sync with body" },
+              { "value": "auto",  "displayName": "Auto" },
+              { "value": "fixed", "displayName": "Fixed" }
+            ]
+          }
+        },
+        "toolbarReferenceSize": { "displayName": "Toolbar Reference Size (px)", "type": { "numeric": true } },
+        "toolbarFixedScale":    { "displayName": "Toolbar Fixed Scale Value",   "type": { "numeric": true } },
+        "toolbarMinScale":      { "displayName": "Toolbar Min Scale",           "type": { "numeric": true } },
+        "toolbarMaxScale":      { "displayName": "Toolbar Max Scale",           "type": { "numeric": true } }
+      }
+    },
+    "severityCard": {
+      "displayName": "Alerts",
+      "properties": {
+        "indexMap": {
+          "displayName": "(internal) slot map",
+          "type": {
+            "text": true
+          }
+        },
+        "defaultAnim": {
+          "displayName": "Default animation",
+          "type": {
+            "enumeration": [
+              { "value": "none",       "displayName": "none" },
+              { "value": "blink",      "displayName": "blink" },
+              { "value": "pulse",      "displayName": "pulse" },
+              { "value": "bounce",     "displayName": "bounce" },
+              { "value": "shake",      "displayName": "shake" },
+              { "value": "spin",       "displayName": "spin" },
+              { "value": "breathe",    "displayName": "breathe" },
+              { "value": "colorshift", "displayName": "colorshift" },
+              { "value": "wobble",     "displayName": "wobble" },
+              { "value": "siren",      "displayName": "siren" },
+              { "value": "radar",      "displayName": "radar" },
+              { "value": "ripple",     "displayName": "ripple" },
+              { "value": "strobe",     "displayName": "strobe" },
+              { "value": "heartbeat",  "displayName": "heartbeat" },
+              { "value": "flicker",    "displayName": "flicker" },
+              { "value": "scanner",    "displayName": "scanner" },
+              { "value": "stripes",    "displayName": "stripes" },
+              { "value": "corner",     "displayName": "corner" },
+              { "value": "alertCrit",  "displayName": "alertCrit" },
+              { "value": "alertWarn",  "displayName": "alertWarn" }
+            ]
+          }
+        },
+        "defaultSpeed": {
+          "displayName": "Default speed (0-100)",
+          "type": {
+            "numeric": true
+          }
+        },
+        "s0_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s0_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s0_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s1_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s1_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s1_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s2_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s2_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s2_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s3_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s3_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s3_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s4_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s4_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s4_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s5_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s5_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s5_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s6_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s6_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s6_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s7_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s7_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s7_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s8_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s8_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s8_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s9_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s9_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s9_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s10_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s10_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s10_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s11_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s11_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s11_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s12_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s12_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s12_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s13_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s13_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s13_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s14_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s14_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s14_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s15_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s15_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s15_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s16_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s16_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s16_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s17_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s17_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s17_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s18_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s18_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s18_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s19_color": {
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "s19_anim": {
+          "type": {
+            "text": true
+          }
+        },
+        "s19_speed": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s0_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s1_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s2_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s3_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s4_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s5_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s6_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s7_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s8_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s9_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s10_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s11_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s12_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s13_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s14_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s15_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s16_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s17_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s18_rand": {
+          "type": {
+            "numeric": true
+          }
+        },
+        "s19_rand": {
+          "type": {
+            "numeric": true
+          }
+        }
+      }
+    }
+  }
+}

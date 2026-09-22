@@ -1,0 +1,1061 @@
+.ds-root {
+    /* Container-aware scale factor. Set by JS in applyCssVars(); fallback
+       1 keeps the visual rendering at its design size if the var is missing
+       (e.g. unit tests, design-time previews). */
+    --s: 1;
+
+    --ds-bg: #0e1219;
+    --ds-border: #1a1f29;
+    --ds-radius: 18px;
+    --ds-padding: 22px;
+
+    --ds-h-label: #8b96ad;
+    --ds-h-label-fs: 11px;
+    --ds-h-scope: #6e798f;
+    --ds-h-scope-fs: 11px;
+
+    --ds-r-value: #ffffff;
+    --ds-r-value-fs: 13px;
+    --ds-r-sep: #6e798f;
+    --ds-r-sep-fs: 13px;
+    --ds-r-span: #8b96ad;
+    --ds-r-span-fs: 12px;
+
+    --ds-track: #05070b;
+    --ds-fill: #5a7dff;
+    --ds-fill-glow: #508cff;
+    --ds-fill-glow-px: 14px;
+    --ds-track-h: 6px;
+
+    --ds-thumb-bg: #1a2540;
+    --ds-thumb-border: #78aaff;
+    --ds-thumb-glow: #508cff;
+    --ds-thumb-glow-px: 18px;
+    --ds-thumb-size: 26px;
+    --ds-thumb-bw: 1px;
+
+    --ds-tick-minor: rgba(160, 180, 220, 0.16);
+    --ds-tick-major: rgba(190, 210, 255, 0.42);
+
+    --ds-axis: #6e798f;
+    --ds-axis-fs: 10px;
+
+    --ds-tip-bg: #0c1220;
+    --ds-tip-border: #78aaff;
+    --ds-tip-text: #eaf1ff;
+    --ds-tip-fs: 11px;
+
+    --ds-p-bg: #0c1220;
+    --ds-p-bg-active: #1a2540;
+    --ds-p-border: #1a1f29;
+    --ds-p-text: #8b96ad;
+    --ds-p-text-active: #eaf1ff;
+    --ds-p-fs: 10px;
+
+    --ds-gc-bg: #0c1220;
+    --ds-gc-bg-active: #1a2540;
+    --ds-gc-border: #1a1f29;
+    --ds-gc-text: #8b96ad;
+    --ds-gc-text-active: #eaf1ff;
+    --ds-gc-glow: #508cff;
+    --ds-gc-glow-size: 10px;
+    --ds-gc-fs: 11px;
+    --ds-gc-w: 24px;
+
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    font-family: "Segoe UI", Inter, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    * { box-sizing: border-box; }
+
+    .ds-shell {
+        /* `position: relative` is REQUIRED — the magnifier (`.ds-mag`) is
+           appended to .ds-shell with `position: absolute`. Without this,
+           absolute children fall back to the initial containing block and
+           position incorrectly. */
+        position: relative;
+        background: var(--ds-bg);
+        border: 1px solid var(--ds-border);
+        border-radius: var(--ds-radius);
+        padding: var(--ds-padding);
+        box-shadow: 0 calc(var(--s) * 24px) calc(var(--s) * 60px) rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .03);
+        display: flex;
+        flex-direction: column;
+        gap: calc(var(--s) * 14px);
+        height: 100%;
+
+        /* Split layout: header / presets / custom-label stay at the TOP;
+           the track-scroll (histogram) and axis labels stay at the BOTTOM.
+           When the container is taller than the slicer's natural height,
+           empty space appears in the MIDDLE — between presets and track.
+           `margin-top: auto` on the track-scroll pushes it (and everything
+           after it) to the bottom of the flex column. */
+        > .ds-track-scroll { margin-top: auto; }
+    }
+
+    .ds-landing {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        color: var(--ds-h-label);
+        font-family: "Segoe UI", system-ui, sans-serif;
+        text-align: center;
+        padding: 20px;
+        .ds-landing-title { font-size: 14px; letter-spacing: 0.16em; color: var(--ds-r-value); text-transform: uppercase; }
+        .ds-landing-body  { font-size: 12px; color: var(--ds-h-scope); max-width: 360px; }
+    }
+
+    .ds-header {
+        display: flex;
+        /* Center alignment so icon buttons (22 px) and the granularity pill
+           (28 px outer) and text labels all sit on the same horizontal line. */
+        align-items: center;
+        justify-content: space-between;
+        gap: calc(var(--s) * 16px);
+        flex-wrap: wrap;
+
+        .ds-header-left { display: inline-flex; align-items: center; gap: calc(var(--s) * 12px); }
+        .ds-header-right { display: inline-flex; align-items: center; gap: calc(var(--s) * 12px); }
+        .ds-header-label {
+            font-family: "JetBrains Mono", ui-monospace, monospace;
+            font-size: var(--ds-h-label-fs);
+            letter-spacing: 0.18em;
+            color: var(--ds-h-label);
+            font-weight: 500;
+        }
+        .ds-header-scope {
+            font-family: "JetBrains Mono", ui-monospace, monospace;
+            font-size: var(--ds-h-scope-fs);
+            letter-spacing: 0.16em;
+            color: var(--ds-h-scope);
+        }
+
+        .ds-readout {
+            font-family: "JetBrains Mono", ui-monospace, monospace;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.04em;
+            display: inline-flex; align-items: baseline; gap: 0;
+
+            .ds-readout-value {
+                position: relative;
+                display: inline-block;
+                padding: 2px 6px;
+                margin: -2px -2px;
+                border-radius: 6px;
+                transition: background-color 140ms ease, box-shadow 140ms ease;
+                cursor: text;
+
+                &:hover { background: color-mix(in srgb, var(--ds-r-value) 8%, transparent); }
+                &:has([readonly]) { cursor: default; &:hover { background: transparent; } }
+                &.editing {
+                    background: color-mix(in srgb, var(--ds-thumb-border) 12%, transparent);
+                    box-shadow: 0 0 0 1px var(--ds-thumb-border);
+                }
+                &.invalid {
+                    box-shadow: 0 0 0 1px #ff5b5b;
+                    animation: ds-shake 0.3s;
+                }
+            }
+
+            .ds-readout-input {
+                background: transparent;
+                border: 0;
+                outline: none;
+                color: var(--ds-r-value);
+                font: inherit;
+                font-size: var(--ds-r-value-fs);
+                font-weight: 500;
+                font-variant-numeric: tabular-nums;
+                letter-spacing: inherit;
+                padding: 0;
+                margin: 0;
+                width: auto;
+                caret-color: var(--ds-thumb-border);
+                &::selection { background: color-mix(in srgb, var(--ds-thumb-border) 30%, transparent); }
+                &[readonly] { cursor: default; opacity: 0.7; }
+            }
+
+            .ds-readout-sep    { color: var(--ds-r-sep);    font-size: var(--ds-r-sep-fs);   padding: 0 calc(var(--s) * 10px); }
+            .ds-readout-span   { color: var(--ds-r-span);   font-size: var(--ds-r-span-fs);  margin-left: calc(var(--s) * 12px); }
+
+            /* Fully-outside scope — replaces date readout with a RED italic
+               warning. Same red tone as the partial-overlap note so the
+               two warnings read as one design family. */
+            &.ds-readout-invalid {
+                .ds-readout-msg {
+                    color: #ff5b5b;
+                    font-size: calc(var(--ds-r-value-fs) * 0.85);
+                    letter-spacing: 0.04em;
+                    font-style: italic;
+                    white-space: normal;
+                    text-align: right;
+                }
+            }
+
+            /* Partial overlap — appended after the dates. Red, smaller,
+               regular weight. Wraps to the next line on narrow widths. */
+            &.ds-readout-warn .ds-readout-note {
+                color: #ff5b5b;
+                font-size: calc(var(--ds-r-value-fs) * 0.8);
+                letter-spacing: 0.04em;
+                margin-left: calc(var(--s) * 8px);
+                white-space: nowrap;
+            }
+        }
+
+        .ds-header-right {
+            display: inline-flex;
+            align-items: center;
+            gap: calc(var(--s) * 14px);
+            flex-wrap: wrap;
+        }
+
+    }
+
+    /* Custom Label caption — its own row between the presets and the track. */
+    .ds-custom-label {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: calc(var(--s) * 11px);
+        letter-spacing: 0.14em;
+        color: var(--ds-h-scope);
+        text-transform: uppercase;
+        opacity: 0.9;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .ds-gran {
+        display: inline-flex;
+        align-items: center;
+        gap: 0;
+        padding: calc(var(--s) * 2px);
+        background: var(--ds-gc-bg);
+        border: 1px solid var(--ds-gc-border);
+        border-radius: 999px;
+        flex-shrink: 0;
+
+        .ds-gran-btn {
+            border: 0;
+            margin: 0;
+            background: transparent;
+            color: var(--ds-gc-text);
+            font-family: "JetBrains Mono", ui-monospace, monospace;
+            font-size: var(--ds-gc-fs);
+            font-weight: 500;
+            letter-spacing: 0.08em;
+            min-width: var(--ds-gc-w, 24px);
+            height: calc(var(--ds-gc-w, 24px) - calc(var(--s) * 2px));
+            padding: 0 calc(var(--s) * 6px);
+            border-radius: 999px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 140ms ease, color 140ms ease, box-shadow 200ms ease, transform 140ms ease;
+
+            &:hover {
+                color: var(--ds-gc-text-active);
+            }
+            &:focus-visible {
+                outline: 2px solid var(--ds-gc-glow);
+                outline-offset: 2px;
+            }
+            &.active {
+                background: var(--ds-gc-bg-active);
+                color: var(--ds-gc-text-active);
+                box-shadow:
+                    0 0 0 1px var(--ds-gc-glow),
+                    0 0 var(--ds-gc-glow-size, 10px) var(--ds-gc-glow),
+                    inset 0 1px 0 rgba(255, 255, 255, .12);
+            }
+        }
+    }
+
+    /* ── Reset + Expand toolbar buttons ── */
+    .ds-tools {
+        display: inline-flex;
+        align-items: center;
+        gap: calc(var(--s) * 4px);
+        margin-left: calc(var(--s) * 6px);
+
+        .ds-tool-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            /* Match the granularity segmented buttons so the toolbar reads
+               as a single coherent control row. */
+            width:  var(--ds-gc-w, 24px);
+            height: calc(var(--ds-gc-w, 24px) - 2px);
+            padding: 0;
+            background: transparent;
+            border: 1px solid var(--ds-border);
+            border-radius: calc(var(--s) * 6px);
+            color: var(--ds-h-label);
+            cursor: pointer;
+            transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+
+            svg { display: block; width: calc(var(--s) * 14px); height: calc(var(--s) * 14px); }
+
+            &:hover {
+                color: var(--ds-r-value);
+                border-color: var(--ds-thumb-border);
+                background: color-mix(in srgb, var(--ds-thumb-border) 12%, transparent);
+            }
+            &:focus-visible {
+                outline: 2px solid var(--ds-thumb-border);
+                outline-offset: 2px;
+            }
+            &.disabled {
+                opacity: 0.35;
+                cursor: default;
+                &:hover {
+                    color: var(--ds-h-label);
+                    border-color: var(--ds-border);
+                    background: transparent;
+                }
+            }
+
+            /* Active state — currently used by the selection-mode toggle when
+               single-value selection is on. Same accent treatment as a
+               selected preset chip. */
+            &.active {
+                color: var(--ds-r-value);
+                border-color: var(--ds-thumb-border);
+                background: color-mix(in srgb, var(--ds-thumb-border) 20%, transparent);
+                box-shadow: 0 0 8px color-mix(in srgb, var(--ds-thumb-border) 30%, transparent);
+            }
+        }
+    }
+
+    .ds-presets {
+        display: flex;
+        flex-wrap: wrap;
+        gap: calc(var(--s) * 6px);
+
+        .ds-chip {
+            background: var(--ds-p-bg);
+            color: var(--ds-p-text);
+            border: 1px solid var(--ds-p-border);
+            border-radius: 999px;
+            font-family: "JetBrains Mono", ui-monospace, monospace;
+            font-size: var(--ds-p-fs);
+            letter-spacing: 0.12em;
+            padding: calc(var(--s) * 5px) calc(var(--s) * 12px);
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+
+            &:hover { color: var(--ds-p-text-active); border-color: var(--ds-thumb-border); }
+            &.active {
+                background: var(--ds-p-bg-active);
+                color: var(--ds-p-text-active);
+                border-color: var(--ds-thumb-border);
+            }
+            &:focus-visible {
+                outline: 2px solid var(--ds-thumb-border);
+                outline-offset: 2px;
+            }
+            /* Preset's natural range doesn't overlap with the bound data —
+               click is a no-op so the slicer never force-selects an empty
+               range. Visual: 35% opacity, dim cursor, no hover highlight. */
+            &.disabled {
+                opacity: 0.35;
+                cursor: not-allowed;
+                &:hover { color: var(--ds-p-text); border-color: var(--ds-p-border); }
+            }
+        }
+    }
+
+    .ds-track-scroll {
+        position: relative;
+        width: 100%;
+        /* Track zoom is disabled — keep overflow hidden so no accidental
+           horizontal scroll on trackpads / wheel. */
+        overflow-x: hidden;
+        overflow-y: hidden;
+        scrollbar-width: none;             /* Firefox */
+        -ms-overflow-style: none;          /* IE / old Edge */
+        &::-webkit-scrollbar { display: none; }   /* Chromium / WebKit */
+    }
+
+    .ds-track-wrap {
+        position: relative;
+        width: calc(100% * var(--ds-track-zoom, 1));
+        min-width: 100%;
+        /* Top / bottom breathing space for the knobs:
+             half-knob diameter
+           + thumb border width (the inset ring that draws the knob outline)
+           + 4 px scaled buffer so the full circle is never clipped, even
+             after the hover scale (1.18×). */
+        --ds-knob-pad: calc(
+            var(--ds-thumb-size, calc(var(--s) * 14px)) / 2
+            + var(--ds-thumb-bw, 1px)
+            + calc(var(--s) * 4px)
+        );
+        /* Wrap height = whichever is taller:
+           • bars layout    → track-h + 2 × knob-pad + tick row
+           • stem layout    → stem-h + 2 × knob-pad
+           So when the user grows the Stem Height beyond the bars area, the
+           wrap expands so the knobs always have room — never clipped. */
+        height: max(
+            calc(var(--ds-track-h) + 2 * var(--ds-knob-pad) + calc(var(--s) * 6px)),
+            calc(var(--ds-thumb-stick-h, calc(var(--s) * 80px)) + 2 * var(--ds-knob-pad))
+        );
+        /* Track padding = half the scaled thumb + 1px border. Set by JS in
+           applyCssVars() to keep the thumb fully visible at any scale. The
+           same value is consumed by the JS positioning math (clientX→ratio,
+           ratio→CSS); see `Visual._trackPad` in visual.ts. */
+        padding: 0 var(--ds-track-pad, 14px);
+        touch-action: none;
+        cursor: pointer;
+        user-select: none;
+
+        /* Single-value mode — there's no range to fill, so hide the bar
+           entirely. Removes any glow / shadow leakage at the thumb. */
+        &.single-mode .ds-fill { display: none; }
+
+        /* Out-of-scope preset — selection visuals hidden; the histogram
+           stays visible (all dim) so the user still has data context. */
+        /* Out-of-scope mode — selection visuals stay in the DOM but blend
+           into the dim track so they read as "no real selection". The
+           histogram bars (already all dim) provide the data context; the
+           red message in the readout carries the explanatory weight. */
+        &.invalid-preset {
+            .ds-fill { display: none; }
+            .ds-thumb {
+                .ds-thumb-stem {
+                    background: var(--ds-track);
+                    box-shadow: none;
+                }
+                .ds-thumb-knob {
+                    background: var(--ds-track);
+                    box-shadow:
+                        0 0 0 var(--ds-thumb-bw) color-mix(in srgb, var(--ds-track) 80%, transparent);
+                }
+                /* No glow / scale on hover in this state — would look
+                   active when the slicer is effectively deselected. */
+                &:hover, &:focus-visible, &.dragging {
+                    .ds-thumb-stem { width: calc(var(--s) * 2px); box-shadow: none; }
+                    .ds-thumb-knob { transform: translate(-50%, -50%); }
+                }
+            }
+        }
+
+        /* Baseline — 1px line at the bottom of the bars area, BELOW the
+           bottom knob clearance. */
+        .ds-track {
+            position: absolute;
+            left: var(--ds-track-pad, 14px); right: var(--ds-track-pad, 14px);
+            bottom: calc(var(--ds-knob-pad) + calc(var(--s) * 6px));
+            height: 1px;
+            background: var(--ds-tick-major);
+            opacity: 0.5;
+            pointer-events: none;
+        }
+
+        /* Histogram bars container — flex row with zero gap, edge-to-edge.
+           Height = `--ds-track-h` (the user-controlled "Track Height"
+           setting). Bars grow from the baseline upward to fill this area. */
+        .ds-bars {
+            position: absolute;
+            left: var(--ds-track-pad, 14px);
+            right: var(--ds-track-pad, 14px);
+            bottom: calc(var(--ds-knob-pad) + calc(var(--s) * 6px));
+            height: var(--ds-track-h);
+            display: flex;
+            align-items: flex-end;
+            gap: 0;
+            pointer-events: none;
+        }
+
+        .ds-bar {
+            flex: 1 0 0;
+            min-width: 0;
+            align-self: flex-end;
+            border-radius: calc(var(--s) * 1px) calc(var(--s) * 1px) 0 0;
+            transition: background-color 140ms ease, opacity 140ms ease;
+            pointer-events: none;
+            position: relative;
+            overflow: hidden;
+
+            /* Dim bars use the Track → Track Color setting so the entire
+               "track" theming flows to the histogram empties. */
+            &.dim {
+                background: color-mix(in srgb, var(--ds-track) 80%, var(--ds-tick-major) 20%);
+            }
+            &.lit {
+                background: var(--ds-fill);
+            }
+            /* Partial bar — only the [--bar-lo, --bar-hi] slice is lit;
+               the rest shows the dim track colour. Used when
+               _lastCommittedRange has sub-bucket precision (e.g. 14 days
+               selected while viewing at Month or Year granularity). */
+            &.partial {
+                background: linear-gradient(to right,
+                    color-mix(in srgb, var(--ds-track) 80%, var(--ds-tick-major) 20%) var(--bar-lo, 0%),
+                    var(--ds-fill) var(--bar-lo, 0%),
+                    var(--ds-fill) var(--bar-hi, 100%),
+                    color-mix(in srgb, var(--ds-track) 80%, var(--ds-tick-major) 20%) var(--bar-hi, 100%)
+                );
+            }
+            /* Shared glow + wave animation for both fully-lit and partial bars. */
+            &.lit, &.partial {
+                box-shadow:
+                    0 0 var(--ds-fill-glow-px, calc(var(--s) * 4px))
+                    color-mix(in srgb, var(--ds-fill-glow) 60%, transparent);
+
+                /* Wave overlay — each lit bar runs the same opacity-pulse
+                   keyframes, but staggered by `--bar-i` (0..1) so the peak
+                   travels left → right across the histogram. Single bright
+                   highlight passes through; bars are otherwise dark. */
+                &::before {
+                    content: "";
+                    position: absolute;
+                    inset: 0;
+                    background: color-mix(in srgb, var(--ds-shimmer, #ffffff) 80%, transparent);
+                    pointer-events: none;
+                    mix-blend-mode: screen;
+                    opacity: 0;
+                    animation: ds-bar-wave var(--ds-anim-duration, 2.6s) linear infinite;
+                    /* Positive delay = leftmost bar (bar-i=0) plays first;
+                       rightmost (bar-i=1) waits 50% of the cycle. The wave
+                       sweeps L→R during the first half of each cycle, then
+                       all bars rest for the second half. */
+                    animation-delay: calc(var(--bar-i, 0) * var(--ds-anim-duration, 2.6s) * 0.5);
+                }
+            }
+            /* For partial bars, confine the shimmer to the lit strip only —
+               override inset so the ::before doesn't bleed into the dim areas. */
+            &.partial::before {
+                inset: 0 calc(100% - var(--bar-hi, 100%)) 0 var(--bar-lo, 0%);
+            }
+        }
+
+        /* Ticks sit BELOW the baseline (spec §05 — "Small marks under
+           the baseline"), still inside the bottom knob clearance area. */
+        .ds-ticks {
+            position: absolute;
+            left: var(--ds-track-pad, 14px); right: var(--ds-track-pad, 14px);
+            bottom: calc(var(--ds-knob-pad) - calc(var(--s) * 1px));
+            height: calc(var(--s) * 6px);
+            pointer-events: none;
+            .ds-tick {
+                position: absolute;
+                top: 0;
+                width: 1px;
+                height: calc(var(--s) * 4px);
+                transform: translateX(-50%);
+                background: var(--ds-tick-minor);
+                border-radius: 1px;
+                &.major {
+                    height: calc(var(--s) * 6px);
+                    background: var(--ds-tick-major);
+                }
+            }
+        }
+
+        /* Selection now reads via the LIT BARS' colour — no rectangular
+           overlay. The element stays in the DOM (positioning math relies on
+           it) but is fully transparent. */
+        .ds-fill {
+            position: absolute;
+            left: var(--ds-track-pad, 14px);
+            top: var(--ds-knob-pad);
+            bottom: calc(var(--ds-knob-pad) + calc(var(--s) * 6px));
+            background: transparent;
+            pointer-events: none;
+            transition: left 80ms linear, width 80ms linear;
+        }
+
+        /* Spec §07 anatomy — stem with knobs at top and bottom. The .ds-thumb
+           is a transparent 14px-wide hit area spanning the full bars area;
+           visual elements (.ds-thumb-stem + 2 × .ds-thumb-knob) live inside.
+           Old "circle thumb" styling is replaced — `--ds-thumb-size` now
+           controls the knob diameter, not the whole thumb. */
+        .ds-thumb {
+            position: absolute;
+            /* Vertically centered on the BARS' midline. Stem height is
+               controlled independently by --ds-thumb-stick-h, so the stem
+               can extend above and below the bars (knobs outside) or sit
+               within them (knobs inside) at the user's choice. */
+            top: 50%;
+            height: var(--ds-thumb-stick-h, calc(var(--s) * 80px));
+            transform: translate(-50%, -50%);
+            width: calc(var(--s) * 14px);   /* hit area */
+            background: transparent;
+            cursor: grab;
+            outline: none;
+            touch-action: none;
+            z-index: 2;
+
+            &:active { cursor: grabbing; }
+
+            .ds-thumb-stem {
+                position: absolute;
+                left: 50%;
+                top: 0; bottom: 0;
+                width: calc(var(--s) * 2px);
+                transform: translateX(-50%);
+                background: var(--ds-thumb-border);
+                box-shadow: 0 0 calc(var(--s) * 6px) color-mix(in srgb, var(--ds-thumb-glow) 60%, transparent);
+                pointer-events: none;
+                transition: width 140ms ease, box-shadow 200ms ease;
+            }
+
+            .ds-thumb-knob {
+                position: absolute;
+                left: 50%;
+                width: var(--ds-thumb-size, calc(var(--s) * 14px));
+                height: var(--ds-thumb-size, calc(var(--s) * 14px));
+                border-radius: 50%;
+                background: var(--ds-thumb-bg);
+                box-shadow:
+                    0 0 0 var(--ds-thumb-bw) var(--ds-thumb-border),
+                    0 0 var(--ds-thumb-glow-px, calc(var(--s) * 14px)) color-mix(in srgb, var(--ds-thumb-glow) 55%, transparent);
+                transform: translate(-50%, -50%);
+                pointer-events: none;
+                transition: transform 140ms ease, box-shadow 200ms ease;
+
+                &.top    { top: 0; }
+                &.bottom { top: 100%; }
+            }
+
+            &:hover, &:focus-visible, &.dragging {
+                .ds-thumb-stem {
+                    width: calc(var(--s) * 3px);
+                    box-shadow: 0 0 calc(var(--s) * 12px) color-mix(in srgb, var(--ds-thumb-glow) 80%, transparent);
+                }
+                .ds-thumb-knob {
+                    transform: translate(-50%, -50%) scale(1.18);
+                    box-shadow:
+                        0 0 0 calc(var(--ds-thumb-bw) + 0.5px) var(--ds-thumb-border),
+                        0 0 calc(var(--ds-thumb-glow-px, calc(var(--s) * 14px)) * 1.5) color-mix(in srgb, var(--ds-thumb-glow) 85%, transparent);
+                }
+            }
+
+            .ds-tip {
+                position: absolute;
+                bottom: calc(100% + calc(var(--s) * 10px));
+                left: 50%;
+                transform: translateX(-50%);
+                background: var(--ds-tip-bg);
+                color: var(--ds-tip-text);
+                border: 1px solid var(--ds-tip-border);
+                border-radius: calc(var(--s) * 8px);
+                padding: calc(var(--s) * 4px) calc(var(--s) * 9px);
+                font-family: "JetBrains Mono", ui-monospace, monospace;
+                font-size: var(--ds-tip-fs);
+                letter-spacing: 0.06em;
+                white-space: nowrap;
+                font-variant-numeric: tabular-nums;
+                pointer-events: none;
+                opacity: 0;
+                transition: opacity 140ms ease, transform 140ms ease;
+                box-shadow: 0 4px 14px rgba(0, 0, 0, .6);
+
+                &:after {
+                    content: "";
+                    position: absolute;
+                    bottom: -4px; left: 50%;
+                    transform: translateX(-50%) rotate(45deg);
+                    width: 6px; height: 6px;
+                    background: var(--ds-tip-bg);
+                    border-right: 1px solid var(--ds-tip-border);
+                    border-bottom: 1px solid var(--ds-tip-border);
+                }
+            }
+            &:hover .ds-tip,
+            &:focus-visible .ds-tip,
+            &.dragging .ds-tip { opacity: 1; }
+        }
+    }
+
+    .ds-axis {
+        position: relative;
+        height: calc(var(--s) * 16px);
+        padding: 0;
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: var(--ds-axis-fs);
+        letter-spacing: 0.16em;
+        color: var(--ds-axis);
+        font-variant-numeric: tabular-nums;
+
+        .ds-axis-label {
+            position: absolute;
+            top: 0;
+            white-space: nowrap;
+            transform: translateX(-50%);            /* mid: centered on its X */
+
+            &.anchor-left  { transform: translateX(0);     }   /* lo: anchored at the left tick */
+            &.anchor-right { transform: translateX(-100%); }   /* hi: anchored at the right tick */
+        }
+    }
+
+    /* ── #02 Magnifier (now also a hover-scrub control)
+       The magnifier is appended to `.ds-shell` (not the track-wrap) and its
+       `top`/`left` are set by JS to follow the active thumb's viewport
+       position. The transform pulls it up off the track and centers it
+       horizontally over the thumb. ── */
+    .ds-mag {
+        position: absolute;
+        transform: translate(-50%, calc(-100% - calc(var(--s) * 16px))) translateY(calc(var(--s) * 4px));
+        display: inline-flex;
+        align-items: center;
+        gap: 0;
+        padding: calc(var(--s) * 6px) calc(var(--s) * 8px);
+        background: var(--ds-tip-bg);
+        color: var(--ds-tip-text);
+        border: 1px solid var(--ds-tip-border);
+        border-radius: 8px;
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: var(--ds-tip-fs);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        opacity: 0;
+        transition: opacity 140ms ease, transform 140ms ease;
+        pointer-events: auto;
+        cursor: pointer;
+        z-index: 50;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, .4);
+
+        &.scrub-disabled { cursor: pointer; }
+
+        &.visible { opacity: 1; transform: translate(-50%, calc(-100% - calc(var(--s) * 16px))) translateY(0); }
+
+        .ds-mag-cell {
+            display: inline-block;
+            min-width: calc(var(--s) * 22px);
+            padding: calc(var(--s) * 2px) calc(var(--s) * 4px);
+            text-align: center;
+            color: color-mix(in srgb, var(--ds-tip-text) 50%, transparent);
+            border-radius: 4px;
+            transition: color 140ms ease, background-color 140ms ease;
+
+            &:hover {
+                color: var(--ds-tip-text);
+                background: color-mix(in srgb, var(--ds-thumb-border) 12%, transparent);
+            }
+
+            &.active {
+                color: var(--ds-tip-text);
+                font-weight: 600;
+                box-shadow: inset 0 0 0 1px var(--ds-thumb-border);
+                background: color-mix(in srgb, var(--ds-thumb-border) 18%, transparent);
+            }
+        }
+
+        .ds-mag-arrow {
+            position: absolute;
+            bottom: -4px;
+            left: 50%;
+            transform: translateX(-50%) rotate(45deg);
+            width: 7px; height: 7px;
+            background: var(--ds-tip-bg);
+            border-right: 1px solid var(--ds-tip-border);
+            border-bottom: 1px solid var(--ds-tip-border);
+        }
+    }
+
+    /* ── #C Zoom band ── */
+    .ds-zoomband {
+        position: relative;
+        height: 0;
+        margin: 0 var(--ds-track-pad, 14px);
+        padding: 0 8px;
+        background: var(--ds-track);
+        border-radius: 999px;
+        opacity: 0;
+        overflow: hidden;
+        cursor: pointer;
+        touch-action: none;
+        transition: height 250ms ease, opacity 200ms ease, margin-top 250ms ease;
+
+        &.visible {
+            height: 36px;
+            opacity: 1;
+            margin-top: 6px;
+        }
+
+        .ds-zb-fill {
+            position: absolute;
+            top: 50%; left: 50%;
+            height: 4px;
+            transform: translateY(-50%);
+            background: linear-gradient(90deg,
+                color-mix(in srgb, var(--ds-fill) 60%, transparent) 0%,
+                var(--ds-fill) 50%,
+                color-mix(in srgb, var(--ds-fill) 60%, transparent) 100%);
+            border-radius: 999px;
+            box-shadow: 0 0 8px var(--ds-fill-glow);
+            pointer-events: none;
+        }
+
+        .ds-zb-tick {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            font-family: "JetBrains Mono", ui-monospace, monospace;
+            font-size: 9px;
+            letter-spacing: 0.08em;
+            color: color-mix(in srgb, var(--ds-axis) 60%, transparent);
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            pointer-events: none;
+            transition: color 120ms ease;
+
+            &.active {
+                color: var(--ds-r-value);
+                font-weight: 600;
+            }
+        }
+
+        .ds-zb-thumb {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 14px; height: 14px;
+            border-radius: 50%;
+            background: var(--ds-thumb-bg);
+            box-shadow:
+                0 0 0 var(--ds-thumb-bw) var(--ds-thumb-border),
+                0 0 8px color-mix(in srgb, var(--ds-thumb-glow) 50%, transparent);
+            cursor: grab;
+            touch-action: none;
+            transition: transform 100ms ease, box-shadow 200ms ease;
+            z-index: 2;
+
+            &:hover, &:active {
+                transform: translate(-50%, -50%) scale(1.15);
+                box-shadow:
+                    0 0 0 calc(var(--ds-thumb-bw) + 0.5px) var(--ds-thumb-border),
+                    0 0 14px color-mix(in srgb, var(--ds-thumb-glow) 70%, transparent);
+            }
+            &:active { cursor: grabbing; }
+        }
+    }
+
+    @keyframes ds-shake {
+        0%, 100% { transform: translateX(0); }
+        25%      { transform: translateX(-2px); }
+        75%      { transform: translateX(2px); }
+    }
+
+    /* Single narrow opacity peak — combined with per-bar animation-delay
+       this creates a wave that sweeps L→R across the lit bars. */
+    @keyframes ds-bar-wave {
+        0%, 100%  { opacity: 0; }
+        15%       { opacity: var(--ds-anim-opacity, 0.7); }
+        30%       { opacity: 0; }
+    }
+
+    /* ── Light theme overrides ──
+       Tokens follow "claude design plan/light mode.md". Class is toggled by
+       JS (`.theme-light`) when the user picks Light in the Theme dropdown.
+       Format-pane colours flow through CSS vars; class only handles the
+       depth/gradient/halo tokens that can't be expressed as a single colour. */
+    &.theme-light {
+        .ds-shell {
+            box-shadow:
+                0 1px 2px  rgba(15, 20, 40, .04),
+                0 12px 32px rgba(15, 20, 40, .06);
+        }
+
+        // Track: top→bottom blue-grey gradient + inner edge ring.
+        .ds-track {
+            background: linear-gradient(180deg, #EEF2FB, #E3EAF7);
+            box-shadow:
+                inset 0 1px 2px rgba(60, 90, 160, .10),
+                inset 0 0 0 1px rgba(60, 90, 160, .12);
+        }
+
+        // .ds-fill stays transparent in light mode — bars carry the
+        // selection colour through their `.lit` state. Adding a fill
+        // background here would cover the histogram bars.
+
+        // Magnifier: lighter elevation shadow on light backgrounds.
+        .ds-mag {
+            box-shadow:
+                0 6px 18px rgba(15, 20, 40, .14),
+                0 1px 3px  rgba(15, 20, 40, .08);
+        }
+
+        // Thumb: identical anatomy to dark mode — transparent wrapper,
+        // stem + knobs carry their own styling via CSS variables. No
+        // theme-specific overrides here.
+        // The inline thumb-tip (small tooltip on hover) gets a softer
+        // shadow so the dark-mode rgba(0,0,0,.6) doesn't smear on white.
+        .ds-thumb .ds-tip {
+            box-shadow:
+                0 6px 16px rgba(15, 20, 40, .18),
+                0 0 0 1px  rgba(15, 20, 40, .04);
+        }
+
+        // Chips & Granularity Control: keep glow tight on white backgrounds.
+        .ds-chip {
+            box-shadow: 0 1px 2px rgba(15, 20, 40, .04);
+            &.active {
+                box-shadow:
+                    0 0 0 1px var(--ds-thumb-border),
+                    0 0 8px color-mix(in srgb, var(--ds-thumb-border) 25%, transparent);
+            }
+        }
+
+        .ds-gran .ds-gran-btn.active {
+            box-shadow:
+                0 0 0 1px var(--ds-gc-glow),
+                0 0 var(--ds-gc-glow-size, 10px) color-mix(in srgb, var(--ds-gc-glow) 35%, transparent);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .ds-thumb, .ds-fill, .ds-chip { transition: none !important; }
+        .ds-fill { animation: none !important; }
+        .ds-bar.lit::before, .ds-bar.partial::before { animation: none !important; }
+    }
+
+    @media (forced-colors: active) {
+        .ds-shell { border-color: CanvasText; }
+        .ds-track { background: Canvas; box-shadow: none; outline: 1px solid CanvasText; }
+        .ds-fill  { background: Highlight; box-shadow: none; }
+        .ds-thumb { background: Canvas; box-shadow: 0 0 0 2px CanvasText; }
+        .ds-chip  { color: CanvasText; border-color: CanvasText; background: Canvas; }
+        .ds-chip.active { background: Highlight; color: HighlightText; }
+    }
+
+    /* Legacy high-contrast fallback — older Windows themes don't trigger
+       `forced-colors: active` but DO set `host.colorPalette.isHighContrast`,
+       which the JS reads and toggles `.ds-high-contrast` on the root. */
+    &.ds-high-contrast {
+        .ds-shell { border-color: CanvasText; }
+        .ds-track { background: Canvas; box-shadow: none; outline: 1px solid CanvasText; }
+        .ds-fill  { background: Highlight; box-shadow: none; }
+        .ds-thumb { background: Canvas; box-shadow: 0 0 0 2px CanvasText; }
+        .ds-chip  { color: CanvasText; border-color: CanvasText; background: Canvas; }
+        .ds-chip.active { background: Highlight; color: HighlightText; }
+        .ds-toast { background: Canvas; color: CanvasText; border: 1px solid CanvasText; box-shadow: none; }
+    }
+
+    /* ---------------------------------------------------------------- *
+     *  Transient toast — slides from above the visual, fades, removes.
+     *  Used to announce the auto-switch from single → range when the
+     *  user clicks a multi-day preset in single mode.
+     * ---------------------------------------------------------------- */
+    position: relative; /* anchor for the absolutely positioned toast */
+
+    .ds-toast {
+        position: absolute;
+        top: calc(var(--s) * 10px);
+        left: 50%;
+        transform: translate(-50%, calc(var(--s) * -22px));
+        z-index: 100;
+        pointer-events: none;
+        opacity: 0;
+
+        background: rgba(28, 36, 56, 0.94);
+        color: #eaf1ff;
+        border: 1px solid rgba(120, 170, 255, 0.45);
+        border-radius: calc(var(--s) * 10px);
+        padding: calc(var(--s) * 7px) calc(var(--s) * 14px);
+        font-size: calc(var(--s) * 11px);
+        font-weight: 500;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+
+        box-shadow:
+            0 calc(var(--s) * 6px) calc(var(--s) * 18px) rgba(0, 0, 0, 0.35),
+            0 0 calc(var(--s) * 14px) rgba(120, 170, 255, 0.22);
+
+        transition:
+            transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
+            opacity   0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+        &.visible {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+    }
+
+    &.theme-light .ds-toast {
+        background: rgba(255, 255, 255, 0.97);
+        color: #0d1330;
+        border-color: rgba(58, 95, 230, 0.4);
+        box-shadow:
+            0 calc(var(--s) * 6px) calc(var(--s) * 18px) rgba(13, 19, 48, 0.18),
+            0 0 calc(var(--s) * 12px) rgba(58, 95, 230, 0.16);
+    }
+
+    /* ─── Reset right-click context menu ──────────────────────────────── */
+    .ds-reset-menu {
+        position: absolute;
+        z-index: 200;
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        min-width: calc(var(--s) * 148px);
+        background: var(--ds-container-bg, #0e1219);
+        border: 1px solid var(--ds-border);
+        border-radius: calc(var(--s) * 8px);
+        box-shadow:
+            0 calc(var(--s) * 6px) calc(var(--s) * 20px) rgba(0, 0, 0, 0.45),
+            0 0 0 1px rgba(120, 170, 255, 0.08);
+        padding: calc(var(--s) * 4px);
+        opacity: 0;
+        transform: translateY(calc(var(--s) * -6px));
+        transition: opacity 0.18s ease, transform 0.18s ease;
+        pointer-events: none;
+
+        &.visible {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+    }
+
+    .ds-reset-menu-item {
+        display: block;
+        width: 100%;
+        padding: calc(var(--s) * 7px) calc(var(--s) * 12px);
+        background: transparent;
+        border: none;
+        border-radius: calc(var(--s) * 5px);
+        color: var(--ds-h-label);
+        font-size: calc(var(--s) * 12px);
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+        transition: background-color 100ms ease, color 100ms ease;
+
+        &:hover {
+            background: color-mix(in srgb, var(--ds-thumb-border) 15%, transparent);
+            color: var(--ds-r-value);
+        }
+        &:focus-visible {
+            outline: 2px solid var(--ds-thumb-border);
+            outline-offset: -2px;
+        }
+    }
+
+    &.theme-light {
+        .ds-reset-menu {
+            background: #FFFFFF;
+            border-color: #E1E4ED;
+            box-shadow:
+                0 calc(var(--s) * 6px) calc(var(--s) * 20px) rgba(13, 19, 48, 0.14),
+                0 0 0 1px rgba(58, 95, 230, 0.08);
+        }
+        .ds-reset-menu-item {
+            color: #6B7388;
+            &:hover {
+                background: #EAF0FF;
+                color: #0D1330;
+            }
+        }
+    }
+}

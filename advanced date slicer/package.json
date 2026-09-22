@@ -1,0 +1,29 @@
+{
+  "name": "advanced-date-slicer",
+  "description": "Two-thumb date range slicer for Power BI with histogram bars, granularity drill-down (Y/Q/M/W/D), 21 toggleable presets, click-to-pick magnifier tooltip, three-mode out-of-scope handling, wave shimmer animation, light / dark themes, and container-aware scaling.",
+  "version": "1.0.0.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/d-abs1/DateSlicer.git"
+  },
+  "license": "MIT",
+  "scripts": {
+    "pbiviz": "pbiviz",
+    "start": "pbiviz start",
+    "package": "pbiviz package",
+    "lint": "npx eslint --ext .ts,.tsx src/"
+  },
+  "dependencies": {
+    "core-js": "^3.39.0",
+    "powerbi-visuals-api": "~5.11.0",
+    "powerbi-visuals-utils-dataviewutils": "^6.1.0",
+    "powerbi-visuals-utils-formattingmodel": "^6.1.0",
+    "powerbi-visuals-utils-formattingutils": "^6.1.0"
+  },
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "eslint": "^8.57.1",
+    "eslint-plugin-powerbi-visuals": "^1.0.0",
+    "typescript": "5.5.4"
+  }
+}

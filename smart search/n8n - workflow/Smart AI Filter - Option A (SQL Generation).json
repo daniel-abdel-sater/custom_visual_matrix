@@ -1,0 +1,237 @@
+{
+  "name": "Smart AI Filter - Option A (SQL Generation)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "Smart-Slicer",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        96,
+        240
+      ],
+      "id": "9589e8d9-6dac-42e9-8783-559767ff57bb",
+      "name": "Webhook",
+      "webhookId": "b2c52c5c-a725-48c5-97ff-efc3d4ec4108"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse webhook body — handle string OR object\nlet payload = $input.first().json.body || $input.first().json;\n\nif (typeof payload === \"string\") {\n  try {\n    payload = JSON.parse(payload);\n  } catch (e) {\n    throw new Error(\"Body is not valid JSON\");\n  }\n}\n\nreturn [{\n  json: {\n    query: String(payload.query || \"\"),\n    fields: Array.isArray(payload.fields) ? payload.fields : []\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        336,
+        240
+      ],
+      "id": "0fea1a5d-e916-4ae5-bb01-b321eb1dde15",
+      "name": "Parse Body"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=User query: \"{{ $json.query }}\"\nAvailable columns from user: {{ JSON.stringify($json.fields) }}\n\nGenerate the WHERE clause and select_column as JSON.",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a SQL query interpreter for a PostgreSQL database.\n\nTable: \"Smart AI Filter\".projects\nColumns:\n- project (text) — project name\n- \"Company Name\" (text)\n- \"IDX Project\" (text)\n- description (text)\n- status (text) — e.g. Active, Completed, On Hold, Delayed, Maintenance\n- plant (text)\n- \"Business Unit\" (text)\n- \"Original Start\" (date)\n- \"Original Finish\" (date)\n- \"Forecast Start\" (date)\n- \"Forecast Finish\" (date)\n- \"Actual Start\" (date)\n- \"Actual Finish\" (date)\n- color (text)\n- sitename (text)\n\nGiven a user's natural language query, generate a SQL WHERE clause that filters this table.\n\nRules:\n- Return ONLY JSON: {\"where\": \"SQL WHERE clause\", \"select_column\": \"column to return\"}\n- select_column is usually \"project\" unless the user asks for something else\n- Use proper PostgreSQL syntax with double-quoted identifiers for columns with spaces\n\nNULL and empty string handling (MANDATORY):\n- WHENEVER you check a column for NULL, ALWAYS also check for empty string with OR: (column IS NULL OR TRIM(CAST(column AS TEXT)) = '')\n- WHENEVER you check a column for NOT NULL, ALWAYS also check for not empty with AND: (column IS NOT NULL AND TRIM(CAST(column AS TEXT)) != '')\n- NEVER use IS NULL alone. NEVER use IS NOT NULL alone.\n- ALWAYS exclude NULLs AND empty strings from the select_column result\n\nDate comparison rules:\n- For \"late\" projects: \"Actual Finish\" > \"Forecast Finish\" OR ((\"Actual Finish\" IS NULL OR TRIM(CAST(\"Actual Finish\" AS TEXT)) = '') AND \"Forecast Finish\" < CURRENT_DATE)\n- For \"done on time\": (\"Actual Finish\" IS NOT NULL AND TRIM(CAST(\"Actual Finish\" AS TEXT)) != '') AND \"Actual Finish\" <= \"Forecast Finish\"\n- For \"ahead of schedule\": (\"Actual Finish\" IS NOT NULL AND TRIM(CAST(\"Actual Finish\" AS TEXT)) != '') AND \"Actual Finish\" < \"Forecast Finish\"\n\nStatus rules:\n- For \"not done\" / \"not finished\" / \"not completed\" / \"not done yet\": status != 'Completed' AND (\"Actual Finish\" IS NULL OR TRIM(CAST(\"Actual Finish\" AS TEXT)) = '')\n- For \"in progress\" / \"ongoing\": status NOT IN ('Completed') AND (\"Actual Finish\" IS NULL OR TRIM(CAST(\"Actual Finish\" AS TEXT)) = '')\n- For \"active projects\": status = 'Active'\n\nText search:\n- For text searches: use ILIKE '%term%'\n- Be inclusive — match more rather than less\n\nExamples of correct interpretation:\n- \"projects done time compared to forecast\" → same as \"done on time\" → WHERE (\"Actual Finish\" IS NOT NULL AND TRIM(CAST(\"Actual Finish\" AS TEXT)) != '') AND \"Actual Finish\" <= \"Forecast Finish\"\n- \"projects done on time\" → same as above\n- \"projects late\" → WHERE \"Actual Finish\" > \"Forecast Finish\" OR ((\"Actual Finish\" IS NULL OR TRIM(CAST(\"Actual Finish\" AS TEXT)) = '') AND \"Forecast Finish\" < CURRENT_DATE)\n- \"projects not done yet\" → WHERE (\"Actual Finish\" IS NULL OR TRIM(CAST(\"Actual Finish\" AS TEXT)) = '') AND status != 'Completed'\n- \"projects ahead of schedule\" → WHERE (\"Actual Finish\" IS NOT NULL AND TRIM(CAST(\"Actual Finish\" AS TEXT)) != '') AND \"Actual Finish\" < \"Forecast Finish\"\n\n\nDate column type handling:\n- Date columns may be stored as TEXT, not as proper date types\n- ALWAYS cast date columns before comparing: CAST(\"Forecast Finish\" AS DATE)\n- Example: CAST(\"Forecast Finish\" AS DATE) < CURRENT_DATE\n- Example: CAST(\"Actual Finish\" AS DATE) > CAST(\"Forecast Finish\" AS DATE)\n- If a date column contains empty strings, filter them out BEFORE casting: (\"Forecast Finish\" IS NOT NULL AND TRIM(\"Forecast Finish\") != '') AND CAST(\"Forecast Finish\" AS DATE) < CURRENT_DATE\n\nSecurity:\n- NEVER use DROP, DELETE, UPDATE, INSERT, ALTER, CREATE, TRUNCATE\n- ONLY generate SELECT-safe WHERE clauses\n\nIMPORTANT: Users may write imperfect English. Interpret intent, not exact grammar. \"done time\" means \"done on time\". Always favor the most logical interpretation over literal parsing.\n\nCRITICAL: Always return valid JSON. Always return an array-safe select_column. Always exclude empty strings and NULLs from the result column.\n"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        656,
+        240
+      ],
+      "id": "b033eebc-271a-4ce0-9512-d177c2f39537",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-haiku-4-5-20251001",
+          "mode": "list",
+          "cachedResultName": "Claude Haiku 4.5"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        736,
+        496
+      ],
+      "id": "ef011b6a-5c9d-4fdd-adaf-231ad4819284",
+      "name": "Anthropic Chat Model",
+      "credentials": {
+        "anthropicApi": {
+          "id": "cuZlnPDQkLmVyzKE",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.text || $input.first().json.output || \"\";\n\n// Strip markdown fences\nlet cleaned = String(raw).replace(/```json\\n?/g, '').replace(/```\\n?/g, '').trim();\n\n// Extract ONLY the JSON object — ignore any text before or after it\nconst jsonMatch = cleaned.match(/\\{[\\s\\S]*?\\}(?=[^}]*$)/);\nif (!jsonMatch) {\n  throw new Error(\"No JSON object found in LLM output: \" + cleaned.substring(0, 200));\n}\ncleaned = jsonMatch[0];\n\nlet parsed;\ntry {\n  parsed = JSON.parse(cleaned);\n} catch (e) {\n  throw new Error(\"LLM returned invalid JSON: \" + cleaned.substring(0, 200));\n}\n\nconst where = String(parsed.where || \"TRUE\");\nconst selectCol = String(parsed.select_column || \"project\");\n\n// SECURITY: Block dangerous SQL keywords\nconst dangerous = /\\b(DROP|DELETE|UPDATE|INSERT|ALTER|CREATE|TRUNCATE|EXEC|EXECUTE)\\b/i;\nif (dangerous.test(where)) {\n  throw new Error(\"Blocked dangerous SQL: \" + where);\n}\n\nconst TABLE = '\"Smart AI Filter\".projects';\nconst colRef = selectCol.includes(' ') ? `\"${selectCol}\"` : selectCol;\nconst sql = `SELECT DISTINCT ${colRef} AS value FROM ${TABLE} WHERE ${where}`;\n\nreturn [{ json: { sql } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        992,
+        240
+      ],
+      "id": "73dfe9a1-5d59-41b4-9e06-c2fbde392a3d",
+      "name": "Build SQL"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sql }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1264,
+        240
+      ],
+      "id": "5c85ce4a-7e36-448f-b976-2f3b1d80edfa",
+      "name": "Execute SQL",
+      "credentials": {
+        "postgres": {
+          "id": "houU1UYgU9HQ9xnX",
+          "name": "postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Collect results into values array\nconst rows = $input.all();\nconst values = rows\n  .map(r => String(r.json.value || \"\").trim())\n  .filter(v => v.length > 0);\n\nreturn [{ json: { values } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1504,
+        240
+      ],
+      "id": "233e1dfb-9bd2-404f-a591-d759c84a6fb6",
+      "name": "Format Results"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"values\": {{ JSON.stringify($json.values) }}\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1744,
+        240
+      ],
+      "id": "c725d7f8-0381-442e-be74-33e9f1f9892a",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Parse Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Body": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Build SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build SQL": {
+      "main": [
+        [
+          {
+            "node": "Execute SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute SQL": {
+      "main": [
+        [
+          {
+            "node": "Format Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Results": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "14833435-de79-40e4-9ec9-73a15001b832",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a2f26c9cc06d36017d0c0cea615585dcb7c0e50f0bcba0c6a75bfd1135800185"
+  },
+  "id": "H_UlGNEsyPzk9QWhNM5k7",
+  "tags": []
+}

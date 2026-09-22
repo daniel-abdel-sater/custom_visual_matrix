@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Indicator Icons — Rich KPI Card</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", sans-serif;
+    background: #060a10; color: #cbd5e1;
+    padding: 32px 36px 60px;
+  }
+
+  h2 { font-size: 13px; font-weight: 700; color: #e2e8f0; letter-spacing: .04em;
+       text-transform: uppercase; margin: 36px 0 16px; border-bottom: 1px solid #1e2535; padding-bottom: 8px; }
+  h2:first-child { margin-top: 0; }
+
+  /* ── grid ── */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+
+  /* ── icon card ── */
+  .icard {
+    background: #0d1525; border: 1px solid #1e2a3d; border-radius: 8px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .icard-name { font-size: 9px; font-weight: 700; color: #475569;
+                letter-spacing: .08em; text-transform: uppercase; }
+  .icard-anim { font-size: 9px; color: #334155; font-style: italic; margin-top: -4px; }
+  .icons-row { display: flex; align-items: center; gap: 10px; }
+
+  /* up = green, down = red, neutral = gray */
+  .up   { color: #4ade80; }
+  .down { color: #f87171; }
+  .neut { color: #64748b; }
+
+  /* ── SVG icon sizing ── */
+  .sc-ind-icon { width: 20px; height: 20px; display: block; flex-shrink: 0; }
+
+  /* ── Unicode glyph sizing ── */
+  .glyph { font-size: 18px; line-height: 1; min-width: 20px; text-align: center; }
+
+  /* ── direction labels ── */
+  .dir-tag { font-size: 8px; color: #334155; text-align: center; line-height: 1; }
+  .icon-col { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+
+  /* ── ANIMATION KEYFRAMES ── */
+  @keyframes sc-bounce-up        { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-3px)} }
+  @keyframes sc-bounce-down      { 0%,100%{transform:translateY(0)} 50%{transform:translateY( 3px)} }
+  @keyframes sc-ind-pulse        { 0%,100%{transform:scale(1)}      50%{transform:scale(1.15)}      }
+  @keyframes sc-ind-glow         { 0%,100%{filter:drop-shadow(0 0 0px currentColor)} 50%{filter:drop-shadow(0 0 4px currentColor)} }
+  @keyframes sc-ind-draw         { 0%{stroke-dashoffset:80} 70%,100%{stroke-dashoffset:0} }
+  @keyframes sc-ind-bar          { 0%,100%{transform:scaleY(0.6)} 50%{transform:scaleY(1)} }
+  @keyframes sc-glow-pulse       { 0%,100%{opacity:1;transform:scale(1);filter:drop-shadow(0 0 5px currentColor) drop-shadow(0 0 14px currentColor)} 50%{opacity:.92;transform:scale(1.06);filter:drop-shadow(0 0 10px currentColor) drop-shadow(0 0 28px currentColor)} }
+  @keyframes sc-neon-scan        { from{stroke-dashoffset:100} to{stroke-dashoffset:0} }
+  @keyframes sc-trend-draw       { from{stroke-dashoffset:100} to{stroke-dashoffset:0} }
+  @keyframes sc-trend-bounce-up  { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-3px)} }
+  @keyframes sc-trend-bounce-down{ 0%,100%{transform:translateY(0)} 50%{transform:translateY( 3px)} }
+  @keyframes sc-trend-bounce-neut{ 0%,100%{transform:scale(1)}      50%{transform:scale(1.12)}      }
+
+  /* ── ANIMATION UTILITY CLASSES ── */
+  .sc-anim-bounce-up   { animation: sc-bounce-up   1.5s ease-in-out infinite; }
+  .sc-anim-bounce-down { animation: sc-bounce-down 1.5s ease-in-out infinite; }
+  .sc-anim-pulse       { animation: sc-ind-pulse   1.8s ease-in-out infinite; }
+  .sc-anim-glow        { animation: sc-ind-glow    1.8s ease-in-out infinite; }
+  .sc-anim-draw        { stroke-dasharray:80; animation: sc-ind-draw 2s ease-in-out infinite; }
+  .sc-anim-glow-pulse  { animation: sc-glow-pulse  2s ease-in-out infinite; }
+  .sc-anim-neon-scan   { stroke-dasharray:100; stroke-dashoffset:100; animation: sc-neon-scan 3s linear infinite; }
+  .sc-anim-trend-up    { stroke-dasharray:100; stroke-dashoffset:100; animation: sc-trend-draw 1.5s ease forwards, sc-trend-bounce-up   1.5s ease-in-out 1.5s infinite; }
+  .sc-anim-trend-down  { stroke-dasharray:100; stroke-dashoffset:100; animation: sc-trend-draw 1.5s ease forwards, sc-trend-bounce-down 1.5s ease-in-out 1.5s infinite; }
+  .sc-anim-trend-neut  { stroke-dasharray:100; stroke-dashoffset:100; animation: sc-trend-draw 1.5s ease forwards, sc-trend-bounce-neut 1.5s ease-in-out 1.5s infinite; }
+
+  /* Bar stagger */
+  .sc-bar-b1,.sc-bar-b2,.sc-bar-b3 { transform-box:fill-box; transform-origin:bottom; animation: sc-ind-bar 1.5s ease-in-out infinite; }
+  .sc-bar-b2 { animation-delay: 0.15s; }
+  .sc-bar-b3 { animation-delay: 0.30s; }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<h2>Animated SVG Icons (11 sets · live)</h2>
+
+<div class="grid">
+
+  <!-- 1. svg-solid-arrow -->
+  <div class="icard">
+    <div class="icard-name">solid-arrow</div>
+    <div class="icard-anim">bounce ↑↓ · pulse neutral</div>
+    <div class="icons-row">
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-bounce-up up" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4 4 12h5v8h6v-8h5z"/></svg>
+        <div class="dir-tag up">up</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-bounce-down down" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20 20 12h-5V4H9v8H4z"/></svg>
+        <div class="dir-tag down">down</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-pulse neut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg>
+        <div class="dir-tag neut">neut</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. svg-trend-line -->
+  <div class="icard">
+    <div class="icard-name">trend-line</div>
+    <div class="icard-anim">draw loop (all 3)</div>
+    <div class="icons-row">
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-draw up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17 9 11l4 4 8-8"/></svg>
+        <div class="dir-tag up">up</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-draw down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l6 6 4-4 8 8"/></svg>
+        <div class="dir-tag down">down</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-draw neut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 12h18"/></svg>
+        <div class="dir-tag neut">neut</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. svg-bars -->
+  <div class="icard">
+    <div class="icard-name">bars</div>
+    <div class="icard-anim">staggered scaleY pulse</div>
+    <div class="icons-row">
+      <div class="icon-col">
+        <svg class="sc-ind-icon up" viewBox="0 0 24 24" fill="currentColor"><rect class="sc-bar-b1" x="3" y="13" width="4" height="7" rx="1"/><rect class="sc-bar-b2" x="10" y="9" width="4" height="11" rx="1"/><rect class="sc-bar-b3" x="17" y="5" width="4" height="15" rx="1"/></svg>
+        <div class="dir-tag up">up</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon down" viewBox="0 0 24 24" fill="currentColor"><rect class="sc-bar-b1" x="3" y="5" width="4" height="15" rx="1"/><rect class="sc-bar-b2" x="10" y="9" width="4" height="11" rx="1"/><rect class="sc-bar-b3" x="17" y="13" width="4" height="7" rx="1"/></svg>
+        <div class="dir-tag down">down</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon neut" viewBox="0 0 24 24" fill="currentColor"><rect class="sc-bar-b1" x="3" y="9" width="4" height="11" rx="1"/><rect class="sc-bar-b2" x="10" y="9" width="4" height="11" rx="1"/><rect class="sc-bar-b3" x="17" y="9" width="4" height="11" rx="1"/></svg>
+        <div class="dir-tag neut">neut</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. svg-circle-arrow -->
+  <div class="icard">
+    <div class="icard-name">circle-arrow</div>
+    <div class="icard-anim">glow drop-shadow ↑↓ · pulse neut</div>
+    <div class="icons-row">
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-glow up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 16V8M8.5 11.5L12 8l3.5 3.5"/></svg>
+        <div class="dir-tag up">up</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-glow down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8.5 12.5L12 16l3.5-3.5"/></svg>
+        <div class="dir-tag down">down</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-pulse neut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M8 12h8"/></svg>
+        <div class="dir-tag neut">neut</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. svg-chevron-dbl -->
+  <div class="icard">
+    <div class="icard-name">chevron-dbl</div>
+    <div class="icard-anim">bounce ↑↓ · pulse neutral</div>
+    <div class="icons-row">
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-bounce-up up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 14l5-5 5 5"/><path d="M7 20l5-5 5 5"/></svg>
+        <div class="dir-tag up">up</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-bounce-down down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l5 5 5-5"/><path d="M7 10l5 5 5-5"/></svg>
+        <div class="dir-tag down">down</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-pulse neut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 9h14"/><path d="M5 15h14"/></svg>
+        <div class="dir-tag neut">neut</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. svg-curve -->
+  <div class="icard">
+    <div class="icard-name">curve</div>
+    <div class="icard-anim">draw loop (all 3)</div>
+    <div class="icons-row">
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-draw up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M3 17C7 17 8 8 13 8C17 8 18 4 21 4"/></svg>
+        <div class="dir-tag up">up</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-draw down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M3 7C7 7 8 16 13 16C17 16 18 20 21 20"/></svg>
+        <div class="dir-tag down">down</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-draw neut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M3 12C5 9 7 15 9 12C11 9 13 15 15 12C17 9 19 15 21 12"/></svg>
+        <div class="dir-tag neut">neut</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. svg-trend-arrow -->
+  <div class="icard">
+    <div class="icard-name">trend-arrow</div>
+    <div class="icard-anim">draw once → bounce forever</div>
+    <div class="icons-row">
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-trend-up up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path pathLength="100" d="M2 21 L7 13 L11 17 L21 4 M16 4 L21 4 L21 11"/></svg>
+        <div class="dir-tag up">up</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-trend-down down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path pathLength="100" d="M2 3 L7 11 L11 7 L21 20 M16 20 L21 20 L21 13"/></svg>
+        <div class="dir-tag down">down</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-trend-neut neut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path pathLength="100" d="M3 12 L21 12 M17 8 L21 12 L17 16"/></svg>
+        <div class="dir-tag neut">neut</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. svg-glow-trend -->
+  <div class="icard">
+    <div class="icard-name">glow-trend</div>
+    <div class="icard-anim">scale + double drop-shadow pulse</div>
+    <div class="icons-row">
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-glow-pulse up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17L9 11L13 15L21 7"/><path d="M16 7H21V12"/></svg>
+        <div class="dir-tag up">up</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-glow-pulse down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7L9 13L13 9L21 17"/><path d="M16 17H21V12"/></svg>
+        <div class="dir-tag down">down</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-glow-pulse neut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5 12H19"/></svg>
+        <div class="dir-tag neut">neut</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. svg-neon-scan -->
+  <div class="icard">
+    <div class="icard-name">neon-scan</div>
+    <div class="icard-anim">continuous stroke draw + glow pulse</div>
+    <div class="icons-row">
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-glow-pulse up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path class="sc-anim-neon-scan" pathLength="100" d="M4 18L10 12L14 15L20 6"/></svg>
+        <div class="dir-tag up">up</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-glow-pulse down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path class="sc-anim-neon-scan" pathLength="100" d="M4 6L10 12L14 9L20 18"/></svg>
+        <div class="dir-tag down">down</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-glow-pulse neut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path class="sc-anim-neon-scan" pathLength="100" d="M4 12L9 8L14 16L20 12"/></svg>
+        <div class="dir-tag neut">neut</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 10. svg-glow-kpi -->
+  <div class="icard">
+    <div class="icard-name">glow-kpi</div>
+    <div class="icard-anim">scale + double drop-shadow pulse</div>
+    <div class="icons-row">
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-glow-pulse up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 16V8M8 12L12 8L16 12"/></svg>
+        <div class="dir-tag up">up</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-glow-pulse down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8V16M8 12L12 16L16 12"/></svg>
+        <div class="dir-tag down">down</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-glow-pulse neut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M8 12H16"/></svg>
+        <div class="dir-tag neut">neut</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 11. svg-glow-dot -->
+  <div class="icard">
+    <div class="icard-name">glow-dot</div>
+    <div class="icard-anim">filled dot glow-pulse (all 3 same)</div>
+    <div class="icons-row">
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-glow-pulse up" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="5"/></svg>
+        <div class="dir-tag up">up</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-glow-pulse down" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="5"/></svg>
+        <div class="dir-tag down">down</div>
+      </div>
+      <div class="icon-col">
+        <svg class="sc-ind-icon sc-anim-glow-pulse neut" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="5"/></svg>
+        <div class="dir-tag neut">neut</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<h2>Unicode Glyph Icons (24 sets · static, inherits currentColor)</h2>
+
+<div class="grid">
+
+  <div class="icard">
+    <div class="icard-name">triangles</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">▲</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">▼</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">—</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">triangles-sm</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">▴</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">▾</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">—</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">triangles-out</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">△</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">▽</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">—</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">chevron</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">∧</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">∨</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">—</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">arrows</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">↑</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">↓</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">→</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">arrows-bold</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">⬆</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">⬇</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">➡</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">arrows-dbl</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">⇑</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">⇓</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">⇔</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">arrows-long</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">⇧</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">⇩</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">⇨</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">arrows-diag</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">↗</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">↘</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">↔</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">arrows-rotate</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">↻</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">↺</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">○</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">plus-minus</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">+</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">−</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">=</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">caret</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">^</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">v</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">—</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">bars-dbl</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">⇈</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">⇊</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">⇹</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">circle</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">⊕</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">⊖</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">⊙</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">dot</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">●</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">●</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">●</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">square</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">■</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">■</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">■</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">star</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">★</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">★</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">☆</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">flag</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">⚑</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">⚐</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">—</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">delta</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">Δ</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">▽</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">—</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">bold-diag</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">➚</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">➘</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">➔</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">arrows-curved</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">⤴</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">⤵</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">↔</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">check-x</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">✓</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">✗</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">—</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">wedge</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">⋀</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">⋁</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">—</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">arrows-bar</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph up">↟</span><div class="dir-tag up">up</div></div>
+      <div class="icon-col"><span class="glyph down">↡</span><div class="dir-tag down">down</div></div>
+      <div class="icon-col"><span class="glyph neut">↔</span><div class="dir-tag neut">neut</div></div>
+    </div>
+  </div>
+
+  <div class="icard">
+    <div class="icard-name">none</div>
+    <div class="icons-row">
+      <div class="icon-col"><span class="glyph neut" style="font-size:10px;color:#334155;">empty</span></div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>
