@@ -1,0 +1,31 @@
+{
+  "name": "danbi-part-to-whole",
+  "version": "1.0.0.0",
+  "description": "Power BI custom visual: DanBI Part-to-Whole, a donut, stacked bar or waffle with a legend that doubles as a table.",
+  "scripts": {
+    "pbiviz": "pbiviz",
+    "start": "pbiviz start",
+    "package": "pbiviz package",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "npx eslint src",
+    "test": "tsc -p test/tsconfig.json && node --test \".tmp/test/test/*.test.js\""
+  },
+  "license": "MIT",
+  "type": "commonjs",
+  "devDependencies": {
+    "@types/d3-shape": "^3.1.6",
+    "@types/node": "^22.20.5",
+    "@typescript-eslint/eslint-plugin": "^8.70.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-powerbi-visuals": "^1.1.1",
+    "powerbi-visuals-tools": "^7.2.1",
+    "typescript": "^5.7.3"
+  },
+  "dependencies": {
+    "d3-shape": "^3.2.0",
+    "powerbi-visuals-api": "^5.11.1",
+    "powerbi-visuals-utils-formattingmodel": "^7.1.0",
+    "powerbi-visuals-utils-formattingutils": "~6.1.2"
+  },
+  "overrides": { "uuid": "^11.1.1" }
+}

@@ -1,0 +1,25 @@
+{
+    "visual": {
+        "name": "danbiPartToWhole",
+        "displayName": "DanBI Part-to-Whole",
+        "guid": "DanBIPartToWhole",
+        "visualClassName": "Visual",
+        "version": "1.0.0.0",
+        "description": "Donut, stacked bar or waffle with a legend that doubles as a table.",
+        "supportUrl": "https://danbistudio.com",
+        "gitHubUrl": ""
+    },
+    "apiVersion": "5.11.1",
+    "author": {
+        "name": "DanBI Studio",
+        "email": "support@danbistudio.com"
+    },
+    "assets": {
+        "icon": "assets/icon.png"
+    },
+    "externalJS": null,
+    "style": "style/visual.less",
+    "capabilities": "capabilities.json",
+    "dependencies": null,
+    "stringResources": []
+}
