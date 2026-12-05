@@ -122,7 +122,7 @@ Settings (bulleted by group):
 - **Alignment** — left / center / right (hero content)
 - **Vertical Alignment** — Top (default) / Middle / Bottom. Moves the left block (title, KPI value, labels, description, indicator chips) up or down as one unit. The chart keeps its own column and full height. With no chart, the progress bar and table sit at the bottom of the card. When the card is too short for the choice, the block stays at the top so nothing overlaps. Stacked chart layout (chart below the KPI) leaves no spare height, so the setting has no effect there.
 - **Background** — on-rest toggle + color, on-hover toggle + color
-- **Color Mode** — Auto / Dark / Light
+- **Color Mode** — Auto / Dark / Light / Transparent. Transparent removes the card background (rest and hover) so the report page shows through, and keeps the dark-theme text colours; borders, glow, chips and data colours stay. It overrides On Rest / On Hover Background.
 - **Border** — radius, width (rest), width (hover), intensity (rest/hover), spread (rest/hover)
 - **Position** — top / bottom / left / right / corner (which edge the hover hairline runs along)
 - **Resting / Hover Color** — drives the card's gradient, hairline edge, and follow-glow

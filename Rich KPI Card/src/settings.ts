@@ -71,6 +71,7 @@ class CardStyleCard extends FormattingSettingsCompositeCard {
             { value: "auto", displayName: "Auto" },
             { value: "dark", displayName: "Dark" },
             { value: "light", displayName: "Light" },
+            { value: "transparent", displayName: "Transparent" },
         ]
     });
     cardBgEnabled          = bool("cardBgEnabled",         "On Rest Background",        true);

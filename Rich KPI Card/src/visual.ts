@@ -1384,8 +1384,10 @@ export class Visual implements IVisual {
         fv("--sc-card-bw", f.cardStyle.borderWidth);
         fv("--sc-card-bw-hover", f.cardStyle.borderWidthHover);
 
+        // Transparent color mode removes both card fills, whatever the toggles / pickers hold.
+        const modeTransparent = dropVal(f.cardStyle.colorMode) === "transparent";
         // Rest background: OFF → transparent, ON → color picker
-        const bgTransparent = f.cardStyle.cardBgEnabled.value !== true;
+        const bgTransparent = modeTransparent || f.cardStyle.cardBgEnabled.value !== true;
         const bgHex = clrVal(f.cardStyle.cardBgColor);
         if (bgTransparent) {
             r.style.setProperty("--sc-card-bg-1", "transparent");
@@ -1400,7 +1402,7 @@ export class Visual implements IVisual {
         }
 
         // Hover background: OFF → transparent on hover, ON → hover color picker
-        const bgHoverTransparent = f.cardStyle.cardBgHoverEnabled?.value !== true;
+        const bgHoverTransparent = modeTransparent || f.cardStyle.cardBgHoverEnabled?.value !== true;
         const bgHoverHex = clrVal(f.cardStyle.cardBgHoverColor);
         if (bgHoverTransparent) {
             r.style.setProperty("--sc-card-bg-hover-1", "transparent");

@@ -74,7 +74,7 @@ export const LIGHT: Theme = {
 };
 
 export function resolveTheme(mode: string, hostBgColor?: string): Theme {
-    if (mode === "dark") return DARK;
+    if (mode === "dark" || mode === "transparent") return DARK;  // transparent: dark-page text tokens, no card fill
     if (mode === "light") return LIGHT;
     // Auto: detect from host background luminosity
     if (hostBgColor) {

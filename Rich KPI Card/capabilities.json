@@ -107,7 +107,8 @@
         "colorMode": { "displayName": "Color Mode", "type": { "enumeration": [
           { "value": "auto", "displayName": "Auto" },
           { "value": "dark", "displayName": "Dark" },
-          { "value": "light", "displayName": "Light" }
+          { "value": "light", "displayName": "Light" },
+          { "value": "transparent", "displayName": "Transparent" }
         ]}},
         "borderRadius":           { "displayName": "Border Radius",                 "type": { "numeric": true } },
         "borderWidth":            { "displayName": "Border Width (Rest)",           "type": { "numeric": true } },
