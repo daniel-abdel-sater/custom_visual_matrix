@@ -142,3 +142,23 @@ Chart Multiplier visual, 2026-05-14 / 2026-05-18. Four rounds of debugging:
 2. Live update still broken for dark/light → §11.0c override was overwriting service's correctly-bound value with stale metadata. Fix: remove override entirely for static dropdowns.
 3. Transparent broken → `background: transparent !important` blocked color picker overrides. Fix: `var(--ov-*, transparent)` without `!important`.
 4. Transparent showed dark backgrounds (stale values) → `populateFormattingSettingsModel` returned a persisted dark value from a previous dark-mode session; `setOrClear` set the variable, overriding the CSS fallback. Fix: force-remove background variables in transparent mode instead of using `setOrClear`.
+
+---
+
+### Migrating an existing `darkMode` bool to `themeMode` (added 2026-12-05, Beeswarm Chart 1.3.0.0)
+
+Reports saved before the switch only hold `general.darkMode` (true / false). To keep them on their theme:
+
+1. **Keep `darkMode` declared in `capabilities.json`** (drop only its format-pane slice). If the property disappears from capabilities, Power BI stops passing the saved value.
+2. **Resolve from `dv.metadata.objects`, not the populated model**: the dropdown's default ("dark") is indistinguishable from "never saved".
+   ```typescript
+   function resolveThemeMode(dv: DataView | undefined): ThemeMode {
+       const g = (dv?.metadata?.objects as any)?.general;
+       if (THEME_ITEMS.some(i => i.value === g?.themeMode)) return g.themeMode;   // saved choice wins
+       return g?.darkMode === false ? "light" : "dark";                           // legacy bool
+   }
+   ```
+   The `some()` check also absorbs report-theme wildcard junk (§3.9).
+3. **Write the resolved item back into the dropdown** after populate (`settings.general.themeMode.value = THEME_ITEMS.find(...)`) so the pane shows the effective theme. Display only: the persisted value changes only when the user picks one.
+4. **No colour pickers for backgrounds?** Then transparent mode is just CSS: `.root.dark.transparent { --bg: transparent; --panel: transparent; --lane-alt: transparent; }` with every surface reading those vars. Hover states that used `var(--bg)` need a translucent value instead (`rgba(255,255,255,0.06)`), or they vanish. Lock overlays, tooltips and menus keep their own opaque fills.
+
