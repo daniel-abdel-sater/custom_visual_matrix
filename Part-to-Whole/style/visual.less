@@ -1,0 +1,174 @@
+// DanBI Part-to-Whole. Mode classes set the palette; Transparent removes every background (parent §7.9).
+
+.ptw {
+    --bg: #121821;
+    --text: #e6ebf2;
+    --muted: #a3adbd;
+    --label: #8b97aa;
+    --line: #2a3343;
+    --row-line: rgba(42, 51, 67, 0.7);
+    --hover: rgba(148, 163, 184, 0.06);
+    --accent: 60, 131, 246;
+    --good: #34d399; --good-bg: rgba(52, 211, 153, 0.14);
+    --bad: #f87171;  --bad-bg: rgba(248, 113, 113, 0.14);
+    --tr: 150ms;
+
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", wf_segoe-ui_normal, sans-serif;
+    user-select: none;
+
+    &.mode-transparent { --bg: transparent; }
+    &.mode-light {
+        --bg: #ffffff;
+        --text: #0f172a;
+        --muted: #475569;
+        --label: #64748b;
+        --line: #e2e8f0;
+        --row-line: rgba(226, 232, 240, 0.9);
+        --hover: rgba(15, 23, 42, 0.04);
+        --good: #047857; --good-bg: rgba(4, 120, 87, 0.1);
+        --bad: #b91c1c;  --bad-bg: rgba(185, 28, 28, 0.1);
+    }
+    &.no-anim { --tr: 0ms; }
+    @media (prefers-reduced-motion: reduce) { --tr: 0ms; }
+
+    .ptw-svg { position: absolute; left: 0; top: 0; overflow: visible; outline: none; }
+
+    // ---------- shapes ----------
+    .track { fill: var(--track, var(--line)); }
+    .shape {
+        cursor: pointer;
+        transition: opacity var(--tr) ease, transform var(--tr) ease, d var(--tr) ease, x var(--tr) ease, width var(--tr) ease, fill var(--tr) ease;
+    }
+    .ptw-shapes.bar .shape rect { transition: x var(--tr) ease, width var(--tr) ease, fill var(--tr) ease; }
+    .inside { text-anchor: middle; dominant-baseline: central; font-weight: 700; pointer-events: none; }
+    .scale text { fill: var(--label); }
+    .scale text.end { text-anchor: end; }
+
+    &.lift .ptw-shapes.donut .shape.hover { transform: translate(var(--lx), var(--ly)); }
+    &.lift .ptw-shapes.bar .shape.hover { transform: translateY(-4px); }
+    &.lift .ptw-shapes.waffle .shape.hover { transform: scale(1.04); }
+    .ptw-shapes.waffle .cell { transform-box: fill-box; transform-origin: center; }
+
+    .ptw-shapes.donut .shape.focused, .ptw-shapes.bar .shape.focused rect { stroke: rgba(var(--accent), 0.7); stroke-width: 2px; }
+    .focus-box { fill: none; stroke: rgba(var(--accent), 0.7); stroke-width: 2px; pointer-events: none; }
+
+    // ---------- legend table ----------
+    .ptw-legend {
+        position: absolute;
+        box-sizing: border-box;
+        outline: none;
+        scrollbar-width: thin;
+        scrollbar-color: var(--line) transparent;
+        &:focus-visible { box-shadow: 0 0 0 2px rgba(var(--accent), 0.7); border-radius: 4px; }
+
+        .lg-head, .lg-row, .lg-total {
+            display: grid;
+            grid-template-columns: var(--lg-cols);
+            align-items: center;
+            column-gap: 20px;
+            padding: 0 16px;
+            box-sizing: border-box;
+            border-bottom: 1px solid var(--row-line);
+            line-height: 1.2;
+            font-size: var(--lg-name);
+        }
+        .lg-head {
+            border-bottom-color: var(--line);
+            font-size: var(--lg-head);
+            color: var(--label);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            font-weight: 600;
+            white-space: nowrap;
+            > * { overflow: hidden; text-overflow: ellipsis; }
+        }
+        .lg-row {
+            cursor: pointer;
+            transition: opacity var(--tr) ease, background var(--tr) ease;
+            &.hover { background: var(--hover); }
+            &.selected { background: rgba(var(--accent), 0.10); box-shadow: inset 0 0 0 1px rgba(var(--accent), 0.7); }
+            &.focused { box-shadow: inset 0 0 0 2px rgba(var(--accent), 0.7); }
+        }
+        .lg-total { font-weight: 700; border-bottom: none; font-size: var(--lg-name); }
+        .c-name { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: var(--lg-name); font-weight: 600; }
+        .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+        .dot { width: 12px; height: 12px; border-radius: 4px; flex: none; }
+        .c-pct { text-align: right; font-size: var(--lg-pct); color: var(--muted); }
+        .c-val { text-align: right; font-size: var(--lg-val); font-weight: 700; white-space: nowrap; }
+        .lg-head .c-name, .lg-head .c-pct, .lg-head .c-val { font-size: var(--lg-head); color: var(--label); }
+        .lg-total .c-pct { color: var(--text); }
+        .share { background: var(--line); overflow: hidden; }
+        .share .fill { height: 100%; }
+        .bar8 { height: 8px; border-radius: 4px; }
+        .bar6 { height: 6px; border-radius: 3px; margin-top: 6px; }
+        .lg-note { padding: 8px 16px 0; font-size: 12px; color: var(--label); line-height: 1.2; }
+
+        &.inline {
+            .lg-row { border-bottom: none; border-radius: 12px; padding: 0 16px; margin-bottom: 4px; column-gap: 16px; }
+            .c-name { align-items: flex-start; }
+            .dot { margin-top: calc((var(--lg-name) * 1.2 - 12px) / 2); }
+            .stack { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+            .sub { margin-top: 4px; font-size: var(--lg-pct); color: var(--muted); font-weight: 400; }
+        }
+    }
+
+    // ---------- indicator ----------
+    .ptw-ind {
+        position: absolute;
+        pointer-events: none;
+        overflow: hidden;
+        box-sizing: border-box;
+        .ind-val { font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; white-space: nowrap; }
+        .ind-lab { color: var(--muted); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+        .ind-chg { padding: 5px 14px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+        .ind-chg.good { color: var(--good); background: var(--good-bg); }
+        .ind-chg.bad { color: var(--bad); background: var(--bad-bg); }
+
+        &.center {
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center;
+            .ind-lab { max-width: 100%; }
+        }
+        &.row {
+            display: flex; align-items: center; gap: 18px;
+            .ind-lab { text-transform: uppercase; letter-spacing: 0.12em; }
+        }
+        &.stack {
+            display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px;
+            .ind-lab { max-width: 100%; }
+            .ind-chg { margin-top: 4px; }
+        }
+    }
+
+    .ptw-cap { position: absolute; color: var(--label); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+
+    // ---------- messages ----------
+    .ptw-msg {
+        position: absolute; inset: 0;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+        padding: 16px; box-sizing: border-box; text-align: center;
+        color: var(--muted); font-size: 14px; line-height: 1.4;
+        .hint { font-size: 12px; color: var(--label); }
+        b { color: var(--text); }
+        &.error { background: #121821; color: #f87171; }       // own colours: may show before mode is set
+    }
+
+    // ---------- high contrast (spec §6.4) ----------
+    &.hc {
+        --text: var(--hc-fg); --muted: var(--hc-fg); --label: var(--hc-fg); --line: var(--hc-fg); --row-line: var(--hc-fg);
+        --good: var(--hc-fg); --bad: var(--hc-fg); --good-bg: transparent; --bad-bg: transparent;
+        background: var(--hc-bg);
+        .track { fill: var(--hc-bg); stroke: var(--hc-fg); stroke-width: 1px; }
+        .shape, .shape rect { fill: var(--hc-bg) !important; stroke: var(--hc-fg); stroke-width: 1px; }
+        .shape.selected, .shape.selected rect, .shape.focused, .shape.focused rect { stroke: var(--hc-sel); stroke-width: 2px; }
+        .inside { fill: var(--hc-fg) !important; }
+        .ptw-shapes.waffle .shape { fill: var(--hc-fg) !important; }
+        .dot, .share .fill { background: var(--hc-fg) !important; }
+        .lg-row.selected { box-shadow: inset 0 0 0 2px var(--hc-sel); background: none; }
+        .ind-chg { border: 1px solid var(--hc-fg); }
+    }
+}

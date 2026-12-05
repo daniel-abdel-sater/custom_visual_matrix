@@ -1,0 +1,77 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Part-to-Whole harness</title>
+<!-- Run `npx pbiviz package` first: it writes .tmp/drop/visual.js + visual.css. Open this file in a browser. -->
+<link rel="stylesheet" href="../.tmp/drop/visual.css">
+<style>body{margin:0;background:#0b1220;font-family:Segoe UI,Arial;color:#a3adbd}.grid{display:flex;flex-wrap:wrap;gap:16px;padding:16px}.lbl{font:12px Segoe UI;margin:0 0 4px}.tile{position:relative;border:1px solid #2a3343;border-radius:12px;overflow:hidden;background:#141c28}.tile.light{background:#f1f5f9}#log{font:12px monospace;padding:8px 16px;white-space:pre-wrap;color:#e6ebf2}</style>
+<script>window.powerbi={visuals:{plugins:{},ValidatorType:{Min:0,Max:1}},VisualUpdateType:{Data:2,Resize:4},VisualEnumerationInstanceKinds:{Constant:1,Rule:2,ConstantOrRule:3}};</script>
+<script src="../.tmp/drop/visual.js"></script></head><body>
+<div class="grid" id="grid"></div>
+<div id="log"></div>
+<script>
+const log=(...a)=>{document.getElementById('log').textContent+=a.map(x=>typeof x==='string'?x:JSON.stringify(x)).join(' ')+'\n'};
+window.onerror=(m,s,l,c,e)=>log('ERROR',m,e&&e.stack);
+const REG=[["North America",18.3e6,16.9e6],["EMEA",14.0e6,11.8e6],["APAC",10.1e6,9.5e6],["LATAM",5.8e6,5.9e6]];
+function idFor(k){return{key:k,equals(o){return o&&o.key===k},getKey(){return k},getSelector(){return{data:[{k}]}}}}
+function mkHost(name){let sel=[];return{
+ createSelectionManager:()=>({select:(ids,m)=>{ids=Array.isArray(ids)?ids:[ids];if(m){ids.forEach(i=>{const k=sel.findIndex(s=>s.key===i.key);k>=0?sel.splice(k,1):sel.push(i)})}else sel=ids;log(name,'select',sel.map(i=>i.key));return Promise.resolve(sel)},
+   clear:()=>{sel=[];log(name,'clear');return Promise.resolve()},getSelectionIds:()=>sel,
+   showContextMenu:(id,p)=>{log(name,'contextMenu',id&&id.key||'(visual)');return Promise.resolve()},registerOnSelectCallback:()=>{}}),
+ createSelectionIdBuilder:()=>{let k;const b={withCategory:(c,i)=>{k='cat:'+c.values[i];return b},withMeasure:q=>{k='m:'+q;return b},createSelectionId:()=>idFor(k)};return b},
+ tooltipService:{show:o=>log(name,'tooltip',o.dataItems.map(d=>d.displayName+'='+d.value).join(' | ')),move:()=>{},hide:()=>{}},
+ colorPalette:(()=>{const pal=['#a78bfa','#1fd5f9','#34d399','#f5b041','#b899ff','#f87171'],m={};let n=0;return{isHighContrast:name.startsWith('hc'),foreground:{value:'#ffff00'},background:{value:'#000000'},foregroundSelected:{value:'#00ffff'},getColor:k=>({value:m[k]||(m[k]=pal[n++%pal.length])})}})(),
+ eventService:{renderingStarted(){},renderingFinished(){},renderingFailed(o,r){log(name,'renderingFailed',r)}},
+ hostCapabilities:{allowInteractions:true},locale:'en-US'}}
+function dv(objects,{legend=true,cmp=true,target=false,vals=true,rows=REG,hl=null}={}){
+ const src=(r,d,q,f)=>({roles:{[r]:true},displayName:d,queryName:q,format:f});
+ const values=[];
+ if(vals)values.push({source:src('values','Revenue','Sum(Revenue)','\\$#,0'),values:legend?rows.map(r=>r[1]):[rows.reduce((a,r)=>a+r[1],0)],highlights:hl});
+ if(cmp)values.push({source:src('comparison','Revenue PY','Sum(PY)','\\$#,0'),values:legend?rows.map(r=>r[2]):[rows.reduce((a,r)=>a+r[2],0)]});
+ if(target)values.push({source:src('target','Target','Sum(Target)','\\$#,0'),values:[55e6]});
+ values.push({source:src('tooltips','Orders','Sum(Orders)','#,0'),values:legend?rows.map((r,i)=>1200+i*37):[5000]});
+ const categorical={values};
+ if(legend)categorical.categories=[{source:{displayName:'Region',queryName:'Geo.Region'},values:rows.map(r=>r[0]),identity:rows.map(r=>({})),objects:undefined}];
+ return{metadata:{columns:[],objects},categorical};
+}
+const P=powerbi.visuals.plugins[Object.keys(powerbi.visuals.plugins)[0]];
+function mount(name,w,h,objects,opt,light){
+ const wrap=document.createElement('div');
+ wrap.innerHTML='<div class="lbl"></div><div class="tile'+(light?' light':'')+'" style="width:'+w+'px;height:'+h+'px"></div>';
+ wrap.firstChild.textContent=name+' '+w+'×'+h;document.getElementById('grid').appendChild(wrap);
+ const el=wrap.lastChild;const host=mkHost(name);const v=P.create({element:el,host});
+ const st={el,v,redraw:(o)=>v.update({dataViews:o===null?[]:[dv(objects,opt)],viewport:{width:w,height:h},type:2})};
+ st.redraw();return st}
+const many=Array.from({length:40},(_,i)=>['Item '+(i+1),(41-i)*1e5,(40-i)*1e5]);
+window.T={
+ donut:mount('donut-dark',820,620,{theme:{mode:'dark'}}),
+ bar:mount('bar-light-right',900,420,{theme:{mode:'light'},chart:{chartType:'bar'},legendTable:{position:'right'}},{},true),
+ waffle:mount('waffle-transparent',900,520,{chart:{chartType:'waffle'}}),
+ waffleSide:mount('waffle-legend-left-snake',900,520,{chart:{chartType:'waffle'},legendTable:{position:'left',valueMode:'inline'},waffle:{fillDirection:'snake',startCorner:'bottomLeft',rows:20,columns:20,cellRadius:50,cellGap:2}}),
+ donutTarget:mount('donut-no-legend-target',400,400,{},{legend:false,target:true}),
+ barTarget:mount('bar-no-legend-target',600,240,{chart:{chartType:'bar'}},{legend:false,target:true}),
+ waffleTarget:mount('waffle-no-legend-target',600,360,{chart:{chartType:'waffle'}},{legend:false,target:true}),
+ many:mount('donut-40-items-max0-theme-junk',820,620,{legendTable:{maxItems:0,position:'TopRight',sort:'bogus'},chart:{donutThickness:999}},{rows:many}),
+ hl:mount('bar-highlight',600,300,{chart:{chartType:'bar'}},{hl:[null,14e6,null,null]}),
+ tiny:mount('tiny',300,200,{},{}),
+ hc:mount('hc-donut',500,400,{},{}),
+ landing:mount('landing',400,240,{},{vals:false}),
+};
+// interaction smoke tests
+const row=T.donut.el.querySelector('.lg-row');
+row.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+setTimeout(()=>{
+ const seg=T.waffle.el.querySelector('rect.shape');
+ seg.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:10,clientY:10}));
+ seg.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+ const lb=T.bar.el.querySelector('[role=listbox]');lb.focus();
+ lb.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+ lb.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+ lb.dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true}));
+ log('donut selected rows',T.donut.el.querySelectorAll('.lg-row.selected').length,'dimmed shapes',[...T.donut.el.querySelectorAll('path.shape')].filter(p=>p.style.opacity!=='1').length);
+ log('waffle cells',T.waffle.el.querySelectorAll('rect.cell').length,'waffleSide cells',T.waffleSide.el.querySelectorAll('rect.cell').length);
+ log('waffleTarget filled',T.waffleTarget.el.querySelectorAll('rect.shape').length,'empty',T.waffleTarget.el.querySelectorAll('rect.track').length);
+ log('many rows',T.many.el.querySelectorAll('.lg-row').length);
+ log('indicators',[...document.querySelectorAll('.ptw-ind')].map(e=>e.textContent).join(' || '));
+ log('captions',[...document.querySelectorAll('.ptw-cap')].map(e=>e.textContent).filter(Boolean).join(' || '));
+ for (const k of ['donut','bar','waffle','donutTarget','landing']) { const fm=T[k].v.getFormattingModel(); log('format pane',k,fm.cards.map(c=>c.uid.replace(/_.*/,'')+':'+(c.groups||[]).reduce((a,g)=>a+(g.slices||[]).length,0)).join(' ')); }
+ log('done');
+},300);
+</script></body></html>

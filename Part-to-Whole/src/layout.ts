@@ -7,7 +7,7 @@ export const MIN_CHART = 120;
 export const LINE = 1.2;                         // CSS line-height used everywhere in the legend
 
 export const gapFor = (width: number) => width > 1200 ? 48 : 24;
-const off = (space: number, a: Align) => a === "start" ? 0 : a === "end" ? Math.max(0, space) : Math.max(0, space) / 2;
+export const off = (space: number, a: Align) => a === "start" ? 0 : a === "end" ? Math.max(0, space) : Math.max(0, space) / 2;
 
 /* ---------------- legend table ---------------- */
 
@@ -41,7 +41,7 @@ export function legendContentHeight(m: LegendMetrics, rows: number, truncNote: b
 
 export interface LayoutInput {
     width: number; height: number;
-    legend: { show: boolean; position: LegendPos; align: Align; widthPct: number; contentHeight: number };
+    legend: { show: boolean; position: LegendPos; align: Align; widthPct: number; contentHeight: number; minHeight: number };
 }
 
 export interface Layout {
@@ -62,6 +62,7 @@ export function computeLayout(i: LayoutInput): Layout {
     if (L.position === "top" || L.position === "bottom") {
         const lw = Math.min(inner.w, inner.w * L.widthPct / 100);
         const lh = Math.max(0, Math.min(L.contentHeight, H * 0.45, inner.h - GAP - MIN_CHART));
+        if (lh < Math.min(L.minHeight, L.contentHeight)) return { tiny, sideLegend: false, legend: null, chart: inner };   // no room: chart only
         const bottom = L.position === "bottom";
         return {
             tiny, sideLegend: false,

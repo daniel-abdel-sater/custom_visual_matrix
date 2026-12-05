@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildModel, indicatorValues, ModelOptions } from "../src/model";
 import { allocateCells, cellPosition, computeLayout, legendContentHeight, waffleGrid, placeBlock } from "../src/layout";
+import { ENUMS } from "../src/enums";
 import { cellPctText, formatChange, formatPct, labelColorOn } from "../src/format";
 
 // eslint-free fake dataView pieces: only the fields the model reads.
@@ -115,13 +116,14 @@ test("waffleGrid fits the area and reduces under 4 px", () => {
 
 test("layout: legend regions never overlap the chart", () => {
     for (const position of ["right", "left", "top", "bottom"] as const) for (const [W, H] of [[300, 200], [800, 500], [2560, 1440]]) {
-        const l = computeLayout({ width: W, height: H, legend: { show: true, position, align: "middle", widthPct: 60, contentHeight: 900 } });
+        const l = computeLayout({ width: W, height: H, legend: { show: true, position, align: "middle", widthPct: 60, contentHeight: 900, minHeight: 0 } });
         const a = l.legend!, b = l.chart;
         const overlap = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h && b.w > 0 && b.h > 0;
         assert.equal(overlap, false, `${position} ${W}x${H}`);
         assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= W && a.y + a.h <= H);
     }
-    assert.equal(computeLayout({ width: 150, height: 100, legend: { show: true, position: "bottom", align: "middle", widthPct: 60, contentHeight: 100 } }).legend, null);
+    assert.equal(computeLayout({ width: 300, height: 200, legend: { show: true, position: "bottom", align: "middle", widthPct: 60, contentHeight: 300, minHeight: 90 } }).legend, null);
+    assert.equal(computeLayout({ width: 150, height: 100, legend: { show: true, position: "bottom", align: "middle", widthPct: 60, contentHeight: 100, minHeight: 0 } }).legend, null);
 });
 
 test("placeBlock alignment on the cross axis", () => {
@@ -146,4 +148,21 @@ test("formatting helpers", () => {
     assert.equal(cellPctText(100), "1%");
     assert.equal(cellPctText(400), "0.25%");
     assert.equal(cellPctText(300), "0.33%");
+});
+
+test("capabilities.json declares every settings slice and dropdown item", () => {
+    const fs = require("fs") as typeof import("fs");
+    const caps = JSON.parse(fs.readFileSync(__dirname + "/../../../capabilities.json", "utf8"));
+    const src = fs.readFileSync(__dirname + "/../../../src/settings.ts", "utf8");
+    let cards = 0;
+    for (const [, body, card] of src.matchAll(/class \w+Card extends Card \{([\s\S]*?)name = "(\w+)"/g)) {
+        cards++;
+        for (const [, name] of body.matchAll(/(?:toggle|slider|num|text|color)\("(\w+)"/g)) assert.ok(caps.objects[card]?.properties[name], `${card}.${name}`);
+        for (const [, c, name] of body.matchAll(/dropdown\("(\w+)", "(\w+)"/g)) {
+            assert.equal(c, card);
+            assert.deepEqual(caps.objects[card].properties[name].type.enumeration, ENUMS[`${card}.${name}`], `${card}.${name}`);
+        }
+    }
+    assert.equal(cards, 8);
+    assert.ok(caps.objects.dataPoint.properties.fill);
 });
