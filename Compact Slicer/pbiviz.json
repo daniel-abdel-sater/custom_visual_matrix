@@ -2,9 +2,9 @@
     "visual": {
         "name": "compactSlicer",
         "displayName": "Compact Slicer",
-        "guid": "compactSlicer_A1B2C3D4E5F6A7B8_C9D0E1F2A3B4C5D6",
+        "guid": "compactSlicerE3EAD9DB",
         "visualClassName": "Visual",
-        "version": "1.0.0.0",
+        "version": "1.0.1.0",
         "description": "Compact single-row slicer for numeric or date fields. Supports Between, Greater than, Less than, and Equals operators with an inline dual-thumb slider, live filtering, and a right-click restore menu.",
         "supportUrl": "https://visuals.danbistudio.com/",
         "gitHubUrl": "https://danbistudio.com"

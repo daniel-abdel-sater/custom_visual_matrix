@@ -8,7 +8,7 @@ import IVisualHost = powerbi.extensibility.visual.IVisualHost;
 import VisualUpdateOptions = powerbi.extensibility.visual.VisualUpdateOptions;
 import VisualConstructorOptions = powerbi.extensibility.visual.VisualConstructorOptions;
 
-import { VisualSettings } from "./settings";
+import { VisualSettings, sanitizeSettings } from "./settings";
 import { NumericSlicer } from "./slicer";
 import { SlicerState, Defaults, FieldMode, Op } from "./types";
 import { IFilterColumnTarget } from "powerbi-models";
@@ -118,9 +118,18 @@ export class Visual implements IVisual {
     }
 
     update(options: VisualUpdateOptions): void {
+        try {
+            this.render(options);
+        } catch (e) {
+            // §4.3: an exception mid-render would otherwise freeze the visual silently.
+            this.showLanding(`Compact Slicer error: ${(e as Error)?.message ?? e}`);
+        }
+    }
+
+    private render(options: VisualUpdateOptions): void {
         const dv = options.dataViews?.[0];
         this.settings = dv
-            ? this.formattingService.populateFormattingSettingsModel(VisualSettings, dv)
+            ? sanitizeSettings(this.formattingService.populateFormattingSettingsModel(VisualSettings, dv))
             : new VisualSettings();
 
         // No data — show landing page

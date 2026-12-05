@@ -268,3 +268,21 @@ export class VisualSettings extends formattingSettings.Model {
         this.scaling
     ];
 }
+
+/** Parent §3.9: report-theme wildcard values can leave a dropdown `undefined`
+ *  or a number non-numeric after populate. Reset those slices to defaults. */
+export function sanitizeSettings(m: VisualSettings): VisualSettings {
+    const defaults = new Map<string, formattingSettings.Slice>();
+    for (const card of new VisualSettings().cards) for (const s of (card as formattingSettings.SimpleCard).slices) defaults.set(`${card.name}.${s.name}`, s);
+    for (const card of m.cards) {
+        for (const slice of (card as formattingSettings.SimpleCard).slices) {
+            const fallback = defaults.get(`${card.name}.${slice.name}`);
+            if (slice instanceof formattingSettings.ItemDropdown && fallback instanceof formattingSettings.ItemDropdown) {
+                if (!slice.items.some(i => i.value === slice.value?.value)) slice.value = fallback.value;
+            } else if (slice instanceof formattingSettings.NumUpDown && fallback instanceof formattingSettings.NumUpDown) {
+                if (!Number.isFinite(Number(slice.value))) slice.value = fallback.value;
+            }
+        }
+    }
+    return m;
+}

@@ -16,7 +16,7 @@ A compact single-row Power BI custom visual that filters a numeric or date colum
 `visual.ts:update()` → derives domain + mode (numeric/date) from dataView → constructs SlicerOptions → calls `slicer.update()`. Slicer renders imperatively (createElement) and fires onFilter/onPersist callbacks. Visual dispatches filters via `applyJsonFilter` with `FilterAction.merge`. State persisted via `persistProperties` as JSON string in `general.state`.
 
 ## Current state
-- Done: v1.0 — full build, zero TS errors, .pbiviz produced
+- Done: v1.0.1.0 — theme-wildcard sanitize after populate (§3.9), update() wrapped in try/catch (§4.3)
 - In progress: —
 - Known issues: none
 
