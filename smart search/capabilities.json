@@ -14,6 +14,16 @@
         }
     ],
     "objects": {
+        "general": {
+            "properties": {
+                "filter": { "type": { "filter": {} } }
+            }
+        },
+        "license": {
+            "properties": {
+                "licenseKey": { "type": { "text": true } }
+            }
+        },
         "pro": {
             "properties": {
                 "licenseKey":    { "type": { "text": true } },
@@ -38,6 +48,16 @@
                 },
                 "defaultMode": {
                     "type": { "text": true }
+                }
+            }
+        },
+        "selectionSettings": {
+            "properties": {
+                "selectionMode": {
+                    "type": { "text": true }
+                },
+                "requireSelection": {
+                    "type": { "bool": true }
                 }
             }
         },

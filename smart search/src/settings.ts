@@ -133,6 +133,30 @@ class SearchSettingsCard extends formattingSettings.SimpleCard {
     slices = [this.defaultMode, this.fuzzyThreshold, this.maxRows];
 }
 
+class SelectionCard extends formattingSettings.SimpleCard {
+    selectionMode = new formattingSettings.ItemDropdown({
+        name: "selectionMode",
+        displayName: "Selection Mode",
+        description: "Multi select keeps every chip. Single select keeps one chip: each new term replaces the last.",
+        items: [
+            { value: "multi", displayName: "Multi select" },
+            { value: "single", displayName: "Single select" }
+        ],
+        value: { value: "multi", displayName: "Multi select" }
+    });
+
+    requireSelection = new formattingSettings.ToggleSwitch({
+        name: "requireSelection",
+        displayName: "Require Selection",
+        description: "When nothing is selected, the visuals on the page stay empty until the user selects or excludes a value.",
+        value: false
+    });
+
+    name: string = "selectionSettings";
+    displayName: string = "Selection";
+    slices = [this.selectionMode, this.requireSelection];
+}
+
 class AppearanceCard extends formattingSettings.SimpleCard {
     darkMode = new formattingSettings.ToggleSwitch({
         name: "darkMode",
@@ -335,9 +359,34 @@ class ModeVisibilityCard extends formattingSettings.SimpleCard {
 export class VisualFormattingSettingsModel extends formattingSettings.Model {
     proCard = new ProCard();
     searchSettingsCard = new SearchSettingsCard();
+    selectionCard = new SelectionCard();
     appearanceCard = new AppearanceCard();
     modeVisibilityCard = new ModeVisibilityCard();
     scaleCard = new ScaleCard();
 
-    cards = [this.proCard, this.searchSettingsCard, this.appearanceCard, this.modeVisibilityCard, this.scaleCard];
+    cards = [this.proCard, this.searchSettingsCard, this.selectionCard, this.appearanceCard, this.modeVisibilityCard, this.scaleCard];
+}
+
+// Parent §3.9: a report theme's visualStyles["*"]["*"] can push any value into a matching
+// object/property. Reset dropdowns whose value isn't an item and clamp numbers, so no reader sees undefined/NaN.
+export function sanitizeSettings(model: VisualFormattingSettingsModel): VisualFormattingSettingsModel {
+    const defaults = new VisualFormattingSettingsModel();
+    const slicesOf = (card: any): any[] => card.slices ?? (card.groups ?? []).flatMap((g: any) => g.slices ?? []);
+    model.cards.forEach((card: any, ci) => {
+        const defSlices = slicesOf(defaults.cards[ci]);
+        slicesOf(card).forEach((slice: any) => {
+            const def = defSlices.find((d: any) => d.name === slice.name);
+            if (!def) return;
+            if (slice instanceof formattingSettings.ItemDropdown) {
+                const items = (slice.items ?? []) as powerbi.IEnumMember[];
+                if (!items.some(i => i.value === slice.value?.value)) slice.value = def.value;
+            } else if (slice instanceof formattingSettings.NumUpDown) {
+                const v = slice.value as unknown;
+                if (typeof v !== "number" || !isFinite(v)) { slice.value = def.value; return; }
+                const min = slice.options?.minValue?.value, max = slice.options?.maxValue?.value;
+                slice.value = Math.max(min ?? -Infinity, Math.min(max ?? Infinity, v));
+            }
+        });
+    });
+    return model;
 }

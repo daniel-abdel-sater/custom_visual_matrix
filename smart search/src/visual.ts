@@ -12,13 +12,17 @@ import ISelectionManager = powerbi.extensibility.ISelectionManager;
 import ISelectionId = powerbi.visuals.ISelectionId;
 import DataView = powerbi.DataView;
 
-import { VisualFormattingSettingsModel } from "./settings";
+import { VisualFormattingSettingsModel, sanitizeSettings } from "./settings";
 import { multiTermMatch, containsMatch, exactMatch, fuzzyMatch, MatchResult } from "./FilterEngine";
 import { ApiService } from "./ApiService";
 import { LicenseService } from "./license";
 
 type Mode = "contains" | "exact" | "fuzzy" | "ai";
 type LocalMode = "contains" | "exact" | "fuzzy";
+
+// Hidden filter values. Neither exists in the data, so filtering on one empties the page.
+const NO_MATCH_SENTINEL = "__no_match_sentinel__";
+const IMPLICIT_SELECTION = "Select from the slicer to populate the visuals on the page";
 
 interface ParsedRow {
     values: string[];
@@ -46,7 +50,8 @@ export class Visual implements IVisual {
     private defaultValues: Set<string> = new Set();
     private chipsInitialized = false;
     private hasData = false;
-    private jsonFilterActive = false;
+    // Hidden value currently filtering the page (null = none)
+    private jsonFilterValue: string | null = null;
 
     private currentMode: Mode = "contains";
     private chips: string[] = [];
@@ -146,8 +151,8 @@ export class Visual implements IVisual {
             const dv = options.dataViews?.[0];
 
             if (dv) {
-                this.formattingSettings = this.formattingSettingsService
-                    .populateFormattingSettingsModel(VisualFormattingSettingsModel, dv);
+                this.formattingSettings = sanitizeSettings(this.formattingSettingsService
+                    .populateFormattingSettingsModel(VisualFormattingSettingsModel, dv));
             }
 
             // Read the license key DIRECTLY from dv.metadata.objects.
@@ -156,7 +161,9 @@ export class Visual implements IVisual {
             // the canonical persisted value. Fall back to the populated formattingSettings if
             // metadata path is missing for any reason.
             const dvObjects = dv?.metadata?.objects as any;
-            const keyFromDv = typeof dvObjects?.pro?.licenseKey === "string" ? dvObjects.pro.licenseKey : "";
+            // license.licenseKey (offline key, set by report generators) wins over the in-visual bar's pro.licenseKey
+            const keyFromDv = [dvObjects?.license?.licenseKey, dvObjects?.pro?.licenseKey]
+                .find(k => typeof k === "string" && k.trim() !== "") ?? "";
             this.licenseService.setKey(keyFromDv);
             this._lastLicenseKeyFromDv = keyFromDv;
 
@@ -240,8 +247,14 @@ export class Visual implements IVisual {
                 this.parseData(dv!);
                 // Reconcile chips with persisted state + default selection (Pattern 39)
                 this.reconcileChips(dv);
+                // Runs in every mode so switching Multi → Single in the format pane trims right away
+                if (this.enforceSingleSelect()) {
+                    this.persistChipsState();
+                    this.renderChips();
+                }
             } catch (e) {
-                console.error("Smart AI Slicer: data parse error", e);
+                this.statusMessage = "Data error: " + (e instanceof Error ? e.message : String(e));
+                this.statusIsError = true;
             }
 
             const hash = this.computeDataHash();
@@ -260,6 +273,9 @@ export class Visual implements IVisual {
                 } else {
                     this.executeFilter();
                 }
+            } else if (this.isSelectionRequired() !== (this.jsonFilterValue === IMPLICIT_SELECTION)) {
+                // First load with nothing selected, or Require Selection toggled: apply or drop the hidden value
+                this.clearAllFilters();
             }
 
             if (!this.domBuilt) {
@@ -565,7 +581,7 @@ export class Visual implements IVisual {
             return;
         }
 
-        if (this.jsonFilterActive) this.removeJsonFilter();
+        this.removeJsonFilter();
 
         const matchSet = new Set(matched.map(v => v.toLowerCase().trim()));
         const excludeSet = new Set(excluded.map(v => v.toLowerCase().trim()));
@@ -610,7 +626,7 @@ export class Visual implements IVisual {
 
     // ── JSON Filter (for "no matches" blanking) ─────────────────────────
 
-    private applyNoMatchFilter(): void {
+    private applyNoMatchFilter(value: string = NO_MATCH_SENTINEL): void {
         this.selectionManager.clear();
         if (this.tableColumns.length === 0) return;
         const src = this.tableColumns[0];
@@ -621,23 +637,28 @@ export class Visual implements IVisual {
             $schema: "http://powerbi.com/product/schema#basic",
             target: { table: table, column: src.displayName },
             operator: "In",
-            values: ["__no_match_sentinel__"],
+            values: [value],
             filterType: 1
         };
         (this.host as any).applyJsonFilter(filter, "general", "filter", 0);
-        this.jsonFilterActive = true;
+        this.jsonFilterValue = value;
     }
 
     private removeJsonFilter(): void {
-        if (!this.jsonFilterActive) return;
+        if (this.jsonFilterValue === null) return;
         (this.host as any).applyJsonFilter(null, "general", "filter", 1);
-        this.jsonFilterActive = false;
+        this.jsonFilterValue = null;
     }
 
     private clearAllFilters(): void {
+        this.lastAppliedSelectionKey = "";
+        // Require Selection: with nothing selected, the hidden value keeps the page empty
+        if (this.isSelectionRequired()) {
+            if (this.jsonFilterValue !== IMPLICIT_SELECTION) this.applyNoMatchFilter(IMPLICIT_SELECTION);
+            return;
+        }
         this.selectionManager.clear();
         this.removeJsonFilter();
-        this.lastAppliedSelectionKey = "";
     }
 
     // ── Settings ──────────────────────────────────────────────────────────
@@ -921,6 +942,7 @@ export class Visual implements IVisual {
                 } catch { /* ignore */ }
             }
             this.padChipModes();
+            this.enforceSingleSelect();
 
             this.chipsInitialized = true;
             this.persistChipsState(currentDefaultsHash);
@@ -958,6 +980,23 @@ export class Visual implements IVisual {
                 this.chipModes.push(fill);
             }
         }
+    }
+
+    private isSingleSelect(): boolean {
+        return this.formattingSettings.selectionCard.selectionMode.value?.value === "single";
+    }
+
+    private isSelectionRequired(): boolean {
+        return this.formattingSettings.selectionCard.requireSelection.value === true;
+    }
+
+    // Single select keeps only the newest chip. Returns true when chips were trimmed.
+    private enforceSingleSelect(): boolean {
+        if (!this.isSingleSelect() || this.chips.length <= 1) return false;
+        this.padChipModes();
+        this.chips = this.chips.slice(-1);
+        this.chipModes = this.chipModes.slice(-1);
+        return true;
     }
 
     private persistChipsState(defaultsHash?: string): void {
@@ -1379,9 +1418,11 @@ export class Visual implements IVisual {
                 .filter(t => t.length > 0 && !this.chips.includes(t));
 
             if (terms.length === 0) return;
+            if (this.isSingleSelect()) terms.splice(1);
             const newMode = this.effectiveLocalMode();
             this.chips.push(...terms);
             for (let i = 0; i < terms.length; i++) this.chipModes.push(newMode);
+            this.enforceSingleSelect();
             this.inputEl!.value = "";
             this.pendingInput = "";
             this.renderChips();
@@ -1496,6 +1537,7 @@ export class Visual implements IVisual {
                     if (this.debounceTimer) { clearTimeout(this.debounceTimer); this.debounceTimer = 0; }
                     this.chips.push(val);
                     this.chipModes.push(this.effectiveLocalMode());
+                    this.enforceSingleSelect();
                     this.inputEl!.value = "";
                     this.pendingInput = "";
                     this.renderChips();
@@ -2403,6 +2445,7 @@ export class Visual implements IVisual {
                 if (this.debounceTimer) { clearTimeout(this.debounceTimer); this.debounceTimer = 0; }
                 this.chips.push(chipValue);
                 this.chipModes.push(this.effectiveLocalMode());
+                this.enforceSingleSelect();
             }
             this.inputEl.value = "";
             this.pendingInput = "";
@@ -2507,6 +2550,11 @@ export class Visual implements IVisual {
                 const msg = document.createElement("span");
                 msg.className = this.statusIsError ? "status-error" : "status-info";
                 msg.textContent = this.statusMessage;
+                this.statusEl.appendChild(msg);
+            } else if (this.isSelectionRequired() && !this.hasAnyInput()) {
+                const msg = document.createElement("span");
+                msg.className = "status-info";
+                msg.textContent = "Select a value to populate the page";
                 this.statusEl.appendChild(msg);
             }
         }

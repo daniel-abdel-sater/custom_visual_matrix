@@ -2,9 +2,9 @@
   "visual": {
     "name": "smartAISlicer",
     "displayName": "Smart Search",
-    "guid": "SmartSearchFE3D932B9CC0412381830D08AECA2623",
+    "guid": "smartSearchE497DECA",
     "visualClassName": "Visual",
-    "version": "1.0.0.0",
+    "version": "1.0.1.0",
     "description": "AI-powered slicer with Contains, Exact, Fuzzy, and AI matching modes",
     "supportUrl": "support@danbistudio.com",
     "gitHubUrl": ""
@@ -22,5 +22,5 @@
   "capabilities": "capabilities.json",
   "dependencies": null,
   "stringResources": [],
-  "version": "1.0.0.0"
+  "version": "1.0.1.0"
 }
