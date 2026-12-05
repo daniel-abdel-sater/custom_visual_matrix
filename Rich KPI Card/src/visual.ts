@@ -993,6 +993,9 @@ export class Visual implements IVisual {
         r.classList.remove("sc-ha-center", "sc-ha-right");
         if (heroAlign === "center") r.classList.add("sc-ha-center");
         else if (heroAlign === "right") r.classList.add("sc-ha-right");
+        const heroVAlign = dropVal(f.cardStyle.heroVerticalAlign) || "top";
+        r.classList.toggle("sc-va-middle", heroVAlign === "middle");
+        r.classList.toggle("sc-va-bottom", heroVAlign === "bottom");
 
         // textScale kept as an alias of `s` so existing `* this.textScale` call sites work unchanged.
         this.textScale = s;
@@ -2084,6 +2087,7 @@ export class Visual implements IVisual {
             c.showYLabels.value, c.yLabelSize.value, c.showSecondYLabel.value, c.showSecondYLine.value,
             c.showDataPoints.value, c.dataPointRadius.value,
             clrVal(c.titleColor), c.titleFontSize.value,
+            c.showLegend.value, c.legendFontSize.value,
             dropVal(c.placement),
         ]);
     }
@@ -2116,7 +2120,7 @@ export class Visual implements IVisual {
         }
 
         // Legend (if multi-series — bars + lines combined)
-        if (d.trendSeries.length + d.barSeries.length > 1) {
+        if (this.fmtSettings.chart.showLegend.value && d.trendSeries.length + d.barSeries.length > 1) {
             this.renderLegend(container);
         }
 
@@ -3983,6 +3987,7 @@ export class Visual implements IVisual {
 
     private renderLegend(container: HTMLElement): void {
         const d = this.data;
+        const fontPx = ((this.fmtSettings.chart.legendFontSize.value ?? 8.5) * this.textScale) + "px";
 
         // Wrapper: left arrow · scrollable strip · right arrow
         const wrap       = el("div", "sc-chart-legend-wrap", container);
@@ -4017,7 +4022,7 @@ export class Visual implements IVisual {
             dot.style.borderRadius = "2px";  // square for bars
             const lbl = el("span", "", item);
             lbl.textContent = series.name;
-            lbl.style.fontSize = (8.5 * this.textScale) + "px";
+            lbl.style.fontSize = fontPx;
             item.style.cursor = "pointer";
             item.addEventListener("click", () => {
                 const visibleBars = d.barSeries.filter(s => !this._hiddenBarMeasures.has(s.name)).length;
@@ -4043,7 +4048,7 @@ export class Visual implements IVisual {
             dot.style.backgroundColor = color;
             const lbl = el("span", "", item);
             lbl.textContent = series.name;
-            lbl.style.fontSize = (8.5 * this.textScale) + "px";
+            lbl.style.fontSize = fontPx;
             item.style.cursor = "pointer";
             item.addEventListener("click", () => {
                 const visibleBars = d.barSeries.filter(s => !this._hiddenBarMeasures.has(s.name)).length;

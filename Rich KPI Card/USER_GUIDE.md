@@ -120,6 +120,7 @@ Fields used: none (chrome only).
 Settings (bulleted by group):
 
 - **Alignment** — left / center / right (hero content)
+- **Vertical Alignment** — Top (default) / Middle / Bottom. Moves the left block (title, KPI value, labels, description, indicator chips) up or down as one unit. The chart keeps its own column and full height. With no chart, the progress bar and table sit at the bottom of the card. When the card is too short for the choice, the block stays at the top so nothing overlaps. Stacked chart layout (chart below the KPI) leaves no spare height, so the setting has no effect there.
 - **Background** — on-rest toggle + color, on-hover toggle + color
 - **Color Mode** — Auto / Dark / Light
 - **Border** — radius, width (rest), width (hover), intensity (rest/hover), spread (rest/hover)

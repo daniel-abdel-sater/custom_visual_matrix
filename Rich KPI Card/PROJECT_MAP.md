@@ -24,6 +24,7 @@ Data flows: `update()` → `parseData()` → data-hash gate (§P4) → `renderCa
 - Known issues: see Lessons L1–L9 in `.claude/CLAUDE.md`
 - Progress bar marker: driven by optional `targetMarker` measure (position = marker / goal); hidden when unbound
 - KPI ring: `Hero Content > KPI Value > KPI Value Style`. "Auto (ring for %)" draws a donut when the KPI field is percent-formatted; "Number" forces the plain value. Ring flips `.sc-top-left` to a row (`.sc-ring` + `.sc-left-text`); with ring off the DOM is unchanged
+- Hero vertical alignment: `Card Style > Alignment > Vertical Alignment` (Top default / Middle / Bottom). Root classes `sc-va-middle` / `sc-va-bottom` set in `applySettings()` (CSS only, no rebuild). Number mode uses `justify-content: safe center|flex-end` on `.sc-top-left`; ring mode moves the whole `.sc-top-left` box with auto margins. With no chart the top group grows (`flex-grow: 1`) so the block has room. Ring-mode Top keeps its legacy vertically-centred look
 - Progress bar height: `Progress Bar > Bar > Bar Height` (default 6) via `--sc-bar-h`; track radius, fill radius, marker height and marker label top all derive from it
 
 ## Gotchas
@@ -33,6 +34,7 @@ Data flows: `update()` → `parseData()` → data-hash gate (§P4) → `renderCa
 - All JS-rendered elements (gauge SVG, chart SVG) must be represented in the data hash or they go stale on settings-only updates (L4)
 - A `%` in a column's format string is native (value is a fraction) unless quoted/escaped (`0"%"`, `0\%`) — conflating them renders 6200% (L11)
 - Before exposing a hardcoded size as a setting, grep for literals derived from it; the progress bar had four (L12)
+- Vertical-alignment fallback relies on `safe` / auto margins: when the block is taller than its column it lays out exactly like Top. Don't swap to plain `center` / `flex-end` (overflows upward, gets clipped under the header)
 - Build: `npx pbiviz package` — cert error in pwsh is harmless, package is produced
 
 ## .claudeignore candidates

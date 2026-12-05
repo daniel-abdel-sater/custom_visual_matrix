@@ -99,6 +99,7 @@
       "displayName": "Card Style",
       "properties": {
         "heroAlign":          { "displayName": "Alignment",                  "type": { "text": true } },
+        "heroVerticalAlign":  { "displayName": "Vertical Alignment",         "type": { "text": true } },
         "cardBgEnabled":      { "displayName": "On Rest Background",        "type": { "bool": true } },
         "cardBgColor":        { "displayName": "On Rest Background Color",  "type": { "fill": { "solid": { "color": true } } } },
         "cardBgHoverEnabled": { "displayName": "On Hover Background",       "type": { "bool": true } },
@@ -398,6 +399,8 @@
       "properties": {
         "titleFontSize":  { "displayName": "Title Font Size",      "type": { "numeric": true } },
         "titleColor":     { "displayName": "Title Color",          "type": { "fill": { "solid": { "color": true } } } },
+        "showLegend":     { "displayName": "Show Legend",          "type": { "bool": true } },
+        "legendFontSize": { "displayName": "Legend Font Size",     "type": { "numeric": true } },
         "selectedSeries":    { "displayName": "Configure Series", "type": { "text": true } },
         "globalLineColor":   { "displayName": "Line Color",       "type": { "fill": { "solid": { "color": true } } } },
         "globalLineStyle":   { "displayName": "Line Style",       "type": { "text": true } },

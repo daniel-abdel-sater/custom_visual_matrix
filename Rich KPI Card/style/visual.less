@@ -449,6 +449,23 @@
         justify-content: end;
     }
 }
+/* Hero vertical alignment — moves the left block (title + hero + labels + chips,
+   or ring + text) as one unit. Top (default) adds no rules.
+   `safe` falls back to start when the block is taller than its column, so a
+   short card lays out exactly like Top — never shifted up or overlapping. */
+.sc-va-middle .sc-top-left:not(.sc-has-ring) { justify-content: safe center; }
+.sc-va-bottom .sc-top-left:not(.sc-has-ring) { justify-content: safe flex-end; }
+/* Ring mode is a row (ring beside text); move the whole box with auto margins,
+   which also collapse to 0 when there is no spare height. */
+.sc-va-middle .sc-top-left.sc-has-ring { margin-top: auto; margin-bottom: auto; }
+.sc-va-bottom .sc-top-left.sc-has-ring { margin-top: auto; }
+/* No chart: let the top group take the free height so the block has room to move;
+   the progress bar and table then sit at the bottom of the card. */
+.sc-root.sc-va-middle:not(.sc-has-chart),
+.sc-root.sc-va-bottom:not(.sc-has-chart) {
+    .sc-snap-inner > .sc-top-group,
+    .sc-content    > .sc-top-group { flex-grow: 1; }
+}
 .sc-hero {
     /* gauge-only container — no title column beside it anymore */
     display: block;

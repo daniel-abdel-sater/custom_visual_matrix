@@ -13,6 +13,11 @@ const ALIGN_ITEMS: { value: string; displayName: string }[] = [
     { value: "center", displayName: "Center" },
     { value: "right",  displayName: "Right"  },
 ];
+const VALIGN_ITEMS: { value: string; displayName: string }[] = [
+    { value: "top",    displayName: "Top"    },
+    { value: "middle", displayName: "Middle" },
+    { value: "bottom", displayName: "Bottom" },
+];
 const ALIGN_ITEMS_PER: { value: string; displayName: string }[] = [
     { value: "", displayName: "Default" },
     ...ALIGN_ITEMS,
@@ -106,10 +111,15 @@ class CardStyleCard extends FormattingSettingsCompositeCard {
         value: { value: "left", displayName: "Left" },
         items: ALIGN_ITEMS,
     });
+    heroVerticalAlign = new formattingSettings.ItemDropdown({
+        name: "heroVerticalAlign", displayName: "Vertical Alignment",
+        value: { value: "top", displayName: "Top" },
+        items: VALIGN_ITEMS,
+    });
     name = "cardStyle"; displayName = "Card Style";
     groups: formattingSettings.Group[] = [
         group("general", "General",         [this.colorMode, this.cardBgEnabled, this.cardBgColor, this.cardBgHoverEnabled, this.cardBgHoverColor, this.borderRadius, this.borderWidth, this.borderWidthHover]),
-        group("alignment", "Alignment",     [this.heroAlign]),
+        group("alignment", "Alignment",     [this.heroAlign, this.heroVerticalAlign]),
         group("gradient","Gradient & Glow", [this.position, this.color, this.colorHover,
             this.gradientIntensity, this.borderIntensityHover, this.borderSpreadRest, this.borderSpreadHover,
             this.gradientIntensityRest, this.gradientIntensityHover,
@@ -593,6 +603,8 @@ const BAR_TYPES: { value: string; displayName: string }[] = [
 class ChartCard extends FormattingSettingsCompositeCard {
     titleFontSize  = num("titleFontSize",  "Title Font Size", 9);
     titleColor     = clr("titleColor",     "Title Color");
+    showLegend     = bool("showLegend",    "Show Legend",      true);
+    legendFontSize = num("legendFontSize", "Legend Font Size", 8.5);
 
     // ── Series (Line) ──
     selectedSeries = new formattingSettings.ItemDropdown({
@@ -708,6 +720,7 @@ class ChartCard extends FormattingSettingsCompositeCard {
     name = "chart"; displayName = "Chart";
     groups: formattingSettings.Group[] = [
         group("title",  "Title",  [this.titleFontSize, this.titleColor]),
+        group("legend", "Legend", [this.showLegend, this.legendFontSize]),
         group("series", "Series", [
             this.selectedSeries,
             this.globalLineColor, this.globalLineStyle, this.globalAreaOpacity, this.lineSecondYAxisAll,
