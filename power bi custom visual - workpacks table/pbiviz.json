@@ -1,11 +1,11 @@
 {
     "visual": {
         "name": "workpacksTable",
-        "displayName": "WorkPacks Table",
+        "displayName": "Advanced Table",
         "guid": "WorkPacksTable",
         "visualClassName": "Visual",
-        "version": "2.3.0.0",
-        "description": "Flat branded table: search on every column, status pills, data bars, deltas, copy actions, sticky header and totals, WorkPacks and KENT themes.",
+        "version": "2.4.0.0",
+        "description": "Flat branded table: search on every column, status pills, data bars, deltas, copy actions, sticky header and totals, light / dark / transparent modes.",
         "supportUrl": "https://workpacks.com",
         "gitHubUrl": ""
     },

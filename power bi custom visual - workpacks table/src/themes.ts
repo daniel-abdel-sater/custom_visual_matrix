@@ -1,4 +1,4 @@
-/* Design tokens (spec §3). A client theme swaps colour tokens only; sizes and spacing never change. */
+/* Design tokens (spec §3). One palette; Mode swaps neutrals for dark / transparent. Sizes and spacing never change. */
 
 export type StatusRole = "positive" | "warning" | "negative" | "neutral" | "notDefined";
 export type ColorRole = "primary" | "dv1" | "dv2" | "dv3" | "dv4" | "dv5" | StatusRole;
@@ -8,7 +8,6 @@ export interface StatusSet { solid: string; tint: string; text: string; }
 export type Mode = "light" | "dark" | "transparent";
 
 export interface Theme {
-    name: string;
     mode: Mode;
     /** Card / table body background: surface, or "transparent" in transparent mode. */
     card: string;
@@ -38,59 +37,30 @@ const NEUTRALS = {
     onPrimary: "#FFFFFF"
 };
 
-export const THEMES: Record<string, Theme> = {
-    workpacks: {
-        name: "workpacks",
-        mode: "light",
-        card: "#FFFFFF",
-        primary: "#1C75B5",
-        primaryHover: "#005E8F",
-        teal: "#2196A1",
-        ink: "#14212E",
-        text: "#3A4A5C",
-        muted: "#66788A",
-        ...NEUTRALS,
-        status: {
-            positive: { solid: "#2E8B6F", tint: "#E3F2EC", text: "#2E8B6F" },
-            warning: { solid: "#B07E1F", tint: "#F8EDD6", text: "#8A6216" },
-            negative: { solid: "#B8504B", tint: "#F7E4E2", text: "#B8504B" },
-            neutral: { solid: "#66788A", tint: "#EEF1F5", text: "#66788A" },
-            notDefined: { solid: "#C9D6E2", tint: "#F0F5FA", text: "#66788A" }
-        },
-        seq: [
-            { solid: "#1C75B5", tint: "#A4C8E1" },
-            { solid: "#005E8F", tint: "#99BFD2" },
-            { solid: "#2196A1", tint: "#A6D5D9" },
-            { solid: "#57338F", tint: "#BCADD2" },
-            { solid: "#B50069", tint: "#E199C3" }
-        ]
+export const BASE: Theme = {
+    mode: "light",
+    card: "#FFFFFF",
+    primary: "#1C75B5",
+    primaryHover: "#005E8F",
+    teal: "#2196A1",
+    ink: "#14212E",
+    text: "#3A4A5C",
+    muted: "#66788A",
+    ...NEUTRALS,
+    status: {
+        positive: { solid: "#2E8B6F", tint: "#E3F2EC", text: "#2E8B6F" },
+        warning: { solid: "#B07E1F", tint: "#F8EDD6", text: "#8A6216" },
+        negative: { solid: "#B8504B", tint: "#F7E4E2", text: "#B8504B" },
+        neutral: { solid: "#66788A", tint: "#EEF1F5", text: "#66788A" },
+        notDefined: { solid: "#C9D6E2", tint: "#F0F5FA", text: "#66788A" }
     },
-    kent: {
-        name: "kent",
-        mode: "light",
-        card: "#FFFFFF",
-        primary: "#211551",
-        primaryHover: "#524689",
-        teal: "#524689",
-        ink: "#212322",
-        text: "#212322",
-        muted: "#8A8D8F",
-        ...NEUTRALS,
-        status: {
-            positive: { solid: "#2AD2C9", tint: "#D5F6F4", text: "#212322" },
-            warning: { solid: "#FED141", tint: "#FFF5D0", text: "#212322" },
-            negative: { solid: "#E04F39", tint: "#FADCD7", text: "#212322" },
-            neutral: { solid: "#8A8D8F", tint: "#EEF1F5", text: "#212322" },
-            notDefined: { solid: "#C9D6E2", tint: "#F0F5FA", text: "#212322" }
-        },
-        seq: [
-            { solid: "#211551", tint: "#A6A1B9" },
-            { solid: "#2AD2C9", tint: "#AAEDE9" },
-            { solid: "#FED141", tint: "#FFEDB3" },
-            { solid: "#524689", tint: "#BAB5D0" },
-            { solid: "#88DBDF", tint: "#CFF1F2" }
-        ]
-    }
+    seq: [
+        { solid: "#1C75B5", tint: "#A4C8E1" },
+        { solid: "#005E8F", tint: "#99BFD2" },
+        { solid: "#2196A1", tint: "#A6D5D9" },
+        { solid: "#57338F", tint: "#BCADD2" },
+        { solid: "#B50069", tint: "#E199C3" }
+    ]
 };
 
 export const STATUS_ROLES: StatusRole[] = ["positive", "warning", "negative", "neutral", "notDefined"];
@@ -111,8 +81,8 @@ const DARK = {
     onPrimary: "#FFFFFF"
 };
 
-export function resolveTheme(name: string, o: ThemeOverrides = {}, mode: string = "light"): Theme {
-    const base = THEMES[name] ?? THEMES.workpacks;
+export function resolveTheme(o: ThemeOverrides = {}, mode: string = "light"): Theme {
+    const base = BASE;
     const ok = (v?: string): v is string => !!v && /^#[0-9a-f]{6}$/i.test(v);
     const t: Theme = {
         ...base,
@@ -140,7 +110,7 @@ export function roleColors(t: Theme, role: ColorRole): StatusSet {
     if (role.startsWith("dv")) {
         const s = t.seq[Number(role.slice(2)) - 1] ?? t.seq[0];
         if (dark) return { solid: s.solid, tint: mix(s.solid, t.surface, 0.3), text: mix(s.solid, "#FFFFFF", 0.55) };
-        return { solid: s.solid, tint: mix(s.solid, "#FFFFFF", 0.16), text: t.name === "kent" ? t.ink : s.solid };
+        return { solid: s.solid, tint: mix(s.solid, "#FFFFFF", 0.16), text: s.solid };
     }
     return t.status[<StatusRole>role];
 }
@@ -214,21 +184,20 @@ export function rgba(hex: string, alpha: number): string {
 }
 
 /**
- * A colour Power BI returned (fx rule or constant). If it is exactly a token of ANY theme,
+ * A colour Power BI returned (fx rule or constant). If it is exactly a palette token,
  * return that role so it re-themes; otherwise null (use it raw).
  */
 export function roleForHex(hex: string): ColorRole | null {
     const h = (hex || "").trim().toUpperCase();
     if (!h) return null;
-    for (const t of Object.values(THEMES)) {
-        for (const r of STATUS_ROLES) {
-            if (t.status[r].solid.toUpperCase() === h || t.status[r].tint.toUpperCase() === h) return r;
-        }
-        for (let i = 0; i < t.seq.length; i++) {
-            if (t.seq[i].solid.toUpperCase() === h) return i === 0 ? "primary" : <ColorRole>`dv${i + 1}`;
-        }
-        if (t.primary.toUpperCase() === h) return "primary";
+    const t = BASE;
+    for (const r of STATUS_ROLES) {
+        if (t.status[r].solid.toUpperCase() === h || t.status[r].tint.toUpperCase() === h) return r;
     }
+    for (let i = 0; i < t.seq.length; i++) {
+        if (t.seq[i].solid.toUpperCase() === h) return i === 0 ? "primary" : <ColorRole>`dv${i + 1}`;
+    }
+    if (t.primary.toUpperCase() === h) return "primary";
     return null;
 }
 

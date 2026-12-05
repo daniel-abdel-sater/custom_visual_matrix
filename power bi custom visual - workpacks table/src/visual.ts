@@ -25,7 +25,7 @@ import DataView = powerbi.DataView;
 import DataViewTable = powerbi.DataViewTable;
 
 type Row = RowModel<ISelectionId>;
-const VERSION = "2.3.0.0";
+const VERSION = "2.4.0.0";
 
 export class Visual implements IVisual {
     private host: IVisualHost;
@@ -269,7 +269,7 @@ export class Visual implements IVisual {
         if (!m || !t) return "fx diagnostics: no data";
         const L: string[] = [];
         const show = (v: unknown): string => v === null || v === undefined ? "∅" : typeof v === "object" ? JSON.stringify(v) : String(v);
-        L.push("FX DIAGNOSTICS · WorkPacks Table " + VERSION);
+        L.push("FX DIAGNOSTICS · Advanced Table " + VERSION);
         L.push(`hidden columns: ${m.allColumns.filter(c => !c.visible).map(c => c.name).join(", ") || "(none)"}`);
         L.push(`table.columns: ${t.columns.length} (visible ${m.columns.length}, tooltips ${m.tooltipColumns.length}, fx-output ${m.fxColumns.length}) · rows: ${t.rows?.length ?? 0}`);
         const cf = (this.lastDataView?.metadata?.objects?.["columnFormat"] ?? {}) as Record<string, unknown>;
@@ -313,7 +313,7 @@ export class Visual implements IVisual {
     private applyTheme(): Theme {
         const s = this.settings;
         const hex = (c: formattingSettings.ColorPicker): string => c.value?.value ?? "";
-        let theme = resolveTheme(dropdownValue(s.theme.theme) || "workpacks", {
+        let theme = resolveTheme({
             primary: hex(s.theme.primary), primaryHover: hex(s.theme.primaryHover), teal: hex(s.theme.teal)
         }, dropdownValue(s.theme.mode));
         const p = this.host.colorPalette;
@@ -372,7 +372,7 @@ export class Visual implements IVisual {
             sizing: this.sizing(),
             allColumns: this.model?.allColumns ?? [],
             sourceFormat: (col: ColumnModel) => this.table?.columns[col.index]?.format,
-            sheetName: s.header.title.value || "Table",
+            sheetName: s.header.title.value || "Advanced Table",
             frozen: this.frozen(),
             dividers: s.rows.dividers.value,
             gridlines: s.rows.gridlines.value,

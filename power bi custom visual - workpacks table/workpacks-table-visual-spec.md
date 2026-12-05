@@ -1,3 +1,5 @@
+> Historical spec. The visual is now **Advanced Table** (v2.4.0.0+): the WorkPacks / KENT theme presets below were replaced by one palette with Light / Dark / Transparent modes.
+
 # Power BI Custom Visual Spec — "WorkPacks Table"
 
 A flat, branded table visual for WorkPacks Power BI reports. It is meant to replace the stock Power BI table and adds:

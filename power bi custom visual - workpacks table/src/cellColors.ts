@@ -22,7 +22,7 @@ export function flatCellColors(cell: CellModel | undefined, col: ColumnModel, th
     const acc = accentOf(cell, theme);
     switch (col.type) {
         case "delta":
-            out.font = cell.font ?? (cell.num && acc ? acc.text : theme.muted);   // KENT: text stays ink
+            out.font = cell.font ?? (cell.num && acc ? acc.text : theme.muted);
             return out;
         case "icon":
             out.font = cell.font ?? acc?.solid;

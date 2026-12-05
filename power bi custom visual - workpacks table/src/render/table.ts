@@ -1475,7 +1475,7 @@ export class TableView<Id> {
             }
             const d = new Date();
             const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-            const base = (this.opts.sheetName || "Table").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) || "Table";
+            const base = (this.opts.sheetName || "Advanced Table").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) || "Advanced Table";
             const fileName = `${base} ${stamp}.${kind}`;
             void this.cb.exportFile(kind, content, fileName).then(err => {
                 if (err) this.layers.confirm("Export not available", err, "OK", () => undefined);

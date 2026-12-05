@@ -1,7 +1,7 @@
-# WorkPacks Table — Project Map
+# Advanced Table — Project Map
 
 ## What this is
-Flat branded Power BI table visual (table dataView): per-column search, status pills, data bars, deltas, copy/export, per-column fx colour slots, WorkPacks / KENT themes.
+Flat branded Power BI table visual (table dataView): per-column search, status pills, data bars, deltas, copy/export, per-column fx colour slots, light / dark / transparent modes. Renamed from "WorkPacks Table" in 2.4.0.0; guid `WorkPacksTable`, class and folder name kept so reports keep working.
 
 ## Key files
 - src/visual.ts — update(): paging (fetchMoreData, 500-row window), model cache, Total rows measure, fx diagnostics text
@@ -12,7 +12,7 @@ Flat branded Power BI table visual (table dataView): per-column search, status p
 - src/render/cells.ts, src/cellColors.ts — how a cell's font / bg / accent are drawn
 - capabilities.json — roles (values, tooltips, totalRows), window 500, 90 fx slot properties with `rule` blocks
 - README.md — feature history + Desktop spike results (fx Field value ✅, Rules ❌ in v1.5.1)
-- workpacks-table-visual-spec.md — original spec
+- workpacks-table-visual-spec.md — original spec (pre-rename; WorkPacks / KENT themes there are gone)
 
 ## Architecture
 update() → populate settings → buildModel (or reuse rows when cellSignature + rows unchanged) → TableView.setData.
@@ -23,6 +23,7 @@ Rows arrive 500 at a time; scroll / Load all call fetchMoreData(true) up to Data
 - In progress: fx colours never arrive (diagnostics: no relatedObjects column). Wiring matches the table-fx-per-slot skill and Advanced Matrix; awaiting Desktop experiments.
 - v2.2.1.0: restored `ExportContent` privilege (2.2.0.0 had dropped it → export said "doesn't declare the export permission"); `sanitizeSettings` after populate (parent §3.9).
 - v2.3.0.0: Theme › Mode = light (default) / dark / transparent (`resolveTheme(name, overrides, mode)`; `--card` = table/card background, transparent only in transparent mode; too-dark brand colours lifted to 3:1 on the dark surface). Excel export stays light.
+- v2.4.0.0: renamed to Advanced Table; WorkPacks / KENT theme presets removed (`theme.theme` property dropped from capabilities, saved values are ignored). One palette (`BASE` in themes.ts) + Mode.
 - Known issues: transparent mode keeps opaque `--surface` on sticky totals, frozen cells, inputs and menus.
 
 ## Gotchas

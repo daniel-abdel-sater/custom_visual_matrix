@@ -1,6 +1,6 @@
-# WorkPacks Table (Power BI custom visual)
+# Advanced Table (Power BI custom visual)
 
-A flat, branded table that replaces the stock Power BI table in WorkPacks reports. Spec: [`workpacks-table-visual-spec.md`](workpacks-table-visual-spec.md). Design reference: canvas *Breakdown Charts Redesign*, Table boards 1–12.
+A flat table that replaces the stock Power BI table. Renamed from "WorkPacks Table" in v2.4.0.0 (GUID unchanged). Original spec: [`workpacks-table-visual-spec.md`](workpacks-table-visual-spec.md). Design reference: canvas *Breakdown Charts Redesign*, Table boards 1–12.
 
 - GUID **`WorkPacksTable`** (short on purpose, see below), version **2.0.0.0**. Before v2.0 the GUID was `workpacksTableD5854E3C822A43369DFC72AF61B2491D`
 - Tools: `powerbi-visuals-tools` 7.2.1, API 5.11.1, TypeScript, plain DOM (no UI framework)
@@ -38,7 +38,7 @@ Each row of the result set is one table row (flat table, no matrix, no subtotals
 
 | Card | Settings |
 |---|---|
-| Theme | WorkPacks / KENT, plus optional Primary, Primary hover and Eyebrow overrides |
+| Theme | Mode (Light / Dark / Transparent), plus optional Primary, Primary hover and Eyebrow overrides. The WorkPacks / KENT presets were removed in v2.4.0.0 |
 | Header strip | Eyebrow, title, context text (`{shown}`, `{total}`), Copy table, Clear all |
 | **Columns** | *Apply settings to* one column: Column type, Display as (None / Pill / Bar / Background), Colour token, **Colour (fx)**, Value colours (fallback), Wrap, Alignment, Width, Bar max, Total, Weight by, Delta suffix, **Icon** (dropdown, Icon flag columns), Style as link (first column) |
 | Column search | Filter row, default search type, type button, bulk search, footer hint |
@@ -132,7 +132,7 @@ Each column has colour **slots**, shown under *Apply settings to* in Format › 
 
 **Other colour rules:**
 - Font colour overrides delta, icon, link and URL colours.
-- A hex that exactly matches a WorkPacks or KENT token uses that role's theme colours, so a rule written with WorkPacks colours re-themes.
+- A hex that exactly matches a palette token uses that role's colours, so a rule written with palette colours re-themes in Dark / Transparent mode.
 - A Date cell whose colour (pill, bar or background) is the negative token shows a clock icon (overdue).
 
 **How fx is wired** (table mapping, `generic-pbi-table-fx-per-slot`):
@@ -265,7 +265,7 @@ Power BI calls `update()` for every saved setting (sort, width, wrap, Format pan
 3. Bump the version, then run `npm test` and `npm run package`.
 
 ## Test harness
-`test/harness.html` is a mock Power BI host with the spec §18 data, in three views: WorkPacks 1840 × 680, narrow 600 × 400 and KENT. To use it:
+`test/harness.html` is a mock Power BI host with the spec §18 data, in three views: light 1840 × 680, narrow 600 × 400 and dark. To use it:
 1. Copy `content.js` / `content.css` out of the packaged `.pbiviz` (`resources/<guid>.pbiviz.json`) as `visual.js` / `visual.css` next to it.
 2. Serve the folder on `127.0.0.1`.
 
@@ -275,7 +275,7 @@ The harness logs selection, context-menu, persist and launchUrl calls.
 ```
 src/visual.ts           IVisual: update, fetchMoreData, selection, tooltips, persistence, format model
 src/settings.ts         format cards + the per-column "Columns" card (container, fx slice)
-src/themes.ts           WorkPacks + KENT tokens, CSS variables, colour maths
+src/themes.ts           palette, Light / Dark / Transparent modes, CSS variables, colour maths
 src/dataModel.ts        DataView → columns, rows, colours (pure)
 src/filtering.ts        search types, bulk terms, number ops, highlight (pure)
 src/sorting.ts          comparators, totals (pure)

@@ -60,20 +60,6 @@
     "objects": {
         "theme": {
             "properties": {
-                "theme": {
-                    "type": {
-                        "enumeration": [
-                            {
-                                "value": "workpacks",
-                                "displayName": "WorkPacks"
-                            },
-                            {
-                                "value": "kent",
-                                "displayName": "KENT"
-                            }
-                        ]
-                    }
-                },
                 "mode": {
                     "type": {
                         "enumeration": [

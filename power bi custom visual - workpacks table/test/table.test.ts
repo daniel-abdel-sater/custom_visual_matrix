@@ -209,7 +209,7 @@ test("fx per slot: extra relatedObjects columns colour each row, hidden from the
     // independence: Status's rule never paints Count and vice versa
     assert.equal(m.rows[0].cells[cnt.index].accent, undefined);
     assert.equal(m.rows[1].cells[st.index].bg, undefined);
-    assert.equal(roleForHex("#e04f39"), "negative");
+    assert.equal(roleForHex("#b8504b"), "negative");
 });
 
 test("value colour mapping (fallback path)", () => {
@@ -313,7 +313,7 @@ test("Show column off: hidden key shapes rows but is never drawn; slots keep the
 // ------------------------------------------------------------------ v1.7
 import { buildLinkUrl, distinctValues, groupSpans } from "../src/layoutHelpers";
 import { buildCsv, buildXlsx, buildXlsxParts, colRef, excelFormat, excelSerial, ExportInput } from "../src/exporter";
-import { THEMES } from "../src/themes";
+import { BASE } from "../src/themes";
 import { unzipSync, strFromU8 } from "fflate";
 import { writeFileSync } from "node:fs";
 
@@ -359,7 +359,7 @@ test("copy distinct values: unique, non-blank, shown order", () => {
 function exportInput(): ExportInput<number> {
     const m = v17Model();
     return {
-        rows: m.rows, indices: m.rows.map((_r, i) => i), cols: m.columns, theme: THEMES.workpacks,
+        rows: m.rows, indices: m.rows.map((_r, i) => i), cols: m.columns, theme: BASE,
         groups: groupSpans(m.columns), frozen: 2, widths: m.columns.map(() => 120),
         sourceFormats: COLS.map(c => c.format),
         total: { label: "Total", kinds: m.columns.map(c => c.total), values: m.columns.map((c, i) => i === 9 ? 19810 : null) },
@@ -454,13 +454,13 @@ test("Total rows measure (v2.2) is never a table or tooltip column", () => {
 import { cssVars, resolveTheme, roleColors } from "../src/themes";
 
 test("theme mode: light unchanged, dark swaps neutrals + re-tints, transparent clears the card only", () => {
-    const light = resolveTheme("workpacks");
+    const light = resolveTheme();
     assert.equal(light.surface, "#FFFFFF");
     assert.equal(cssVars(light)["--card"], "#FFFFFF");
-    assert.deepEqual(roleColors(light, "positive"), THEMES.workpacks.status.positive);
-    assert.equal(roleColors(light, "primary").tint, roleColors(resolveTheme("workpacks", {}, "bogus"), "primary").tint);
+    assert.deepEqual(roleColors(light, "positive"), BASE.status.positive);
+    assert.equal(roleColors(light, "primary").tint, roleColors(resolveTheme({}, "bogus"), "primary").tint);
 
-    const dark = resolveTheme("workpacks", {}, "dark");
+    const dark = resolveTheme({}, "dark");
     assert.equal(dark.mode, "dark");
     assert.equal(cssVars(dark)["--card"], dark.surface);
     assert.notEqual(dark.surface, "#FFFFFF");
@@ -469,7 +469,7 @@ test("theme mode: light unchanged, dark swaps neutrals + re-tints, transparent c
     assert.equal(pos.solid, light.status.positive.solid);
     assert.notEqual(pos.tint, light.status.positive.tint);
 
-    const tr = resolveTheme("kent", { primary: "#123456" }, "transparent");
+    const tr = resolveTheme({ primary: "#123456" }, "transparent");
     assert.equal(cssVars(tr)["--card"], "transparent");
     assert.equal(tr.surface, dark.surface);
     assert.notEqual(tr.primary, "#123456");                                     // too dark for links on the dark surface → lifted

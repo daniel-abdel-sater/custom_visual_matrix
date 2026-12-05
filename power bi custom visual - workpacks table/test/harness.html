@@ -3,9 +3,9 @@
 <style>body{margin:0;background:#F7F7F8;font-family:Roboto,Arial}.lbl{font:12px Roboto,Arial;color:#66788A;margin:16px 16px 4px}.tile{background:#fff;border:1px solid #E2ECF4;border-radius:8px;position:relative;margin:0 16px 8px;padding:16px}.tile>.v{position:relative;width:100%;height:100%}#log{font:12px monospace;padding:8px 16px;white-space:pre-wrap;max-height:300px;overflow:auto}</style>
 <script>window.powerbi={visuals:{plugins:{}},VisualUpdateType:{Data:2,Resize:4},VisualEnumerationInstanceKinds:{Constant:1,Rule:2,ConstantOrRule:3},visuals_:{}};</script>
 <script src="visual.js"></script></head><body>
-<div class="lbl">A · WorkPacks 1840×680</div><div class="tile" style="width:1840px;height:680px"><div class="v" id="a"></div></div>
+<div class="lbl">A · Light 1840×680</div><div class="tile" style="width:1840px;height:680px"><div class="v" id="a"></div></div>
 <div class="lbl">B · Narrow 600×400</div><div class="tile" style="width:600px;height:400px"><div class="v" id="b"></div></div>
-<div class="lbl">C · KENT 1840×680</div><div class="tile" style="width:1840px;height:680px"><div class="v" id="c"></div></div>
+<div class="lbl">C · Dark 1840×680</div><div class="tile" style="width:1840px;height:680px"><div class="v" id="c"></div></div>
 <div id="log"></div>
 <script>
 const log=(...a)=>{const l=document.getElementById('log');l.textContent+=a.map(x=>typeof x==='string'?x:JSON.stringify(x)).join(' ')+'\n';l.scrollTop=1e9};
@@ -72,6 +72,6 @@ function mount(id,w,h,objects,pick,n){
 const HDR={show:true,eyebrow:'CONSTRUCTION',title:'Work packages',context:'As of 04 Nov 2026 · {total} packages'};
 window.A=mount('a',1840,680,{header:HDR});
 window.B=mount('b',600,400,{header:{...HDR,eyebrow:'CONSTRUCTION',context:'{total} packages'}},[0,1,3,9]);
-window.C=mount('c',1840,680,{header:HDR,theme:{theme:'kent'}});
+window.C=mount('c',1840,680,{header:HDR,theme:{mode:'dark'}});
 log('rendered OK');
 </script></body></html>
