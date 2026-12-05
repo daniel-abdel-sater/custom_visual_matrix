@@ -1,0 +1,34 @@
+# WorkPacks Table — Project Map
+
+## What this is
+Flat branded Power BI table visual (table dataView): per-column search, status pills, data bars, deltas, copy/export, per-column fx colour slots, WorkPacks / KENT themes.
+
+## Key files
+- src/visual.ts — update(): paging (fetchMoreData, 500-row window), model cache, Total rows measure, fx diagnostics text
+- src/dataModel.ts — table dataView → columns + rows + slot colours (fx carriers matched by `relatedObjects.columnFormat.c{k}_*`)
+- src/settings.ts — format cards + runtime "Columns" card (Apply settings to container, slot pickers with ConstantOrRule)
+- src/modelCache.ts — cellSignature / sameRows (when rows can be reused)
+- src/render/table.ts — virtualised DOM table, header, footer counts, Load all
+- src/render/cells.ts, src/cellColors.ts — how a cell's font / bg / accent are drawn
+- capabilities.json — roles (values, tooltips, totalRows), window 500, 90 fx slot properties with `rule` blocks
+- README.md — feature history + Desktop spike results (fx Field value ✅, Rules ❌ in v1.5.1)
+- workpacks-table-visual-spec.md — original spec
+
+## Architecture
+update() → populate settings → buildModel (or reuse rows when cellSignature + rows unchanged) → TableView.setData.
+Rows arrive 500 at a time; scroll / Load all call fetchMoreData(true) up to Data › Row limit. Search, totals, copy work on loaded rows only.
+
+## Current state
+- Done: v2.2.0.0 — optional Total rows measure → footer "Showing 500 of N rows · 500 loaded".
+- In progress: fx colours never arrive (diagnostics: no relatedObjects column). Wiring matches the table-fx-per-slot skill and Advanced Matrix; awaiting Desktop experiments.
+- v2.2.1.0: restored `ExportContent` privilege (2.2.0.0 had dropped it → export said "doesn't declare the export permission"); `sanitizeSettings` after populate (parent §3.9).
+- Known issues: no dark/transparent theme — the card is always light (`--surface` white).
+
+## Gotchas
+- powerbi-visuals-utils-formattingutils must stay ~6.1.2 (7.0.0 breaks `pbiviz package`, parent §1.5).
+- fetchMoreData appends into the SAME rows array → row-count change must force a rebuild.
+- Capability changes need the visual removed and re-added in the report.
+- Project folder is untracked in the parent git repo (no history).
+
+## .claudeignore candidates
+- node_modules/, dist/, .tmp/, webpack.statistics.prod.html

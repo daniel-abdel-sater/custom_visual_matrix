@@ -1,0 +1,30 @@
+{
+  "name": "workpacks-table",
+  "version": "2.2.1.0",
+  "description": "Power BI custom visual: flat WorkPacks table with per-column search, status pills, data bars, deltas, copy actions and client theming.",
+  "scripts": {
+    "pbiviz": "pbiviz",
+    "start": "pbiviz start",
+    "package": "pbiviz package --all-locales",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "npx eslint .",
+    "test": "tsc -p test/tsconfig.json && node --test \".tmp/test/test/*.test.js\""
+  },
+  "license": "MIT",
+  "type": "commonjs",
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@typescript-eslint/eslint-plugin": "^8.70.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-powerbi-visuals": "^1.1.1",
+    "powerbi-visuals-tools": "^7.2.1",
+    "typescript": "^5.7.3"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2",
+    "powerbi-visuals-api": "^5.11.1",
+    "powerbi-visuals-utils-dataviewutils": "^7.0.0",
+    "powerbi-visuals-utils-formattingmodel": "^7.1.0",
+    "powerbi-visuals-utils-formattingutils": "~6.1.2"
+  }
+}

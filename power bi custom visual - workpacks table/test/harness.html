@@ -1,0 +1,77 @@
+<!doctype html><html><head><meta charset="utf-8"><title>WorkPacks Table harness</title>
+<link rel="stylesheet" href="visual.css">
+<style>body{margin:0;background:#F7F7F8;font-family:Roboto,Arial}.lbl{font:12px Roboto,Arial;color:#66788A;margin:16px 16px 4px}.tile{background:#fff;border:1px solid #E2ECF4;border-radius:8px;position:relative;margin:0 16px 8px;padding:16px}.tile>.v{position:relative;width:100%;height:100%}#log{font:12px monospace;padding:8px 16px;white-space:pre-wrap;max-height:300px;overflow:auto}</style>
+<script>window.powerbi={visuals:{plugins:{}},VisualUpdateType:{Data:2,Resize:4},VisualEnumerationInstanceKinds:{Constant:1,Rule:2,ConstantOrRule:3},visuals_:{}};</script>
+<script src="visual.js"></script></head><body>
+<div class="lbl">A · WorkPacks 1840×680</div><div class="tile" style="width:1840px;height:680px"><div class="v" id="a"></div></div>
+<div class="lbl">B · Narrow 600×400</div><div class="tile" style="width:600px;height:400px"><div class="v" id="b"></div></div>
+<div class="lbl">C · KENT 1840×680</div><div class="tile" style="width:1840px;height:680px"><div class="v" id="c"></div></div>
+<div id="log"></div>
+<script>
+const log=(...a)=>{const l=document.getElementById('log');l.textContent+=a.map(x=>typeof x==='string'?x:JSON.stringify(x)).join(' ')+'\n';l.scrollTop=1e9};
+window.onerror=(m,s,l,c,e)=>log('ERROR',m,e&&e.stack);
+const RAW=[
+["CWP-1000-CV-001","Underground foundations, Zone A","Civil","On track",1.00,0.0,"2026-08-14",null,"https://x/CWP-1000-CV-001-IFC.pdf",1240],
+["CWP-1000-CV-002","Paving and drainage","Civil","At risk",0.64,2.6,"2026-11-20",null,"https://x/CWP-1000-CV-002-IFC.pdf",980],
+["CWP-2000-PI-001","Piperack spools, level 1","Piping","On track",0.72,3.1,"2026-11-28",null,"https://x/CWP-2000-PI-001-IFC.pdf",2150],
+["CWP-2000-PI-002","Piperack spools, level 2","Piping","Late",0.38,-1.4,"2026-10-30",null,"https://x/CWP-2000-PI-002-IFC.pdf",2310],
+["CWP-3000-PI-003","Electrolyzer tie-ins","Piping","No forecast",0.00,0.0,"2027-01-15",null,"https://x/CWP-3000-PI-003-IFC.pdf",1480],
+["CWP-3000-EL-001","Cable tray installation","Electrical","On track",0.81,4.2,"2026-11-12",null,"https://x/CWP-3000-EL-001-IFC.pdf",1120],
+["CWP-3000-EL-002","MV cable pulling","Electrical","Late",0.22,-0.8,"2026-10-22","hold","https://x/CWP-3000-EL-002-IFC.pdf",1640],
+["CWP-4000-EL-003","Lighting and small power",null,"Not defined",0.00,0.0,"2027-02-05",null,null,null],
+["CWP-2000-ME-001","Compressor setting","Mechanical","On track",1.00,0.0,"2026-09-30",null,"https://x/CWP-2000-ME-001-IFC.pdf",890],
+["CWP-6000-ME-002","Hydrogen storage vessels","Mechanical","At risk",0.55,1.9,"2026-12-10","material","https://x/CWP-6000-ME-002-IFC.pdf",1380],
+["CWP-4000-IN-001","Field instruments, demin package","Instrumentation","At risk",0.47,2.2,"2026-11-06",null,"https://x/CWP-4000-IN-001-IFC.pdf",940],
+["CWP-5000-ST-001","Primary rack steel","Structural","On track",1.00,0.0,"2026-07-25",null,"https://x/CWP-5000-ST-001-IFC.pdf",2020],
+["CWP-3000-IN-002","Electrolyzer analyser shelters","Instrumentation","No forecast",0.12,0.6,"2027-01-08",null,null,610],
+["CWP-6000-PI-004","Hydrogen header and cable crossings","Piping","Late",0.51,-2.1,"2026-10-15","hse","https://x/CWP-6000-PI-004-IFC.pdf",1760],
+["CWP-5000-EL-004","Rack cable ladder and earthing","Electrical","On track",0.68,3.4,"2026-12-02",null,"https://x/CWP-5000-EL-004-IFC.pdf",1290]];
+const V={values:true};
+function cols(){return[
+ {displayName:"ID",queryName:"t.ID",roles:V,type:{text:true}},
+ {displayName:"Description",queryName:"t.Description",roles:V,type:{text:true}},
+ {displayName:"Discipline",queryName:"t.Discipline",roles:V,type:{text:true}},
+ {displayName:"Status",queryName:"t.Status",roles:V,type:{text:true}},
+ {displayName:"Progress",queryName:"t.Progress",roles:V,type:{numeric:true},format:"0%",objects:{columnFormat:{displayAs:"bar",total:"wavg",weightBy:"t.Count"}}},
+ {displayName:"Δ Week",queryName:"t.Delta",roles:V,type:{numeric:true},format:"0.0",objects:{columnFormat:{columnType:"delta",deltaSuffix:"pts"}}},
+ {displayName:"Due date",queryName:"t.Due",roles:V,type:{dateTime:true},objects:{columnFormat:{displayAs:"background"}}},
+ {displayName:"Flag",queryName:"t.Flag",roles:V,type:{text:true},objects:{columnFormat:{columnType:"icon"}}},
+ {displayName:"Document",queryName:"t.Doc",roles:V,type:{text:true,misc:{webUrl:true}}},
+ {displayName:"Count",queryName:"t.Count",roles:V,type:{numeric:true,integer:true},format:"#,0"},
+ {displayName:"Schedule note",queryName:"t.Note",roles:{tooltips:true},type:{text:true}}]}
+const OVERDUE=new Set(["CWP-2000-PI-002","CWP-3000-EL-002","CWP-6000-PI-004"]);
+function rows(n){const out=[];for(let i=0;i<(n||RAW.length);i++){const r=RAW[i%RAW.length].slice();if(n){r[0]=r[0]+'-'+i;}r[6]=new Date(r[6]+'T00:00:00Z');r.push(OVERDUE.has(RAW[i%RAW.length][0])?'Overdue':'On schedule');
+ if(OVERDUE.has(RAW[i%RAW.length][0])){r.objects=[];r.objects[6]={columnFormat:{color:{solid:{color:'#B8504B'}}}}}out.push(r)}return out}
+function mkDv(objects,colsArr,rowsArr){return{metadata:{columns:colsArr,objects},table:{columns:colsArr,rows:rowsArr}}}
+function mkHost(name,state){let sel=[];return{
+ createSelectionManager:()=>({select:(ids,m)=>{ids=Array.isArray(ids)?ids:[ids];if(m){ids.forEach(i=>{const k=sel.findIndex(s=>s.key===i.key);k>=0?sel.splice(k,1):sel.push(i)})}else sel=ids;log(name,'select',sel.map(i=>i.key));return Promise.resolve(sel)},
+   clear:()=>{sel=[];log(name,'clear');return Promise.resolve()},getSelectionIds:()=>sel,
+   showContextMenu:(id,p)=>{log(name,'PBI contextMenu id=',id&&id.key!==undefined?id.key:'(none)',p);return Promise.resolve()},registerOnSelectCallback:()=>{}}),
+ createSelectionIdBuilder:()=>{let k;const b={withTable:(t,i)=>{k='row:'+i;return b},createSelectionId:()=>({key:k,equals(o){return o&&o.key===k},getKey(){return k}})};return b},
+ createLocalizationManager:()=>({getDisplayName:k=>k}),
+ tooltipService:{show:o=>{state.tip=o.dataItems.map(d=>d.displayName+'='+d.value).join(' | ')},move:()=>{},hide:()=>{}},
+ colorPalette:{isHighContrast:false,foreground:{value:'#000'},background:{value:'#fff'},foregroundSelected:{value:'#00f'}},
+ eventService:{renderingStarted(){},renderingFinished(){},renderingFailed(o,r){log(name,'renderingFailed',r)}},
+ hostCapabilities:{allowInteractions:true},locale:'en-US',
+ launchUrl:u=>log(name,'launchUrl',u),
+ fetchMoreData:()=>false,
+ persistProperties:ch=>{log(name,'persist',ch.merge.map(m=>m.objectName+JSON.stringify(m.selector)+JSON.stringify(m.properties)));
+   for(const m of ch.merge){if(m.selector&&m.selector.metadata){const c=state.cols.find(c=>c.queryName===m.selector.metadata);c.objects=c.objects||{};c.objects[m.objectName]={...(c.objects[m.objectName]||{}),...m.properties}}else{state.objects[m.objectName]={...(state.objects[m.objectName]||{}),...m.properties}}}
+   setTimeout(()=>state.redraw(),0)}}}
+const P=powerbi.visuals.plugins.WorkPacksTable;
+function mount(id,w,h,objects,pick,n){
+ const state={objects,cols:cols(),tip:''};
+ if(pick)state.cols=state.cols.filter((c,i)=>pick.includes(i));
+ const allRows=rows(n);
+ const idx=state.cols.map(c=>cols().findIndex(x=>x.queryName===c.queryName));
+ const rws=allRows.map(r=>{const o=idx.map(i=>r[i]);if(r.objects){o.objects=idx.map(i=>r.objects[i])}return o});
+ const host=mkHost(id,state);
+ const v=P.create({element:document.getElementById(id),host});
+ state.redraw=()=>v.update({dataViews:[mkDv(state.objects,state.cols,rws)],viewport:{width:w,height:h},type:2});
+ state.redraw();state.v=v;return state}
+const HDR={show:true,eyebrow:'CONSTRUCTION',title:'Work packages',context:'As of 04 Nov 2026 · {total} packages'};
+window.A=mount('a',1840,680,{header:HDR});
+window.B=mount('b',600,400,{header:{...HDR,eyebrow:'CONSTRUCTION',context:'{total} packages'}},[0,1,3,9]);
+window.C=mount('c',1840,680,{header:HDR,theme:{theme:'kent'}});
+log('rendered OK');
+</script></body></html>

@@ -1,0 +1,25 @@
+{
+    "visual": {
+        "name": "workpacksTable",
+        "displayName": "WorkPacks Table",
+        "guid": "WorkPacksTable",
+        "visualClassName": "Visual",
+        "version": "2.2.1.0",
+        "description": "Flat branded table: search on every column, status pills, data bars, deltas, copy actions, sticky header and totals, WorkPacks and KENT themes.",
+        "supportUrl": "https://workpacks.com",
+        "gitHubUrl": ""
+    },
+    "apiVersion": "5.11.1",
+    "author": {
+        "name": "Daniel Abdel Sater",
+        "email": "daniel@workpacks.com"
+    },
+    "assets": {
+        "icon": "assets/icon.png"
+    },
+    "externalJS": null,
+    "style": "style/visual.less",
+    "capabilities": "capabilities.json",
+    "dependencies": null,
+    "stringResources": []
+}

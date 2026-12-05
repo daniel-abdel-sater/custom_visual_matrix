@@ -23,3 +23,4 @@
 | ID | Topic | File | Relevant when… |
 |----|-------|------|-----------------|
 | L1 | Cross-filter pipeline (full stack) | claude-patterns/cross-filter-pipeline.md | Anything touching `applyJsonFilter`, filter target, or capability filter declaration. See parent §11.0f for the retry-lesson. |
+| L2 | [PBI] Sanitize settings after populate (theme wildcard → `undefined` dropdown) | claude-patterns/theme-wildcard-sanitize.md | Adding/changing any format-pane dropdown or number; theme-related crashes. Parent §3.9. |

@@ -1,0 +1,2275 @@
+{
+    "dataRoles": [
+        {
+            "name": "values",
+            "kind": "GroupingOrMeasure",
+            "displayName": "Columns"
+        },
+        {
+            "name": "tooltips",
+            "kind": "Measure",
+            "displayName": "Tooltips"
+        },
+        {
+            "name": "totalRows",
+            "kind": "Measure",
+            "displayName": "Total rows",
+            "description": "Optional: a measure returning the full row count, e.g. CALCULATE(COUNTROWS('Table'), ALLSELECTED()). Shown as 'of N' while only part of the rows is loaded."
+        }
+    ],
+    "dataViewMappings": [
+        {
+            "conditions": [
+                {
+                    "tooltips": {
+                        "max": 10
+                    },
+                    "totalRows": {
+                        "max": 1
+                    }
+                }
+            ],
+            "table": {
+                "rows": {
+                    "select": [
+                        {
+                            "for": {
+                                "in": "values"
+                            }
+                        },
+                        {
+                            "for": {
+                                "in": "tooltips"
+                            }
+                        },
+                        {
+                            "for": {
+                                "in": "totalRows"
+                            }
+                        }
+                    ],
+                    "dataReductionAlgorithm": {
+                        "window": {
+                            "count": 500
+                        }
+                    }
+                }
+            }
+        }
+    ],
+    "objects": {
+        "theme": {
+            "properties": {
+                "theme": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "workpacks",
+                                "displayName": "WorkPacks"
+                            },
+                            {
+                                "value": "kent",
+                                "displayName": "KENT"
+                            }
+                        ]
+                    }
+                },
+                "primary": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "primaryHover": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "teal": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "header": {
+            "properties": {
+                "show": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "eyebrow": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "title": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "context": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "showCopy": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "showClear": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "showExport": {
+                    "type": {
+                        "bool": true
+                    }
+                }
+            }
+        },
+        "columnFormat": {
+            "properties": {
+                "columnType": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "auto",
+                                "displayName": "Auto"
+                            },
+                            {
+                                "value": "text",
+                                "displayName": "Text"
+                            },
+                            {
+                                "value": "link",
+                                "displayName": "ID / drill link"
+                            },
+                            {
+                                "value": "number",
+                                "displayName": "Number"
+                            },
+                            {
+                                "value": "percent",
+                                "displayName": "Percent"
+                            },
+                            {
+                                "value": "date",
+                                "displayName": "Date"
+                            },
+                            {
+                                "value": "status",
+                                "displayName": "Status"
+                            },
+                            {
+                                "value": "delta",
+                                "displayName": "Delta"
+                            },
+                            {
+                                "value": "icon",
+                                "displayName": "Icon flag"
+                            },
+                            {
+                                "value": "url",
+                                "displayName": "Link (URL)"
+                            }
+                        ]
+                    }
+                },
+                "displayAs": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "auto",
+                                "displayName": "Auto"
+                            },
+                            {
+                                "value": "none",
+                                "displayName": "None"
+                            },
+                            {
+                                "value": "pill",
+                                "displayName": "Pill"
+                            },
+                            {
+                                "value": "bar",
+                                "displayName": "Bar"
+                            }
+                        ]
+                    }
+                },
+                "valueColors": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "wrap": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "alignment": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "auto",
+                                "displayName": "Auto"
+                            },
+                            {
+                                "value": "left",
+                                "displayName": "Left"
+                            },
+                            {
+                                "value": "center",
+                                "displayName": "Centre"
+                            },
+                            {
+                                "value": "right",
+                                "displayName": "Right"
+                            }
+                        ]
+                    }
+                },
+                "width": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "barMax": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "total": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "auto",
+                                "displayName": "Auto"
+                            },
+                            {
+                                "value": "none",
+                                "displayName": "None"
+                            },
+                            {
+                                "value": "sum",
+                                "displayName": "Sum"
+                            },
+                            {
+                                "value": "avg",
+                                "displayName": "Average"
+                            },
+                            {
+                                "value": "wavg",
+                                "displayName": "Weighted average"
+                            },
+                            {
+                                "value": "min",
+                                "displayName": "Min"
+                            },
+                            {
+                                "value": "max",
+                                "displayName": "Max"
+                            },
+                            {
+                                "value": "count",
+                                "displayName": "Count"
+                            }
+                        ]
+                    }
+                },
+                "weightBy": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "deltaSuffix": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "iconMap": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "iconName": {
+                    "displayName": "Icon",
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "warning",
+                                "displayName": "Warning"
+                            },
+                            {
+                                "value": "hse",
+                                "displayName": "HSE"
+                            },
+                            {
+                                "value": "hold",
+                                "displayName": "On hold"
+                            },
+                            {
+                                "value": "material",
+                                "displayName": "Material"
+                            },
+                            {
+                                "value": "info",
+                                "displayName": "Info"
+                            },
+                            {
+                                "value": "check",
+                                "displayName": "Check (done)"
+                            }
+                        ]
+                    }
+                },
+                "styleAsLink": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "sizing": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "grow",
+                                "displayName": "Grow to fit"
+                            },
+                            {
+                                "value": "equal",
+                                "displayName": "Equal widths"
+                            },
+                            {
+                                "value": "content",
+                                "displayName": "Fit to content"
+                            }
+                        ]
+                    }
+                },
+                "c0_font": {
+                    "displayName": "Font colour (column 1)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c0_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c0_bg": {
+                    "displayName": "Background colour (column 1)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c0_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c0_accent": {
+                    "displayName": "Bar / pill colour (column 1)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c0_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c1_font": {
+                    "displayName": "Font colour (column 2)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c1_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c1_bg": {
+                    "displayName": "Background colour (column 2)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c1_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c1_accent": {
+                    "displayName": "Bar / pill colour (column 2)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c1_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c2_font": {
+                    "displayName": "Font colour (column 3)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c2_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c2_bg": {
+                    "displayName": "Background colour (column 3)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c2_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c2_accent": {
+                    "displayName": "Bar / pill colour (column 3)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c2_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c3_font": {
+                    "displayName": "Font colour (column 4)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c3_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c3_bg": {
+                    "displayName": "Background colour (column 4)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c3_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c3_accent": {
+                    "displayName": "Bar / pill colour (column 4)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c3_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c4_font": {
+                    "displayName": "Font colour (column 5)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c4_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c4_bg": {
+                    "displayName": "Background colour (column 5)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c4_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c4_accent": {
+                    "displayName": "Bar / pill colour (column 5)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c4_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c5_font": {
+                    "displayName": "Font colour (column 6)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c5_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c5_bg": {
+                    "displayName": "Background colour (column 6)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c5_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c5_accent": {
+                    "displayName": "Bar / pill colour (column 6)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c5_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c6_font": {
+                    "displayName": "Font colour (column 7)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c6_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c6_bg": {
+                    "displayName": "Background colour (column 7)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c6_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c6_accent": {
+                    "displayName": "Bar / pill colour (column 7)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c6_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c7_font": {
+                    "displayName": "Font colour (column 8)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c7_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c7_bg": {
+                    "displayName": "Background colour (column 8)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c7_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c7_accent": {
+                    "displayName": "Bar / pill colour (column 8)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c7_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c8_font": {
+                    "displayName": "Font colour (column 9)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c8_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c8_bg": {
+                    "displayName": "Background colour (column 9)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c8_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c8_accent": {
+                    "displayName": "Bar / pill colour (column 9)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c8_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c9_font": {
+                    "displayName": "Font colour (column 10)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c9_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c9_bg": {
+                    "displayName": "Background colour (column 10)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c9_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c9_accent": {
+                    "displayName": "Bar / pill colour (column 10)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c9_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c10_font": {
+                    "displayName": "Font colour (column 11)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c10_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c10_bg": {
+                    "displayName": "Background colour (column 11)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c10_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c10_accent": {
+                    "displayName": "Bar / pill colour (column 11)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c10_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c11_font": {
+                    "displayName": "Font colour (column 12)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c11_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c11_bg": {
+                    "displayName": "Background colour (column 12)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c11_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c11_accent": {
+                    "displayName": "Bar / pill colour (column 12)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c11_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c12_font": {
+                    "displayName": "Font colour (column 13)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c12_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c12_bg": {
+                    "displayName": "Background colour (column 13)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c12_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c12_accent": {
+                    "displayName": "Bar / pill colour (column 13)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c12_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c13_font": {
+                    "displayName": "Font colour (column 14)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c13_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c13_bg": {
+                    "displayName": "Background colour (column 14)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c13_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c13_accent": {
+                    "displayName": "Bar / pill colour (column 14)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c13_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c14_font": {
+                    "displayName": "Font colour (column 15)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c14_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c14_bg": {
+                    "displayName": "Background colour (column 15)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c14_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c14_accent": {
+                    "displayName": "Bar / pill colour (column 15)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c14_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c15_font": {
+                    "displayName": "Font colour (column 16)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c15_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c15_bg": {
+                    "displayName": "Background colour (column 16)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c15_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c15_accent": {
+                    "displayName": "Bar / pill colour (column 16)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c15_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c16_font": {
+                    "displayName": "Font colour (column 17)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c16_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c16_bg": {
+                    "displayName": "Background colour (column 17)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c16_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c16_accent": {
+                    "displayName": "Bar / pill colour (column 17)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c16_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c17_font": {
+                    "displayName": "Font colour (column 18)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c17_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c17_bg": {
+                    "displayName": "Background colour (column 18)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c17_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c17_accent": {
+                    "displayName": "Bar / pill colour (column 18)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c17_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c18_font": {
+                    "displayName": "Font colour (column 19)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c18_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c18_bg": {
+                    "displayName": "Background colour (column 19)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c18_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c18_accent": {
+                    "displayName": "Bar / pill colour (column 19)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c18_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c19_font": {
+                    "displayName": "Font colour (column 20)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c19_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c19_bg": {
+                    "displayName": "Background colour (column 20)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c19_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c19_accent": {
+                    "displayName": "Bar / pill colour (column 20)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c19_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c20_font": {
+                    "displayName": "Font colour (column 21)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c20_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c20_bg": {
+                    "displayName": "Background colour (column 21)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c20_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c20_accent": {
+                    "displayName": "Bar / pill colour (column 21)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c20_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c21_font": {
+                    "displayName": "Font colour (column 22)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c21_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c21_bg": {
+                    "displayName": "Background colour (column 22)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c21_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c21_accent": {
+                    "displayName": "Bar / pill colour (column 22)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c21_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c22_font": {
+                    "displayName": "Font colour (column 23)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c22_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c22_bg": {
+                    "displayName": "Background colour (column 23)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c22_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c22_accent": {
+                    "displayName": "Bar / pill colour (column 23)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c22_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c23_font": {
+                    "displayName": "Font colour (column 24)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c23_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c23_bg": {
+                    "displayName": "Background colour (column 24)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c23_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c23_accent": {
+                    "displayName": "Bar / pill colour (column 24)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c23_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c24_font": {
+                    "displayName": "Font colour (column 25)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c24_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c24_bg": {
+                    "displayName": "Background colour (column 25)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c24_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c24_accent": {
+                    "displayName": "Bar / pill colour (column 25)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c24_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c25_font": {
+                    "displayName": "Font colour (column 26)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c25_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c25_bg": {
+                    "displayName": "Background colour (column 26)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c25_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c25_accent": {
+                    "displayName": "Bar / pill colour (column 26)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c25_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c26_font": {
+                    "displayName": "Font colour (column 27)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c26_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c26_bg": {
+                    "displayName": "Background colour (column 27)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c26_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c26_accent": {
+                    "displayName": "Bar / pill colour (column 27)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c26_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c27_font": {
+                    "displayName": "Font colour (column 28)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c27_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c27_bg": {
+                    "displayName": "Background colour (column 28)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c27_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c27_accent": {
+                    "displayName": "Bar / pill colour (column 28)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c27_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c28_font": {
+                    "displayName": "Font colour (column 29)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c28_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c28_bg": {
+                    "displayName": "Background colour (column 29)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c28_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c28_accent": {
+                    "displayName": "Bar / pill colour (column 29)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c28_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c29_font": {
+                    "displayName": "Font colour (column 30)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c29_font",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c29_bg": {
+                    "displayName": "Background colour (column 30)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c29_bg",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "c29_accent": {
+                    "displayName": "Bar / pill colour (column 30)",
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    },
+                    "rule": {
+                        "inputRole": "values",
+                        "output": {
+                            "property": "c29_accent",
+                            "selector": [
+                                "values"
+                            ]
+                        }
+                    }
+                },
+                "show": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "headerGroup": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "linkUrl": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "frozen": {
+                    "type": {
+                        "numeric": true
+                    }
+                }
+            }
+        },
+        "search": {
+            "properties": {
+                "show": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "defaultType": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "contains",
+                                "displayName": "Contains"
+                            },
+                            {
+                                "value": "exact",
+                                "displayName": "Exact match"
+                            },
+                            {
+                                "value": "starts",
+                                "displayName": "Starts with"
+                            },
+                            {
+                                "value": "ends",
+                                "displayName": "Ends with"
+                            }
+                        ]
+                    }
+                },
+                "showTypeButton": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "bulk": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "hint": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "hintText": {
+                    "type": {
+                        "text": true
+                    }
+                }
+            }
+        },
+        "copy": {
+            "properties": {
+                "copyValue": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "copyColumn": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "copyTable": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "threshold": {
+                    "type": {
+                        "numeric": true
+                    }
+                }
+            }
+        },
+        "rows": {
+            "properties": {
+                "density": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "comfortable",
+                                "displayName": "Comfortable (40px)"
+                            },
+                            {
+                                "value": "compact",
+                                "displayName": "Compact (32px)"
+                            }
+                        ]
+                    }
+                },
+                "dividers": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "gridlines": {
+                    "type": {
+                        "bool": true
+                    }
+                }
+            }
+        },
+        "totals": {
+            "properties": {
+                "show": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "label": {
+                    "type": {
+                        "text": true
+                    }
+                }
+            }
+        },
+        "data": {
+            "properties": {
+                "rowLimit": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "diagnostics": {
+                    "type": {
+                        "bool": true
+                    }
+                }
+            }
+        },
+        "cardFrame": {
+            "properties": {
+                "show": {
+                    "type": {
+                        "bool": true
+                    }
+                }
+            }
+        },
+        "state": {
+            "properties": {
+                "sortKey": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "sortDir": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "widths": {
+                    "type": {
+                        "text": true
+                    }
+                }
+            }
+        }
+    },
+    "sorting": {
+        "custom": {}
+    },
+    "supportsHighlight": false,
+    "supportsKeyboardFocus": true,
+    "supportsLandingPage": true,
+    "supportsEmptyDataView": true,
+    "supportsMultiVisualSelection": true,
+    "suppressDefaultTitle": false,
+    "tooltips": {
+        "supportedTypes": {
+            "default": true,
+            "canvas": true
+        },
+        "roles": [
+            "tooltips"
+        ]
+    },
+    "privileges": [{ "name": "ExportContent", "essential": false }]
+}
