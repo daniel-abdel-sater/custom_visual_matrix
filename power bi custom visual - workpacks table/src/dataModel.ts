@@ -81,6 +81,12 @@ function prop<T>(objects: any, name: string, fallback: T): T {
     return v === undefined || v === null ? fallback : <T>v;
 }
 
+/** Per-column text size: 0 / blank / junk = inherit (undefined), else clamped to 8–40 px. */
+export function fontSizeOf(v: unknown): number | undefined {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.max(8, Math.min(40, Math.round(n))) : undefined;
+}
+
 export function fillColor(v: any): string | undefined {
     const c = v?.solid?.color;
     return typeof c === "string" && c ? c : undefined;
@@ -154,6 +160,8 @@ export function readColumn(c: SourceColumn, index: number, position: number, vis
         group: String(prop(o, "headerGroup", "")).trim(),
         headerBg: fillColor(prop(o, "headerBg", undefined)),
         headerFont: fillColor(prop(o, "headerFont", undefined)),
+        headerFontSize: fontSizeOf(prop(o, "headerFontSize", 0)),
+        valueFontSize: fontSizeOf(prop(o, "valueFontSize", 0)),
         linkUrl: String(prop(o, "linkUrl", "")).trim(),
         deltaSuffix: String(prop(o, "deltaSuffix", "")),
         iconMap: parseIconMap(String(prop(o, "iconMap", ""))),

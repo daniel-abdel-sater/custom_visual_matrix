@@ -39,7 +39,8 @@ Each row of the result set is one table row (flat table, no matrix, no subtotals
 | Card | Settings |
 |---|---|
 | Theme | Mode (Light / Dark / Transparent), plus optional Primary, Primary hover and Eyebrow overrides. The WorkPacks / KENT presets were removed in v2.4.0.0 |
-| Column headers | Background + Text colour for every header (empty = follows Mode). Per column: Columns › Header background / Header text colour (v2.5.0.0) |
+| Column headers | Background, Text colour and Text size (13 px) for every header (empty colour = follows Mode). Per column: Columns › Header background / Header text colour / Header text size (v2.5–2.6) |
+| Rows › Value text size | Text size for every value (14 px); per column: Columns › Value text size (0 = all values). Rows grow with larger text (v2.6.0.0) |
 | Header strip | Eyebrow, title, context text (`{shown}`, `{total}`), Copy table, Clear all |
 | **Columns** | *Apply settings to* one column: Column type, Display as (None / Pill / Bar / Background), Colour token, **Colour (fx)**, Value colours (fallback), Wrap, Alignment, Width, Bar max, Total, Weight by, Delta suffix, **Icon** (dropdown, Icon flag columns), Style as link (first column) |
 | Column search | Filter row, default search type, type button, bulk search, footer hint |

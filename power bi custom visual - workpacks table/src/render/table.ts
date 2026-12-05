@@ -26,6 +26,9 @@ export interface TableOptions {
     search: { show: boolean; defaultType: SearchKind; showTypeButton: boolean; bulk: boolean; hint: boolean; hintText: string };
     copy: { value: boolean; column: boolean; table: boolean; threshold: number };
     density: "comfortable" | "compact";
+    /** Unified text sizes (px); a column's own size overrides. Defaults 14 / 13. */
+    valueFontSize?: number;
+    headerFontSize?: number;
     sizing: SizingMode;
     /** Number of leading visible columns kept in place while scrolling sideways. */
     frozen: number;
@@ -258,7 +261,16 @@ export class TableView<Id> {
 
     /* ------------------------------------------------------------------ render */
 
-    private get rowH(): number { return this.opts.density === "compact" ? 32 : 40; }
+    private valueFs(col: ColumnModel): number { return col.valueFontSize ?? this.opts.valueFontSize ?? 14; }
+    private headerFs(col: ColumnModel): number { return col.headerFontSize ?? this.opts.headerFontSize ?? 13; }
+    /** Row / header heights grow 2 px per px of text above the defaults (14 values, 13 headers); never shrink below the density. */
+    private get rowH(): number {
+        const base = this.opts.density === "compact" ? 32 : 40;
+        return base + Math.max(0, Math.round((Math.max(14, ...this.cols.map(c => this.valueFs(c))) - 14) * 2));
+    }
+    private get hdrH(): number {
+        return HEADER_H + Math.max(0, Math.round((Math.max(13, ...this.cols.map(c => this.headerFs(c))) - 13) * 2));
+    }
     private get hasWrap(): boolean { return this.cols.some(c => c.wrap); }
 
     private render(): void {
@@ -281,6 +293,10 @@ export class TableView<Id> {
             + (o.dividers ? "" : " no-div")
             + (o.gridlines ? " grid" : "")
             + (o.highContrast ? " wpt-hc" : "");
+        this.card.style.setProperty("--valFs", `${o.valueFontSize ?? 14}px`);
+        this.card.style.setProperty("--hdrFs", `${o.headerFontSize ?? 13}px`);
+        this.card.style.setProperty("--rowH", `${this.rowH}px`);
+        this.card.style.setProperty("--hdrH", `${this.hdrH}px`);
 
         const showFilterRow = o.search.show && (!tiny || this.filterRowOpen);
         if (o.header.show) this.card.appendChild(this.renderStrip(narrow, tiny && o.search.show));
@@ -325,7 +341,7 @@ export class TableView<Id> {
             headerRow.querySelectorAll<HTMLElement>("th.wpt-th").forEach(th => { th.style.top = `${GROUP_H}px`; });
         }
         thead.appendChild(headerRow);
-        const headTop = (groups ? GROUP_H : 0) + HEADER_H;
+        const headTop = (groups ? GROUP_H : 0) + this.hdrH;
         if (showFilterRow) {
             const fr = this.renderFilterRow();
             this.filterThs.forEach(th => { th.style.top = `${headTop}px`; });
@@ -427,6 +443,7 @@ export class TableView<Id> {
         this.thEls = this.cols.map((col, ci) => {
             const th = el("th", `wpt-th wpt-a-${col.align}`);
             th.scope = "col";
+            if (col.headerFontSize) th.style.fontSize = `${col.headerFontSize}px`;
             if ((col.headerBg || col.headerFont) && !this.opts.highContrast) {
                 const t = this.opts.theme;
                 const bg = col.headerBg ?? t.hdrBg;
@@ -522,10 +539,11 @@ export class TableView<Id> {
         const N = this.rows.length, S = 500;
         const sample = N <= S ? this.rows : Array.from({ length: S }, (_v, i) => this.rows[Math.floor(i * N / S)]);
         for (const col of this.cols) {
-            const head = measure(col.name, "500 13px Roboto, Arial, sans-serif") + 24 + 22 + 22; // padding + sort + menu
+            const hfs = this.headerFs(col), vfs = this.valueFs(col);
+            const head = measure(col.name, `500 ${hfs}px Roboto, Arial, sans-serif`) + 24 + 22 + 22; // padding + sort + menu
             const lens = sample.map(r => {
                 const c = r.cells[col.index];
-                return c && !c.blank ? measure(c.text, `${col.type === "link" ? 500 : 400} ${col.display === "pill" ? 12 : 14}px Roboto, Arial, sans-serif`) : 10;
+                return c && !c.blank ? measure(c.text, `${col.type === "link" ? 500 : 400} ${col.display === "pill" ? Math.round(vfs * 12 / 14) : vfs}px Roboto, Arial, sans-serif`) : 10;
             }).sort((a, b) => a - b);
             const p90 = lens.length ? lens[Math.min(lens.length - 1, Math.floor(lens.length * 0.9))] : 40;
             let extra = 24;
@@ -1034,7 +1052,7 @@ export class TableView<Id> {
 
     private headH(): number {
         const th = this.table?.tHead;
-        return th ? th.offsetHeight : HEADER_H;
+        return th ? th.offsetHeight : this.hdrH;
     }
 
     private renderBody(force: boolean): void {
@@ -1136,6 +1154,7 @@ export class TableView<Id> {
         tr.style.height = `${this.rowH}px`; // a minimum in tables: wrapped rows still grow
         this.cols.forEach((col, ci) => {
             const td = el("td");
+            if (col.valueFontSize) td.style.fontSize = `${col.valueFontSize}px`;
             renderCell(td, col, row.cells[col.index], ctx);
             td.dataset.c = String(ci);
             td.tabIndex = p === this.focus.r && ci === this.focus.c ? 0 : -1;
@@ -1215,6 +1234,7 @@ export class TableView<Id> {
         const tr = el("tr", "wpt-total");
         this.cols.forEach((col, ci) => {
             const td = el("td", `wpt-td wpt-a-${col.align}`);
+            if (col.valueFontSize) td.style.fontSize = `${col.valueFontSize}px`;
             if (ci === 0) {
                 td.textContent = this.opts.totals.label || "Total";
                 td.classList.add("wpt-a-left");

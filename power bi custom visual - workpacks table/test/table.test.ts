@@ -493,3 +493,21 @@ test("column headers: follow Mode by default, unified override, auto-contrast te
     assert.equal(resolveTheme({ headerBg: "#FED141", headerFont: "#FF0000" }).hdrFg, "#FF0000");
     assert.equal(resolveTheme({ headerBg: "nope" }).hdrBg, light.hdrBg);
 });
+
+import { fontSizeOf } from "../src/dataModel";
+
+test("per-column text size: 0 / blank / junk inherit, others clamp to 8-40 px", () => {
+    assert.equal(fontSizeOf(0), undefined);
+    assert.equal(fontSizeOf(undefined), undefined);
+    assert.equal(fontSizeOf("abc"), undefined);
+    assert.equal(fontSizeOf(-3), undefined);
+    assert.equal(fontSizeOf(18), 18);
+    assert.equal(fontSizeOf(3), 8);
+    assert.equal(fontSizeOf(99), 40);
+    const m = buildModel({
+        columns: [{ displayName: "A", queryName: "t.A", roles: { values: true }, type: { text: true }, objects: { columnFormat: { headerFontSize: 20, valueFontSize: 0 } } }],
+        rows: [["x"]], numberFormatter: () => (v: number) => String(v), dateFormatter: () => (d: Date) => String(d)
+    } as never);
+    assert.equal(m.columns[0].headerFontSize, 20);
+    assert.equal(m.columns[0].valueFontSize, undefined);
+});

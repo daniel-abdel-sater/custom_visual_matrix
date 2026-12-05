@@ -2078,6 +2078,8 @@
                 },
                 "headerBg": { "type": { "fill": { "solid": { "color": true } } } },
                 "headerFont": { "type": { "fill": { "solid": { "color": true } } } },
+                "headerFontSize": { "type": { "numeric": true } },
+                "valueFontSize": { "type": { "numeric": true } },
                 "linkUrl": {
                     "type": {
                         "text": true
@@ -2167,6 +2169,7 @@
         },
         "rows": {
             "properties": {
+                "fontSize": { "type": { "numeric": true } },
                 "density": {
                     "type": {
                         "enumeration": [
@@ -2224,7 +2227,8 @@
         "headerRow": {
             "properties": {
                 "background": { "type": { "fill": { "solid": { "color": true } } } },
-                "fontColor": { "type": { "fill": { "solid": { "color": true } } } }
+                "fontColor": { "type": { "fill": { "solid": { "color": true } } } },
+                "fontSize": { "type": { "numeric": true } }
             }
         },
         "cardFrame": {

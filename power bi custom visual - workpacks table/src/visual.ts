@@ -25,7 +25,7 @@ import DataView = powerbi.DataView;
 import DataViewTable = powerbi.DataViewTable;
 
 type Row = RowModel<ISelectionId>;
-const VERSION = "2.5.0.0";
+const VERSION = "2.6.0.0";
 
 export class Visual implements IVisual {
     private host: IVisualHost;
@@ -375,6 +375,8 @@ export class Visual implements IVisual {
                 threshold: s.copy.threshold.value
             },
             density: dropdownValue(s.rows.density) === "compact" ? "compact" : "comfortable",
+            valueFontSize: s.rows.fontSize.value,
+            headerFontSize: s.headerRow.fontSize.value,
             sizing: this.sizing(),
             allColumns: this.model?.allColumns ?? [],
             sourceFormat: (col: ColumnModel) => this.table?.columns[col.index]?.format,

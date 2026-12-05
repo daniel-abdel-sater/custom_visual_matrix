@@ -81,9 +81,10 @@ class HeaderCard extends Card {
 class HeaderRowCard extends Card {
     background = color("background", "Background", "");
     fontColor = color("fontColor", "Text colour", "");
+    fontSize = num("fontSize", "Text size (px)", 13, 8, 40);
     name = "headerRow";
     displayName = "Column headers";
-    slices = [this.background, this.fontColor];
+    slices = [this.background, this.fontColor, this.fontSize];
     constructor() {
         super();
         this.background.description = "One colour for every column header. Empty = follows Mode (table background). Override one column in Columns › Header background.";
@@ -116,11 +117,12 @@ class CopyCard extends Card {
 
 class RowsCard extends Card {
     density = dropdown("density", "Density", DENSITY);
+    fontSize = num("fontSize", "Value text size (px)", 14, 8, 40);
     dividers = toggle("dividers", "Row dividers", true);
     gridlines = toggle("gridlines", "Vertical gridlines", false);
     name = "rows";
     displayName = "Rows";
-    slices = [this.density, this.dividers, this.gridlines];
+    slices = [this.density, this.fontSize, this.dividers, this.gridlines];
 }
 
 class TotalsCard extends Card {
@@ -282,6 +284,8 @@ export function buildColumnsCard(cols: ColumnSource[], numberColumns: ColumnMode
             sel(text("valueColors", "Value colours (fallback)", raw("valueColors", ""), "On track=positive; Late=negative")),
             sel(color("headerBg", "Header background", c.model.headerBg ?? "")),
             sel(color("headerFont", "Header text colour", c.model.headerFont ?? "")),
+            sel(num("headerFontSize", "Header text size (px, 0 = all headers)", c.model.headerFontSize ?? 0, 0, 40)),
+            sel(num("valueFontSize", "Value text size (px, 0 = all values)", c.model.valueFontSize ?? 0, 0, 40)),
             sel(text("headerGroup", "Header group", raw("headerGroup", ""), "e.g. Planned (adjacent columns with the same text share a band)")),
             sel(toggle("wrap", "Wrap text (max 2 lines)", raw("wrap", "false") === "true")),
             sel(dropdown("alignment", "Alignment", ALIGN, raw("alignment", "auto"))),

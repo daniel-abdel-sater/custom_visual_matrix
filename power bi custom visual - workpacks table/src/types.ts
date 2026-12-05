@@ -47,6 +47,9 @@ export interface ColumnModel {
     /** Per-column header colours (override Column headers). */
     headerBg?: string;
     headerFont?: string;
+    /** Per-column text sizes in px (undefined = the unified Column headers / Rows size). */
+    headerFontSize?: number;
+    valueFontSize?: number;
     constAccent?: string;
     /** Table column indexes of the fx output columns for this slot (-1 = no rule). */
     fx: { font: number; bg: number; accent: number };
