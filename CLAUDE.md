@@ -165,7 +165,7 @@
 | §7.6 | Sticky header with negative top | claude-patterns/ch7-styling-theming.md | Header stays under scroll |
 | §7.7 | Scroll wrapper for sticky elements | claude-patterns/ch7-styling-theming.md | Sticky element doesn't stick |
 | §7.8 | Selection border must win against feature borders | claude-patterns/ch7-styling-theming.md | Multiple borders compete on same element |
-| §7.9 | Multi-theme mode (dark/light/transparent) — full recipe | claude-patterns/pat-theme-mode.md | Adding a 3-way theme picker to any PBI visual |
+| §7.9 | Multi-theme mode (dark/light/transparent) — full recipe, incl. migrating a legacy `darkMode` bool and CSS-only transparent | claude-patterns/pat-theme-mode.md | Adding a 3-way theme picker or a Transparent option to any PBI visual; replacing a `darkMode` toggle without breaking saved reports |
 
 ### persistProperties / Sandbox / Scaling / What-Never-Works / Debug
 | Anchor | Topic | File | Relevant when… |
