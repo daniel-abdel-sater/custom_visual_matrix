@@ -66,6 +66,9 @@
                 "darkMode": {
                     "type": { "bool": true }
                 },
+                "themeMode": {
+                    "type": { "text": true }
+                },
                 "inputTextColor": {
                     "type": { "fill": { "solid": { "color": true } } }
                 },

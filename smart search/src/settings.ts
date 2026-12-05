@@ -157,12 +157,20 @@ class SelectionCard extends formattingSettings.SimpleCard {
     slices = [this.selectionMode, this.requireSelection];
 }
 
+export const THEME_ITEMS: powerbi.IEnumMember[] = [
+    { value: "light", displayName: "Light" },
+    { value: "dark", displayName: "Dark" },
+    { value: "transparent", displayName: "Transparent" }
+];
+
 class AppearanceCard extends formattingSettings.SimpleCard {
-    darkMode = new formattingSettings.ToggleSwitch({
-        name: "darkMode",
-        displayName: "Dark Mode",
-        description: "Switch between dark and light color scheme",
-        value: false
+    // Replaces the old darkMode toggle (still declared in capabilities so saved reports migrate, see resolveThemeMode)
+    themeMode = new formattingSettings.ItemDropdown({
+        name: "themeMode",
+        displayName: "Theme",
+        description: "Light / Dark colour scheme. Transparent: dark text with no input or button fills, so the report background shows through.",
+        items: THEME_ITEMS,
+        value: THEME_ITEMS[0]
     });
 
     inputTextColor = new formattingSettings.ColorPicker({
@@ -272,7 +280,7 @@ class AppearanceCard extends formattingSettings.SimpleCard {
 
     name: string = "appearance";
     displayName: string = "Appearance";
-    slices = [this.darkMode, this.searchBgColor, this.focusBorderColor, this.inputTextColor, this.chipTextColor, this.chipBgColor, this.includedBgColor, this.excludedBgColor, this.statusTextColor, this.modeBtnBgColor, this.modeBtnTextColor, this.modeBtnHoverBgColor, this.modeBtnHoverTextColor, this.modeBtnActiveBgColor, this.modeBtnActiveTextColor];
+    slices = [this.themeMode, this.searchBgColor, this.focusBorderColor, this.inputTextColor, this.chipTextColor, this.chipBgColor, this.includedBgColor, this.excludedBgColor, this.statusTextColor, this.modeBtnBgColor, this.modeBtnTextColor, this.modeBtnHoverBgColor, this.modeBtnHoverTextColor, this.modeBtnActiveBgColor, this.modeBtnActiveTextColor];
 }
 
 class ScaleCard extends formattingSettings.SimpleCard {

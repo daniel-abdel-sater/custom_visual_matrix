@@ -14,6 +14,7 @@
 - Owner backdoor key lives in `src/license.ts` (`BACKDOOR_TAIL`), plain text in the bundle.
 - Offline keys (parent §P43): `SS-XXXX-XXXX-XXXX-XXXX`, SHA-256 in `KEY_HASHES` (`src/license.ts`). Key is read from `license.licenseKey` first (report generators), then `pro.licenseKey` (in-visual bar).
 - `general.filter` must stay declared in capabilities: without it `applyJsonFilter` (no-match / Require Selection blanking) never reaches other visuals.
+- Theme = `appearance.themeMode` (light | dark | transparent). `darkMode` stays in capabilities only for migration (`resolveThemeMode` in visual.ts). Transparent = `slicer-dark` + `slicer-transparent` classes; `--search-bg` is cleared so popovers keep their opaque dark fallback.
 - Settings pass through `sanitizeSettings()` (settings.ts) right after populate (parent §3.9).
 
 ## Lesson Index

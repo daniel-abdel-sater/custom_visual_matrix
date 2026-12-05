@@ -12,7 +12,7 @@ import ISelectionManager = powerbi.extensibility.ISelectionManager;
 import ISelectionId = powerbi.visuals.ISelectionId;
 import DataView = powerbi.DataView;
 
-import { VisualFormattingSettingsModel, sanitizeSettings } from "./settings";
+import { VisualFormattingSettingsModel, sanitizeSettings, THEME_ITEMS } from "./settings";
 import { multiTermMatch, containsMatch, exactMatch, fuzzyMatch, MatchResult } from "./FilterEngine";
 import { ApiService } from "./ApiService";
 import { LicenseService } from "./license";
@@ -23,6 +23,13 @@ type LocalMode = "contains" | "exact" | "fuzzy";
 // Hidden filter values. Neither exists in the data, so filtering on one empties the page.
 const NO_MATCH_SENTINEL = "__no_match_sentinel__";
 const IMPLICIT_SELECTION = "Select from the slicer to populate the visuals on the page";
+
+// Saved themeMode wins; reports saved before 1.0.2.0 only have appearance.darkMode (§7.9 migration)
+function resolveThemeMode(objects: any): string {
+    const a = objects?.appearance;
+    if (THEME_ITEMS.some(i => i.value === a?.themeMode)) return a.themeMode;
+    return a?.darkMode === true ? "dark" : "light";
+}
 
 interface ParsedRow {
     values: string[];
@@ -166,6 +173,9 @@ export class Visual implements IVisual {
                 .find(k => typeof k === "string" && k.trim() !== "") ?? "";
             this.licenseService.setKey(keyFromDv);
             this._lastLicenseKeyFromDv = keyFromDv;
+
+            const theme = resolveThemeMode(dvObjects);
+            this.formattingSettings.appearanceCard.themeMode.value = THEME_ITEMS.find(i => i.value === theme)!;
 
             // Defensive populate for text-typed defaultMode dropdown (§11.0c):
             // populateFormattingSettingsModel fails to bind when the persisted value
@@ -665,8 +675,11 @@ export class Visual implements IVisual {
 
     private applySettings(): void {
         const s = this.formattingSettings;
-        const dark = s.appearanceCard.darkMode.value === true;
-        this.root.classList.toggle("slicer-dark", dark);
+        const theme = s.appearanceCard.themeMode.value?.value;
+        const transparent = theme === "transparent";
+        // Transparent uses the dark palette for text / borders (§7.9)
+        this.root.classList.toggle("slicer-dark", theme === "dark" || transparent);
+        this.root.classList.toggle("slicer-transparent", transparent);
 
         const scaleMode = s.scaleCard.scaleMode.value?.value ?? "auto";
         let scale: number;
@@ -720,7 +733,8 @@ export class Visual implements IVisual {
         this.root.style.setProperty("--chip-bg", chipBg || "");
         this.root.style.setProperty("--status-color", statusClr || "");
         // this.root.style.setProperty("--bg-color", bgClr || "");
-        this.root.style.setProperty("--search-bg", searchBg || "");
+        // Transparent mode drops the fill override, so input surfaces stay clear and popovers fall back to their opaque dark fill (§7.9)
+        this.root.style.setProperty("--search-bg", transparent ? "" : searchBg || "");
 
         // New appearance colors: focus border + included/excluded backgrounds
         const focusBorder = (s.appearanceCard.focusBorderColor.value as any)?.value ?? "";

@@ -1186,6 +1186,13 @@
         font-size: calc(11px * var(--s, 1));
         white-space: nowrap;
     }
+    // Transparent theme (dark palette, no surface fills). Popovers / dropdowns keep their opaque dark fill.
+    &.slicer-dark.slicer-transparent {
+        .search-input,
+        .condensed-input-shell,
+        &.inline-search-active .input-wrap { background: transparent; }
+    }
+
     &.slicer-dark .license-bar {
         color: #94a3b8;
         .license-bar-input  { background: #1e2433; color: #e2e8f0; border-color: #2a3347; }
