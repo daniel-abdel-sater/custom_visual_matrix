@@ -26,6 +26,8 @@ export interface ToolbarState {
 
 export interface ToolbarCallbacks {
   onChange: (next: Partial<ToolbarState>, commit: boolean) => void;
+  /** Exports the matrix to Excel through the export page link; rejects with the reason. */
+  onExport: () => Promise<void>;
 }
 
 export class ToolbarManager {
@@ -244,6 +246,29 @@ export class ToolbarManager {
     });
     zoomGroup.append(zOut, zVal, zIn);
     this.root.appendChild(zoomGroup);
+
+    this.root.appendChild(divider());
+
+    // Excel export: opens the export page with the data in the link (no web access needed).
+    const exportBtn = (label: string, title: string) => {
+      const b = document.createElement("button");
+      b.className = "hm-btn";
+      b.title = title;
+      b.setAttribute("aria-label", title);
+      b.appendChild(parseSvg(ICONS.excel));
+      const span = document.createElement("span");
+      span.textContent = label;
+      b.appendChild(span);
+      b.addEventListener("click", () => {
+        span.textContent = "Exporting…";
+        this.callbacks.onExport().then(
+          () => { span.textContent = "Opened"; },
+          (e: Error) => { span.textContent = "Failed (hover)"; b.title = `${title}\n${e?.message ?? e}`; }
+        ).finally(() => window.setTimeout(() => { span.textContent = label; }, 4000));
+      });
+      return b;
+    };
+    this.root.appendChild(exportBtn("Excel", "Export to Excel"));
 
     this.root.appendChild(divider());
 

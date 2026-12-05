@@ -28,6 +28,7 @@ import { TooltipManager } from "./managers/tooltipManager";
 import { SeverityPreset } from "./managers/animationManager";
 import { AutoFocusManager } from "./managers/autoFocusManager";
 import { el, clear } from "./dom";
+import { snapshotGrid, buildSpec, exportViaLink } from "./excelExport";
 
 /** Adapter shape for AutoFocusManager \u2014 a cell keyed by row+col. */
 interface FocusableCell { id: string; cell: Cell; [k: string]: unknown; }
@@ -119,7 +120,11 @@ export class HeatmapVisual implements IVisual {
     this.toolbarEl.className = "hm-toolbar-wrap";
     this.root.appendChild(this.toolbarEl);
     this.toolbar = new ToolbarManager(this.toolbarEl, {
-      onChange: (next, commit) => this.onToolbarChange(next, commit)
+      onChange: (next, commit) => this.onToolbarChange(next, commit),
+      onExport: () => {
+        if(!this.parsedData) return Promise.reject(new Error("No data bound"));
+        return exportViaLink(this.host, buildSpec(snapshotGrid(this.grid.getRoot(), this.parsedData)));
+      }
     });
 
     // Main split
@@ -957,16 +962,16 @@ export class HeatmapVisual implements IVisual {
     let effective = bg || "#0d1117";
     if(tb.themeMode === "dark")  effective = bg && luminance(bg) < 0.3 ? bg : "#0d1117";
     if(tb.themeMode === "light") effective = bg && luminance(bg) > 0.7 ? bg : "#ffffff";
+    // Transparent keeps the dark palette for text / cells; only the container fills go (see .hm-transparent).
+    if(tb.themeMode === "transparent") effective = "#0d1117";
     const isDark = luminance(effective) < 0.35;
+    this.root.classList.toggle("hm-transparent", tb.themeMode === "transparent");
     this.root.classList.toggle("hm-dark", isDark);
     this.root.classList.toggle("hm-light", !isDark);
     this.root.style.setProperty("--hm-bg", effective);
   }
 
-    // Transparent keeps the dark palette for text / cells; only the container fills go (see .hm-transparent).
-    if(tb.themeMode === "transparent") effective = "#0d1117";
   // ========= CSS vars =========
-    this.root.classList.toggle("hm-transparent", tb.themeMode === "transparent");
   private applyCssVars(){
     const s = this.formattingSettings;
     this.root.style.setProperty("--hm-cell-radius", s.grid.cellRadius.value+"px");
