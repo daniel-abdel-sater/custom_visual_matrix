@@ -469,11 +469,10 @@ export class Visual implements IVisual {
         this.root.classList.remove("lic-locked");
         if (!requiresLicense) return;
 
-        // No user-facing license key field anymore — the gate is binary:
-        // either the bundled verifier returns valid (Phase A: dev-bypass flag;
-        // Phase B: host.licenseManager active subscription) or it locks.
+        // §11.0c — read the text property straight from metadata.
+        const key = (dataView?.metadata?.objects as any)?.license?.licenseKey;
         const tenantId = (this.host as any).instanceId ?? "";
-        const status = verifyLicenseOffline("", tenantId);
+        const status = verifyLicenseOffline(typeof key === "string" ? key : "", tenantId);
         if (status.valid) return;
 
         this.root.classList.add("lic-locked");

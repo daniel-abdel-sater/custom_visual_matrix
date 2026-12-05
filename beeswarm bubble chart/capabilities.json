@@ -221,6 +221,12 @@
                 "minScale":      { "displayName": "Min Scale",           "type": { "numeric": true } },
                 "maxScale":      { "displayName": "Max Scale",           "type": { "numeric": true } }
             }
+        },
+        "license": {
+            "displayName": "License",
+            "properties": {
+                "licenseKey": { "displayName": "License Key", "type": { "text": true } }
+            }
         }
     }
 }

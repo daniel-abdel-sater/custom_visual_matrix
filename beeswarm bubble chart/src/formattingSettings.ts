@@ -263,6 +263,19 @@ class ScalingCard extends formattingSettings.SimpleCard {
     slices = [this.scaleMode, this.referenceSize, this.fixedScale, this.minScale, this.maxScale];
 }
 
+class LicenseCard extends formattingSettings.SimpleCard {
+    licenseKey = new formattingSettings.TextInput({
+        name: "licenseKey",
+        displayName: "License Key",
+        description: "Paste your Beeswarm Chart license key to lift the free-tier limits.",
+        value: "",
+        placeholder: "BS-XXXX-XXXX-XXXX-XXXX"
+    });
+    name = "license";
+    displayName = "License";
+    slices = [this.licenseKey];
+}
+
 export class VisualSettings extends formattingSettings.Model {
     xAxis = new XAxisCard();
     yAxis = new YAxisCard();
@@ -273,6 +286,7 @@ export class VisualSettings extends formattingSettings.Model {
     panZoom = new PanZoomCard();
     scaling = new ScalingCard();
     general = new GeneralCard();
+    license = new LicenseCard();
 
-    cards = [this.xAxis, this.yAxis, this.bubbles, this.layout, this.legendCard, this.legendColors, this.panZoom, this.scaling, this.general];
+    cards = [this.xAxis, this.yAxis, this.bubbles, this.layout, this.legendCard, this.legendColors, this.panZoom, this.scaling, this.general, this.license];
 }

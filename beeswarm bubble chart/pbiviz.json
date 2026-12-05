@@ -2,9 +2,9 @@
     "visual": {
         "name": "bubbleAxisVisual",
         "displayName": "Beeswarm Chart",
-        "guid": "beeswarmChart_B65FB5241D0DA433_3116800601916F00",
+        "guid": "beeswarmC6544287",
         "visualClassName": "Visual",
-        "version": "1.1.0.0",
+        "version": "1.2.0.0",
         "description": "Beeswarm scatter chart grouped by category. Each row (or column) is a category lane; bubbles inside it are individual items distributed along a numeric axis, sized by a measure, colored by an optional legend group. Includes a measure-driven reference line for variance analysis.",
         "supportUrl": "https://danbistudio.com/support",
         "gitHubUrl": "https://danbistudio.com"
