@@ -507,3 +507,24 @@ export class VisualSettingsModel extends formattingSettings.Model {
         this.scaling
     ];
 }
+
+/**
+ * Report themes style every visual whose object / property names match (parent §3.9).
+ * populateFormattingSettingsModel turns a dropdown value outside its items into `undefined`
+ * and copies numbers unchecked, so put any such value back on its default here, once.
+ */
+export function sanitizeSettings(m: VisualSettingsModel): VisualSettingsModel {
+    const defaults = new Map<string, formattingSettings.Slice>();
+    for (const card of new VisualSettingsModel().cards) for (const s of card.slices) defaults.set(`${card.name}.${s.name}`, s);
+    for (const card of m.cards) {
+        for (const slice of card.slices) {
+            const fallback = defaults.get(`${card.name}.${slice.name}`);
+            if (slice instanceof formattingSettings.ItemDropdown && fallback instanceof formattingSettings.ItemDropdown) {
+                if (!slice.items.some(i => i.value === slice.value?.value)) slice.value = fallback.value;
+            } else if (slice instanceof formattingSettings.NumUpDown && fallback instanceof formattingSettings.NumUpDown) {
+                if (!Number.isFinite(Number(slice.value))) slice.value = fallback.value;
+            }
+        }
+    }
+    return m;
+}

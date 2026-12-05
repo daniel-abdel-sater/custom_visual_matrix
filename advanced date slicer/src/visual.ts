@@ -13,7 +13,7 @@ import EnumerateVisualObjectInstancesOptions = powerbi.EnumerateVisualObjectInst
 import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
 import { valueFormatter } from "powerbi-visuals-utils-formattingutils";
 
-import { VisualSettingsModel } from "./settings";
+import { VisualSettingsModel, sanitizeSettings } from "./settings";
 import { parseDataView, ParseResult, DateColumnInfo, toNoon, localNoon, dayKey } from "./dataParser";
 import { buildDateRangeFilter, applyFilter, readExistingFilter } from "./filterBuilder";
 import { PRESETS, PresetDef, clampRange, WeekStart } from "./presets";
@@ -223,9 +223,8 @@ export class Visual implements IVisual {
             }
 
             try {
-                this.settings = this.settingsService.populateFormattingSettingsModel(VisualSettingsModel, dv);
-            } catch (e) {
-                console.error("[DateSlicer] populateFormattingSettingsModel failed:", e);
+                this.settings = sanitizeSettings(this.settingsService.populateFormattingSettingsModel(VisualSettingsModel, dv));
+            } catch {
                 if (!this.settings) this.settings = new VisualSettingsModel();
             }
 
@@ -487,8 +486,7 @@ export class Visual implements IVisual {
             this.render();
         } catch (err) {
             failed = true;
-            console.error("[DateSlicer] update() failed:", err);
-            this.renderLanding("Something went wrong rendering the slicer. Open DevTools for details.");
+            this.renderLanding(`Something went wrong rendering the slicer: ${String(err)}`);
             try {
                 this.host.eventService.renderingFailed(options, String(err));
             } catch { /* eventService unavailable on very old hosts */ }
@@ -2596,10 +2594,7 @@ export class Visual implements IVisual {
     private positionFillAndThumbs(wrap: HTMLElement): void {
         const fill = wrap.querySelector(".ds-fill") as HTMLElement | null;
         const thumbs = wrap.querySelectorAll(".ds-thumb") as NodeListOf<HTMLElement>;
-        if (!fill) {
-            console.warn("[DateSlicer:positionFillAndThumbs] no .ds-fill in", wrap?.className);
-            return;
-        }
+        if (!fill) return;
         const [a, b] = this.state.selection;
         const lcr = this._lastCommittedRange;
 
