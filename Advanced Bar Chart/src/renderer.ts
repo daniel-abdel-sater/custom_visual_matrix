@@ -1,7 +1,7 @@
 "use strict";
 
 import { ViewModel, ViewPill, ViewRow } from "./model";
-import { LevelFlags, Settings } from "./settings";
+import { LevelFlags, Settings, THEMES } from "./settings";
 import { createIndicatorSvg } from "./indicators";
 import { rankBadge } from "./rankStyles";
 
@@ -27,7 +27,9 @@ export function applyStyle(root: HTMLElement, s: Settings): void {
     const c = s.colors;
     const vars: Record<string, string> = {
         "--rb-font": `"${s.font}", "Segoe UI", wf_segoe-ui_normal, helvetica, arial, sans-serif`,
-        "--rb-bg": c.bg, "--rb-border": s.border ? c.border : "transparent", "--rb-title": c.title, "--rb-sub": c.sub, "--rb-subtitle": c.subtitle,
+        "--rb-bg": c.bg,
+        // Text drawn on a solid fill: the card background, or the dark one when the card has none (Transparent).
+        "--rb-ink": c.bg === "transparent" ? THEMES.dark.bg : c.bg, "--rb-border": s.border ? c.border : "transparent", "--rb-title": c.title, "--rb-sub": c.sub, "--rb-subtitle": c.subtitle,
         "--rb-divider": c.divider, "--rb-other": c.other, "--rb-accent": c.accent, "--rb-focus": c.focus,
         "--rb-legend-color": s.legend.textColor, "--rb-legend-size": `${s.legend.fontSize}px`,
         "--rb-cat": c.cat, "--rb-val": c.val, "--rb-pct": c.pct, "--rb-track": s.bars.showTrack ? c.track : "transparent",
