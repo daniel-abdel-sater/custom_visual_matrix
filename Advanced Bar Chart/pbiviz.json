@@ -4,7 +4,7 @@
     "displayName": "Ranked Bar Card",
     "guid": "rankedBarCard0924C428",
     "visualClassName": "Visual",
-    "version": "1.13.6.0",
+    "version": "1.13.7.0",
     "description": "Ranked horizontal bar card with stacked or clustered series, hierarchy styling, value columns, Top N + Other, targets, comparisons, drill down and animated re-ranking. No helper DAX needed.",
     "supportUrl": "https://danbistudio.com",
     "gitHubUrl": ""

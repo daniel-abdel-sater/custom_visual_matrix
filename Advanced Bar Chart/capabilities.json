@@ -1744,7 +1744,17 @@
         "headerColor7": { "displayName": "Header colour (field 7)", "type": { "fill": { "solid": { "color": true } } } },
         "headerColor8": { "displayName": "Header colour (field 8)", "type": { "fill": { "solid": { "color": true } } } },
         "headerColor9": { "displayName": "Header colour (field 9)", "type": { "fill": { "solid": { "color": true } } } },
-        "headerColor10": { "displayName": "Header colour (field 10)", "type": { "fill": { "solid": { "color": true } } } }
+        "headerColor10": { "displayName": "Header colour (field 10)", "type": { "fill": { "solid": { "color": true } } } },
+        "headerSize1": { "displayName": "Header size (field 1)", "type": { "integer": true } },
+        "headerSize2": { "displayName": "Header size (field 2)", "type": { "integer": true } },
+        "headerSize3": { "displayName": "Header size (field 3)", "type": { "integer": true } },
+        "headerSize4": { "displayName": "Header size (field 4)", "type": { "integer": true } },
+        "headerSize5": { "displayName": "Header size (field 5)", "type": { "integer": true } },
+        "headerSize6": { "displayName": "Header size (field 6)", "type": { "integer": true } },
+        "headerSize7": { "displayName": "Header size (field 7)", "type": { "integer": true } },
+        "headerSize8": { "displayName": "Header size (field 8)", "type": { "integer": true } },
+        "headerSize9": { "displayName": "Header size (field 9)", "type": { "integer": true } },
+        "headerSize10": { "displayName": "Header size (field 10)", "type": { "integer": true } }
       }
     },
     "footer": {

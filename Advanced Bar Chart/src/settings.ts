@@ -549,6 +549,7 @@ class ExtraGroup extends fs.Group {
     position: fs.ItemDropdown;
     header: fs.TextInput;
     headerColor: fs.ColorPicker;
+    headerSize: fs.NumUpDown;
     color: fs.ColorPicker;
     fontSize: fs.NumUpDown;
     bold: fs.ToggleSwitch;
@@ -565,6 +566,7 @@ class ExtraGroup extends fs.Group {
             "Before bar puts the column between the name and the bar; After bar puts it after every built-in label.");
         this.header = text(`header${n}`, "Column header", "", "Field name");
         this.headerColor = color(`headerColor${n}`, "Header colour", DARK.sub, "Overrides Columns → Shared header colour.");
+        this.headerSize = num(`headerSize${n}`, "Header size", 11, 8, 30);
         this.color = fxColor(`color${n}`, "Colour", DARK.cat, "fx: colour this column by rule, gradient or field value.");
         this.fontSize = num(`size${n}`, "Font size", 12, 9, 30);
         this.bold = toggle(`bold${n}`, "Bold", false);
@@ -576,7 +578,7 @@ class ExtraGroup extends fs.Group {
         this.pillColor = fxColor(`pillColor${n}`, "Pill colour", DARK.accent, "fx: colour each badge by rule, gradient or field value.");
         this.pillTextColor = fxColor(`pillTextColor${n}`, "Text on pill", "#ffffff",
             "Left alone, the text contrasts with the fill on its own. fx works here too.");
-        this.slices = [this.position, this.header, this.headerColor, this.color, this.fontSize, this.bold, this.align, this.width,
+        this.slices = [this.position, this.header, this.headerColor, this.headerSize, this.color, this.fontSize, this.bold, this.align, this.width,
             this.pillShape, this.pillFill, this.pillColor, this.pillTextColor];
     }
 
@@ -834,6 +836,7 @@ export interface ExtraSettings {
     position: "before" | "after";
     header: string;
     headerColor: string;
+    headerSize: number;
     color: string;
     fontSize: number;
     bold: boolean;
@@ -989,6 +992,7 @@ export function readSettings(m: VisualSettings, dv: DataView | undefined): Setti
             position: pick<"before" | "after">(g.position),
             header: g.header.value.trim(),
             headerColor: isSet(dv, "extraFields", `headerColor${i + 1}`) ? g.headerColor.value.value : sharedHeaderColor,
+            headerSize: g.headerSize.value,
             // The colour follows the theme until the author picks one (parent §3.0: absent from objects = default).
             color: isSet(dv, "extraFields", `color${i + 1}`) ? g.color.value.value : THEMES[theme].cat,
             fontSize: g.fontSize.value,

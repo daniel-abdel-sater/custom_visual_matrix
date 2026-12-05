@@ -421,6 +421,7 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings, animat
             const extraHead = (i: number): HTMLElement => {
                 const cell = el("span", `rb-x rb-x${i + 1}`, vm.extraCols[i].header);
                 cell.style.color = vm.extraCols[i].headerColor;
+                cell.style.fontSize = `${s.extras[i].headerSize}px`;
                 return cell;
             };
             const legendHead = (i: number): HTMLElement => {
