@@ -1,4 +1,4 @@
-# HeatMap Matrix — Landing Page Content
+# Matrix — Landing Page Content
 
 Draft answers for the visual's landing page. Edit anything that doesn't match the branding direction.
 
@@ -6,9 +6,9 @@ Draft answers for the visual's landing page. Edit anything that doesn't match th
 
 ## 1. Visual name + tagline (≤ 80 chars)
 
-**HeatMap Matrix** — *A native-matrix replacement built for multi-measure storytelling.*
+**Matrix** — *A native-matrix replacement built for multi-measure storytelling.*
 
-Alternates if "HeatMap Matrix" feels too generic:
+Alternates if "Matrix" feels too generic:
 
 - **Skyline Matrix** — *Multi-measure heatmap with built-in alerts and per-measure styling.*
 - **Smart Matrix** — *Per-measure conditional formatting, alerts, and animated insights.*
@@ -72,7 +72,7 @@ A high-performance matrix visual for Power BI that shows row × column × multip
 
 ## 8. Demo description (1–2 sentences)
 
-A construction PM looking at a HeatMap Matrix where rows are CWP codes, columns are months, and each cell shows Plan / Actual / Forecast side-by-side with a heat gradient — green for on-track, amber for at-risk, red for late, with critical items pulsing a soft siren animation. The user types "0421" in the search bar and the matrix smoothly auto-scrolls and highlights the matching row, while a side panel lists every late item across the project.
+A construction PM looking at a Matrix where rows are CWP codes, columns are months, and each cell shows Plan / Actual / Forecast side-by-side with a heat gradient — green for on-track, amber for at-risk, red for late, with critical items pulsing a soft siren animation. The user types "0421" in the search bar and the matrix smoothly auto-scrolls and highlights the matching row, while a side panel lists every late item across the project.
 
 ---
 

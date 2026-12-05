@@ -1418,7 +1418,7 @@ export class HeatmapVisual implements IVisual {
       inner.appendChild(el("div", "hm-landing-sub hm-landing-sub-error", errorMsg));
       inner.appendChild(el("div", "hm-landing-hint", "Adjust your field bindings in the Visualizations pane to continue."));
     } else {
-      inner.appendChild(el("div", "hm-landing-title", "Heatmap Visual"));
+      inner.appendChild(el("div", "hm-landing-title", "Matrix"));
       inner.appendChild(el("div", "hm-landing-sub", "Bind Row, Column, and Values to begin."));
       const ul = document.createElement("ul");
       ["Row accepts up to 2 fields (parent/child hierarchy)",

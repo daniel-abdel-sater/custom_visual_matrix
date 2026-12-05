@@ -1,6 +1,6 @@
-# Heatmap Visual \u2014 Power BI custom visual
+# Matrix \u2014 Power BI custom visual
 
-Row \u00d7 Column heatmap with severity-driven animations, per-cell blink, smart search, outliers, row-max outline, new-cell dot, alerts side panel, theme-aware background.
+Row \u00d7 Column matrix with severity-driven animations, per-cell blink, smart search, outliers, row-max outline, new-cell dot, alerts side panel, theme-aware background.
 
 ## Build
 
