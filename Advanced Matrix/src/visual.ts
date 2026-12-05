@@ -914,7 +914,7 @@ export class HeatmapVisual implements IVisual {
       rowSort:        pick("rowSort",        "none"),
       colSort:        pick("colSort",        "none"),
       zoomLevel:      pick("zoomLevel",      1.0),
-      themeMode:      pick("themeMode",      s.general.themeMode.value.value as string),
+      themeMode:      pick("themeMode",      (s.general.themeMode.value?.value as string) ?? "auto"),
       sortByMeasure:  pick("sortByMeasure",  -1),
       measureNames:   (this.parsedData?.valueFieldNames ?? []).slice(),
       alertCount:     this.parsedData?.cells.filter(c => !!c.severity).length ?? 0
@@ -963,7 +963,10 @@ export class HeatmapVisual implements IVisual {
     this.root.style.setProperty("--hm-bg", effective);
   }
 
+    // Transparent keeps the dark palette for text / cells; only the container fills go (see .hm-transparent).
+    if(tb.themeMode === "transparent") effective = "#0d1117";
   // ========= CSS vars =========
+    this.root.classList.toggle("hm-transparent", tb.themeMode === "transparent");
   private applyCssVars(){
     const s = this.formattingSettings;
     this.root.style.setProperty("--hm-cell-radius", s.grid.cellRadius.value+"px");

@@ -22,7 +22,8 @@ export class GeneralCard extends Card {
     items: [
       { value: "auto",  displayName: "Auto (follow report)" },
       { value: "dark",  displayName: "Dark" },
-      { value: "light", displayName: "Light" }
+      { value: "light", displayName: "Light" },
+      { value: "transparent", displayName: "Transparent" }
     ],
     value: { value: "auto", displayName: "Auto (follow report)" }
   });
