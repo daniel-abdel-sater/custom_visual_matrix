@@ -140,6 +140,7 @@
 | §5.5 | Drillthrough | claude-patterns/ch5-selection-interaction.md | Right-click drillthrough on a data point |
 | §5.6 | Tooltip | claude-patterns/ch5-selection-interaction.md | Hover tooltips on chart elements |
 | §5.7 | Deferred `selectionManager.clear()` after animation | claude-patterns/ch5-selection-interaction.md | Animation interrupted by selection clear |
+| §5.8 | `applyJsonFilter` needs `general.filter` declared in capabilities (else the filter never leaves the visual) | claude-patterns/applyjsonfilter-needs-general-filter.md | Any visual that calls `host.applyJsonFilter`, even only for blanking / sentinel filters |
 
 ### Rendering & DOM
 | Anchor | Topic | File | Relevant when… |
