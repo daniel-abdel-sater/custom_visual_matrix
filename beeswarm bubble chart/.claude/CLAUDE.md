@@ -27,3 +27,4 @@
 | L3 | Legend role must be `kind: Measure` in `for.in + group.by` mappings [retry] [SUPERSEDED 2026-05-05] | Historical only — superseded by matrix migration in L4 |
 | L4 | Migrated to matrix dataView mapping [retry] | Designing any new categorical visual with ≥ 2 dimensions |
 | L5 | License key unlock (`license.licenseKey`, `BS-` keys, hash list) — recipe in parent §P43 | Touching `src/license.ts` / `applyLicenseGate()`, or issuing a key |
+| L6 | Theme mode (dark / light / transparent, legacy darkMode) + X tick spacing (parent §P44) | Touching theme classes, `resolveThemeMode`, or value-axis ticks |

@@ -15,7 +15,7 @@ import VisualUpdateType = powerbi.VisualUpdateType;
 import VisualObjectInstance = powerbi.VisualObjectInstance;
 
 import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
-import { VisualSettings } from "./formattingSettings";
+import { VisualSettings, THEME_ITEMS, ThemeMode } from "./formattingSettings";
 import { fmtVal } from "./format";
 import {
     verifyLicenseOffline,
@@ -32,6 +32,15 @@ import { LegendColorsManager } from "./managers/LegendColorsManager";
 
 const NS = "http://www.w3.org/2000/svg";
 const PAD = { top: 12, right: 24, bottom: 8, left: 12 };
+
+/** Saved themeMode wins; reports saved before 1.3 only have the darkMode bool
+ *  (false = light). Read from metadata so a theme wildcard can't break it (§3.9). */
+function resolveThemeMode(dv: DataView | undefined): ThemeMode {
+    const g = (dv?.metadata?.objects as any)?.general;
+    const saved = g?.themeMode;
+    if (THEME_ITEMS.some(i => i.value === saved)) return saved;
+    return g?.darkMode === false ? "light" : "dark";
+}
 
 /**
  * Beeswarm Chart brand-icon SVG markup, embedded as a string so it can be
@@ -88,6 +97,7 @@ export class Visual implements IVisual {
     private selectedBubbleIds = new Set<string>();
     private mutedLegendGroups = new Set<string>();
     private lastDataHash = "";
+    private themeMode: ThemeMode = "dark";
     private lastEffectiveXMin = 0;
     private lastEffectiveXMax = 0;
     private heartbeatTimer: number | null = null;
@@ -211,6 +221,8 @@ export class Visual implements IVisual {
             this.settings = dv
                 ? this.formattingService.populateFormattingSettingsModel(VisualSettings, dv)
                 : new VisualSettings();
+            this.themeMode = resolveThemeMode(dv);
+            this.settings.general.themeMode.value = THEME_ITEMS.find(i => i.value === this.themeMode)!;
 
             if (dv) {
                 try {
@@ -236,9 +248,10 @@ export class Visual implements IVisual {
             const isHighContrast = !!(this.host.colorPalette as any)?.isHighContrast;
             this.renderManager.applyCssVariables(
                 this.settings,
-                this.settings.general.darkMode.value === true,
+                this.themeMode !== "light",
                 this.currentScale,
-                isHighContrast
+                isHighContrast,
+                this.themeMode === "transparent"
             );
 
             // Resolve per-legend colors via slot-based pickers (parent §3.5).

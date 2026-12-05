@@ -190,7 +190,7 @@ export class RenderManager {
         return this.legendColorMap.get(group) ?? null;
     }
 
-    applyCssVariables(s: VisualSettings, isDark: boolean, scale = 1, isHighContrast = false): void {
+    applyCssVariables(s: VisualSettings, isDark: boolean, scale = 1, isHighContrast = false, isTransparent = false): void {
         const r = this.refs.root;
         r.style.setProperty("--s", String(scale));
         r.style.setProperty("--bubble-opacity", String(s.bubbles.opacity.value));
@@ -222,6 +222,7 @@ export class RenderManager {
         r.style.setProperty("--ref-thickness", `${Math.max(0.5, +s.xAxis.referenceThickness.value || 1.5) * scale}`);
         r.style.setProperty("--ref-dasharray", s.xAxis.referenceDashed.value === true ? "4 3" : "0");
         r.classList.toggle("dark", isDark);
+        r.classList.toggle("transparent", isTransparent);
         r.classList.toggle("high-contrast", isHighContrast);
         r.classList.toggle("legend-bold", s.legendCard.bold.value === true);
     }
@@ -576,8 +577,10 @@ export class RenderManager {
         const tickFs = this.readTickFs();
         const xFmt = parsed.formats?.xValue || "";
         const widestLabel = this.maxTickLabelWidth(parsed, effMin, effMax, tickFs);
-        const minSpacing = widestLabel + 12;
-        const targetCount = Math.max(2, Math.floor(layout.contentWidth / Math.max(40, minSpacing)));
+        // Tick pitch >= widest label + a 2em gap. Measured over the plotted span
+        // (grows with zoom), so zooming in adds ticks instead of crowding them.
+        const plotW = Math.abs(layout.valueToPx(effMax) - layout.valueToPx(effMin));
+        const targetCount = Math.max(2, Math.floor(plotW / (widestLabel + tickFs * 2)));
         const ticks = generateTicks(parsed, effMin, effMax, targetCount, xFmt);
         for (const tk of ticks) {
             const x = layout.valueToPx(tk.pos);
@@ -607,7 +610,8 @@ export class RenderManager {
         const tickFs = this.readTickFs();
         const xFmt = parsed.formats?.xValue || "";
         const minSpacing = tickFs * 1.6 + 4;
-        const targetCount = Math.max(2, Math.floor(layout.contentHeight / Math.max(20, minSpacing)));
+        const plotH = Math.abs(layout.valueToPx(effMax) - layout.valueToPx(effMin));
+        const targetCount = Math.max(2, Math.floor(plotH / Math.max(20, minSpacing)));
         const ticks = generateTicks(parsed, effMin, effMax, targetCount, xFmt);
         for (const tk of ticks) {
             const y = layout.valueToPx(tk.pos);
@@ -632,7 +636,8 @@ export class RenderManager {
      */
     private maxTickLabelWidth(parsed: ParsedData, min: number, max: number, fs: number): number {
         const font = `400 ${fs}px "Segoe UI", -apple-system, system-ui, sans-serif`;
-        const samples = sampleTickStrings(parsed, min, max);
+        // Text X: every category can become a tick, so measure them all.
+        const samples = parsed.xType === "string" ? parsed.xCategoryOrder : sampleTickStrings(parsed, min, max);
         let w = 0;
         for (const s of samples) w = Math.max(w, this.measureText(s, font));
         return w;
@@ -683,12 +688,14 @@ export class RenderManager {
     }
 }
 
+/** Smallest 1/2/5×10ⁿ step >= span / targetCount — never rounds down, so the
+ *  tick count can't exceed targetCount (rounding down is what made labels overlap). */
 function niceStep(span: number, targetCount: number = 8): number {
     if (!isFinite(span) || span <= 0) return 1;
     const target = span / Math.max(2, targetCount);
     const exp = Math.pow(10, Math.floor(Math.log10(target)));
     const m = target / exp;
-    const step = m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10;
+    const step = m <= 1 + 1e-9 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10;
     return step * exp;
 }
 
@@ -763,7 +770,10 @@ function generateTicks(
     // numeric
     const span = effMax - effMin;
     const step = niceStep(span, targetCount);
-    const start = Math.ceil(effMin / step) * step;
+    let start = Math.ceil(effMin / step) * step;
+    // The 5% range padding can reach below 0; don't label negative space
+    // unless the data itself goes negative.
+    if (start < 0 && parsed.bubbles.every(b => !(b.x < 0))) start = 0;
     for (let v = start; v <= effMax + 0.001; v += step) {
         out.push({ pos: v, label: renderNumberTick(v, fmt) });
     }

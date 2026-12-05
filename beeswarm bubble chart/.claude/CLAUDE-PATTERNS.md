@@ -98,3 +98,12 @@ Now `b.color` is always null when legend is bound, so `colorFor()` falls through
 **Solution**: Parent §P43 recipe. Prefix `BS`, regex `/^BS(-[A-Z2-9]{4}){4}$/`, hashes in `KEY_HASHES` in `src/license.ts`. `applyLicenseGate(dv)` reads `dv.metadata.objects.license.licenseKey` and runs after every render path, so typing a key unlocks live. `DEV_BYPASS` is still checked first and must stay `false`.
 
 **Impact**: One issued key (POC demo, 2026-12). Free-tier caps unchanged for users without a key.
+
+---
+
+## L6 — Theme mode + X axis tick spacing (1.3.0.0)
+[date: 2026-12-05] [retry-lesson: no] [PBI]
+
+**Theme**: `general.themeMode` = dark | light | transparent replaces the `darkMode` slice. `darkMode` stays declared in capabilities so old reports still load: `resolveThemeMode(dv)` reads metadata directly; saved `themeMode` wins, else `darkMode === false` → light, else dark. The resolved value is written back into the dropdown so the pane shows it. Transparent = `.dark.transparent` on the root: `--bg`, `--panel` and `--lane-alt` become transparent, borders and text keep the dark palette, the lock overlay keeps its own colors.
+
+**Ticks**: see parent §P44. Check: `node test/ticks.check.js`.

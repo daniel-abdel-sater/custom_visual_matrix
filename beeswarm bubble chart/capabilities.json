@@ -194,6 +194,15 @@
         "general": {
             "properties": {
                 "darkMode": { "type": { "bool": true } },
+                "themeMode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "dark",        "displayName": "Dark" },
+                            { "value": "light",       "displayName": "Light" },
+                            { "value": "transparent", "displayName": "Transparent" }
+                        ]
+                    }
+                },
                 "orientation": {
                     "type": {
                         "enumeration": [

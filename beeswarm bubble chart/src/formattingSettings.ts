@@ -207,12 +207,23 @@ class PanZoomCard extends formattingSettings.SimpleCard {
     slices = [this.dragToPan, this.wheelZoom, this.maxZoom];
 }
 
+export type ThemeMode = "dark" | "light" | "transparent";
+export const THEME_ITEMS: { value: ThemeMode; displayName: string }[] = [
+    { value: "dark",        displayName: "Dark" },
+    { value: "light",       displayName: "Light" },
+    { value: "transparent", displayName: "Transparent" }
+];
+
 class GeneralCard extends formattingSettings.SimpleCard {
     name = "general";
     displayName = "General";
 
-    darkMode = new formattingSettings.ToggleSwitch({
-        name: "darkMode", displayName: "Dark mode", value: true
+    themeMode = new formattingSettings.ItemDropdown({
+        name: "themeMode",
+        displayName: "Theme",
+        description: "Dark: dark background. Light: light background. Transparent: no background, the report page shows through (dark-mode text and lines).",
+        value: THEME_ITEMS[0],
+        items: THEME_ITEMS
     });
     orientation = new formattingSettings.ItemDropdown({
         name: "orientation",
@@ -225,7 +236,7 @@ class GeneralCard extends formattingSettings.SimpleCard {
         ]
     });
 
-    slices = [this.darkMode, this.orientation];
+    slices = [this.themeMode, this.orientation];
 }
 
 /** Container-aware auto-scaling (parent §10 / generic-pbi-scaling-feature).
