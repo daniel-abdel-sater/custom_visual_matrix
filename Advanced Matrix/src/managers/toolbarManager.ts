@@ -26,7 +26,7 @@ export interface ToolbarState {
 
 export interface ToolbarCallbacks {
   onChange: (next: Partial<ToolbarState>, commit: boolean) => void;
-  /** Exports the matrix to Excel through the export page link; rejects with the reason. */
+  /** Downloads the matrix as an .xlsx file; rejects with the reason. */
   onExport: () => Promise<void>;
 }
 
@@ -249,7 +249,7 @@ export class ToolbarManager {
 
     this.root.appendChild(divider());
 
-    // Excel export: opens the export page with the data in the link (no web access needed).
+    // Excel export: builds the .xlsx in the visual and downloads it through Power BI.
     const exportBtn = (label: string, title: string) => {
       const b = document.createElement("button");
       b.className = "hm-btn";
@@ -262,13 +262,13 @@ export class ToolbarManager {
       b.addEventListener("click", () => {
         span.textContent = "Exporting…";
         this.callbacks.onExport().then(
-          () => { span.textContent = "Opened"; },
+          () => { span.textContent = "Downloaded"; },
           (e: Error) => { span.textContent = "Failed (hover)"; b.title = `${title}\n${e?.message ?? e}`; }
         ).finally(() => window.setTimeout(() => { span.textContent = label; }, 4000));
       });
       return b;
     };
-    this.root.appendChild(exportBtn("Excel", "Export to Excel"));
+    this.root.appendChild(exportBtn("Excel", "Export Matrix to Excel"));
 
     this.root.appendChild(divider());
 

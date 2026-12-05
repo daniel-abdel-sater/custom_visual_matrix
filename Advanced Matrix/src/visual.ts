@@ -28,7 +28,8 @@ import { TooltipManager } from "./managers/tooltipManager";
 import { SeverityPreset } from "./managers/animationManager";
 import { AutoFocusManager } from "./managers/autoFocusManager";
 import { el, clear } from "./dom";
-import { snapshotGrid, buildSpec, exportViaLink } from "./excelExport";
+import { snapshotGrid, buildSpec } from "./excelExport";
+import { buildXlsx, toBase64 } from "./xlsx";
 
 /** Adapter shape for AutoFocusManager \u2014 a cell keyed by row+col. */
 interface FocusableCell { id: string; cell: Cell; [k: string]: unknown; }
@@ -121,10 +122,7 @@ export class HeatmapVisual implements IVisual {
     this.root.appendChild(this.toolbarEl);
     this.toolbar = new ToolbarManager(this.toolbarEl, {
       onChange: (next, commit) => this.onToolbarChange(next, commit),
-      onExport: () => {
-        if(!this.parsedData) return Promise.reject(new Error("No data bound"));
-        return exportViaLink(this.host, buildSpec(snapshotGrid(this.grid.getRoot(), this.parsedData)));
-      }
+      onExport: () => this.downloadXlsx()
     });
 
     // Main split
@@ -952,6 +950,21 @@ export class HeatmapVisual implements IVisual {
     }
     this.lastHash = "";
     this.render();
+  }
+
+  /** Builds the .xlsx in the visual and downloads it through Power BI (ExportContent privilege).
+   *  Desktop and the Service only; the tenant setting "Allow downloads from custom visuals" must be on. */
+  private async downloadXlsx(): Promise<void> {
+    if(!this.parsedData) throw new Error("No data bound");
+    const ds = this.host.downloadService;
+    if(!ds) throw new Error("This Power BI host doesn't offer downloads from custom visuals.");
+    const status = await ds.exportStatus();
+    if(status === powerbi.PrivilegeStatus.DisabledByAdmin) throw new Error("Downloads from custom visuals are turned off by your Power BI admin (tenant setting).");
+    if(status === powerbi.PrivilegeStatus.NotSupported) throw new Error("Downloads from custom visuals aren't supported here (Desktop and the Service only).");
+    if(status === powerbi.PrivilegeStatus.NotDeclared) throw new Error("This version of the visual doesn't declare the ExportContent privilege.");
+    const bytes = buildXlsx(buildSpec(snapshotGrid(this.grid.getRoot(), this.parsedData)));
+    const ok = await ds.exportVisualsContent(toBase64(bytes), "Matrix.xlsx", "base64", "Matrix export (Excel workbook)");
+    if(!ok) throw new Error("The download was cancelled.");
   }
 
   // ========= Theme background =========

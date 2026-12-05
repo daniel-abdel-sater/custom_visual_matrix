@@ -1,16 +1,7 @@
-import type powerbi from "powerbi-visuals-api";
 import type { ParsedData } from "./types";
 
-type IVisualHost = powerbi.extensibility.visual.IVisualHost;
-
-// Excel export: snapshot the rendered matrix as a spec (rows of cells with spans + colours),
-// then hand it to a page outside Power BI that builds the .xlsx. In embedded reports the
-// visual itself cannot download files (downloadService NotSupported, shared lesson §6.8).
-// The spec travels compressed in the URL fragment (never sent to a server). launchUrl needs
-// no WebAccess privilege.
-// ponytail: laptop page for testing; move to a format-pane setting + the company's HTTPS host
-// before shipping.
-const EXPORT_BASE = "http://localhost:3000";
+// Excel export: snapshot the rendered matrix as a spec (rows of cells with spans + colours).
+// xlsx.ts turns the spec into the file; visual.ts downloads it through host.downloadService.
 
 export interface XCell {
   text: string;
@@ -122,17 +113,5 @@ export function snapshotGrid(gridRoot: HTMLElement, data: ParsedData): GridSnaps
     measureIsText: measureNames.map((_, i) => data.valueTypes[i] === "text"),
     cellAt, totals,
   };
-}
-
-async function pack(text: string): Promise<string> {
-  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("deflate-raw"));
-  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-export async function exportViaLink(host: IVisualHost, spec: XCell[][]): Promise<void> {
-  host.launchUrl(`${EXPORT_BASE}/export.html#d=${await pack(JSON.stringify(spec))}`);
 }
 
