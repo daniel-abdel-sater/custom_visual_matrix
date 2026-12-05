@@ -4,7 +4,7 @@ import "core-js/stable";
 import "./../style/visual.less";
 import powerbi from "powerbi-visuals-api";
 import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
-import { Settings, VisualSettings, readSettings, showThemeDefaults, withHighContrast } from "./settings";
+import { Settings, VisualSettings, readSettings, sanitizeSettings, showThemeDefaults, withHighContrast } from "./settings";
 import { FxColors, ParsedData, boundRoles, parseMatrix } from "./dataParser";
 import { TooltipLine, ViewRow, ViewSeries, buildViewModel } from "./model";
 import { applyStyle, renderCard, renderLanding, renderMessage } from "./renderer";
@@ -100,7 +100,7 @@ export class Visual implements IVisual {
                 return;
             }
             this.dataView = dv;
-            this.formattingSettings = this.formattingSettingsService.populateFormattingSettingsModel(VisualSettings, dv);
+            this.formattingSettings = sanitizeSettings(this.formattingSettingsService.populateFormattingSettingsModel(VisualSettings, dv));
             const palette = this.host.colorPalette as ISandboxExtendedColorPalette;
             const highContrast = !!palette.isHighContrast;
             let s = readSettings(this.formattingSettings, dv);
@@ -137,13 +137,18 @@ export class Visual implements IVisual {
             const hasLegend = !!parsed?.series.length;
             const percent = hasLegend && s.legend.stackMode === "percent";
             this.formattingSettings.legend.setSeries(hasLegend, []);
+            this.formattingSettings.columns.setLegendState(hasLegend);
+            this.formattingSettings.columns.setLegendHeaders([], false);
             // Expanded Axis hierarchy: Grouped display draws a bar per level (Format → Levels).
             const levelCols = parsed ? [...parsed.axisPath, parsed.axis] : [];
             const grouped = levelCols.length > 1 && s.category.hierarchy === "grouped";
             this.formattingSettings.category.setHierarchy(levelCols.length > 1, grouped);
+            this.formattingSettings.category.setHostSort(parsed?.hostSort?.displayName ?? null);
             this.formattingSettings.levels.setLevels(grouped ? levelCols.map(col => col.displayName ?? "") : null);
             this.formattingSettings.bars.setLegendState(hasLegend, percent, grouped);
             this.formattingSettings.bars.setHierarchyState(levelCols.length > 1, grouped);
+            this.formattingSettings.bars.setSingleBar(parsed?.singleBar ?? false);
+            this.formattingSettings.setFxAxisBound(!(parsed?.singleBar ?? true));
             this.formattingSettings.target.setPercent(percent);
             this.formattingSettings.compare.setState(bound.has("compare"), bound.has("detail"), percent);
             this.formattingSettings.footer.setState();
@@ -213,6 +218,10 @@ export class Visual implements IVisual {
                 const id = this.seriesId(sr.key);
                 return sr.isOther || !id ? [] : [{ displayName: sr.label, selector: id.getSelector(), color: sr.color }];
             }));
+            this.formattingSettings.columns.setLegendHeaders(vm.legendCols.slice(0, MAX_PICKERS).flatMap(col => {
+                const id = this.seriesId(col.seriesKey);
+                return col.isOther || !id ? [] : [{ displayName: col.header, selector: id.getSelector(), color: col.headerColor }];
+            }), vm.legendCols.some(col => col.isOther));
         }
         // Tooltip builders are functions, which JSON.stringify skips: they never reach the DOM.
         const vmKey = JSON.stringify(vm);

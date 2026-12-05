@@ -32,6 +32,7 @@ export interface ViewSeries {
     key: string;
     label: string;
     color: string;
+    headerColor: string;
     isOther: boolean;
     /** Keys of the members folded into the "Other" series. */
     memberKeys: string[];
@@ -43,6 +44,9 @@ export interface ViewSegment {
     alt: boolean;
     /** Share of the bar (0–1). */
     frac: number;
+    /** Clustered geometry as fractions of the common track scale. */
+    left: number;
+    width: number;
     color: string;
     /** Highlighted share of the segment while another visual cross-highlights this one. */
     highlight: number | null;
@@ -64,7 +68,7 @@ export interface ViewRow {
     isOther: boolean;
     /** Keys of the rows folded into "Other" (empty for normal rows). */
     memberKeys: string[];
-    /** Axis level in Grouped display (0 = top); always 0 otherwise. */
+    /** Axis level (0 = top), retained in both Grouped and Flat display. */
     depth: number;
     /** A parent of the expanded hierarchy (Grouped display). */
     isGroup: boolean;
@@ -79,6 +83,8 @@ export interface ViewRow {
     compareText: string;
     /** One cell per bound Extra field, in well order. */
     extras: ViewExtra[];
+    /** Formatted values for the visible Legend members, in the same order as ViewModel.legendCols. */
+    legendValues: string[];
     /** The badge around the category label; null when Category → Pill shape is None. */
     catPill: ViewPill | null;
     detail: ViewDetail | null;
@@ -111,6 +117,8 @@ export interface TooltipLine {
 
 export interface ViewModel {
     rows: ViewRow[];
+    /** Value is used without an Axis, so the row label is the measure name. */
+    singleBar: boolean;
     /** Grouped display of an expanded Axis hierarchy: rows carry depth, parents have their own bars. */
     grouped: boolean;
     /** A Detail field is bound (keeps the detail column even on rows without a value). */
@@ -118,9 +126,12 @@ export interface ViewModel {
     hasTarget: boolean;
     hasCompare: boolean;
     /** Extra fields as drawn: header, and whether every value is a number (Auto alignment). */
-    extraCols: { header: string; numeric: boolean }[];
+    extraCols: { header: string; headerColor: string; numeric: boolean }[];
+    /** One value-column header per visible legend member (Top N plus Other). */
+    legendCols: { header: string; headerColor: string; color: string; seriesKey: string; isOther: boolean }[];
     /** Header per label column: the author's text, else the field name. */
     columnHeaders: { value: string; percent: string; detail: string; target: string; compare: string };
+    columnHeaderColors: { value: string; percent: string; detail: string; target: string; compare: string };
     title: string;
     subtitle: string;
     footerLeft: string;
@@ -174,7 +185,7 @@ interface WorkRow {
     tooltips: Cell[];
     memberLabels: string[];
     fx: FxColors;
-    /** Value per drawn series (negatives count as 0: they can't be stacked). */
+    /** Value per drawn series. Stacked mode falls back to the total bar when any member is negative. */
     segments: number[];
     segmentHighlights: number[] | null;
     /** A Legend member of this row is negative: the row is drawn as one bar instead of a stack. */
@@ -226,7 +237,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     // Top N members keep their own colour, either by grand total (one set for the card) or per bar (each row its own).
     const memberCap = s.legend.topN > 0 ? s.legend.topN : data.series.length;
     const perRow = hasLegend && s.legend.topNScope === "row" && s.legend.topN > 0 && s.legend.topN < data.series.length;
-    const segValue = (segs: ParsedSegment[], i: number): number => Math.max(0, toNumber(segs[i]?.value) ?? 0);
+    const segValue = (segs: ParsedSegment[], i: number): number => Math.abs(toNumber(segs[i]?.value) ?? 0);
     /** Members this row draws with their own colour; null when every row draws the same set. */
     const keptByRow = new Map<string, Set<number>>();
     let kept: number[];
@@ -251,10 +262,10 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     const folded = withOther ? cut : [];
     const seriesCount = kept.length + (withOther ? 1 : 0);
     const stackValues = (row: ParsedRow | null, segs: ParsedSegment[], pick: (sg: ParsedSegment) => Cell): number[] => {
-        const positive = (i: number): number => Math.max(0, toNumber(pick(segs[i])) ?? 0);
+        const drawable = (i: number): number => toNumber(pick(segs[i])) ?? 0;
         const own = perRow && row ? keptByRow.get(row.key) ?? new Set<number>() : null;
-        const out = kept.map(i => (own && !own.has(i) ? 0 : positive(i)));
-        if (withOther) out.push(sum(members.filter(i => (own ? !own.has(i) : !keptSet.has(i))).map(positive)));
+        const out = kept.map(i => (own && !own.has(i) ? 0 : drawable(i)));
+        if (withOther) out.push(sum(members.filter(i => (own ? !own.has(i) : !keptSet.has(i))).map(drawable)));
         return out;
     };
 
@@ -305,6 +316,8 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     const dir = s.category.sortDirection === "asc" ? 1 : -1;
     const sortField = s.category.sortBy === "sortBy" && !hasSortBy ? "value" : s.category.sortBy;
     const compareRows = (a: WorkRow, b: WorkRow): number => {
+        // With visual-header sorting, Power BI has already ordered every matrix sibling set by the chosen field/direction.
+        if (data.hostSort) return a.order - b.order;
         if (sortField === "axis") {
             // Expanded hierarchy: Power BI's own order already follows each level's sort.
             if (data.axisPath.length) return dir * (a.order - b.order);
@@ -407,12 +420,15 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             key: sr.key,
             label: sr.raw === null || sr.raw === "" ? "(Blank)" : legendFmt(sr.raw),
             color: s.highContrast ? paletteColor(sr.key) : (sr.color ?? paletteColor(`legend|${sr.key}`)),
+            headerColor: s.highContrast ? "var(--rb-sub)" : (sr.headerColor ?? s.columns.headerColor),
             isOther: false, memberKeys: []
         };
     });
-    if (folded.length) {
-        series.push({ key: "series-other", label: `${s.category.otherLabel} (${folded.length})`, color: "var(--rb-other)", isOther: true,
-            memberKeys: folded.map(i => data.series[i].key) });
+    if (withOther) {
+        const otherMembers = folded.length ? folded : members;
+        series.push({ key: "series-other", label: `${s.category.otherLabel} (${otherMembers.length})`, color: "var(--rb-other)",
+            headerColor: s.highContrast ? "var(--rb-sub)" : s.columns.legendOtherHeaderColor, isOther: true,
+            memberKeys: otherMembers.map(i => data.series[i].key) });
     }
     const fullWidth = hasLegend && s.legend.stackMode === "percent";
 
@@ -445,6 +461,8 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     const extraNumeric = data.extraColumns.map((col, i) =>
         list.some(r => typeof r.extras[i] === "number") && !list.some(r => typeof r.extras[i] === "string" && r.extras[i] !== ""));
     const compareColFmt = showCompareValue ? columnFormatter(m.compare, culture, 1, null, maxAbs(list.map(r => r.compare))) : null;
+    const legendValueFmt = columnFormatter(m.value, culture, s.columns.legendValuesDisplayUnits,
+        s.columns.legendValuesDecimals, maxAbs(list.flatMap(r => r.segments)));
 
     /* ── Levels: one scale and one "visible rows" base per level (a single level without Grouped display) ── */
     const levelOf = (r: WorkRow): number => (grouped ? r.depth : 0);
@@ -468,9 +486,15 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
     const scales = new Map<number, { span: number; zero: number }>();
     for (const level of new Set(list.map(levelOf))) {
         const drawn = list.filter(r => levelOf(r) === level && !r.blank);
-        const maxPos = Math.max(0, ...drawn.map(r => Math.max(r.value, targetOf(r), outlineOf(r))));
-        const minNeg = Math.min(0, ...drawn.map(r => Math.min(r.value, targetOf(r), outlineOf(r))));
-        const top = s.bars.scale === "total" && grandTotal !== null ? Math.max(Math.abs(grandTotal), maxPos) : maxPos;
+        const clustered = s.legend.stackMode === "clustered";
+        const scaleValues = drawn.flatMap(r => [...(clustered ? r.segments : [r.value]), targetOf(r), outlineOf(r)]);
+        const maxPos = Math.max(0, ...scaleValues);
+        const minNeg = Math.min(0, ...scaleValues);
+        // Percentage measures arrive as decimals (56.3% = 0.563). Fixed 100% therefore uses 1.0,
+        // independently of the measure's non-additive grand-total evaluation.
+        const top = s.bars.scale === "percent" ? 1
+            : s.bars.scale === "total" && grandTotal !== null ? Math.max(Math.abs(grandTotal), maxPos)
+                : maxPos;
         const span = top - minNeg || 1;
         scales.set(level, { span, zero: fullWidth ? 0 : -minNeg / span });
     }
@@ -569,13 +593,14 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         };
 
         let segments: ViewSegment[] | null = null;
-        if (hasLegend && !r.hasNegativeSegment && !r.blank) {
+        if (hasLegend && (s.legend.stackMode === "clustered" || !r.hasNegativeSegment) && !r.blank) {
             // With "Other" off the drawn members are a share of the whole bar, so what is left out stays empty track.
             const stackTotal = withOther || !anyCut ? sum(r.segments) : Math.abs(r.value) || sum(r.segments);
             segments = series.map((sr, j) => {
                 const v = r.segments[j] ?? 0;
                 const lit = r.segmentHighlights ? r.segmentHighlights[j] ?? 0 : null;
-                const frac = stackTotal ? v / stackTotal : 0;
+                const frac = stackTotal ? Math.abs(v) / Math.abs(stackTotal) : 0;
+                const clusterWidth = Math.abs(v) / span;
                 const segmentTooltip = (): TooltipLine[] => {
                     const rowTip = tooltip(), head = levelLines();
                     const lines: TooltipLine[] = [
@@ -589,8 +614,12 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
                         ...rowTip.slice(head.length + 1).filter(line => line.displayName !== "Highlighted"));
                     return lines;
                 };
-                return { seriesKey: sr.key, alt: j % 2 === 1, frac, color: sr.color, highlight: lit === null ? null : (v ? clamp01(lit / v) : 0), tooltip: segmentTooltip };
-            }).filter(sg => sg.frac > 0);
+                return {
+                    seriesKey: sr.key, alt: j % 2 === 1, frac,
+                    left: v >= 0 ? zero : zero - clusterWidth, width: clusterWidth,
+                    color: sr.color, highlight: lit === null ? null : (v ? clamp01(Math.abs(lit / v)) : 0), tooltip: segmentTooltip
+                };
+            }).filter(sg => s.legend.stackMode === "clustered" || sg.frac > 0);
         }
 
         const moveBy = s.compare.rankMovement && r.rank !== null && r.prevRank !== null ? r.prevRank - r.rank : null;
@@ -602,10 +631,11 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             segments, rankMove,
             outline: outlineWidth === null ? null : { left: (r.compare ?? 0) >= 0 ? zero : zero - outlineWidth, width: outlineWidth },
             key: r.key, label, rank: r.rank, isOther: r.isOther, memberKeys: r.memberKeys,
-            depth: levelOf(r), isGroup: grouped && r.isGroup, blank: r.blank,
+            depth: r.depth, isGroup: grouped && r.isGroup, blank: r.blank,
             // A group-level row (parent or a group-level "Other") opens a group, unless it sits right under its own parent.
             groupStart: grouped && i > 0 && r.depth < leafLevel && list[i - 1].key !== r.parentKey,
-            valueText, percentText, targetText, compareText, extras: extraCells, detail,
+            valueText, percentText, targetText, compareText, extras: extraCells,
+            legendValues: r.blank ? series.map(() => "") : r.segments.map(v => legendValueFmt(v)), detail,
             catPill: r.blank ? null : pillOf(s.category.pill, r.fx, "catPill", "catOn"),
             barLeft: fullWidth || r.value >= 0 ? zero : zero - width, barWidth: width, barColor, zero,
             targetPos: showTarget && r.target !== null && !r.blank ? zero + r.target / span : null,
@@ -666,12 +696,14 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
         : null;
 
     return {
-        rows, grouped, hasDetail: detailBound, hasHighlights: data.hasHighlights, series,
+        rows, singleBar: data.singleBar, grouped, hasDetail: detailBound, hasHighlights: data.hasHighlights, series,
         hasTarget: !!m.target, hasCompare: !!m.compare,
         extraCols: data.extraColumns.map((col, i) => ({
             header: (s.extras[i]?.header || col.displayName || "").trim(),
+            headerColor: s.extras[i].headerColor,
             numeric: extraNumeric[i]
         })),
+        legendCols: series.map(sr => ({ header: sr.label, headerColor: sr.headerColor, color: sr.color, seriesKey: sr.key, isOther: sr.isOther })),
         columnHeaders: {
             value: s.headers.value || labelCol?.displayName || "Value",
             percent: s.headers.percent || m.percent?.displayName || "%",
@@ -679,6 +711,7 @@ export function buildViewModel(data: ParsedData, s: Settings, culture: string, p
             target: s.headers.target || m.target?.displayName || "Target",
             compare: s.headers.compare || m.compare?.displayName || "Compare to"
         },
+        columnHeaderColors: s.headers.colors,
         average: average === null ? null : { pos: flatScale.zero + average / flatScale.span, text: `Avg ${averageFmt(average)}` },
         more,
         title: fill(title), subtitle: fill(s.subtitle),

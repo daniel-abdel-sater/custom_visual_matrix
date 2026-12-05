@@ -19,12 +19,14 @@ export const MEASURE_ROLES: MeasureRole[] = ["value", "dataLabel", "percent", "d
 export const ROW_LIMIT = 10000;
 
 /** Extra fields the well takes; must match MAX_EXTRAS in settings.ts and the capability’s max. */
-export const MAX_EXTRA_FIELDS = 4;
+export const MAX_EXTRA_FIELDS = 10;
 
 export type Cells = Record<MeasureRole, Cell>;
 
 /** Colour properties with fx (conditional formatting), evaluated per Axis row. */
-export type FxTarget = "bar" | "cat" | "val" | "pct" | "detail" | "catPill" | "catOn" | "x1" | "x1Pill" | "x1On" | "x2" | "x2Pill" | "x2On" | "x3" | "x3Pill" | "x3On" | "x4" | "x4Pill" | "x4On";
+type ExtraIndex = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export type FxTarget = "bar" | "cat" | "val" | "pct" | "detail" | "catPill" | "catOn"
+    | `x${ExtraIndex}` | `x${ExtraIndex}Pill` | `x${ExtraIndex}On`;
 /**
  * Every fx colour, and the object it is stored under. A CompositeCard writes under the **card** name, never the
  * group name (parent §11.0h), so the Extra fields slots all live under "extraFields".
@@ -48,7 +50,25 @@ export const FX_PROPERTIES: Record<FxTarget, [card: string, property: string]> =
     x3On: ["extraFields", "pillTextColor3"],
     x4: ["extraFields", "color4"],
     x4Pill: ["extraFields", "pillColor4"],
-    x4On: ["extraFields", "pillTextColor4"]
+    x4On: ["extraFields", "pillTextColor4"],
+    x5: ["extraFields", "color5"],
+    x5Pill: ["extraFields", "pillColor5"],
+    x5On: ["extraFields", "pillTextColor5"],
+    x6: ["extraFields", "color6"],
+    x6Pill: ["extraFields", "pillColor6"],
+    x6On: ["extraFields", "pillTextColor6"],
+    x7: ["extraFields", "color7"],
+    x7Pill: ["extraFields", "pillColor7"],
+    x7On: ["extraFields", "pillTextColor7"],
+    x8: ["extraFields", "color8"],
+    x8Pill: ["extraFields", "pillColor8"],
+    x8On: ["extraFields", "pillTextColor8"],
+    x9: ["extraFields", "color9"],
+    x9Pill: ["extraFields", "pillColor9"],
+    x9On: ["extraFields", "pillTextColor9"],
+    x10: ["extraFields", "color10"],
+    x10Pill: ["extraFields", "pillColor10"],
+    x10On: ["extraFields", "pillTextColor10"]
 };
 export type FxColors = Partial<Record<FxTarget, string>>;
 
@@ -60,6 +80,8 @@ export interface ParsedSeries {
     node: DataViewMatrixNode;
     /** Colour saved for this member in Format → Legend (column node objects); null = theme colour. */
     color: string | null;
+    /** Optional per-member column-header colour saved under Columns. */
+    headerColor: string | null;
     /** Grand total of Value for this member, used to rank members. */
     total: Cell;
 }
@@ -122,6 +144,8 @@ export interface ParsedData {
     series: ParsedSeries[];
     /** Column hierarchy levels, for series / segment selection ids. */
     columnLevels: DataViewHierarchyLevel[];
+    /** Power BI's visual-header Sort by menu is active; matrix rows already arrive in the requested order. */
+    hostSort: { displayName: string; direction: powerbi.SortDirection } | null;
 }
 
 /** Roles that currently have a field bound, from the metadata columns (works before any rows arrive). */
@@ -185,6 +209,11 @@ export function parseMatrix(dv: DataView): ParsedData | null {
     if (!matrix || axisLevels.some(col => !col)) return null;
 
     const sources = matrix.valueSources ?? [];
+    const sortedColumn = [...(dv.metadata?.columns ?? [])]
+        .filter(col => col.sort !== undefined)
+        .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))[0];
+    const hostSort = sortedColumn?.sort === undefined ? null
+        : { displayName: sortedColumn.displayName ?? "", direction: sortedColumn.sort };
     const legend = (matrix.columns?.levels ?? [])
         .flatMap(level => level.sources ?? [])
         .find(s => s.roles?.["legend"]) ?? null;
@@ -310,8 +339,10 @@ export function parseMatrix(dv: DataView): ParsedData | null {
             raw: l.top.value ?? null,
             node: l.top,
             color: (l.top.objects?.["legend"]?.["seriesColor"] as { solid?: { color?: string } } | undefined)?.solid?.color ?? null,
+            headerColor: (l.top.objects?.["columns"]?.["legendHeaderColor"] as { solid?: { color?: string } } | undefined)?.solid?.color ?? null,
             total: totalNode?.values?.[l.position]?.value ?? null
         })),
-        columnLevels: matrix.columns?.levels ?? []
+        columnLevels: matrix.columns?.levels ?? [],
+        hostSort
     };
 }

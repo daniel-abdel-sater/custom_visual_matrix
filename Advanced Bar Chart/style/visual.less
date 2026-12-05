@@ -17,6 +17,7 @@
 
     *, *::before, *::after { box-sizing: border-box; }
 }
+.rb.rb-no-top-content { padding-top: 0; }
 
 /* ── Header ── */
 .rb-head {
@@ -53,8 +54,8 @@
     justify-content: flex-end;
     gap: 4px 12px;
     padding-top: 3px;
-    color: var(--rb-sub);
-    font-size: 11px;
+    color: var(--rb-legend-color);
+    font-size: var(--rb-legend-size);
 
     span { white-space: nowrap; }
     i {
@@ -142,6 +143,7 @@
     .rb-rank-icon [fill]:not([fill="none"]) { fill: var(--rb-cat); }
     .rb-rank-icon [stroke] { stroke: var(--rb-cat); }
     .rb-rank-icon text { fill: var(--rb-bg); }
+    .rb-colhead span { color: var(--rb-sub) !important; }
 }
 .rb-inline .rb-row,
 .rb-inline .rb-colhead {
@@ -194,12 +196,39 @@
 .rb-x2 { color: var(--rb-x2-c); font-size: var(--rb-x2-s); font-weight: var(--rb-x2-w); }
 .rb-x3 { color: var(--rb-x3-c); font-size: var(--rb-x3-s); font-weight: var(--rb-x3-w); }
 .rb-x4 { color: var(--rb-x4-c); font-size: var(--rb-x4-s); font-weight: var(--rb-x4-w); }
+.rb-x5 { color: var(--rb-x5-c); font-size: var(--rb-x5-s); font-weight: var(--rb-x5-w); }
+.rb-x6 { color: var(--rb-x6-c); font-size: var(--rb-x6-s); font-weight: var(--rb-x6-w); }
+.rb-x7 { color: var(--rb-x7-c); font-size: var(--rb-x7-s); font-weight: var(--rb-x7-w); }
+.rb-x8 { color: var(--rb-x8-c); font-size: var(--rb-x8-s); font-weight: var(--rb-x8-w); }
+.rb-x9 { color: var(--rb-x9-c); font-size: var(--rb-x9-s); font-weight: var(--rb-x9-w); }
+.rb-x10 { color: var(--rb-x10-c); font-size: var(--rb-x10-s); font-weight: var(--rb-x10-w); }
 .rb-inline .rb-x1, .rb-colhead span.rb-x1 { justify-self: var(--rb-x1-j); text-align: var(--rb-x1-t); }
 .rb-inline .rb-x2, .rb-colhead span.rb-x2 { justify-self: var(--rb-x2-j); text-align: var(--rb-x2-t); }
 .rb-inline .rb-x3, .rb-colhead span.rb-x3 { justify-self: var(--rb-x3-j); text-align: var(--rb-x3-t); }
 .rb-inline .rb-x4, .rb-colhead span.rb-x4 { justify-self: var(--rb-x4-j); text-align: var(--rb-x4-t); }
+.rb-inline .rb-x5, .rb-colhead span.rb-x5 { justify-self: var(--rb-x5-j); text-align: var(--rb-x5-t); }
+.rb-inline .rb-x6, .rb-colhead span.rb-x6 { justify-self: var(--rb-x6-j); text-align: var(--rb-x6-t); }
+.rb-inline .rb-x7, .rb-colhead span.rb-x7 { justify-self: var(--rb-x7-j); text-align: var(--rb-x7-t); }
+.rb-inline .rb-x8, .rb-colhead span.rb-x8 { justify-self: var(--rb-x8-j); text-align: var(--rb-x8-t); }
+.rb-inline .rb-x9, .rb-colhead span.rb-x9 { justify-self: var(--rb-x9-j); text-align: var(--rb-x9-t); }
+.rb-inline .rb-x10, .rb-colhead span.rb-x10 { justify-self: var(--rb-x10-j); text-align: var(--rb-x10-t); }
 /* The header keeps its own muted colour and size, only the alignment follows the column. */
 .rb-colhead span.rb-x { color: var(--rb-sub); font-size: 11px; font-weight: 400; }
+
+/* Visible Legend members as numeric columns beside the bar. */
+.rb-lv {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--rb-lv-c);
+    font-size: var(--rb-lv-s);
+    font-weight: var(--rb-lv-w);
+    font-variant-numeric: tabular-nums;
+    text-align: var(--rb-lv-t);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    justify-self: var(--rb-lv-j);
+}
+.rb-colhead .rb-lv-head { color: var(--rb-sub); font-size: 11px; font-weight: 400; }
 
 .rb-tgt, .rb-cmpv {
     font-size: var(--rb-pct-size);
@@ -226,6 +255,10 @@
     font-size: var(--rb-cat-size);
     font-weight: var(--rb-cat-weight);
     white-space: nowrap;
+}
+.rb-single-bar .rb-name {
+    color: var(--rb-bar-label-color);
+    font-size: var(--rb-bar-label-size);
 }
 .rb-label {
     min-width: 0;
@@ -289,6 +322,12 @@
     white-space: nowrap;
 }
 .rb-inline .rb-val { justify-self: end; }
+.rb-inline .rb-val, .rb-inline .rb-pct, .rb-inline .rb-det, .rb-inline .rb-tgt, .rb-inline .rb-cmpv {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 .rb-pct {
     min-width: 3.3em;
     color: var(--rb-pct);
@@ -404,6 +443,32 @@
 }
 .rb-seg.rb-ghost { background: color-mix(in srgb, var(--rb-c) 28%, transparent); }
 .rb-seg.rb-dim { opacity: 0.25; }
+
+// Clustered Legend mode: one lane per visible member, all using the row level's common numeric scale.
+.rb-track.rb-cluster {
+    display: flex;
+    height: calc(var(--rb-series-count) * var(--rb-bar-h) + (var(--rb-series-count) - 1) * var(--rb-seg-gap));
+    flex-direction: column;
+    gap: var(--rb-seg-gap);
+    background: transparent;
+}
+.rb-cluster-lane {
+    position: relative;
+    flex: 0 0 var(--rb-bar-h);
+    min-width: 0;
+    border-radius: var(--rb-bar-r);
+    background: var(--rb-track);
+    overflow: hidden;
+}
+.rb-cluster-lane .rb-cluster-bar.rb-seg {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    min-width: var(--rb-min-w);
+    height: auto;
+    border-radius: var(--rb-bar-r);
+    background: var(--rb-c);
+}
 .rb-legend span[data-series] { cursor: pointer; transition: opacity 0.15s; border-radius: 3px; outline: none; }
 .rb-legend span[data-series]:focus-visible { box-shadow: 0 0 0 2px var(--rb-focus); }
 .rb-legend span.rb-dim { opacity: 0.35; }
@@ -577,7 +642,16 @@
     font-size: 11px;
     line-height: 1.5;
 }
-.rb-error .rb-msg-title { color: var(--rb-bad); }
+/* A failure can happen before applyStyle sets --rb-*: own colours, readable on any report background. */
+.rb-error {
+    flex: 0 1 auto;
+    margin: auto;
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: #1b1f27;
+    color: #e6e9ef;
+    .rb-msg-title { color: #ff8a8a; }
+}
 
 /* ── Indicator library animations (DanBI card_system §A.4) ── */
 .sc-ind-icon {

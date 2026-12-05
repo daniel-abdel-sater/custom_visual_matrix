@@ -10,7 +10,7 @@ const ANIMATION_MS = 550;
 /** Above this many rows the card redraws without animating (measuring every row costs more than it shows). */
 const ANIMATE_MAX_ROWS = 300;
 /** Every part shown: a row outside Grouped display. */
-const ALL_PARTS: LevelFlags = { bar: true, label: true, value: true, percent: true, detail: true };
+const ALL_PARTS: LevelFlags = { bar: true, label: true, value: true, percent: true, detail: true, color: "", valueColor: "" };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -29,6 +29,7 @@ export function applyStyle(root: HTMLElement, s: Settings): void {
         "--rb-font": `"${s.font}", "Segoe UI", wf_segoe-ui_normal, helvetica, arial, sans-serif`,
         "--rb-bg": c.bg, "--rb-border": s.border ? c.border : "transparent", "--rb-title": c.title, "--rb-sub": c.sub, "--rb-subtitle": c.subtitle,
         "--rb-divider": c.divider, "--rb-other": c.other, "--rb-accent": c.accent, "--rb-focus": c.focus,
+        "--rb-legend-color": s.legend.textColor, "--rb-legend-size": `${s.legend.fontSize}px`,
         "--rb-cat": c.cat, "--rb-val": c.val, "--rb-pct": c.pct, "--rb-track": s.bars.showTrack ? c.track : "transparent",
         "--rb-bar": c.bar, "--rb-negative": c.negative, "--rb-good": c.good, "--rb-bad": c.bad, "--rb-neutral": c.neutral,
         "--rb-plain": c.plain, "--rb-target": c.target, "--rb-avg": c.avg, "--rb-cmp-color": c.outline, "--rb-foot-color": c.foot, "--rb-foot-right": c.footRight,
@@ -38,6 +39,7 @@ export function applyStyle(root: HTMLElement, s: Settings): void {
         "--rb-val-size": `${s.valueLabel.fontSize}px`, "--rb-pct-size": `${s.percentLabel.fontSize}px`,
         "--rb-det-size": `${s.detail.fontSize}px`, "--rb-foot-size": `${s.footer.fontSize}px`,
         "--rb-bar-h": `${s.bars.height}px`, "--rb-bar-r": `${s.bars.radius}px`, "--rb-gap": `${s.bars.rowGap}px`, "--rb-group-gap": `${s.bars.groupGap}px`,
+        "--rb-bar-label-color": s.bars.labelColor, "--rb-bar-label-size": `${s.bars.labelSize}px`,
         "--rb-label-w": `${s.category.labelWidth}px`, "--rb-target-w": `${s.target.width}px`, "--rb-min-w": `${s.bars.minWidth}px`,
         "--rb-label-gap": `${Math.round(4 + s.bars.height * 0.25)}px`, "--rb-seg-gap": `${s.legend.segmentGap}px`,
         "--rb-indent": `${s.category.indent}px`,
@@ -75,6 +77,7 @@ function buildDetail(row: ViewRow, s: Settings): HTMLElement {
     const chip = el("span", "rb-det");
     const d = row.detail;
     if (!d) return chip;
+    chip.title = d.text;
     chip.classList.add(`rb-det-${d.state}`);
     const chipPill = s.detail.pill;
     if (chipPill.shape !== "none") chip.classList.add("rb-pill");
@@ -86,13 +89,33 @@ function buildDetail(row: ViewRow, s: Settings): HTMLElement {
     return chip;
 }
 
-function buildTrack(row: ViewRow): HTMLElement {
-    const track = el("div", "rb-track");
+function buildTrack(row: ViewRow, s: Settings): HTMLElement {
+    const clustered = s.legend.stackMode === "clustered" && !!row.segments;
+    const track = el("div", clustered ? "rb-track rb-cluster" : "rb-track");
+    if (clustered && row.segments) {
+        track.style.setProperty("--rb-series-count", String(row.segments.length));
+        for (const sg of row.segments) {
+            const lane = el("div", "rb-cluster-lane");
+            const member = el("div", sg.alt ? "rb-cluster-bar rb-seg rb-alt" : "rb-cluster-bar rb-seg");
+            member.dataset.series = sg.seriesKey;
+            member.style.left = `${sg.left * 100}%`;
+            member.style.width = `${sg.width * 100}%`;
+            member.style.setProperty("--rb-c", sg.color);
+            if (sg.highlight !== null) {
+                member.classList.add("rb-ghost");
+                const lit = el("div", "rb-lit");
+                lit.style.width = `${sg.highlight * 100}%`;
+                member.append(lit);
+            }
+            lane.append(member);
+            track.append(lane);
+        }
+    }
     const bar = el("div", row.barLeft < row.zero ? "rb-bar rb-neg" : "rb-bar");
     bar.style.left = `${row.barLeft * 100}%`;
     bar.style.width = `${row.barWidth * 100}%`; // plain % (min width in CSS) so it can transition
     bar.style.setProperty("--rb-c", row.barColor);
-    if (row.segments) {
+    if (row.segments && !clustered) {
         // Legend bound: the bar is a stack of member segments, each with its own colour and highlight.
         bar.classList.add("rb-stack");
         for (const sg of row.segments) {
@@ -115,7 +138,7 @@ function buildTrack(row: ViewRow): HTMLElement {
         lit.style.width = `${row.highlight * 100}%`;
         bar.append(lit);
     }
-    track.append(bar);
+    if (!clustered) track.append(bar);
     if (row.zero > 0) {
         const zero = el("div", "rb-zero");
         zero.style.left = `${row.zero * 100}%`;
@@ -162,7 +185,9 @@ function buildCell(key: ColumnKey, row: ViewRow, s: Settings): HTMLElement {
     if (key === "detail") return buildDetail(row, s);
     const text = key === "value" ? row.valueText : key === "percent" ? row.percentText
         : key === "target" ? row.targetText : row.compareText;
-    return el("span", CELL_CLASS[key], text);
+    const cell = el("span", CELL_CLASS[key], text);
+    if (text) cell.title = text;
+    return cell;
 }
 
 /** The Extra fields on each side of the bar, in well order. */
@@ -191,34 +216,43 @@ function buildExtra(i: number, row: ViewRow): HTMLElement {
     return cell;
 }
 
+function buildLegendValue(i: number, row: ViewRow): HTMLElement {
+    return el("span", "rb-lv", row.legendValues[i] ?? "");
+}
+
 function buildRow(row: ViewRow, vm: ViewModel, s: Settings, plan: { key: ColumnKey; right: boolean }[], grid: boolean,
-    extras: { before: number[]; after: number[] }): HTMLElement {
+    extras: { before: number[]; after: number[] }, legendValues: { before: number[]; after: number[] }): HTMLElement {
     const r = el("div", `rb-row${row.isOther ? " rb-other" : ""}${row.isGroup ? " rb-group" : ""}${row.groupStart ? " rb-group-start" : ""}`);
     r.tabIndex = -1;
     r.dataset.key = row.key;
     r.dataset.zero = String(row.zero);
     // Grouped display: what this level shows (Format → Levels) and how far it is indented.
-    const lv = vm.grouped ? s.levels[Math.min(row.depth, s.levels.length - 1)] : ALL_PARTS;
+    const level = s.levels[Math.min(row.depth, s.levels.length - 1)] ?? s.levels[0];
+    const lv = vm.grouped ? level : ALL_PARTS;
     if (vm.grouped) r.style.setProperty("--rb-depth", String(row.depth));
     r.setAttribute("role", "option");
     r.setAttribute("aria-label", row.ariaLabel);
-    // fx text colours override the card-level variables for this row only.
+    // Only write a row variable when fx or Grouped-level styling really overrides the card-level colour.
+    // Writing the flat-mode LevelFlags placeholder ("") would mask the saved root colour with an empty CSS variable.
     const tc = row.textColors;
-    if (tc.cat) r.style.setProperty("--rb-cat", tc.cat);
-    if (tc.val) r.style.setProperty("--rb-val", tc.val);
+    const catColor = tc.cat ?? (vm.grouped ? level.color : undefined);
+    const valueColor = tc.val ?? (vm.grouped ? level.valueColor : undefined);
+    if (catColor) r.style.setProperty("--rb-cat", catColor);
+    if (valueColor) r.style.setProperty("--rb-val", valueColor);
     if (tc.pct) r.style.setProperty("--rb-pct", tc.pct);
     if (tc.plain) r.style.setProperty("--rb-plain", tc.plain);
 
     const name = el("span", "rb-name");
-    const badge = row.isOther ? null : rankBadge(s.category.rankStyle, row.rank);
+    const showName = !vm.singleBar || s.bars.showLabel;
+    const badge = !showName || row.isOther ? null : rankBadge(s.category.rankStyle, row.rank);
     if (badge) name.append(badge);
-    if (lv.label) {
+    if (lv.label && showName) {
         const label = el("span", "rb-label", row.label);
         paintPill(label, row.catPill);
         name.append(label);
     }
-    if (row.rankMove) name.append(el("span", `rb-move rb-move-${row.rankMove.state}`, row.rankMove.text));
-    name.title = row.label;
+    if (showName && row.rankMove) name.append(el("span", `rb-move rb-move-${row.rankMove.state}`, row.rankMove.text));
+    if (showName) name.title = row.label;
 
     // Column cells keep their place when a level hides them, so the grid stays lined up.
     const above: HTMLElement[] = [];
@@ -228,7 +262,7 @@ function buildRow(row: ViewRow, vm: ViewModel, s: Settings, plan: { key: ColumnK
         if (right) cells.push(draw ? buildCell(key, row, s) : el("span", CELL_CLASS[key]));
         else if (draw) above.push(buildCell(key, row, s));
     }
-    const track = lv.bar && !row.blank ? buildTrack(row) : null;
+    const track = lv.bar && !row.blank ? buildTrack(row, s) : null;
 
     if (grid) {
         // One line: name, then the bar (with any label kept above it), then a cell per column.
@@ -239,14 +273,15 @@ function buildRow(row: ViewRow, vm: ViewModel, s: Settings, plan: { key: ColumnK
             barCell.append(line);
         }
         barCell.append(track ?? el("span", "rb-track-empty"));
-        r.append(name, ...extras.before.map(i => buildExtra(i, row)), barCell, ...cells,
+        r.append(name, ...extras.before.map(i => buildExtra(i, row)), ...legendValues.before.map(i => buildLegendValue(i, row)),
+            barCell, ...legendValues.after.map(i => buildLegendValue(i, row)), ...cells,
             ...extras.after.map(i => buildExtra(i, row)));
     } else {
         const head = el("div", "rb-rhead");
         const right = el("span", "rb-metrics");
         right.append(...above);
         head.append(name, right);
-        r.append(head);
+        if (name.childNodes.length || above.length) r.append(head);
         if (track) r.append(track);
         else r.classList.add("rb-nobar");
     }
@@ -323,6 +358,8 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings, animat
 
     const parts: HTMLElement[] = [];
     const legendAt = vm.legend.length ? s.legend.position : null;
+    const hasTopContent = !!(vm.title || vm.subtitle || legendAt === "right" || legendAt === "below");
+    root.classList.toggle("rb-no-top-content", !hasTopContent);
 
     if (vm.title || vm.subtitle || legendAt === "right") {
         const head = el("div", "rb-head");
@@ -339,8 +376,11 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings, animat
     const plan = labelPlan(vm, s);
     const columns = plan.filter(p => p.right);
     const extras = extraPlan(vm, s);
-    const grid = columns.length > 0 || extras.before.length > 0 || extras.after.length > 0 || s.category.labelPosition === "inline";
-    const rows = el("div", `rb-rows rb-${s.bars.spacing} ${grid ? "rb-inline" : "rb-above"}${columns.length || extras.before.length || extras.after.length ? " rb-cols" : ""}`
+    const legendValues = { before: [] as number[], after: [] as number[] };
+    if (s.columns.legendValuesPosition !== "off") legendValues[s.columns.legendValuesPosition] = vm.legendCols.map((_, i) => i);
+    const hasLegendValues = legendValues.before.length > 0 || legendValues.after.length > 0;
+    const grid = columns.length > 0 || extras.before.length > 0 || extras.after.length > 0 || hasLegendValues || s.category.labelPosition === "inline";
+    const rows = el("div", `rb-rows rb-${s.bars.spacing} ${grid ? "rb-inline" : "rb-above"}${columns.length || extras.before.length || extras.after.length || hasLegendValues ? " rb-cols" : ""}`
         + `${vm.average ? " rb-has-avg" : ""}${vm.grouped ? " rb-grouped" : ""}`);
     // Rank numbers share one column as wide as the longest rank (1, 99, 199…), so labels line up.
     rows.style.setProperty("--rb-rank-digits", String(String(Math.max(1, ...vm.rows.map(r => r.rank ?? 0))).length));
@@ -349,11 +389,23 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings, animat
     rows.setAttribute("aria-label", vm.title || "Ranked bars");
     if (grid) {
         // The name column fits the longest name (never past 45 % of the row) until the author sets a width.
-        const nameCol = s.category.labelWidthAuto ? "fit-content(45%)" : "minmax(0, var(--rb-label-w))";
+        const nameCol = vm.singleBar && !s.bars.showLabel ? "0px"
+            : s.category.labelWidthAuto ? "fit-content(45%)" : "minmax(0, var(--rb-label-w))";
         // An Extra field fits its longest value, capped at 20 % of the row, until the author sets a width.
         const extraCol = (i: number): string => (s.extras[i].width > 0 ? `minmax(0, ${s.extras[i].width}px)` : "fit-content(20%)");
-        rows.style.gridTemplateColumns = [nameCol, ...extras.before.map(extraCol), "minmax(0, 1fr)",
-            ...columns.map(() => "auto"), ...extras.after.map(extraCol)].join(" ");
+        const legendCol = (): string => s.columns.legendValuesWidth > 0
+            ? `minmax(0, ${s.columns.legendValuesWidth}px)` : "fit-content(20%)";
+        const builtInCol = (column: { key: ColumnKey }): string => s.columnWidths[column.key] > 0
+            ? `minmax(0, ${s.columnWidths[column.key]}px)` : "auto";
+        rows.style.gridTemplateColumns = [nameCol, ...extras.before.map(extraCol), ...legendValues.before.map(legendCol),
+            "minmax(0, 1fr)", ...legendValues.after.map(legendCol), ...columns.map(builtInCol),
+            ...extras.after.map(extraCol)].join(" ");
+        const legendEnd = s.columns.legendValuesAlignment === "auto" || s.columns.legendValuesAlignment === "right";
+        rows.style.setProperty("--rb-lv-c", s.columns.legendValuesColor);
+        rows.style.setProperty("--rb-lv-s", `${s.columns.legendValuesSize}px`);
+        rows.style.setProperty("--rb-lv-w", s.columns.legendValuesBold ? "700" : "400");
+        rows.style.setProperty("--rb-lv-j", legendEnd ? "end" : "start");
+        rows.style.setProperty("--rb-lv-t", legendEnd ? "right" : "left");
         // Each Extra field's own colour, size and alignment; Auto puts numbers right and text left.
         for (const i of [...extras.before, ...extras.after]) {
             const x = s.extras[i], end = x.align === "auto" ? vm.extraCols[i].numeric : x.align === "right";
@@ -363,16 +415,32 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings, animat
             rows.style.setProperty(`--rb-x${i + 1}-j`, end ? "end" : "start");
             rows.style.setProperty(`--rb-x${i + 1}-t`, end ? "right" : "left");
         }
-        if (s.columns.showHeaders && (columns.length || extras.before.length || extras.after.length)) {
+        if (s.columns.showHeaders && (columns.length || extras.before.length || extras.after.length || hasLegendValues)) {
             const head = el("div", "rb-colhead");
             head.setAttribute("role", "presentation");
-            const extraHead = (i: number): HTMLElement => el("span", `rb-x rb-x${i + 1}`, vm.extraCols[i].header);
-            head.append(el("span"), ...extras.before.map(extraHead), el("span"),
-                ...columns.map(c => el("span", "", vm.columnHeaders[c.key])), ...extras.after.map(extraHead));
+            const extraHead = (i: number): HTMLElement => {
+                const cell = el("span", `rb-x rb-x${i + 1}`, vm.extraCols[i].header);
+                cell.style.color = vm.extraCols[i].headerColor;
+                return cell;
+            };
+            const legendHead = (i: number): HTMLElement => {
+                const cell = el("span", "rb-lv-head", vm.legendCols[i].header);
+                cell.title = vm.legendCols[i].header;
+                cell.style.color = vm.legendCols[i].headerColor;
+                return cell;
+            };
+            const builtInHead = (c: { key: ColumnKey }): HTMLElement => {
+                const cell = el("span", "", vm.columnHeaders[c.key]);
+                cell.style.color = vm.columnHeaderColors[c.key];
+                return cell;
+            };
+            head.append(el("span"), ...extras.before.map(extraHead), ...legendValues.before.map(legendHead), el("span"),
+                ...legendValues.after.map(legendHead), ...columns.map(builtInHead),
+                ...extras.after.map(extraHead));
             rows.append(head);
         }
     }
-    rows.append(...vm.rows.map(row => buildRow(row, vm, s, plan, grid, extras)));
+    rows.append(...vm.rows.map(row => buildRow(row, vm, s, plan, grid, extras, legendValues)));
     parts.push(rows);
 
     if (vm.more) {
@@ -394,6 +462,7 @@ export function renderCard(root: HTMLElement, vm: ViewModel, s: Settings, animat
     // Gradient needs one colour per bar, so a Legend's segments keep their flat colours. High contrast keeps solid bars.
     root.classList.toggle("rb-grad", s.bars.gradient && !vm.series.length && !s.highContrast);
     root.classList.toggle("rb-glow", s.bars.glow && !s.highContrast);
+    root.classList.toggle("rb-single-bar", vm.singleBar);
 
     // Fit to height: fall back to scrolling when the rows can't fit.
     if (s.bars.spacing === "fit" && rows.scrollHeight > rows.clientHeight + 1) rows.classList.add("rb-overflow");

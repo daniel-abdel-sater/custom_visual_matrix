@@ -87,7 +87,7 @@ Only have a measure? Drop it into `Value` on its own and the card draws a single
 - Compare to any measure (last year, budget, forecast): rank movement ▲▼, an outline at the compared value and the % change
 - Bars grow in on load and slide to their new rank when the data changes
 - Drill down through an Axis hierarchy (e.g. Channel › Store) with Power BI's drill buttons, shown grouped like a matrix (a bar for every level) or flat
-- Stacked or 100 % stacked bars when a Legend field is bound
+- Stacked, clustered or 100 % stacked bars when a Legend field is bound, with optional value columns for every visible member
 - Cross-filters other visuals, is filtered and highlighted by them, supports drillthrough, tooltips, keyboard and high contrast
 
 ---
@@ -107,10 +107,10 @@ Bind these in the Visualizations pane. **Value is the only field the card needs*
 
 ### Legend
 
-- **What it is**: splits each bar into stacked segments, one per member
+- **What it is**: splits each category into stacked segments or clustered bars, one per member
 - **Required**: ⚪
 - **How to use**: drag a column with few values, e.g. `DimStore[Channel]`
-- **Special treatment**: the largest members by grand total keep their own colour, and the rest are grouped as "Other". How many is up to you: [Legend (format card)](#legend-format-card) → Top N members (default 8, 0 shows every member) and "Other" series. Each drawn member gets a colour picker, up to 50. Negative values can't be stacked: a bar with a negative member is drawn as one bar for its total, in the Negative colour when the total is below zero
+- **Special treatment**: the largest members by grand total keep their own colour, and the rest are grouped as "Other". How many is up to you: [Legend (format card)](#legend-format-card) → Top N members (default 8, 0 shows every member) and "Other" series. Each drawn member gets a colour picker, up to 50. Negative members are supported in Clustered mode; in stacked modes, a row containing one falls back to a single total bar
 
 ### Value
 
@@ -191,9 +191,9 @@ Bind these in the Visualizations pane. **Value is the only field the card needs*
 
 ### Extra fields
 
-- **What it is**: up to four more columns of your own — a column or a measure each — shown beside the bars
+- **What it is**: up to ten more columns of your own — a column or a measure each — shown beside the bars
 - **Required**: ⚪
-- **How to use**: drag up to four fields. Each one gets a column and its own group in [Extra fields](#extra-fields-format-card): **Position** (Before bar / After bar), **Column header**, **Colour**, **Font size**, **Alignment** and **Width**
+- **How to use**: drag up to ten fields. Each bound field gets a column and its own group in [Extra fields](#extra-fields-format-card); unused field groups stay hidden
 - **Where they sit**: *Before bar* puts the column between the category name and the bar; *After bar* puts it after every built-in label (value, % of total, Detail, target, compared value), in well order
 - **Special treatment**: a text column shows what Power BI aggregates for the bar (First, by default — change it in the well); a measure keeps its own format string. The value is repeated in the tooltip, so a column that is too narrow and ends in … never hides anything. The “Other” bar leaves these cells blank, because summing a text column or an average would lie
 - **Layout**: a bound Extra field puts every row on one line, like moving a label right of the bar
@@ -253,6 +253,7 @@ Mental model: with `StoreName` on Axis, every measure is evaluated once per stor
 ### How it works
 
 - **Where**: the **fx** button next to Bars → Bar colour, Category → Colour, Value label → Colour, Percent label → Colour and Detail → Colour (no sign)
+- **Without an Axis**: every fx-capable colour picker automatically becomes a normal static picker, because there is no Axis row on which Power BI can evaluate a conditional-formatting rule
 - **Per bar**: Power BI evaluates your rule once per Axis value, so every bar can get its own colour
 - **Field value**: the measure must return a hex string starting with `#`, e.g. `"#10B981"`
 - **Rules / gradient**: pick a measure from the model and set ranges or a colour scale in Power BI's dialog
@@ -294,6 +295,7 @@ The format pane has 10 cards, in this order, plus **Levels** in Grouped display 
 ### Card
 
 - **Theme** — Dark (default), Light, or Transparent (no background or border, for dark report backgrounds)
+- **Background colour** — fills the complete visual and follows the selected theme until you choose a colour
 - **Font** — font family for the whole card. Default Segoe UI
 - **Border** — show the card border. Default on
 - **Corner radius** — card corners in pixels. Default 14
@@ -314,8 +316,9 @@ The format pane has 10 cards, in this order, plus **Levels** in Grouped display 
 
 - **Show** — show the legend in the card. Default on
 - **Position** — Header right, Below title or Above footer
+- **Text colour** / **Text size** — controls the Legend labels independently of other text
 - **Positive label / Negative label** — legend text for Detail-sign colours. Default Growing / Declining. Greyed out while a Legend field is bound
-- **Stack mode** — Stacked or 100 % stacked (Legend field bound)
+- **Bar arrangement** — Stacked, Clustered or 100 % stacked (Legend field bound). Clustered gives every visible member its own horizontal lane on a shared scale
 - **Segment gap** — pixels between segments. Default 1
 - **Top N members** — how many members keep their own colour, ranked by grand total. Default 8; **0 shows every member**
 - **Top N scope** — **Across all bars** (default: the members with the biggest grand totals, so every bar shows the same ones) or **Per bar** (each bar draws its own biggest members; the legend then lists every member some bar draws). Greyed out when Top N members is 0
@@ -332,6 +335,7 @@ The format pane has 10 cards, in this order, plus **Levels** in Grouped display 
 - **Indent per level** — how far each level is indented in Grouped display. Default 16
 - **Rank style** — badge before each label: Off (default), Number, Pill (#1), Circled (①), Solid (❶), Medals, Trophy (#1 only), Crowns, Stars, Ribbons or Flames. Icon styles decorate the top 3 and show the number after that. The rank column widens for 100+ bars so labels stay aligned
 - **Sort by** — Value, Axis (A→Z, dates and numbers in natural order) or Sort by field. **Direction** — Descending or Ascending
+- **Visual-header sorting** — open the visual's **…** menu, choose **Sort by**, select any field currently used by the visual, then choose ascending or descending. No separate Sort by field is required. While a menu sort is active, it controls display order and the Category sort controls are disabled
 - **Top N** — show only the N largest (ranked by Sort by field, else Value). 0 shows all
 - **Top N scope** — Grouped display only: **Per group** (default: the top N inside every group, e.g. 5 stores per channel) or **Across all groups** (the top N bars of the whole card; a group whose bars are all cut disappears). Greyed out in Flat display, where there is only one scope, and when Top N is 0
 - **"Other" bar** — add up the rest into one bar. **"Other" label** — default Other
@@ -342,6 +346,8 @@ The format pane has 10 cards, in this order, plus **Levels** in Grouped display 
 Shown in Grouped display only: one group per Axis level on screen, named after its field (e.g. **Level 1 · Channel**, **Level 2 · StoreName**). Each has:
 
 - **Bar**, **Category label**, **Value label**, **Percent label**, **Detail** — show or hide that part on this level's rows. All on by default. Value, Percent and Detail also need their own card switched on
+- **Category text colour** — one independent colour per level. Category conditional formatting always overrides the level colour for the affected row
+- **Value text colour** — one independent Value-label colour per level. Value-label conditional formatting always overrides it
 
 Up to 5 levels have their own settings; deeper levels follow Level 5.
 
@@ -355,13 +361,14 @@ How Grouped display works:
 
 ### Bars
 
+- **Bar label → Show bar label / Text size / Text colour** — shows, hides and styles the measure-name label when Value is used without an Axis, such as `BOM Lines`
 - **Height** — default 10. **Corner radius** — default 3
 - **Row spacing** — Fit to height (spreads the rows, scrolls when they don't fit) or Fixed + scroll
 - **Row gap** — space between rows with Fixed + scroll, or with Fit to height once the rows don't fit and the card scrolls. In Grouped display it is the space between the rows **inside** a group. Default 10. Greyed out while Fit to height is spreading the rows
 - **Group gap** — Grouped display only: extra space **between** groups, on top of the row spacing. Default 12. With three levels it separates the top groups and the groups inside them, but never pushes a first child away from its parent
 - **Colour mode** — Single colour, Theme palette or Detail sign. Greyed out while a Legend field is bound (members have their own colours)
 - **Bar colour** — has fx. **Negative colour** — for bars below zero
-- **Scale** — Largest bar (default) or Total (100 % track, bars show their share of the whole)
+- **Scale** — **Largest bar** (default) fills the track with the largest visible value; **Grand total** uses the measure's total result; **Fixed 100%** uses `1.0` as the full track, so a percentage measure returning `0.563` fills exactly 56.3% of it
 - **Track** / **Track colour** — the lane behind each bar
 - **Min visible width** — smallest bar in pixels so tiny values stay visible. Default 2
 - **Gradient** — bars fade in from where they start. Greyed out while a Legend field is bound
@@ -373,7 +380,11 @@ How Grouped display works:
 Every number label — Value, Percent, Detail, Target and Compare to — has a **Position**: **Above bar** (on the label line over the bar, the default) or **Right of bar** (its own column, lined up down the card). As soon as one label moves right, each bar becomes a single row: **name | bar | columns**, like a matrix.
 
 - **Show headers** — a header row above the bars, named after each bound field. Default on; greyed out until a label moves right of the bar
+- **Shared header colour** — the default for every visible column header. Each built-in label, Extra field and Legend-member column has its own header-colour override
 - **Column header** (on each label's own card) — rename that column. Leave it empty to keep the field name
+- **Legend values** — Off (default), Left of bar or Right of bar. Adds one column per visible Top N Legend member and the visible Other series
+- **Legend value formatting** — Display units, Decimals, Colour, Font size, Bold, Alignment and Column width apply to those generated columns
+- **Column widths** — Value, Percent, Detail, Target and Compare each have their own width control on their format card; every Extra field keeps its own width; one Legend width controls all visible Legend-member columns. `0` fits content automatically
 - The name column fits the longest name unless you set Category → Label width
 
 ### Value label

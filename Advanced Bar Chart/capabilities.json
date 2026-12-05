@@ -58,7 +58,7 @@
       "name": "extra",
       "displayName": "Extra fields",
       "kind": "Measure",
-      "description": "Optional. Up to four more columns or measures, each shown before or after the bar in its own column."
+      "description": "Optional. Up to ten more columns or measures, each shown before or after the bar in its own column."
     },
     {
       "name": "tooltips",
@@ -109,7 +109,7 @@
             "max": 1
           },
           "extra": {
-            "max": 4
+            "max": 10
           },
           "tooltips": {
             "max": 10
@@ -213,6 +213,16 @@
           "displayName": "Theme",
           "type": {
             "text": true
+          }
+        },
+        "backgroundColor": {
+          "displayName": "Background colour",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
           }
         },
         "fontFamily": {
@@ -319,6 +329,14 @@
             "text": true
           }
         },
+        "textColor": {
+          "displayName": "Text colour",
+          "type": { "fill": { "solid": { "color": true } } }
+        },
+        "fontSize": {
+          "displayName": "Text size",
+          "type": { "integer": true }
+        },
         "positiveLabel": {
           "displayName": "Positive label",
           "type": {
@@ -332,7 +350,7 @@
           }
         },
         "stackMode": {
-          "displayName": "Stack mode",
+          "displayName": "Bar arrangement",
           "type": {
             "text": true
           }
@@ -683,12 +701,34 @@
           "type": {
             "bool": true
           }
-        }
+        },
+        "color1": { "displayName": "Category text colour (level 1)", "type": { "fill": { "solid": { "color": true } } } },
+        "color2": { "displayName": "Category text colour (level 2)", "type": { "fill": { "solid": { "color": true } } } },
+        "color3": { "displayName": "Category text colour (level 3)", "type": { "fill": { "solid": { "color": true } } } },
+        "color4": { "displayName": "Category text colour (level 4)", "type": { "fill": { "solid": { "color": true } } } },
+        "color5": { "displayName": "Category text colour (level 5)", "type": { "fill": { "solid": { "color": true } } } }
+        ,"valueColor1": { "displayName": "Value text colour (level 1)", "type": { "fill": { "solid": { "color": true } } } }
+        ,"valueColor2": { "displayName": "Value text colour (level 2)", "type": { "fill": { "solid": { "color": true } } } }
+        ,"valueColor3": { "displayName": "Value text colour (level 3)", "type": { "fill": { "solid": { "color": true } } } }
+        ,"valueColor4": { "displayName": "Value text colour (level 4)", "type": { "fill": { "solid": { "color": true } } } }
+        ,"valueColor5": { "displayName": "Value text colour (level 5)", "type": { "fill": { "solid": { "color": true } } } }
       }
     },
     "bars": {
       "displayName": "Bars",
       "properties": {
+        "showLabel": {
+          "displayName": "Show bar label",
+          "type": { "bool": true }
+        },
+        "labelSize": {
+          "displayName": "Bar label text size",
+          "type": { "integer": true }
+        },
+        "labelColor": {
+          "displayName": "Bar label text colour",
+          "type": { "fill": { "solid": { "color": true } } }
+        },
         "height": {
           "displayName": "Height",
           "type": {
@@ -820,7 +860,18 @@
           "type": {
             "bool": true
           }
-        }
+        },
+        "headerColor": { "displayName": "Shared header colour", "type": { "fill": { "solid": { "color": true } } } },
+        "legendHeaderColor": { "displayName": "Legend header colour", "type": { "fill": { "solid": { "color": true } } } },
+        "legendOtherHeaderColor": { "displayName": "Other header colour", "type": { "fill": { "solid": { "color": true } } } },
+        "legendValuesPosition": { "displayName": "Legend values", "type": { "text": true } },
+        "legendValuesDisplayUnits": { "displayName": "Display units", "type": { "formatting": { "labelDisplayUnits": true } } },
+        "legendValuesDecimals": { "displayName": "Decimals", "type": { "text": true } },
+        "legendValuesColor": { "displayName": "Colour", "type": { "fill": { "solid": { "color": true } } } },
+        "legendValuesSize": { "displayName": "Font size", "type": { "integer": true } },
+        "legendValuesBold": { "displayName": "Bold", "type": { "bool": true } },
+        "legendValuesAlignment": { "displayName": "Alignment", "type": { "text": true } },
+        "legendValuesWidth": { "displayName": "Column width", "type": { "integer": true } }
       }
     },
     "valueLabel": {
@@ -888,7 +939,9 @@
               ]
             }
           }
-        }
+        },
+        "headerColor": { "displayName": "Header colour", "type": { "fill": { "solid": { "color": true } } } },
+        "width": { "displayName": "Column width", "type": { "integer": true } }
       }
     },
     "percentLabel": {
@@ -948,7 +1001,9 @@
               ]
             }
           }
-        }
+        },
+        "headerColor": { "displayName": "Header colour", "type": { "fill": { "solid": { "color": true } } } },
+        "width": { "displayName": "Column width", "type": { "integer": true } }
       }
     },
     "detail": {
@@ -1074,7 +1129,9 @@
               ]
             }
           }
-        }
+        },
+        "headerColor": { "displayName": "Header colour", "type": { "fill": { "solid": { "color": true } } } },
+        "width": { "displayName": "Column width", "type": { "integer": true } }
       }
     },
     "target": {
@@ -1119,7 +1176,9 @@
           "type": {
             "text": true
           }
-        }
+        },
+        "headerColor": { "displayName": "Header colour", "type": { "fill": { "solid": { "color": true } } } },
+        "valueWidth": { "displayName": "Column width", "type": { "integer": true } }
       }
     },
     "compare": {
@@ -1182,7 +1241,9 @@
           "type": {
             "text": true
           }
-        }
+        },
+        "headerColor": { "displayName": "Header colour", "type": { "fill": { "solid": { "color": true } } } },
+        "valueWidth": { "displayName": "Column width", "type": { "integer": true } }
       }
     },
     "extraFields": {
@@ -1607,7 +1668,83 @@
               ]
             }
           }
-        }
+        },
+        "position5": { "displayName": "Position (field 5)", "type": { "text": true } },
+        "header5": { "displayName": "Column header (field 5)", "type": { "text": true } },
+        "color5": { "displayName": "Colour (field 5)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "color5", "selector": ["axis"] } } },
+        "size5": { "displayName": "Font size (field 5)", "type": { "integer": true } },
+        "bold5": { "displayName": "Bold (field 5)", "type": { "bool": true } },
+        "align5": { "displayName": "Alignment (field 5)", "type": { "text": true } },
+        "width5": { "displayName": "Width (field 5)", "type": { "integer": true } },
+        "pillShape5": { "displayName": "Pill shape (field 5)", "type": { "text": true } },
+        "pillFill5": { "displayName": "Pill fill (field 5)", "type": { "text": true } },
+        "pillColor5": { "displayName": "Pill colour (field 5)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "pillColor5", "selector": ["axis"] } } },
+        "pillTextColor5": { "displayName": "Text on pill (field 5)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "pillTextColor5", "selector": ["axis"] } } },
+        "position6": { "displayName": "Position (field 6)", "type": { "text": true } },
+        "header6": { "displayName": "Column header (field 6)", "type": { "text": true } },
+        "color6": { "displayName": "Colour (field 6)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "color6", "selector": ["axis"] } } },
+        "size6": { "displayName": "Font size (field 6)", "type": { "integer": true } },
+        "bold6": { "displayName": "Bold (field 6)", "type": { "bool": true } },
+        "align6": { "displayName": "Alignment (field 6)", "type": { "text": true } },
+        "width6": { "displayName": "Width (field 6)", "type": { "integer": true } },
+        "pillShape6": { "displayName": "Pill shape (field 6)", "type": { "text": true } },
+        "pillFill6": { "displayName": "Pill fill (field 6)", "type": { "text": true } },
+        "pillColor6": { "displayName": "Pill colour (field 6)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "pillColor6", "selector": ["axis"] } } },
+        "pillTextColor6": { "displayName": "Text on pill (field 6)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "pillTextColor6", "selector": ["axis"] } } },
+        "position7": { "displayName": "Position (field 7)", "type": { "text": true } },
+        "header7": { "displayName": "Column header (field 7)", "type": { "text": true } },
+        "color7": { "displayName": "Colour (field 7)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "color7", "selector": ["axis"] } } },
+        "size7": { "displayName": "Font size (field 7)", "type": { "integer": true } },
+        "bold7": { "displayName": "Bold (field 7)", "type": { "bool": true } },
+        "align7": { "displayName": "Alignment (field 7)", "type": { "text": true } },
+        "width7": { "displayName": "Width (field 7)", "type": { "integer": true } },
+        "pillShape7": { "displayName": "Pill shape (field 7)", "type": { "text": true } },
+        "pillFill7": { "displayName": "Pill fill (field 7)", "type": { "text": true } },
+        "pillColor7": { "displayName": "Pill colour (field 7)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "pillColor7", "selector": ["axis"] } } },
+        "pillTextColor7": { "displayName": "Text on pill (field 7)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "pillTextColor7", "selector": ["axis"] } } },
+        "position8": { "displayName": "Position (field 8)", "type": { "text": true } },
+        "header8": { "displayName": "Column header (field 8)", "type": { "text": true } },
+        "color8": { "displayName": "Colour (field 8)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "color8", "selector": ["axis"] } } },
+        "size8": { "displayName": "Font size (field 8)", "type": { "integer": true } },
+        "bold8": { "displayName": "Bold (field 8)", "type": { "bool": true } },
+        "align8": { "displayName": "Alignment (field 8)", "type": { "text": true } },
+        "width8": { "displayName": "Width (field 8)", "type": { "integer": true } },
+        "pillShape8": { "displayName": "Pill shape (field 8)", "type": { "text": true } },
+        "pillFill8": { "displayName": "Pill fill (field 8)", "type": { "text": true } },
+        "pillColor8": { "displayName": "Pill colour (field 8)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "pillColor8", "selector": ["axis"] } } },
+        "pillTextColor8": { "displayName": "Text on pill (field 8)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "pillTextColor8", "selector": ["axis"] } } },
+        "position9": { "displayName": "Position (field 9)", "type": { "text": true } },
+        "header9": { "displayName": "Column header (field 9)", "type": { "text": true } },
+        "color9": { "displayName": "Colour (field 9)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "color9", "selector": ["axis"] } } },
+        "size9": { "displayName": "Font size (field 9)", "type": { "integer": true } },
+        "bold9": { "displayName": "Bold (field 9)", "type": { "bool": true } },
+        "align9": { "displayName": "Alignment (field 9)", "type": { "text": true } },
+        "width9": { "displayName": "Width (field 9)", "type": { "integer": true } },
+        "pillShape9": { "displayName": "Pill shape (field 9)", "type": { "text": true } },
+        "pillFill9": { "displayName": "Pill fill (field 9)", "type": { "text": true } },
+        "pillColor9": { "displayName": "Pill colour (field 9)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "pillColor9", "selector": ["axis"] } } },
+        "pillTextColor9": { "displayName": "Text on pill (field 9)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "pillTextColor9", "selector": ["axis"] } } },
+        "position10": { "displayName": "Position (field 10)", "type": { "text": true } },
+        "header10": { "displayName": "Column header (field 10)", "type": { "text": true } },
+        "color10": { "displayName": "Colour (field 10)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "color10", "selector": ["axis"] } } },
+        "size10": { "displayName": "Font size (field 10)", "type": { "integer": true } },
+        "bold10": { "displayName": "Bold (field 10)", "type": { "bool": true } },
+        "align10": { "displayName": "Alignment (field 10)", "type": { "text": true } },
+        "width10": { "displayName": "Width (field 10)", "type": { "integer": true } },
+        "pillShape10": { "displayName": "Pill shape (field 10)", "type": { "text": true } },
+        "pillFill10": { "displayName": "Pill fill (field 10)", "type": { "text": true } },
+        "pillColor10": { "displayName": "Pill colour (field 10)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "pillColor10", "selector": ["axis"] } } },
+        "pillTextColor10": { "displayName": "Text on pill (field 10)", "type": { "fill": { "solid": { "color": true } } }, "rule": { "inputRole": "axis", "output": { "property": "pillTextColor10", "selector": ["axis"] } } },
+        "headerColor1": { "displayName": "Header colour (field 1)", "type": { "fill": { "solid": { "color": true } } } },
+        "headerColor2": { "displayName": "Header colour (field 2)", "type": { "fill": { "solid": { "color": true } } } },
+        "headerColor3": { "displayName": "Header colour (field 3)", "type": { "fill": { "solid": { "color": true } } } },
+        "headerColor4": { "displayName": "Header colour (field 4)", "type": { "fill": { "solid": { "color": true } } } },
+        "headerColor5": { "displayName": "Header colour (field 5)", "type": { "fill": { "solid": { "color": true } } } },
+        "headerColor6": { "displayName": "Header colour (field 6)", "type": { "fill": { "solid": { "color": true } } } },
+        "headerColor7": { "displayName": "Header colour (field 7)", "type": { "fill": { "solid": { "color": true } } } },
+        "headerColor8": { "displayName": "Header colour (field 8)", "type": { "fill": { "solid": { "color": true } } } },
+        "headerColor9": { "displayName": "Header colour (field 9)", "type": { "fill": { "solid": { "color": true } } } },
+        "headerColor10": { "displayName": "Header colour (field 10)", "type": { "fill": { "solid": { "color": true } } } }
       }
     },
     "footer": {
@@ -1769,6 +1906,9 @@
   "supportsLandingPage": true,
   "supportsMultiVisualSelection": true,
   "supportsEmptyDataView": true,
+  "sorting": {
+    "default": {}
+  },
   "drilldown": {
     "roles": [
       "axis"
