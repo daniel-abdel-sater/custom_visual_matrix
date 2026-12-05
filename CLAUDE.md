@@ -88,6 +88,7 @@
 | §1.4 | TypeScript import pattern | claude-patterns/ch1-build-config.md | Starting a new visual file |
 | §1.5 | formattingutils 7.0.0 breaks `pbiviz package` (pin ~6.1.2) | claude-patterns/formattingutils-7-breaks-package.md | Adding / upgrading powerbi-visuals-utils-formattingutils; "Unexpected token 'export'" from localizationLoader |
 | §1.6 | `npm audit` moderate warnings from pbiviz tooling → `overrides: { uuid: "^11.1.1" }` | claude-patterns/npm-audit-pbiviz-uuid.md | Certification `npm audit` step; uuid / sockjs / webpack-dev-server advisories |
+| §1.9 | `npm audit` critical/high from `websocket-driver` (pbiviz dev chain) → also override `"websocket-driver": "^0.8.3"` | claude-patterns/npm-audit-websocket-driver.md | Certification `npm audit` step still failing after the §1.6 uuid override |
 
 ### Data parsing & dataView shape
 | Anchor | Topic | File | Relevant when… |
