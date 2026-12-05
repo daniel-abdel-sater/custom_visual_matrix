@@ -15,7 +15,7 @@ Two-thumb date range slicer (histogram bars, Y/Q/M/W/D granularity, presets) tha
 update(): populate + sanitize settings → parseDataView → bounds/buckets → resolve selection (existing filter > default selection > full range) → render(). Colours resolve at render time from the dark/light palette unless the user set a picker.
 
 ## Current state
-- Done: 1.0.1.0 — theme-wildcard sanitize, no console calls in src.
+- Done: 1.0.1.0 — theme-wildcard sanitize, no console calls in src. 1.0.2.0 — Transparent theme.
 - Known issues: none open.
 
 ## Gotchas

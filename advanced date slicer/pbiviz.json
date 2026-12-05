@@ -4,7 +4,7 @@
         "displayName": "Advanced Date Slicer",
         "guid": "dateSlicer6345522D",
         "visualClassName": "Visual",
-        "version": "1.0.1.0",
+        "version": "1.0.2.0",
         "description": "Two-thumb date range slicer with histogram bars, granularity drill-down (Y/Q/M/W/D), 21 toggleable presets, click-to-pick magnifier tooltip, three-mode out-of-scope handling for default selections that fall outside the bound calendar, wave shimmer animation, light / dark themes, and container-aware scaling.",
         "supportUrl": "https://danbistudio.com/advanced-date-slicer/docs",
         "gitHubUrl": "https://github.com/d-abs1/DateSlicer"

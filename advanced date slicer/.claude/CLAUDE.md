@@ -7,7 +7,7 @@
 - Build: `npx pbiviz package` ("Can't run lint validation" is harmless). Copy the `.pbiviz` to `1.BI\Custom Visuals Pbiviz\`.
 - Critical constraints:
   - Settings pass through `sanitizeSettings` right after populate (parent §3.9).
-  - No license gate; theme modes are dark / light only (no transparent).
+  - No license gate. Theme: dark / light / transparent (`container.theme`); transparent forces the fills in `TRANSPARENT_FILLS` to transparent.
   - Only `date` (Grouping) is required; everything else optional.
 
 ## Lesson Index

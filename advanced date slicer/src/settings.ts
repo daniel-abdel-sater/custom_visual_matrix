@@ -25,10 +25,11 @@ class ContainerCard extends Card {
 
     theme = new formattingSettings.ItemDropdown({
         name: "theme", displayName: "Theme",
-        description: "Sets the overall colour palette. Individual colour overrides persist when you switch themes.",
+        description: "Sets the overall colour palette. Transparent: dark palette with no background fills, so the report page shows through. Individual colour overrides persist when you switch themes.",
         items: [
             { value: "dark",  displayName: "Dark"  },
-            { value: "light", displayName: "Light" }
+            { value: "light", displayName: "Light" },
+            { value: "transparent", displayName: "Transparent" }
         ],
         value: { value: "dark", displayName: "Dark" }
     });

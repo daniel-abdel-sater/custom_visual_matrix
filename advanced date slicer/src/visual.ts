@@ -61,6 +61,7 @@ interface SessionState {
 }
 
 /** Theme palettes — applied via persistProperties when user flips the dropdown. */
+type ThemeName = "dark" | "light" | "transparent";
 const THEME_PALETTES: Record<"dark" | "light", Record<string, Record<string, string>>> = {
     dark: {
         container:          { background: "#0e1219", borderColor: "#1a1f29" },
@@ -93,6 +94,9 @@ const THEME_PALETTES: Record<"dark" | "light", Record<string, Record<string, str
         granularityControl: { bgColor: "#EAF0FF", bgActiveColor: "#3A5FE6", borderColor: "#E1E4ED", textColor: "#6B7388", textActiveColor: "#FFFFFF", glowColor: "#3A5FE6" }
     }
 };
+
+/** Background fills removed in Transparent mode. Track, thumbs, tooltip and active chips keep theirs. */
+const TRANSPARENT_FILLS = new Set(["container.background", "presets.bgColor", "granularityControl.bgColor"]);
 
 interface RenderState {
     parse: ParseResult;
@@ -710,6 +714,7 @@ export class Visual implements IVisual {
         // the heavy drop shadows, the .55→.35 glow opacity etc.).
         const theme = dd(s.container.theme, "dark");
         this.root.classList.toggle("theme-light", theme === "light");
+        this.root.classList.toggle("theme-transparent", theme === "transparent");
 
         // ── Scaling pipeline ──
         // Compute once per render. Used both as `--s` (for hardcoded LESS
@@ -2825,13 +2830,16 @@ export class Visual implements IVisual {
      * format pane. Switching theme is instant; customisations persist.
      */
     private color(category: keyof typeof THEME_PALETTES.dark, prop: string, fallback: string): string {
+        const theme = dd(this.settings.container.theme, "dark") as ThemeName;
+        // Transparent: background fills are always removed, even a colour picked
+        // in another theme (parent §7.9); everything else follows the dark palette.
+        if (theme === "transparent" && TRANSPARENT_FILLS.has(`${category}.${prop}`)) return "transparent";
         const card = (this.settings as unknown as Record<string, unknown>)[category];
         const picker = (card as Record<string, unknown> | undefined)?.[prop];
         const userValue = clr(picker, "");
         if (userValue) return userValue;
 
-        const theme = (dd(this.settings.container.theme, "dark") as "dark" | "light");
-        return THEME_PALETTES[theme]?.[category]?.[prop] ?? fallback;
+        return THEME_PALETTES[theme === "light" ? "light" : "dark"]?.[category]?.[prop] ?? fallback;
     }
 
     /** Effective granularity = session override (if set) ?? format-pane default. */

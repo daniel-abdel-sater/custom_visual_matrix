@@ -855,6 +855,9 @@
         30%       { opacity: 0; }
     }
 
+    /* Transparent theme: no container fill, so drop the container shadow too. */
+    &.theme-transparent .ds-shell { box-shadow: none; }
+
     /* ── Light theme overrides ──
        Tokens follow "claude design plan/light mode.md". Class is toggled by
        JS (`.theme-light`) when the user picks Light in the Theme dropdown.
