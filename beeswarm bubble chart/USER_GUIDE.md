@@ -41,7 +41,7 @@ Category-grouped beeswarm scatter chart for Power BI. Each row (or column) is a 
 ## Quick start
 
 1. Drop the visual onto your report and bind **Y category** to a grouping column (e.g., `Projects[ProjectName]`) and **Plotted value** to an item column (e.g., `Tasks[TaskID]`).
-2. Bind **X value** to a numeric measure (e.g., `SUM(Tasks[ActualHours])`) and **Bubble size** to another numeric measure.
+2. Bind **X value** to a column (number, date or text, e.g. `Tasks[ActualHours]`) and **Bubble size** to a numeric measure.
 3. Optional: bind **Legend** to a categorical column for per-group colors. Right-click any bubble or lane label for drillthrough.
 
 ---
@@ -97,7 +97,7 @@ Category-grouped beeswarm scatter chart for Power BI. Each row (or column) is a 
 
 - **What it is**: position along the value axis. **Accepts any column type — number, date, or text.** No aggregation menu (no "Sum of…" / "First X" prefix).
 - **Required**: ✅
-- **How to use**: drag any column or measure. The visual detects the type at parse time and adapts:
+- **How to use**: drag a column (number, date or text), e.g. `Tasks[ActualHours]`. **Not a measure**: X value is a grouping field, so a measure there returns no rows and the visual shows its "bind fields to get started" screen. The visual detects the column type at parse time and adapts:
 
   | Column type | Tick labels | Layout |
   |---|---|---|
@@ -108,10 +108,7 @@ Category-grouped beeswarm scatter chart for Power BI. Each row (or column) is a 
 - **Special treatment**:
   - The column's data-model format string ($, %, date, decimal precision) flows through to **every** display site — axis ticks, lane labels, legend, tooltip, screen-reader labels.
   - When X is text, [Reference line](#x-axis-card) is hidden and [X axis min](#x-axis-min) / [X axis max](#x-axis-max) are ignored (they're numeric/date concepts).
-- **DAX example** (numeric measure):
-  ```dax
-  Actual Hours = SUM(Tasks[ActualHours])
-  ```
+- **Example**: `Tasks[ActualHours]` (numeric column). Each bubble sits at its own row's value; no DAX needed.
 
 ### X axis min
 
@@ -174,7 +171,7 @@ The DAX examples below assume this schema:
                                  └──────────────────────┘
 ```
 
-Measures used in this guide:
+Measures used in this guide (X value takes a column, not one of these):
 
 ```dax
 Actual Hours    = SUM(Tasks[ActualHours])
@@ -190,7 +187,7 @@ Typical binding:
 | Y category           | `Projects[ProjectName]`               |
 | Plotted value        | `Tasks[TaskID]`                       |
 | Legend               | `Tasks[Status]`                       |
-| X value              | `[Actual Hours]`                      |
+| X value              | `Tasks[ActualHours]` (column)         |
 | Bubble size          | `[Planned Hours]`                     |
 | Reference line value | `[Avg Planned]`                       |
 
