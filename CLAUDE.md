@@ -226,5 +226,6 @@
 | §P40 | Percent format strings: fraction vs literal suffix | claude-patterns/percent-format-fraction-vs-literal.md | Deciding "is this measure a %"; drawing a gauge/ring/arc; picking a 0-100 domain |
 | §P41 | Exposing a hardcoded dimension: audit its coupled values first | claude-patterns/exposing-hardcoded-dimension.md | Turning any literal size/height/width in a stylesheet into a user setting |
 | §P42 | A test double must fail where the platform fails (classList.add whitespace crash passed a green suite) | claude-patterns/test-double-strictness.md | Testing a visual against a fake DOM, or any stand-in for a browser API |
+| §P43 | Offline license key: `license.licenseKey` + SHA-256 hash list, key never in the bundle | claude-patterns/offline-license-key.md | Adding / changing a freemium gate, or a POC needs a visual unlocked past its free tier |
 
 ---

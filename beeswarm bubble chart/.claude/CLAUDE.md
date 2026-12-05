@@ -15,7 +15,7 @@
   - Per-instance state for managers (e.g. `LegendColorsManager._indexMap`) — never module-level (L6).
   - Dark mode default ON; format-pane defaults auto-flip only when value still equals the light default (L7).
   - Legend ↔ FX mutual exclusion on bubble color: legend bound → FX picker hidden AND parser must null out FX-resolved color (L2). UI-hide alone is insufficient — the FX engine ignores UI visibility.
-  - Freemium gate uses three thresholds (Y cat ≤ 3, plotted ≤ 20, legend ≤ 2) — diverges from the single-threshold skill template (L8).
+  - Freemium gate uses three thresholds (Y cat ≤ 3, plotted ≤ 20, legend ≤ 2) — diverges from the single-threshold skill template (L8). A valid `license.licenseKey` lifts all three (L5).
 
 ## Lesson Index
 
@@ -26,3 +26,4 @@
 | L2 | FX rule on default-color slice keeps evaluating even when legend is bound [retry] | Touching bubble color logic / legend-vs-FX precedence |
 | L3 | Legend role must be `kind: Measure` in `for.in + group.by` mappings [retry] [SUPERSEDED 2026-05-05] | Historical only — superseded by matrix migration in L4 |
 | L4 | Migrated to matrix dataView mapping [retry] | Designing any new categorical visual with ≥ 2 dimensions |
+| L5 | License key unlock (`license.licenseKey`, `BS-` keys, hash list) — recipe in parent §P43 | Touching `src/license.ts` / `applyLicenseGate()`, or issuing a key |

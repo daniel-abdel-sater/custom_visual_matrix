@@ -87,3 +87,14 @@ Now `b.color` is always null when legend is bound, so `colorFor()` falls through
 - `capabilities.json` — `dataViewMappings[0].matrix`
 - `src/dataParser.ts` — tree walk, identity construction
 - `src/visual.ts` — drillthrough handlers untouched (BubblePoint shape preserved)
+
+---
+
+## L5 — License key unlock (1.2.0.0)
+[date: 2026-12-05] [retry-lesson: no] [PBI]
+
+**Context**: The Beeswarm POC (6 lanes, 150 bubbles, 4 legend groups) is past all three free-tier caps, and `verifyLicenseOffline()` had no key path, only `DEV_BYPASS`.
+
+**Solution**: Parent §P43 recipe. Prefix `BS`, regex `/^BS(-[A-Z2-9]{4}){4}$/`, hashes in `KEY_HASHES` in `src/license.ts`. `applyLicenseGate(dv)` reads `dv.metadata.objects.license.licenseKey` and runs after every render path, so typing a key unlocks live. `DEV_BYPASS` is still checked first and must stay `false`.
+
+**Impact**: One issued key (POC demo, 2026-12). Free-tier caps unchanged for users without a key.
