@@ -10,6 +10,29 @@ export interface IndicatorSlot {
     value: number;
     label: string;
     displayName: string;
+    /** Set when the measure returned text: shown as-is (sign / arrow stripped) instead of the formatted number. */
+    text?: string;
+    /** Text that holds no leading number — no direction, neutral chip. */
+    neutral?: boolean;
+}
+
+/**
+ * Indicator Value accepts numbers or text measures ("+12.3%", "▲ 4%", "-0.8").
+ * Text: a leading ▲/▼/↑/↓/+/- gives the sign, a % right after the number divides by 100.
+ * Text without a leading number keeps value 0 and is flagged neutral.
+ */
+export function parseIndicatorValue(raw: unknown): Pick<IndicatorSlot, "value" | "text" | "neutral"> {
+    if (raw == null || raw === "") return { value: 0 };
+    if (typeof raw !== "string") {
+        const n = Number(raw);
+        return { value: isFinite(n) ? n : 0 };
+    }
+    const str = raw.trim();
+    const m = /^([▲▼↑↓+\-−]\s*)*(\d[\d,]*(?:\.\d+)?|\.\d+)\s*(%)?/.exec(str);
+    if (!m) return { value: 0, text: str, neutral: true };
+    const neg = /^[^\d.]*[▼↓\-−]/.test(str);
+    const n = Number(m[2].replace(/,/g, "")) / (m[3] ? 100 : 1);
+    return { value: neg ? -n : n, text: str.replace(/^[▲▼↑↓+\-−\s]+/, "") };
 }
 
 export interface TableRow {
@@ -443,9 +466,8 @@ export function parseData(dv: DataView, host: IVisualHost): { data: SoloCardData
     // Indicators (multi-measure, up to 10) — aggregate across rows, label from source.displayName
     const indValIdxs = valMap.get("indicatorValue") || [];
     for (let i = 0; i < indValIdxs.length && i < 10; i++) {
-        const numVal = aggNum(vArr, [indValIdxs[i]], rowCount) ?? 0;
         data.indicators.push({
-            value: numVal,
+            ...parseIndicatorValue(aggAny(vArr, [indValIdxs[i]], rowCount)),
             label: vArr[indValIdxs[i]].source.displayName || `Indicator ${i + 1}`,
             displayName: vArr[indValIdxs[i]].source.displayName || `Indicator ${i + 1}`,
         });
@@ -936,7 +958,7 @@ export function parseMatrixData(
     // ── Indicators (read from grand-total node) ───────────────────────────────
     for (let i = 0; i < indIdxs.length && i < 10; i++) {
         data.indicators.push({
-            value: getNum(grandTotal, scalarBase * numMeasures + indIdxs[i]) ?? 0,
+            ...parseIndicatorValue(getAny(grandTotal, scalarBase * numMeasures + indIdxs[i])),
             label: valueSources[indIdxs[i]]?.displayName || `Indicator ${i + 1}`,
             displayName: valueSources[indIdxs[i]]?.displayName || `Indicator ${i + 1}`,
         });

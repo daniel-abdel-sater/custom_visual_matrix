@@ -170,6 +170,9 @@ Settings:
 Field used:
 
 - **Indicator Value × 10 slots** — each indicator is one measure (positive = up arrow, negative = down arrow)
+  - **Number measures** (recommended) are formatted with the measure's format string, e.g. `0.0%`.
+  - **Text measures** also work. A leading number is read for the direction: `+12.3%` → up, `▼ 4%` or `-0.8` → down (▲ ▼ ↑ ↓ + - give the sign, a `%` right after the number makes it a percent). The chip shows your text with the sign or arrow removed, since the chip draws its own arrow.
+  - Text with no leading number (e.g. `n/a`, `Up 5%`) is shown as-is in a neutral chip, with no arrow.
 
 Settings:
 

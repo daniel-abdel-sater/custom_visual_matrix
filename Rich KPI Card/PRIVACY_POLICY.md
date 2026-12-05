@@ -18,6 +18,8 @@ KPI Hub runs entirely inside Power BI's sandboxed iframe. It receives only the c
 
 In short: the data you bind never leaves your browser through this visual.
 
+**License key.** If you enter a key in **Format pane → License → License Key**, Power BI saves it in the report file like any other format setting. KPI Hub checks it offline against SHA-256 hashes built into the visual and never sends it anywhere.
+
 ## 2. Data Sharing
 
 DanBi Studio does not sell, rent, or share your data with any third party.

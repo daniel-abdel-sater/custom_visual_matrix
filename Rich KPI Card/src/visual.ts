@@ -1504,7 +1504,7 @@ export class Visual implements IVisual {
             `${d.alertCount}|${d.alertText}|${d.warningCount}|${d.warningText}|` +
             `${d.targetLabel}|${d.targetValue}|${d.targetGoal}|${d.targetMarker}|` +
             `${d.identifier}|${d.headerTitle}|${d.badge}|${d.status}|` +
-            `${d.lineChartTitle}|${d.indicators.map(i => `${i.label}:${i.value}`).join(",")}|` +
+            `${d.lineChartTitle}|${d.indicators.map(i => `${i.label}:${i.value}:${i.text ?? ""}`).join(",")}|` +
             `${this.computeTrendHash()}|${d.tableRows.length}|${colSig}|${fmtSig}|${settingsSig}|${rowFxSig}|` +
             `pro=${this.isProUnlocked()}`;
     }
@@ -1898,7 +1898,8 @@ export class Visual implements IVisual {
             d.indicators.forEach((ind, idx) => {
                 const fc = idx < indSlots.length ? indSlots[idx] : null;
                 // Per-chip effective autoStyle: global is the master kill switch; per-slot can turn off individually
-                const chipAutoStyle = gAutoStyle && (fc?.autoStyle?.value !== false);
+                // Unparseable text has no direction → plain chip, no arrow.
+                const chipAutoStyle = gAutoStyle && (fc?.autoStyle?.value !== false) && !ind.neutral;
                 const slotInvert = fc?.invertDir?.value === true;
                 const invertDir  = slotInvert || gInvert;
                 const isUp = invertDir ? ind.value < 0 : ind.value > 0;
@@ -1940,7 +1941,7 @@ export class Visual implements IVisual {
 
                 const showLabel = gShowLabel && (fc?.showLabel?.value !== false);
                 chip.innerHTML = (showLabel ? `<span class="sc-chip-label" style="${lblStyle}">${escapeHtml(ind.label)}</span>` : "") +
-                    `<span class="${valClass}" style="${valStyle}">${arrow ? arrow + " " : ""}${escapeHtml(this.fmtIndicator(idx, Math.abs(ind.value)))}</span>`;
+                    `<span class="${valClass}" style="${valStyle}">${arrow ? arrow + " " : ""}${escapeHtml(ind.text ?? this.fmtIndicator(idx, Math.abs(ind.value)))}</span>`;
                 if (bg) chip.style.background = bg;
 
             });
