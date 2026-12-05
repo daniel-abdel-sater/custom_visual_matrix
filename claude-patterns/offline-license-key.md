@@ -19,3 +19,9 @@ node -e 'const c=require("crypto"),A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",b=c.rand
 **Check**: after packaging, `unzip -p dist/*.pbiviz | grep -c <part of key>` must be 0, and the hash must be present. Unit-check `verifyLicenseOffline`: no key → locked; demo key (any case / spaces) → valid; one char off → locked; another visual's prefix → locked.
 
 **Impact**: Ceiling: an issued key can be shared freely (no tenant binding, no expiry). If that matters, move to signed keys (tenant + expiry payload, Ed25519 public key in the bundle).
+
+**AppSource submission**: `KEY_HASHES` is not a dev override. Keep it if issued keys should keep working in the store build; it never appears as a plain string. A plain-text key in the source is a bypass string: delete it (generic-pbi-appsource-readiness, pre-submission cleanup).
+
+**Privacy policy**: name the key field. Say the key is saved in the report file and checked offline against hashes in the bundle, never sent anywhere (generic-pbi-privacy-policy).
+
+**Skills that carry this**: backdoor-licensing-key (Layer 3b), generic-pbi-freemium-gate (§1.1 note), generic-pbi-appsource-readiness, generic-pbi-privacy-policy.
