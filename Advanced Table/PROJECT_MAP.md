@@ -1,7 +1,7 @@
 # Advanced Table — Project Map
 
 ## What this is
-Flat branded Power BI table visual (table dataView): per-column search, status pills, data bars, deltas, copy/export, per-column fx colour slots, light / dark / transparent modes. Renamed from "WorkPacks Table" in 2.4.0.0; guid `WorkPacksTable`, class and folder name kept so reports keep working.
+Flat branded Power BI table visual (table dataView): per-column search, status pills, data bars, deltas, copy/export, per-column fx colour slots, light / dark / transparent modes. Renamed from "WorkPacks Table" in 2.4.0.0; guid `WorkPacksTable` and class kept so reports keep working. Source folder renamed `power bi custom visual - workpacks table` → `Advanced Table`.
 
 ## Key files
 - src/visual.ts — update(): paging (fetchMoreData, 500-row window), model cache, Total rows measure, fx diagnostics text
@@ -32,7 +32,6 @@ Rows arrive 500 at a time; scroll / Load all call fetchMoreData(true) up to Data
 - powerbi-visuals-utils-formattingutils must stay ~6.1.2 (7.0.0 breaks `pbiviz package`, parent §1.5).
 - fetchMoreData appends into the SAME rows array → row-count change must force a rebuild.
 - Capability changes need the visual removed and re-added in the report.
-- Project folder is untracked in the parent git repo (no history).
 
 ## .claudeignore candidates
 - node_modules/, dist/, .tmp/, webpack.statistics.prod.html
