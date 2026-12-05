@@ -25,7 +25,7 @@ import DataView = powerbi.DataView;
 import DataViewTable = powerbi.DataViewTable;
 
 type Row = RowModel<ISelectionId>;
-const VERSION = "2.4.0.0";
+const VERSION = "2.5.0.0";
 
 export class Visual implements IVisual {
     private host: IVisualHost;
@@ -55,6 +55,7 @@ export class Visual implements IVisual {
     private serverSortSent = "";
     /** v2.2: full row count from the optional "Total rows" measure (Power BI never sends it), or null. */
     private knownTotal: number | null = null;
+    private exportTheme: Theme = resolveTheme();
 
     constructor(options: VisualConstructorOptions) {
         this.host = options.host;
@@ -107,7 +108,7 @@ export class Visual implements IVisual {
         const numberCols = this.model?.allColumns.filter(c => c.kind === "number" && c.type !== "delta") ?? [];
         const cards: formattingSettings.Cards[] = [s.theme, s.header];
         if (this.columnSources.length) cards.push(buildColumnsCard(this.columnSources, numberCols, this.sizing(), this.frozen()));
-        cards.push(s.search, s.copy, s.rows, s.totals, s.data, s.cardFrame);
+        cards.push(s.headerRow, s.search, s.copy, s.rows, s.totals, s.data, s.cardFrame);
         const model = new VisualSettings();
         Object.assign(model, s);
         model.cards = cards;
@@ -313,9 +314,13 @@ export class Visual implements IVisual {
     private applyTheme(): Theme {
         const s = this.settings;
         const hex = (c: formattingSettings.ColorPicker): string => c.value?.value ?? "";
-        let theme = resolveTheme({
-            primary: hex(s.theme.primary), primaryHover: hex(s.theme.primaryHover), teal: hex(s.theme.teal)
-        }, dropdownValue(s.theme.mode));
+        const overrides = {
+            primary: hex(s.theme.primary), primaryHover: hex(s.theme.primaryHover), teal: hex(s.theme.teal),
+            headerBg: hex(s.headerRow.background), headerFont: hex(s.headerRow.fontColor)
+        };
+        let theme = resolveTheme(overrides, dropdownValue(s.theme.mode));
+        // Excel is always a white sheet: export with the Light palette whatever the Mode.
+        this.exportTheme = resolveTheme(overrides, "light");
         const p = this.host.colorPalette;
         if (p.isHighContrast) {
             const fg = p.foreground?.value ?? "#000000";
@@ -324,7 +329,7 @@ export class Visual implements IVisual {
             const st = { solid: fg, tint: bg, text: fg };
             theme = {
                 ...theme, primary: fg, primaryHover: sel, teal: fg, ink: fg, text: fg, muted: fg,
-                mode: "light", lineStrong: fg, border: fg, gridline: fg, canvas: bg, surface: bg, card: bg, onPrimary: bg,
+                mode: "light", hdrBg: fg, hdrFg: bg, lineStrong: fg, border: fg, gridline: fg, canvas: bg, surface: bg, card: bg, onPrimary: bg,
                 status: { positive: st, warning: st, negative: st, neutral: st, notDefined: st },
                 seq: theme.seq.map(() => ({ solid: fg, tint: bg }))
             };
@@ -344,6 +349,7 @@ export class Visual implements IVisual {
         const totalFormatters = new Map<string, (v: number) => string>();
         return {
             theme,
+            exportTheme: this.exportTheme,
             highContrast: !!this.host.colorPalette.isHighContrast,
             header: {
                 show: s.header.show.value,

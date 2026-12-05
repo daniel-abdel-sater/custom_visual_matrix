@@ -24,6 +24,7 @@ Rows arrive 500 at a time; scroll / Load all call fetchMoreData(true) up to Data
 - v2.2.1.0: restored `ExportContent` privilege (2.2.0.0 had dropped it → export said "doesn't declare the export permission"); `sanitizeSettings` after populate (parent §3.9).
 - v2.3.0.0: Theme › Mode = light (default) / dark / transparent (`resolveTheme(name, overrides, mode)`; `--card` = table/card background, transparent only in transparent mode; too-dark brand colours lifted to 3:1 on the dark surface). Excel export stays light.
 - v2.4.0.0: renamed to Advanced Table; WorkPacks / KENT theme presets removed (`theme.theme` property dropped from capabilities, saved values are ignored). One palette (`BASE` in themes.ts) + Mode.
+- v2.5.0.0: no default blue — UI chrome (`theme.primary`: links, actions, eyebrow, selection) is near-black in Light, white in Dark / Transparent; data role "primary" (bars) keeps brand blue `seq[0]`. Column headers: `headerRow.background / fontColor` (empty = follows Mode: surface, or canvas in Transparent) + per-column `columnFormat.headerBg / headerFont` (CSS vars `--hdrBg/--hdrFg/--hdrHover/--hdrLine` set on the th). Excel export always uses the Light palette (`exportTheme`).
 - Known issues: transparent mode keeps opaque `--surface` on sticky totals, frozen cells, inputs and menus.
 
 ## Gotchas

@@ -78,6 +78,19 @@ class HeaderCard extends Card {
     slices = [this.eyebrow, this.title, this.context, this.showCopy, this.showClear, this.showExport];
 }
 
+class HeaderRowCard extends Card {
+    background = color("background", "Background", "");
+    fontColor = color("fontColor", "Text colour", "");
+    name = "headerRow";
+    displayName = "Column headers";
+    slices = [this.background, this.fontColor];
+    constructor() {
+        super();
+        this.background.description = "One colour for every column header. Empty = follows Mode (table background). Override one column in Columns › Header background.";
+        this.fontColor.description = "Empty = dark or light text, whichever reads on the header background.";
+    }
+}
+
 class SearchCard extends Card {
     show = toggle("show", "Show filter row", true);
     defaultType = dropdown("defaultType", "Default search type", SEARCH_TYPES);
@@ -137,13 +150,14 @@ class FrameCard extends Card {
 export class VisualSettings extends Model {
     theme = new ThemeCard();
     header = new HeaderCard();
+    headerRow = new HeaderRowCard();
     search = new SearchCard();
     copy = new CopyCard();
     rows = new RowsCard();
     totals = new TotalsCard();
     data = new DataCard();
     cardFrame = new FrameCard();
-    cards: Card[] = [this.theme, this.header, this.search, this.copy, this.rows, this.totals, this.data, this.cardFrame];
+    cards: Card[] = [this.theme, this.header, this.headerRow, this.search, this.copy, this.rows, this.totals, this.data, this.cardFrame];
 }
 
 /**
@@ -266,6 +280,8 @@ export function buildColumnsCard(cols: ColumnSource[], numberColumns: ColumnMode
             sel(dropdown("displayAs", "Display as", DISPLAY_AS, raw("displayAs", "auto"))),
             ...colourSlices,
             sel(text("valueColors", "Value colours (fallback)", raw("valueColors", ""), "On track=positive; Late=negative")),
+            sel(color("headerBg", "Header background", c.model.headerBg ?? "")),
+            sel(color("headerFont", "Header text colour", c.model.headerFont ?? "")),
             sel(text("headerGroup", "Header group", raw("headerGroup", ""), "e.g. Planned (adjacent columns with the same text share a band)")),
             sel(toggle("wrap", "Wrap text (max 2 lines)", raw("wrap", "false") === "true")),
             sel(dropdown("alignment", "Alignment", ALIGN, raw("alignment", "auto"))),

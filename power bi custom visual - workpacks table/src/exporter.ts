@@ -194,8 +194,8 @@ export function buildXlsxParts<Id>(x: ExportInput<Id>): Record<string, string> {
     const groupRow = !!x.groups;
     const headerRows = groupRow ? 2 : 1;
     const fmts = x.cols.map((c, i) => excelFormat(c, x.sourceFormats[i]));
-    const head = (align?: string): number => book.id({ font: argb(t.onPrimary), bold: true, fill: argb(t.primary), align, wrap: true });
-    const band = book.id({ font: argb(t.onPrimary), bold: true, fill: argb(t.primaryHover), align: "center" });
+    const head = (align?: string): number => book.id({ font: argb(t.hdrFg), bold: true, fill: argb(t.hdrBg), align, wrap: true });
+    const band = book.id({ font: argb(t.hdrFg), bold: true, fill: argb(t.hdrBg), align: "center" });
     const rowsXml: string[] = [];
     const merges: string[] = [];
 
@@ -264,7 +264,7 @@ export function buildXlsxParts<Id>(x: ExportInput<Id>): Record<string, string> {
     x.cols.forEach((col, ci) => {
         if (col.display !== "bar" || lastData <= headerRows) return;
         const ref = `${colRef(ci)}${headerRows + 1}:${colRef(ci)}${lastData}`;
-        const color = argb(col.constAccent) ?? argb(t.primary);
+        const color = argb(col.constAccent) ?? argb(t.seq[0].solid);
         const lo = '<cfvo type="num" val="0"/>';
         const hi = col.barMax > 0 ? `<cfvo type="num" val="${col.barMax}"/>` : col.isPercent ? '<cfvo type="num" val="1"/>' : '<cfvo type="max"/>';
         cf.push(`<conditionalFormatting sqref="${ref}"><cfRule type="dataBar" priority="${prio++}"><dataBar>${lo}${hi}<color rgb="${color}"/></dataBar></cfRule></conditionalFormatting>`);

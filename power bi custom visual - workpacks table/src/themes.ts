@@ -11,9 +11,13 @@ export interface Theme {
     mode: Mode;
     /** Card / table body background: surface, or "transparent" in transparent mode. */
     card: string;
+    /** UI chrome colour (links, actions, eyebrow, selection, focus): near-black in Light, white in Dark / Transparent. */
     primary: string;
     primaryHover: string;
     teal: string;
+    /** Column header row: background + text. */
+    hdrBg: string;
+    hdrFg: string;
     ink: string;
     text: string;
     muted: string;
@@ -40,9 +44,11 @@ const NEUTRALS = {
 export const BASE: Theme = {
     mode: "light",
     card: "#FFFFFF",
-    primary: "#1C75B5",
-    primaryHover: "#005E8F",
-    teal: "#2196A1",
+    primary: "#14212E",
+    primaryHover: "#3A4A5C",
+    teal: "#14212E",
+    hdrBg: "#FFFFFF",
+    hdrFg: "#14212E",
     ink: "#14212E",
     text: "#3A4A5C",
     muted: "#66788A",
@@ -66,7 +72,7 @@ export const BASE: Theme = {
 export const STATUS_ROLES: StatusRole[] = ["positive", "warning", "negative", "neutral", "notDefined"];
 export const COLOR_ROLES: ColorRole[] = ["primary", "dv1", "dv2", "dv3", "dv4", "dv5", ...STATUS_ROLES];
 
-export interface ThemeOverrides { primary?: string; primaryHover?: string; teal?: string; }
+export interface ThemeOverrides { primary?: string; primaryHover?: string; teal?: string; headerBg?: string; headerFont?: string; }
 
 /** Dark neutrals; brand colours (primary / status / data-viz solids) stay, tints are re-mixed on the dark surface. */
 const DARK = {
@@ -81,32 +87,54 @@ const DARK = {
     onPrimary: "#FFFFFF"
 };
 
+const isHex = (v?: string): v is string => !!v && /^#[0-9a-f]{6}$/i.test(v);
+
 export function resolveTheme(o: ThemeOverrides = {}, mode: string = "light"): Theme {
-    const base = BASE;
-    const ok = (v?: string): v is string => !!v && /^#[0-9a-f]{6}$/i.test(v);
-    const t: Theme = {
-        ...base,
-        primary: ok(o.primary) ? o.primary : base.primary,
-        primaryHover: ok(o.primaryHover) ? o.primaryHover : base.primaryHover,
-        teal: ok(o.teal) ? o.teal : base.teal
-    };
-    if (mode !== "dark" && mode !== "transparent") return t;
-    const onDark = (solid: string): StatusSet => ({ solid, tint: mix(solid, DARK.surface, 0.3), text: mix(solid, "#FFFFFF", 0.55) });
-    const status = <Record<StatusRole, StatusSet>>{};
-    for (const r of STATUS_ROLES) status[r] = onDark(t.status[r].solid);
-    status.notDefined = { solid: DARK.lineStrong, tint: DARK.canvas, text: DARK.muted };
-    return {
-        ...t, ...DARK, mode, status,
-        primary: readable(t.primary), primaryHover: readable(t.primaryHover), teal: readable(t.teal),
+    const dark = mode === "dark" || mode === "transparent";
+    // Overrides stay optional; in Dark / Transparent a too-dark one is lifted so it still reads.
+    const pick = (v: string | undefined, def: string): string => isHex(v) ? (dark ? readable(v) : v) : def;
+    const base: Theme = dark ? {
+        ...BASE, ...DARK, mode: <Mode>mode,
         card: mode === "transparent" ? "transparent" : DARK.surface,
-        seq: t.seq.map(s => ({ solid: s.solid, tint: mix(s.solid, DARK.surface, 0.3) }))
+        primary: "#FFFFFF", primaryHover: DARK.text, teal: "#FFFFFF",
+        // Transparent: the sticky header stays opaque (rows scroll under it), same tone as the filter row.
+        hdrBg: mode === "transparent" ? DARK.canvas : DARK.surface, hdrFg: DARK.ink,
+        status: <Record<StatusRole, StatusSet>>{},
+        seq: BASE.seq.map(x => ({ solid: x.solid, tint: mix(x.solid, DARK.surface, 0.3) }))
+    } : BASE;
+    if (dark) {
+        for (const r of STATUS_ROLES) base.status[r] = { solid: BASE.status[r].solid, tint: mix(BASE.status[r].solid, DARK.surface, 0.3), text: mix(BASE.status[r].solid, "#FFFFFF", 0.55) };
+        base.status.notDefined = { solid: DARK.lineStrong, tint: DARK.canvas, text: DARK.muted };
+    }
+    const primary = pick(o.primary, base.primary);
+    const hdrBg = isHex(o.headerBg) ? o.headerBg : base.hdrBg;
+    return {
+        ...base,
+        primary,
+        primaryHover: pick(o.primaryHover, base.primaryHover),
+        teal: pick(o.teal, base.teal),
+        onPrimary: contrastText(primary),
+        hdrBg,
+        hdrFg: isHex(o.headerFont) ? o.headerFont : isHex(o.headerBg) ? contrastText(hdrBg) : base.hdrFg
     };
+}
+
+/** Black-ish or white text, whichever reads on `bg`. */
+export function contrastText(bg: string): string {
+    return luminance(bg) > 0.4 ? "#14212E" : "#FFFFFF";
+}
+
+/** CSS variables for a header cell (root default, or one column's override). */
+export function headerVars(bg: string, fg: string): Record<string, string> {
+    return { "--hdrBg": bg, "--hdrFg": fg, "--hdrHover": mix(fg, bg, 0.12), "--hdrLine": rgba(fg, 0.25) };
 }
 
 /** Solid / tint / text-on-tint for a colour role in a theme. */
 export function roleColors(t: Theme, role: ColorRole): StatusSet {
     const dark = t.mode !== "light";
-    if (role === "primary") return { solid: t.primary, tint: mix(t.primary, t.surface, dark ? 0.3 : 0.14), text: dark ? mix(t.primary, "#FFFFFF", 0.55) : t.primary };
+    // Data colour role "primary" keeps the brand blue (data-viz 1); the UI chrome primary is black / white.
+    const brand = t.seq[0].solid;
+    if (role === "primary") return { solid: brand, tint: mix(brand, t.surface, dark ? 0.3 : 0.14), text: dark ? mix(brand, "#FFFFFF", 0.55) : brand };
     if (role.startsWith("dv")) {
         const s = t.seq[Number(role.slice(2)) - 1] ?? t.seq[0];
         if (dark) return { solid: s.solid, tint: mix(s.solid, t.surface, 0.3), text: mix(s.solid, "#FFFFFF", 0.55) };
@@ -131,7 +159,8 @@ export function cssVars(t: Theme): Record<string, string> {
         "--surface": t.surface,
         "--card": t.card,
         "--onPrimary": t.onPrimary,
-        "--focusRing": rgba(t.primary, 0.2)
+        "--focusRing": rgba(t.primary, 0.2),
+        ...headerVars(t.hdrBg, t.hdrFg)
     };
     for (const r of STATUS_ROLES) {
         v[`--${r}`] = t.status[r].solid;
@@ -197,7 +226,6 @@ export function roleForHex(hex: string): ColorRole | null {
     for (let i = 0; i < t.seq.length; i++) {
         if (t.seq[i].solid.toUpperCase() === h) return i === 0 ? "primary" : <ColorRole>`dv${i + 1}`;
     }
-    if (t.primary.toUpperCase() === h) return "primary";
     return null;
 }
 

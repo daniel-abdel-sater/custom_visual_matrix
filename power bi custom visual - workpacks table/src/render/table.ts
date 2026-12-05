@@ -1,6 +1,6 @@
 /* Virtualised DOM table: header strip, sticky header + filter row + total row, footer (spec §4, §7, §8, §11, §12). */
 
-import { Theme } from "../themes";
+import { contrastText, headerVars, Theme } from "../themes";
 import { ColumnFilter, ColumnModel, DateOp, emptyFilter, NumOp, RowModel, SearchKind, TotalKind } from "../types";
 import {
     CHOICE_NONE, CHOICE_NOTHING, DATE_OPS, filterRows, isFilterActive, isNoInputKind, NUM_OPS_FULL, parseTerms,
@@ -19,6 +19,8 @@ import { buildCsv, buildXlsx, ExportInput, MAX_EXPORT_BYTES, toBase64 } from "..
 
 export interface TableOptions {
     theme: Theme;
+    /** Light palette used for the Excel export (a white sheet), whatever the Mode. */
+    exportTheme?: Theme;
     highContrast: boolean;
     header: { show: boolean; eyebrow: string; title: string; context: string; showCopy: boolean; showClear: boolean; showExport: boolean };
     search: { show: boolean; defaultType: SearchKind; showTypeButton: boolean; bulk: boolean; hint: boolean; hintText: string };
@@ -425,6 +427,12 @@ export class TableView<Id> {
         this.thEls = this.cols.map((col, ci) => {
             const th = el("th", `wpt-th wpt-a-${col.align}`);
             th.scope = "col";
+            if ((col.headerBg || col.headerFont) && !this.opts.highContrast) {
+                const t = this.opts.theme;
+                const bg = col.headerBg ?? t.hdrBg;
+                const vars = headerVars(bg, col.headerFont ?? (col.headerBg ? contrastText(bg) : t.hdrFg));
+                for (const [k, v] of Object.entries(vars)) th.style.setProperty(k, v);
+            }
             const sorted = this.sort?.key === col.key ? this.sort.dir : null;
             th.setAttribute("aria-sort", sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none");
             if (sorted) th.classList.add("sorted");
@@ -1446,7 +1454,7 @@ export class TableView<Id> {
             rows: this.rows,
             indices: this.view,
             cols: this.cols,
-            theme: o.theme,
+            theme: o.exportTheme ?? o.theme,
             groups: hasGroups(this.cols) ? groupSpans(this.cols) : null,
             frozen: o.frozen,
             widths: this.colEls.map(c => parseFloat(c.style.width) || 120),

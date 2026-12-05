@@ -2076,6 +2076,8 @@
                         "text": true
                     }
                 },
+                "headerBg": { "type": { "fill": { "solid": { "color": true } } } },
+                "headerFont": { "type": { "fill": { "solid": { "color": true } } } },
                 "linkUrl": {
                     "type": {
                         "text": true
@@ -2217,6 +2219,12 @@
                         "bool": true
                     }
                 }
+            }
+        },
+        "headerRow": {
+            "properties": {
+                "background": { "type": { "fill": { "solid": { "color": true } } } },
+                "fontColor": { "type": { "fill": { "solid": { "color": true } } } }
             }
         },
         "cardFrame": {

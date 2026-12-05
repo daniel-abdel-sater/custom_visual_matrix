@@ -403,7 +403,8 @@ test("XLSX: valid zip, group band merged, frozen pane, data bar, hyperlink, tota
     assert.ok(sheet.includes('<autoFilter ref="A2:J17"/>'));
     assert.ok(sheet.includes('<row r="18">') && sheet.includes("<v>19810</v>"));
     const styles = strFromU8(files["xl/styles.xml"]);
-    assert.ok(styles.includes('rgb="FF1C75B5"'));                           // header fill (primary)
+    assert.ok(styles.includes('<fgColor rgb="FFFFFFFF"/>') || styles.includes('rgb="FFFFFFFF"')); // header fill (light header)
+    assert.ok(sheet.includes('<color rgb="FF1C75B5"/>'));                   // data bar keeps the brand blue
     assert.ok(styles.includes('rgb="FFFADCD7"'));                           // Count background constant
     assert.ok(styles.includes('rgb="FFE3F2EC"'));                           // On track pill tint
     writeFileSync(".tmp/sample-export.xlsx", bytes);
@@ -464,7 +465,9 @@ test("theme mode: light unchanged, dark swaps neutrals + re-tints, transparent c
     assert.equal(dark.mode, "dark");
     assert.equal(cssVars(dark)["--card"], dark.surface);
     assert.notEqual(dark.surface, "#FFFFFF");
-    assert.equal(dark.primary, light.primary);
+    assert.equal(dark.primary, "#FFFFFF");                                       // no default blue: white in Dark
+    assert.equal(light.primary, "#14212E");                                      // ... near-black in Light
+    assert.equal(roleColors(dark, "primary").solid, "#1C75B5");                  // data colour role keeps the brand blue
     const pos = roleColors(dark, "positive");
     assert.equal(pos.solid, light.status.positive.solid);
     assert.notEqual(pos.tint, light.status.positive.tint);
@@ -473,5 +476,20 @@ test("theme mode: light unchanged, dark swaps neutrals + re-tints, transparent c
     assert.equal(cssVars(tr)["--card"], "transparent");
     assert.equal(tr.surface, dark.surface);
     assert.notEqual(tr.primary, "#123456");                                     // too dark for links on the dark surface → lifted
-    assert.equal(dark.primary, light.primary);
+});
+
+test("column headers: follow Mode by default, unified override, auto-contrast text", () => {
+    const light = resolveTheme();
+    assert.equal(light.hdrBg, light.surface);
+    assert.equal(light.hdrFg, light.ink);
+    const dark = resolveTheme({}, "dark");
+    assert.equal(dark.hdrBg, dark.surface);
+    const tr = resolveTheme({}, "transparent");
+    assert.equal(tr.hdrBg, tr.canvas);                                          // opaque: rows scroll under the sticky header
+    assert.equal(cssVars(tr)["--hdrBg"], tr.canvas);
+    const yellow = resolveTheme({ headerBg: "#FED141" }, "dark");
+    assert.equal(yellow.hdrBg, "#FED141");
+    assert.equal(yellow.hdrFg, "#14212E");                                       // dark text on a light header
+    assert.equal(resolveTheme({ headerBg: "#FED141", headerFont: "#FF0000" }).hdrFg, "#FF0000");
+    assert.equal(resolveTheme({ headerBg: "nope" }).hdrBg, light.hdrBg);
 });

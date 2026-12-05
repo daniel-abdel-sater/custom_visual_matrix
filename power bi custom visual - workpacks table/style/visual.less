@@ -140,14 +140,15 @@
     z-index: 3;
     height: 40px;
     padding: 0;
-    background: var(--primary);
-    color: var(--onPrimary);
+    background: var(--hdrBg);
+    color: var(--hdrFg);
+    box-shadow: inset 0 -1px 0 var(--lineStrong);
     font-size: 13px;
     font-weight: 500;
     text-align: left;
     vertical-align: middle;
 
-    &:hover, &.menu-open, &.resizing { background: var(--primaryHover); }
+    &:hover, &.menu-open, &.resizing { background: var(--hdrHover); }
     &.sorted { font-weight: 700; }
 }
 .wpt-th-in { display: flex; align-items: center; height: 40px; padding: 0 4px 0 12px; gap: 2px; min-width: 0; }
@@ -167,7 +168,7 @@
     font: inherit;
     cursor: pointer;
 
-    &:focus-visible { outline: 2px solid var(--onPrimary); outline-offset: 1px; border-radius: 3px; }
+    &:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; border-radius: 3px; }
 }
 .wpt-th-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wpt-sorti { display: inline-flex; flex: none; opacity: .7; }
@@ -184,13 +185,13 @@
     border: 0;
     border-radius: 4px;
     background: transparent;
-    color: var(--onPrimary);
+    color: inherit;
     cursor: pointer;
     opacity: 0;
 
     .wpt-th:hover &, .wpt-th.menu-open &, &:focus-visible { opacity: 1; }
-    &:hover { background: rgba(255, 255, 255, .16); }
-    &:focus-visible { outline: 2px solid var(--onPrimary); outline-offset: -2px; }
+    &:hover { background: var(--hdrLine); }
+    &:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 }
 /* ⋯ always sits on the right edge of the header cell. */
 .wpt-a-right .wpt-sortbtn, .wpt-a-center .wpt-sortbtn { margin-left: auto; }
@@ -212,7 +213,7 @@
         top: 10px;
         bottom: 10px;
         width: 1px;
-        background: var(--onPrimary);
+        background: currentColor;
         opacity: 0;
     }
     .wpt-th:hover &::after { opacity: .4; }
@@ -635,7 +636,7 @@
     .wpt-pill { border: 1px solid var(--text); background: transparent; }
     .wpt-dot { background: var(--text); }
     .wpt-bar-f { background: var(--text); }
-    .wpt-th { border-right: 1px solid var(--onPrimary); }
+    .wpt-th { border-right: 1px solid var(--hdrFg); }
     .wpt-tr.sel > td:first-child { box-shadow: inset 3px 0 0 var(--selected, var(--primary)); }
 }
 
@@ -771,13 +772,13 @@
     border: 0;
     border-radius: 4px;
     background: transparent;
-    color: var(--onPrimary);
+    color: inherit;
     opacity: .75;
     cursor: pointer;
 
-    &:hover { opacity: 1; background: rgba(255, 255, 255, .16); }
-    &:focus-visible { opacity: 1; outline: 2px solid var(--onPrimary); outline-offset: -2px; }
-    &.on { opacity: 1; background: var(--onPrimary); color: var(--primary); }
+    &:hover { opacity: 1; background: var(--hdrLine); }
+    &:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: -2px; }
+    &.on { opacity: 1; background: var(--hdrFg); color: var(--hdrBg); }
 }
 .wpt-inp .wpt-stype {
     flex: none;
@@ -839,7 +840,7 @@
 .wpt-gth.wpt-frozen { z-index: 7; }
 .wpt-frozen-last { box-shadow: inset -1px 0 0 var(--lineStrong); }
 .wpt-tr.sel > td.wpt-frozen-last:first-child { box-shadow: inset 3px 0 0 var(--primary), inset -1px 0 0 var(--lineStrong); }
-.wpt-th.wpt-frozen-last, .wpt-gth.wpt-frozen-last { box-shadow: inset -1px 0 0 rgba(255, 255, 255, .35); }
+.wpt-th.wpt-frozen-last, .wpt-gth.wpt-frozen-last { box-shadow: inset -1px 0 0 var(--hdrLine), inset 0 -1px 0 var(--lineStrong); }
 
 // Header group band row (above the column headers).
 .wpt-gth {
@@ -848,8 +849,8 @@
     z-index: 4;
     height: 28px;
     padding: 0 12px;
-    background: var(--primaryHover);
-    color: var(--onPrimary);
+    background: var(--hdrBg);
+    color: var(--hdrFg);
     font-size: 12px;
     font-weight: 700;
     letter-spacing: .02em;
@@ -857,7 +858,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    box-shadow: inset 1px 0 0 rgba(255, 255, 255, .25), inset -1px 0 0 rgba(255, 255, 255, .25);
+    box-shadow: inset 1px 0 0 var(--hdrLine), inset -1px 0 0 var(--hdrLine), inset 0 -1px 0 var(--lineStrong);
 }
 // Solo (ungrouped) column header spans both header rows.
 .wpt-th.wpt-th-solo .wpt-th-in { height: 68px; }

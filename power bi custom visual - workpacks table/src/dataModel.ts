@@ -152,6 +152,8 @@ export function readColumn(c: SourceColumn, index: number, position: number, vis
         weightBy: String(prop(o, "weightBy", "")),
         visible: prop<boolean>(o, "show", true) !== false,
         group: String(prop(o, "headerGroup", "")).trim(),
+        headerBg: fillColor(prop(o, "headerBg", undefined)),
+        headerFont: fillColor(prop(o, "headerFont", undefined)),
         linkUrl: String(prop(o, "linkUrl", "")).trim(),
         deltaSuffix: String(prop(o, "deltaSuffix", "")),
         iconMap: parseIconMap(String(prop(o, "iconMap", ""))),
