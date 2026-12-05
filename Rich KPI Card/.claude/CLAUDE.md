@@ -116,6 +116,7 @@ Skill updated: `/pbi-trend-panel` section G.1 documents the full pattern.
 | L10 | [retry] NumUpDown FX: scalar binding + per-row 4-piece protocol | claude-patterns/numupdown-fx-measure-binding.md | Adding FX lightning-bolt to any numeric input; per-row evaluation; stale render after FX change |
 | L11 | KPI percent ring: auto mode + layout flip | claude-patterns/percent-ring-auto-mode.md | Auto-detecting a % measure; drawing a donut; adding a sibling element beside the hero text |
 | L12 | Bar height: find every coupled value first | claude-patterns/bar-height-coupled-geometry.md | Exposing any hardcoded dimension (height, size, radius) as a format-pane setting |
+| L13 | Vertical alignment: `safe` keyword = no-overlap fallback | claude-patterns/vertical-align-safe-fallback.md | Adding Top/Middle/Bottom alignment to a flex column that can be shorter than its content |
 
 ## Future: Multi-Card Conversion
 - Add `cardCategory` Grouping role to `categories.select`
