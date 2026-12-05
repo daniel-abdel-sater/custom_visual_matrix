@@ -8,7 +8,7 @@ export function accentOf(cell: CellModel, theme: Theme): StatusSet | null {
     if (cell.accent) {
         const role = roleForHex(cell.accent);
         if (role) return roleColors(theme, role);       // token colour → the theme's tint for that role
-        return { solid: cell.accent, tint: mix(cell.accent, "#FFFFFF", 0.2), text: theme.ink };
+        return { solid: cell.accent, tint: mix(cell.accent, theme.surface, theme.mode === "light" ? 0.2 : 0.35), text: theme.ink };
     }
     return cell.role ? roleColors(theme, cell.role) : null;
 }

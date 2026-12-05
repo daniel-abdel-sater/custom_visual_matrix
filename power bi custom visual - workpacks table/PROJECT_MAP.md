@@ -22,7 +22,8 @@ Rows arrive 500 at a time; scroll / Load all call fetchMoreData(true) up to Data
 - Done: v2.2.0.0 — optional Total rows measure → footer "Showing 500 of N rows · 500 loaded".
 - In progress: fx colours never arrive (diagnostics: no relatedObjects column). Wiring matches the table-fx-per-slot skill and Advanced Matrix; awaiting Desktop experiments.
 - v2.2.1.0: restored `ExportContent` privilege (2.2.0.0 had dropped it → export said "doesn't declare the export permission"); `sanitizeSettings` after populate (parent §3.9).
-- Known issues: no dark/transparent theme — the card is always light (`--surface` white).
+- v2.3.0.0: Theme › Mode = light (default) / dark / transparent (`resolveTheme(name, overrides, mode)`; `--card` = table/card background, transparent only in transparent mode; too-dark brand colours lifted to 3:1 on the dark surface). Excel export stays light.
+- Known issues: transparent mode keeps opaque `--surface` on sticky totals, frozen cells, inputs and menus.
 
 ## Gotchas
 - powerbi-visuals-utils-formattingutils must stay ~6.1.2 (7.0.0 breaks `pbiviz package`, parent §1.5).

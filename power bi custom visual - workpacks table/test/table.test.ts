@@ -450,3 +450,28 @@ test("Total rows measure (v2.2) is never a table or tooltip column", () => {
     assert.equal(m.tooltipColumns.length, 0);
     assert.ok(!m.allColumns.some(c => c.name === "Total rows"));
 });
+
+import { cssVars, resolveTheme, roleColors } from "../src/themes";
+
+test("theme mode: light unchanged, dark swaps neutrals + re-tints, transparent clears the card only", () => {
+    const light = resolveTheme("workpacks");
+    assert.equal(light.surface, "#FFFFFF");
+    assert.equal(cssVars(light)["--card"], "#FFFFFF");
+    assert.deepEqual(roleColors(light, "positive"), THEMES.workpacks.status.positive);
+    assert.equal(roleColors(light, "primary").tint, roleColors(resolveTheme("workpacks", {}, "bogus"), "primary").tint);
+
+    const dark = resolveTheme("workpacks", {}, "dark");
+    assert.equal(dark.mode, "dark");
+    assert.equal(cssVars(dark)["--card"], dark.surface);
+    assert.notEqual(dark.surface, "#FFFFFF");
+    assert.equal(dark.primary, light.primary);
+    const pos = roleColors(dark, "positive");
+    assert.equal(pos.solid, light.status.positive.solid);
+    assert.notEqual(pos.tint, light.status.positive.tint);
+
+    const tr = resolveTheme("kent", { primary: "#123456" }, "transparent");
+    assert.equal(cssVars(tr)["--card"], "transparent");
+    assert.equal(tr.surface, dark.surface);
+    assert.notEqual(tr.primary, "#123456");                                     // too dark for links on the dark surface → lifted
+    assert.equal(dark.primary, light.primary);
+});

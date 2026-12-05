@@ -4,7 +4,7 @@
         "displayName": "WorkPacks Table",
         "guid": "WorkPacksTable",
         "visualClassName": "Visual",
-        "version": "2.2.1.0",
+        "version": "2.3.0.0",
         "description": "Flat branded table: search on every column, status pills, data bars, deltas, copy actions, sticky header and totals, WorkPacks and KENT themes.",
         "supportUrl": "https://workpacks.com",
         "gitHubUrl": ""

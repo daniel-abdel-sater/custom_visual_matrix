@@ -74,6 +74,15 @@
                         ]
                     }
                 },
+                "mode": {
+                    "type": {
+                        "enumeration": [
+                            { "value": "light", "displayName": "Light" },
+                            { "value": "dark", "displayName": "Dark" },
+                            { "value": "transparent", "displayName": "Transparent" }
+                        ]
+                    }
+                },
                 "primary": {
                     "type": {
                         "fill": {

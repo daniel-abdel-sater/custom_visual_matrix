@@ -25,7 +25,7 @@ import DataView = powerbi.DataView;
 import DataViewTable = powerbi.DataViewTable;
 
 type Row = RowModel<ISelectionId>;
-const VERSION = "2.2.1.0";
+const VERSION = "2.3.0.0";
 
 export class Visual implements IVisual {
     private host: IVisualHost;
@@ -315,7 +315,7 @@ export class Visual implements IVisual {
         const hex = (c: formattingSettings.ColorPicker): string => c.value?.value ?? "";
         let theme = resolveTheme(dropdownValue(s.theme.theme) || "workpacks", {
             primary: hex(s.theme.primary), primaryHover: hex(s.theme.primaryHover), teal: hex(s.theme.teal)
-        });
+        }, dropdownValue(s.theme.mode));
         const p = this.host.colorPalette;
         if (p.isHighContrast) {
             const fg = p.foreground?.value ?? "#000000";
@@ -324,13 +324,14 @@ export class Visual implements IVisual {
             const st = { solid: fg, tint: bg, text: fg };
             theme = {
                 ...theme, primary: fg, primaryHover: sel, teal: fg, ink: fg, text: fg, muted: fg,
-                lineStrong: fg, border: fg, gridline: fg, canvas: bg, surface: bg, onPrimary: bg,
+                mode: "light", lineStrong: fg, border: fg, gridline: fg, canvas: bg, surface: bg, card: bg, onPrimary: bg,
                 status: { positive: st, warning: st, negative: st, neutral: st, notDefined: st },
                 seq: theme.seq.map(() => ({ solid: fg, tint: bg }))
             };
         }
         const vars = cssVars(theme);
         for (const [k, v] of Object.entries(vars)) this.root.style.setProperty(k, v);
+        this.root.style.colorScheme = theme.mode === "light" || p.isHighContrast ? "light" : "dark";
         if (p.isHighContrast) this.root.style.setProperty("--selected", p.foregroundSelected?.value ?? "#000");
         else this.root.style.removeProperty("--selected");
         return theme;

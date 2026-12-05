@@ -1,6 +1,6 @@
 {
   "name": "workpacks-table",
-  "version": "2.2.1.0",
+  "version": "2.3.0.0",
   "description": "Power BI custom visual: flat WorkPacks table with per-column search, status pills, data bars, deltas, copy actions and client theming.",
   "scripts": {
     "pbiviz": "pbiviz",

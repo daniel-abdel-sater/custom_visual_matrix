@@ -42,6 +42,11 @@ const THEMES: powerbi.IEnumMember[] = [
     { value: "workpacks", displayName: "WorkPacks" },
     { value: "kent", displayName: "KENT" }
 ];
+const MODES: powerbi.IEnumMember[] = [
+    { value: "light", displayName: "Light" },
+    { value: "dark", displayName: "Dark" },
+    { value: "transparent", displayName: "Transparent" }
+];
 const SEARCH_TYPES: powerbi.IEnumMember[] = [
     { value: "contains", displayName: "Contains" },
     { value: "exact", displayName: "Exact match" },
@@ -55,12 +60,13 @@ const DENSITY: powerbi.IEnumMember[] = [
 
 class ThemeCard extends Card {
     theme = dropdown("theme", "Theme", THEMES);
+    mode = dropdown("mode", "Mode", MODES);
     primary = color("primary", "Primary override", "");
     primaryHover = color("primaryHover", "Primary hover override", "");
     teal = color("teal", "Eyebrow override", "");
     name = "theme";
     displayName = "Theme";
-    slices = [this.theme, this.primary, this.primaryHover, this.teal];
+    slices = [this.theme, this.mode, this.primary, this.primaryHover, this.teal];
 }
 
 class HeaderCard extends Card {
