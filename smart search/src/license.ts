@@ -4,21 +4,6 @@ import powerbi from "powerbi-visuals-api";
 import IVisualHost = powerbi.extensibility.visual.IVisualHost;
 
 /**
- * Owner backdoor key — starts with "daniel-" per request.
- * Seven 4-char mixed-case alphanumeric chunks, hyphen-separated.
- *
- * We compare against the cryptographically unique TAIL (everything from "x9K7"
- * onward) rather than the full literal so PBI's TextInput "leading character
- * loss on paste" quirk doesn't break a correctly-pasted key. Any value that
- * ENDS with the tail is accepted as the owner key.
- *
- * NOTE: This is plain-text in the bundled visual.js — anyone with the
- * .pbiviz can `grep` it. Acceptable for internal / pre-launch honor-system
- * use. Rotate or remove before broad public distribution.
- */
-const BACKDOOR_TAIL = "x9K7-pQ4v-N2mZ-8bLf-P3wR-tYjH-5cQa";
-
-/**
  * Offline license keys — format SS-XXXX-XXXX-XXXX-XXXX (80 random bits), parent §P43.
  * Only the SHA-256 of each issued key ships in the bundle.
  * Issue a key: add its SHA-256 hex here and bump the version.
@@ -48,15 +33,9 @@ export class LicenseService {
         this.currentKey = (key || "").trim();
     }
 
-    /**
-     * Pro when AppSource reports an Active plan OR the owner backdoor TAIL matches.
-     * Using `endsWith` (not strict equality) so PBI's TextInput "leading-character
-     * loss on paste" quirk doesn't break a correctly-pasted key.
-     */
+    /** Pro when AppSource reports an Active plan OR a valid offline key is set. */
     isPro(): boolean {
-        return this.appsourcePro ||
-               (this.currentKey !== "" && this.currentKey.endsWith(BACKDOOR_TAIL)) ||
-               verifyLicenseOffline(this.currentKey);
+        return this.appsourcePro || verifyLicenseOffline(this.currentKey);
     }
 
     /** True once the async AppSource check has resolved at least once. */

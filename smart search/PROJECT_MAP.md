@@ -7,7 +7,7 @@ A Power BI search slicer: users type or paste terms (chips) matched with Contain
 - src/visual.ts — everything: update loop, parsing, filtering, DOM, chips, suggestions, persistence
 - src/settings.ts — format pane cards (Pro, Search Settings, Selection, Appearance, Mode Buttons, Scale)
 - src/FilterEngine.ts — contains / exact / fuzzy (fuse.js) matching, multi-term + negation
-- src/license.ts — AppSource plan check + owner backdoor key + hashed offline `SS-` keys
+- src/license.ts — AppSource plan check + hashed offline `SS-` keys
 - src/ApiService.ts — AI webhook POST `{ query, fields }` → `{ values }`
 - capabilities.json — roles (Search Fields, Default Selection), objects, table mapping
 - style/visual.less — all styling

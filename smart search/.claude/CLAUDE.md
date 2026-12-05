@@ -11,7 +11,6 @@
 - Selection = chips. Every path that adds a chip (Enter, paste, suggestion click) must call `enforceSingleSelect()`; format-pane Single select trims to the newest chip.
 - Text-typed settings (`searchSettings.defaultMode`, `pro.licenseKey`) are read from `dv.metadata.objects`, not formattingSettings (parent §11.0c).
 - Pro reject pass in `update()` persists with `merge`, never `replace` (replace wipes `licenseKey`).
-- Owner backdoor key lives in `src/license.ts` (`BACKDOOR_TAIL`), plain text in the bundle.
 - Offline keys (parent §P43): `SS-XXXX-XXXX-XXXX-XXXX`, SHA-256 in `KEY_HASHES` (`src/license.ts`). Key is read from `license.licenseKey` first (report generators), then `pro.licenseKey` (in-visual bar).
 - `general.filter` must stay declared in capabilities: without it `applyJsonFilter` (no-match / Require Selection blanking) never reaches other visuals.
 - Theme = `appearance.themeMode` (light | dark | transparent). `darkMode` stays in capabilities only for migration (`resolveThemeMode` in visual.ts). Transparent = `slicer-dark` + `slicer-transparent` classes; `--search-bg` is cleared so popovers keep their opaque dark fallback.
