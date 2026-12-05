@@ -104,6 +104,7 @@
 | §2.9 | Highlight mode (cross-filter data) | claude-patterns/ch2-dataview-types-and-parsing.md | Sibling visual cross-filters yours |
 | §2.10 | Matrix subtotal emission protocol (4 traps) | claude-patterns/ch2-matrix-subtotal-protocol.md | Visual needs subtotal / grand-total nodes from matrix mapping |
 | §2.11 | Measure roles must accept text (FORMAT() returns a string → label renders empty) | claude-patterns/measure-roles-accept-text.md | Any Measure role whose value the visual only displays |
+| §2.14 | A `Grouping` role takes a column, never a measure: a measure there returns no rows → landing page. Docs / POCs must match each role's `kind` | claude-patterns/grouping-role-takes-column.md | Writing USER_GUIDE / POC bindings; "fields are bound but the landing page shows" |
 
 ### Format pane & settings
 | Anchor | Topic | File | Relevant when… |
