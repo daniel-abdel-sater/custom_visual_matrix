@@ -135,13 +135,15 @@ function detectAxisType(colMeta: any, samples: any[]): AxisType {
 }
 
 /** Sort unique axis keys using the detected axis type's natural ordering.
- *  Date  \u2192 chronological (timestamp). Number \u2192 numeric. Text \u2192 locale string compare.
+ *  Date  \u2192 chronological (timestamp). Number \u2192 numeric. Text \u2192 dataView (first-seen)
+ *  order, so the model's Sort-by-column (e.g. Month by MonthNo) is respected.
  *  Unparseable values within a typed axis fall to the end (preserving first-seen order among themselves). */
 function sortByAxisType(order: string[], rawByKey: Map<string, any>, type: AxisType): string[] {
+  if(type === "text") return [...order];
   const firstSeen = new Map<string, number>();
   order.forEach((k, i) => firstSeen.set(k, i));
 
-  const keyOf = (k: string): number | string | undefined => {
+  const keyOf = (k: string): number | undefined => {
     const raw = rawByKey.get(k);
     if(raw == null) return undefined;
     if(type === "date"){
@@ -156,9 +158,7 @@ function sortByAxisType(order: string[], rawByKey: Map<string, any>, type: AxisT
       const n = Number(String(raw).trim());
       return isFinite(n) ? n : undefined;
     }
-    // text
-    if(raw instanceof Date) return raw.toISOString();
-    return String(raw);
+    return undefined;
   };
 
   return [...order].sort((a, b) => {
@@ -166,8 +166,7 @@ function sortByAxisType(order: string[], rawByKey: Map<string, any>, type: AxisT
     if(ka === undefined && kb === undefined) return firstSeen.get(a)! - firstSeen.get(b)!;
     if(ka === undefined) return 1;
     if(kb === undefined) return -1;
-    if(typeof ka === "number" && typeof kb === "number") return ka - kb;
-    return String(ka).localeCompare(String(kb), undefined, { numeric: true, sensitivity: "base" });
+    return ka - kb;
   });
 }
 
