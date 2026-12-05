@@ -28,12 +28,13 @@
   box-sizing: border-box;
   * { box-sizing: border-box; }
 
-  /* Transparent theme: dark palette, but the root, toolbar and grid panes drop their
-     fill so the report page shows through. Cells, chips, popups, alert panel keep theirs. */
+  /* Transparent theme: dark palette, but the root, toolbar, grid panes and alert panel drop their
+     fill so the report page shows through. Cells, chips, inputs and popups keep theirs. */
   &.hm-transparent {
     background: transparent;
     .hm-toolbar { background: transparent; }
     .hm-grid-wrap, .hm-corner, .hm-colhdr, .hm-colhdr.col-hdr-bottom, .hm-rowlbl, .hm-data { background: transparent; box-shadow: none; }
+    .hm-panel { background: transparent; }
   }
 
   &.hm-light {
