@@ -4,7 +4,7 @@
         "displayName": "Compact Slicer",
         "guid": "compactSlicerE3EAD9DB",
         "visualClassName": "Visual",
-        "version": "1.0.1.0",
+        "version": "1.0.2.0",
         "description": "Compact single-row slicer for numeric or date fields. Supports Between, Greater than, Less than, and Equals operators with an inline dual-thumb slider, live filtering, and a right-click restore menu.",
         "supportUrl": "https://visuals.danbistudio.com/",
         "gitHubUrl": "https://danbistudio.com"

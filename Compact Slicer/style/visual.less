@@ -17,6 +17,7 @@
     --cs-accent:       #2563eb;
     --cs-accent-soft:  #eff6ff;
     --cs-danger:       #dc2626;
+    --cs-tooltip-fg:   #ffffff;
 
     /* Component-level overrides (JS sets these from format pane) */
     --cs-pill-bg:        var(--cs-surface);
@@ -50,7 +51,9 @@
     * { box-sizing: border-box; }
 
     &.cs-dark {
+        --cs-bg:            #262a31;
         --cs-surface:       #1c1f24;
+        --cs-tooltip-fg:    #1c1f24;
         --cs-ink:           #ecedef;
         --cs-ink-2:         #b9bdc5;
         --cs-muted:         #8b9098;
@@ -70,6 +73,7 @@
        pickers can still override on a per-component basis. Text/border/track
        tokens still inherit from light or dark (whichever was resolved). */
     &.cs-transparent {
+        --cs-bg:       transparent;
         --cs-surface:  transparent;
         --cs-pill-bg:  transparent;
         --cs-area-bg:  transparent;
@@ -438,7 +442,7 @@
                 left: 50%;
                 transform: translateX(-50%);
                 background: var(--cs-ink);
-                color: var(--cs-surface);
+                color: var(--cs-tooltip-fg);
                 font-size: calc(var(--text-scale) * 11px);
                 font-weight: 500;
                 padding: calc(var(--scale) * 4px) calc(var(--scale) * 7px);
