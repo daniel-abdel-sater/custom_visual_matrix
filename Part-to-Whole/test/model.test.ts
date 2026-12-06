@@ -116,14 +116,25 @@ test("waffleGrid fits the area and reduces under 4 px", () => {
 
 test("layout: legend regions never overlap the chart", () => {
     for (const position of ["right", "left", "top", "bottom"] as const) for (const [W, H] of [[300, 200], [800, 500], [2560, 1440]]) {
-        const l = computeLayout({ width: W, height: H, legend: { show: true, position, align: "middle", widthPct: 60, contentHeight: 900, minHeight: 0 } });
+        const l = computeLayout({ width: W, height: H, chartPct: 0, legend: { show: true, position, align: "middle", widthPct: 60, contentHeight: 900, minHeight: 0 } });
         const a = l.legend!, b = l.chart;
         const overlap = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h && b.w > 0 && b.h > 0;
         assert.equal(overlap, false, `${position} ${W}x${H}`);
         assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= W && a.y + a.h <= H);
     }
-    assert.equal(computeLayout({ width: 300, height: 200, legend: { show: true, position: "bottom", align: "middle", widthPct: 60, contentHeight: 300, minHeight: 90 } }).legend, null);
-    assert.equal(computeLayout({ width: 150, height: 100, legend: { show: true, position: "bottom", align: "middle", widthPct: 60, contentHeight: 100, minHeight: 0 } }).legend, null);
+    assert.equal(computeLayout({ width: 300, height: 200, chartPct: 0, legend: { show: true, position: "bottom", align: "middle", widthPct: 60, contentHeight: 300, minHeight: 90 } }).legend, null);
+    assert.equal(computeLayout({ width: 150, height: 100, chartPct: 0, legend: { show: true, position: "bottom", align: "middle", widthPct: 60, contentHeight: 100, minHeight: 0 } }).legend, null);
+});
+
+test("layout: chart size % splits the container, the legend gets the rest", () => {
+    const leg = (position: "right" | "bottom") => ({ show: true, position, align: "middle" as const, widthPct: 60, contentHeight: 200, minHeight: 0 });
+    const r = computeLayout({ width: 1032, height: 600, chartPct: 70, legend: leg("right") });   // inner 1000, gap 24 → 976 split
+    assert.equal(Math.round(r.chart.w), Math.round(976 * 0.7));
+    assert.equal(Math.round(r.legend!.w), Math.round(976 * 0.3));
+    const b = computeLayout({ width: 800, height: 632, chartPct: 70, legend: leg("bottom") });    // inner h 600 → 576 split
+    assert.equal(Math.round(b.chart.h), Math.round(576 * 0.7));
+    assert.equal(Math.round(b.legend!.h), Math.round(576 * 0.3));
+    assert.equal(b.legend!.scroll, true);                                                      // 200 px of rows in 173 px
 });
 
 test("placeBlock alignment on the cross axis", () => {

@@ -11,7 +11,7 @@ import {
     StartCorner, waffleGrid
 } from "./layout";
 import { Interactivity } from "./interactivity";
-import { clear, el, svg } from "./render/dom";
+import { clear, el, FONT, measure, svg } from "./render/dom";
 import { renderLegend } from "./render/legendTable";
 import { hideIndicator, IndicatorData, IndicatorFonts, renderIndicator, rowHeight, stackHeight } from "./render/indicator";
 import { renderDonut } from "./render/donut";
@@ -25,7 +25,7 @@ import VisualUpdateOptions = powerbi.extensibility.visual.VisualUpdateOptions;
 import DataView = powerbi.DataView;
 import VisualTooltipDataItem = powerbi.extensibility.VisualTooltipDataItem;
 
-export const VERSION = "1.0.0.0";
+export const VERSION = "1.1.0.0";
 let instances = 0;
 
 export class Visual implements IVisual {
@@ -179,7 +179,8 @@ export class Visual implements IVisual {
         this.msgBox.style.display = "none";
         const shape = s.shape;
         if (shape !== this.lastShape) { clear(this.shapes); this.lastShape = shape; }
-        this.shapes.setAttribute("class", "ptw-shapes " + shape);
+        const vertical = shape === "bar" && dd(s.chart.barOrientation) === "vertical";
+        this.shapes.setAttribute("class", "ptw-shapes " + shape + (vertical ? " vertical" : ""));
         this.svgEl.setAttribute("width", String(W));
         this.svgEl.setAttribute("height", String(H));
         const empty = vm.items.length === 0;
@@ -196,7 +197,7 @@ export class Visual implements IVisual {
         const note = [vm.truncated ? `Showing top ${vm.shownCount}` : "", vm.skipped ? `${vm.skipped} skipped (negative or blank)` : ""].filter(Boolean).join(" · ");
         const legendOn = L.show.value && vm.hasLegend && !empty;
         const lay = computeLayout({
-            width: W, height: H,
+            width: W, height: H, chartPct: s.chart.chartSize.value,
             legend: { show: legendOn, position: <LegendPos>dd(L.position), align: <Align>s.legendAlign(), widthPct: s.legendWidth(), contentHeight: legendContentHeight(m, rows.length, !!note), minHeight: legendContentHeight(m, Math.min(1, rows.length), false) - (m.showTotal && !m.inline ? legendRowHeight(m) : 0) }
         });
         if (lay.legend) {
@@ -235,18 +236,34 @@ export class Visual implements IVisual {
             }
         } else if (shape === "bar") {
             const b = s.barLabels;
-            const indH = ind ? rowHeight(fonts) : 0;
-            const scale = scaleRowHeight({ showScale: b.showScale.value, scaleFont: b.scaleFontSize.value });
-            const blockH = Math.min(chart.h, indH + s.thickness() + 2 * LIFT_ROOM + scale);
-            const blk = placeBlock(chart, chart.w, blockH, align, true);
-            if (ind) renderIndicator(this.indBox, ind, fonts, "row", { x: blk.x, y: blk.y, w: blk.w, h: indH });
-            renderBar(this.shapes, vm.items, {
+            const scaleRight = !vm.hasLegend && vm.target ? `100% · target ${this.fmt(vm.target)}` : `100% · ${this.fmt(vm.total)}`;
+            const opts = {
                 thickness: s.thickness(), cornerRadius: s.cornerRadius(), gap: s.chart.gap.value,
                 insideLabels: s.chart.insideLabels.value, insideFont: b.insideFontSize.value,
-                showScale: b.showScale.value, scaleFont: b.scaleFontSize.value,
-                scaleRight: !vm.hasLegend && vm.target ? `100% · target ${this.fmt(vm.target)}` : `100% · ${this.fmt(vm.total)}`,
-                fillFraction: fraction, empty
-            }, { x: blk.x, y: blk.y + indH, w: blk.w, h: blockH - indH });
+                showScale: b.showScale.value, scaleFont: b.scaleFontSize.value, scaleRight, fillFraction: fraction, empty, vertical
+            };
+            if (vertical) {
+                // [scale labels] [column] [indicator stacked beside it]; alignment moves the block across
+                const font = `${opts.scaleFont}px ${FONT}`;
+                const scaleW = opts.showScale ? Math.ceil(Math.max(measure(scaleRight, font), measure("0%", font))) + LIFT_ROOM : 0;
+                const colW = opts.thickness + 2 * LIFT_ROOM;
+                const indW = ind ? Math.min(320, chart.w - scaleW - colW - 32) : 0;
+                const besideInd = indW >= 80 ? ind : null;
+                const blk = placeBlock(chart, Math.min(chart.w, scaleW + colW + (besideInd ? 32 + indW : 0)), chart.h, align, false);
+                const col = { x: blk.x + scaleW + LIFT_ROOM, y: blk.y + LIFT_ROOM, w: opts.thickness, h: Math.max(0, blk.h - 2 * LIFT_ROOM) };
+                renderBar(this.shapes, vm.items, opts, col);
+                if (besideInd) {
+                    const sh = Math.min(col.h, stackHeight(fonts, !!besideInd.change));
+                    renderIndicator(this.indBox, besideInd, fonts, "stack", { x: col.x + col.w + LIFT_ROOM + 32, y: col.y + (col.h - sh) / 2, w: indW, h: sh });
+                }
+            } else {
+                const indH = ind ? rowHeight(fonts) : 0;
+                const scale = scaleRowHeight({ showScale: b.showScale.value, scaleFont: b.scaleFontSize.value });
+                const blockH = Math.min(chart.h, indH + s.thickness() + 2 * LIFT_ROOM + scale);
+                const blk = placeBlock(chart, chart.w, blockH, align, true);
+                if (ind) renderIndicator(this.indBox, ind, fonts, "row", { x: blk.x, y: blk.y, w: blk.w, h: indH });
+                renderBar(this.shapes, vm.items, opts, { x: blk.x, y: blk.y + indH, w: blk.w, h: blockH - indH });
+            }
         } else {
             this.renderWaffleBlock(vm, chart, lay.sideLegend, align, ind, fonts, empty);
         }

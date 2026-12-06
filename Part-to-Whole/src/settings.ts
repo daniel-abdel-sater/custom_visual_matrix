@@ -55,6 +55,8 @@ class ThemeCard extends Card {
 
 class ChartCard extends Card {
     chartType = dropdown("chart", "chartType", "Chart type", "donut");
+    barOrientation = dropdown("chart", "barOrientation", "Orientation", "horizontal");
+    chartSize = num("chartSize", "Chart size %", 0, 0, 90, "Share of the visual the chart takes; the legend gets the rest. 0 = auto.");
     donutThickness = slider("donutThickness", "Thickness", 46, 8, 160);
     barThickness = slider("barThickness", "Thickness", 44, 8, 120);
     donutCornerRadius = slider("donutCornerRadius", "Corner radius", 8, 0, 60);
@@ -67,7 +69,7 @@ class ChartCard extends Card {
     singleColor = color("singleColor", "Color (no legend)", "Empty = the report theme's first colour.");
     trackColor = color("trackColor", "Track color", "Empty = follows Mode.");
     name = "chart"; displayName = "Chart";
-    slices = [this.chartType, this.donutThickness, this.barThickness, this.donutCornerRadius, this.barCornerRadius, this.gap,
+    slices = [this.chartType, this.barOrientation, this.chartSize, this.donutThickness, this.barThickness, this.donutCornerRadius, this.barCornerRadius, this.gap,
         this.donutAlignment, this.barAlignment, this.waffleAlignment, this.insideLabels, this.singleColor, this.trackColor];
 }
 
@@ -195,11 +197,14 @@ export function applyVisibility(s: VisualSettings, hasData: boolean, hasLegend: 
     const shape = s.shape;
     const c = s.chart, l = s.legendTable;
     c.donutThickness.visible = c.donutCornerRadius.visible = shape === "donut";
-    c.barThickness.visible = c.barCornerRadius.visible = c.insideLabels.visible = shape === "bar";
+    c.barThickness.visible = c.barCornerRadius.visible = c.insideLabels.visible = c.barOrientation.visible = shape === "bar";
+    c.chartSize.visible = hasLegend;
     c.gap.visible = shape !== "waffle";
     c.donutAlignment.visible = l.donutAlignment.visible = l.donutWidth.visible = shape === "donut";
     c.barAlignment.visible = l.barAlignment.visible = l.barWidth.visible = shape === "bar";
     c.waffleAlignment.visible = l.waffleAlignment.visible = l.waffleWidth.visible = shape === "waffle";
+    const pos = dd(l.position);
+    if (c.chartSize.value > 0 && (pos === "left" || pos === "right")) l.donutWidth.visible = l.barWidth.visible = l.waffleWidth.visible = false;   // chart size sets it
     c.singleColor.visible = !hasLegend;
     s.dataPoint.visible = s.legendTable.visible = hasLegend;
     s.barLabels.visible = shape === "bar";

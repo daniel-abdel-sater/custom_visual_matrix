@@ -27,12 +27,15 @@ export function renderLegend(box: HTMLElement, rows: LegendRow[], o: LegendOptio
     let bar = o.shareBar, pct = o.showPercent;
     if (o.inline) template = "minmax(0,1fr) auto";
     else {
-        const valW = Math.ceil(Math.max(120, ...[o.totalText, o.valueHeader, ...rows.map(r => r.valueText)]
+        // 120 px floor keeps values aligned, but shrinks in a narrow legend
+        const valW = Math.ceil(Math.max(Math.min(120, rect.w * 0.35), ...[o.totalText, o.valueHeader, ...rows.map(r => r.valueText)]
             .map(t => measure(t, `700 ${o.valueFont}px ${FONT}`))) + 4);
         // narrow legend: drop the share bar, then the % column, before names get squeezed out
         const free = (cols: number) => rect.w - 32 - valW - (cols - 1) * 20;
         if (bar && free(pct ? 4 : 3) - (pct ? 90 : 0) < 150) bar = false;
-        if (!bar && pct && free(3) - 90 < 100) pct = false;
+        // % stays only if the name keeps its real minimum: min(8em, 40%) of the row content (thin scrollbar ~10 px)
+        const content = rect.w - 32 - (scroll ? 10 : 0);
+        if (!bar && pct && free(3) - (scroll ? 10 : 0) - 90 < Math.min(8 * o.nameFont, content * 0.4)) pct = false;
         template = ["minmax(min(8em,40%),1.4fr)", bar ? "minmax(0,2fr)" : "", pct ? "90px" : "", valW + "px"].filter(Boolean).join(" ");
     }
     box.style.setProperty("--lg-cols", template);

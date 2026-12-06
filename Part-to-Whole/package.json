@@ -1,6 +1,6 @@
 {
   "name": "danbi-part-to-whole",
-  "version": "1.0.0.0",
+  "version": "1.1.0.0",
   "description": "Power BI custom visual: DanBI Part-to-Whole, a donut, stacked bar or waffle with a legend that doubles as a table.",
   "scripts": {
     "pbiviz": "pbiviz",

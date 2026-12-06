@@ -125,6 +125,25 @@
                         ]
                     }
                 },
+                "barOrientation": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "horizontal",
+                                "displayName": "Horizontal"
+                            },
+                            {
+                                "value": "vertical",
+                                "displayName": "Vertical"
+                            }
+                        ]
+                    }
+                },
+                "chartSize": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
                 "donutThickness": {
                     "type": {
                         "numeric": true

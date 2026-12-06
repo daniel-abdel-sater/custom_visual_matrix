@@ -12,6 +12,7 @@ export const ENUMS: Record<string, EnumItem[]> = {
     "chart.chartType": [
         { value: "donut", displayName: "Donut" }, { value: "bar", displayName: "Stacked bar" }, { value: "waffle", displayName: "Waffle" }
     ],
+    "chart.barOrientation": [{ value: "horizontal", displayName: "Horizontal" }, { value: "vertical", displayName: "Vertical" }],
     "chart.donutAlignment": ALIGN, "chart.barAlignment": ALIGN, "chart.waffleAlignment": ALIGN,
     "indicator.valueMode": [{ value: "total", displayName: "Total" }, { value: "selection", displayName: "Selection" }],
     "legendTable.position": [

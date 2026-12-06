@@ -41,7 +41,9 @@ export function legendContentHeight(m: LegendMetrics, rows: number, truncNote: b
 
 export interface LayoutInput {
     width: number; height: number;
-    legend: { show: boolean; position: LegendPos; align: Align; widthPct: number; contentHeight: number; minHeight: number };
+    /** Chart share of the container (%) when a legend shows; the legend gets the rest. 0 = auto. */
+    chartPct: number;
+    legend:{ show: boolean; position: LegendPos; align: Align; widthPct: number; contentHeight: number; minHeight: number };
 }
 
 export interface Layout {
@@ -58,10 +60,11 @@ export function computeLayout(i: LayoutInput): Layout {
     const inner: Rect = { x: PAD, y: PAD, w: Math.max(0, W - 2 * PAD), h: Math.max(0, H - 2 * PAD) };
     const L = i.legend;
     if (tiny || !L.show) return { tiny, sideLegend: false, legend: null, chart: inner };
+    const rest = (span: number) => Math.max(0, (span - GAP) * (1 - i.chartPct / 100));   // legend share when chartPct is set
 
     if (L.position === "top" || L.position === "bottom") {
         const lw = Math.min(inner.w, inner.w * L.widthPct / 100);
-        const lh = Math.max(0, Math.min(L.contentHeight, H * 0.45, inner.h - GAP - MIN_CHART));
+        const lh = i.chartPct > 0 ? rest(inner.h) : Math.max(0, Math.min(L.contentHeight, H * 0.45, inner.h - GAP - MIN_CHART));
         if (lh < Math.min(L.minHeight, L.contentHeight)) return { tiny, sideLegend: false, legend: null, chart: inner };   // no room: chart only
         const bottom = L.position === "bottom";
         return {
@@ -70,7 +73,7 @@ export function computeLayout(i: LayoutInput): Layout {
             chart: { x: inner.x, y: bottom ? inner.y : inner.y + lh + GAP, w: inner.w, h: Math.max(0, inner.h - lh - GAP) }
         };
     }
-    const lw = Math.max(0, Math.min(Math.max(220, W * L.widthPct / 100), W - MIN_CHART - GAP - 2 * PAD, inner.w));
+    const lw = i.chartPct > 0 ? rest(inner.w) : Math.max(0, Math.min(Math.max(220, W * L.widthPct / 100), W - MIN_CHART - GAP - 2 * PAD, inner.w));
     const lh = Math.min(L.contentHeight, inner.h);
     const right = L.position === "right";
     return {

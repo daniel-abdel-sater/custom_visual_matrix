@@ -53,6 +53,11 @@ window.T={
  tiny:mount('tiny',300,200,{},{}),
  hc:mount('hc-donut',500,400,{},{}),
  landing:mount('landing',400,240,{},{vals:false}),
+ colRight:mount('bar-vertical-legend-right-size70',820,460,{theme:{mode:'dark'},chart:{chartType:'bar',barOrientation:'vertical',chartSize:70},legendTable:{position:'right'}}),
+ colBottom:mount('bar-vertical-legend-bottom',600,620,{chart:{chartType:'bar',barOrientation:'vertical',barThickness:90}}),
+ colTarget:mount('bar-vertical-no-legend-target',360,420,{chart:{chartType:'bar',barOrientation:'vertical'}},{legend:false,target:true}),
+ donut30:mount('donut-size30-legend-right',820,420,{chart:{chartSize:30},legendTable:{position:'right'}}),
+ waffle70:mount('waffle-size70-legend-bottom',700,620,{chart:{chartType:'waffle',chartSize:70}}),
 };
 // interaction smoke tests
 const row=T.donut.el.querySelector('.lg-row');

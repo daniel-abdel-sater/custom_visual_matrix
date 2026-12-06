@@ -19,6 +19,7 @@ update → settings → buildModel → computeLayout (legend region first, chart
 
 ## Current state
 - Done: v1.0.0.0 — all of SPEC §0–§10 + waffle addendum; harness renders every shape / mode / no-legend+target / HC / landing without errors.
+- Done: v1.1.0.0 — `chart.chartSize` (% of container for the chart, legend gets the rest; 0 = auto, computeLayout `chartPct`) and `chart.barOrientation` (vertical column in render/bar.ts: scale left, indicator stacked right).
 - Not verified in Power BI Desktop yet (drillthrough, bookmarks, report-page tooltips, real theme).
 - Known limits: legend hidden when its region can't fit header + 1 row; bar block is aligned vertically only (full width).
 

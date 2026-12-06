@@ -44,13 +44,14 @@
         cursor: pointer;
         transition: opacity var(--tr) ease, transform var(--tr) ease, d var(--tr) ease, x var(--tr) ease, width var(--tr) ease, fill var(--tr) ease;
     }
-    .ptw-shapes.bar .shape rect { transition: x var(--tr) ease, width var(--tr) ease, fill var(--tr) ease; }
+    .ptw-shapes.bar .shape rect { transition: x var(--tr) ease, y var(--tr) ease, width var(--tr) ease, height var(--tr) ease, fill var(--tr) ease; }
     .inside { text-anchor: middle; dominant-baseline: central; font-weight: 700; pointer-events: none; }
     .scale text { fill: var(--label); }
     .scale text.end { text-anchor: end; }
 
     &.lift .ptw-shapes.donut .shape.hover { transform: translate(var(--lx), var(--ly)); }
     &.lift .ptw-shapes.bar .shape.hover { transform: translateY(-4px); }
+    &.lift .ptw-shapes.bar.vertical .shape.hover { transform: translateX(4px); }
     &.lift .ptw-shapes.waffle .shape.hover { transform: scale(1.04); }
     .ptw-shapes.waffle .cell { transform-box: fill-box; transform-origin: center; }
 
