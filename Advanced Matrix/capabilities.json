@@ -181,9 +181,6 @@
     "general": {
       "displayName": "General",
       "properties": {
-        "filter": {
-          "type": { "filter": true }
-        },
         "themeMode": {
           "displayName": "Theme",
           "type": {

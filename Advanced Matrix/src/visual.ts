@@ -605,7 +605,7 @@ export class HeatmapVisual implements IVisual {
       // select() drops the selection's cross-filter (other visuals never filter).
       this.clearJsonFilter();
       this._lastFilteredScope = null;
-      this.showSelectDiag("cell", ids, this.selectionManager.select(ids as any, shift));
+      this.selectionManager.select(ids as any, shift);
       this.render();
       return;
     }
@@ -794,41 +794,10 @@ export class HeatmapVisual implements IVisual {
     // Clear a leftover JSON filter BEFORE selecting (a later applyJsonFilter drops the selection).
     this.clearJsonFilter();
     this._lastFilteredScope = null;
-    this.showSelectDiag("header", ids, ids.length ? this.selectionManager.select(ids, false) : this.selectionManager.clear());
+    if(ids.length) this.selectionManager.select(ids, false); else this.selectionManager.clear();
     this.render();
   }
 
-  // ponytail: TEMPORARY click diagnostic for the "selection doesn't cross-filter" report.
-  // Remove once the cause is confirmed in Desktop.
-  private _diagEl: HTMLElement | null = null;
-  private _diagTimer = 0;
-  private showSelectDiag(kind: string, ids: any[], result: any){
-    const dv = (this as any)._lastDv as DataView | undefined;
-    const tbl: any = dv?.table;
-    const key0 = ids[0] && typeof ids[0].getKey === "function" ? String(ids[0].getKey()) : "n/a";
-    const parts = [
-      `click=${kind}`,
-      `ids=${ids.length}`,
-      `key0=${key0.length > 70 ? key0.slice(0, 70) + "…" : key0}`,
-      `tbl.identity=${Array.isArray(tbl?.identity) ? tbl.identity.length : "none"}`,
-      `identityFields=${Array.isArray(tbl?.identityFields) ? tbl.identityFields.length : "none"}`,
-      `rows=${tbl?.rows?.length ?? "?"}`,
-      `allowInteractions=${(this.host as any).hostCapabilities?.allowInteractions}`,
-      `jsonFilter=${dv?.metadata?.objects?.["general"]?.["filter"] ? "yes" : "no"}`,
-    ];
-    const show = (status: string) => {
-      if(!this._diagEl){
-        this._diagEl = document.createElement("div");
-        this._diagEl.className = "hm-diag";
-        this.root.appendChild(this._diagEl);
-      }
-      this._diagEl.textContent = [...parts, status, `hasSelection=${this.selectionManager.hasSelection()}`].join(" | ");
-      if(this._diagTimer) clearTimeout(this._diagTimer);
-      this._diagTimer = window.setTimeout(() => { this._diagEl?.remove(); this._diagEl = null; }, 20000);
-    };
-    show("select=pending");
-    Promise.resolve(result).then(() => show("select=resolved"), (e: any) => show(`select=REJECTED ${e?.message ?? e}`));
-  }
   /** Focus a cell visually (scroll + flash) without "selecting" it. Selection state
    *  (`.selected` ring) is reserved for user click \u2014 search finding a cell should NOT
    *  pre-select it, otherwise the user's click toggles selection OFF instead of ON. */
