@@ -167,6 +167,7 @@
 | §7.7 | Scroll wrapper for sticky elements | claude-patterns/ch7-styling-theming.md | Sticky element doesn't stick |
 | §7.8 | Selection border must win against feature borders | claude-patterns/ch7-styling-theming.md | Multiple borders compete on same element |
 | §7.9 | Multi-theme mode (dark/light/transparent) — full recipe, incl. migrating a legacy `darkMode` bool and CSS-only transparent | claude-patterns/pat-theme-mode.md | Adding a 3-way theme picker or a Transparent option to any PBI visual; replacing a `darkMode` toggle without breaking saved reports |
+| §7.10 | Narrow legend / table panels clip values: drop optional columns using the name track's real minimum `min(8em, 40%)` + scrollbar, let fixed floors shrink | claude-patterns/narrow-grid-columns-overflow.md | Grid legend / table with fixed-width columns in a resizable panel; values cut off at 200–400 px |
 
 ### persistProperties / Sandbox / Scaling / What-Never-Works / Debug
 | Anchor | Topic | File | Relevant when… |
