@@ -599,9 +599,11 @@ export class HeatmapVisual implements IVisual {
       _sessionState.selectedKey = _sessionState.selectedKey === key ? null : key;
       const ids = c.selectionIds && c.selectionIds.length > 0 ? c.selectionIds : [c.selectionId];
       console.log("[HM click] selecting", ids.length, "identities; _sessionState.selectedKey =", _sessionState.selectedKey);
-      this.selectionManager.select(ids as any, shift);
+      // Clear a leftover JSON filter BEFORE selecting: an applyJsonFilter call after
+      // select() drops the selection's cross-filter (other visuals never filter).
       this.clearJsonFilter();
       this._lastFilteredScope = null;
+      this.selectionManager.select(ids as any, shift);
       this.render();
       return;
     }
@@ -702,6 +704,10 @@ export class HeatmapVisual implements IVisual {
 
   /** Clear any applyJsonFilter-applied filter. Uses FilterAction.remove (1). */
   private clearJsonFilter(){
+    // Only when a JSON filter exists (applied this session or persisted in the report):
+    // an unconditional remove also wipes the selection-based cross-filter.
+    const persisted = ((this as any)._lastDv as DataView | undefined)?.metadata?.objects?.["general"]?.["filter"];
+    if(this._lastFilteredScope === null && !persisted) return;
     try {
       (this.host as any).applyJsonFilter(null, "general", "filter", 1 /* FilterAction.remove */);
     } catch(e) { /* host may not support remove on empty \u2014 ignore */ }
