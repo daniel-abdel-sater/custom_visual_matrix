@@ -14,3 +14,9 @@
 sockjs only calls `uuid.v4()`, which uuid 11 still exports for CommonJS. Verify: `node -e "require('sockjs'); console.log(require('uuid').v4())"`, then `npm audit` (0 vulnerabilities) and `npx pbiviz package`.
 
 **Impact**: certification's audit step passes without touching Microsoft's tool versions. Re-check when powerbi-visuals-tools updates webpack-dev-server; drop the override once the chain ships a patched uuid.
+
+**Update 2026-12-06 (DanBI Dumbbell)**: the same chain now also reports `websocket-driver` <= 0.8.2 (3 high, 1 critical: `sockjs → faye-websocket / websocket-driver@0.7.5`, e.g. GHSA-c4gv-fww2-jp3r). Patched in 0.8.3. Override both:
+```json
+"overrides": { "uuid": "^11.1.1", "websocket-driver": "^0.8.3" }
+```
+Verify: `node -e "require('sockjs'); require('faye-websocket')"`, `npm audit` (0 vulnerabilities), `npx pbiviz package`. Existing visuals with only the uuid override will show these 4 new advisories on their next `npm audit`.

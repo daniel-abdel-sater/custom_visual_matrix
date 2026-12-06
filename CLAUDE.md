@@ -87,7 +87,9 @@
 | §1.3 | `pbiviz.json` checklist | claude-patterns/ch1-build-config.md | Submitting to AppSource / cert errors on packaging |
 | §1.4 | TypeScript import pattern | claude-patterns/ch1-build-config.md | Starting a new visual file |
 | §1.5 | formattingutils 7.0.0 breaks `pbiviz package` (pin ~6.1.2) | claude-patterns/formattingutils-7-breaks-package.md | Adding / upgrading powerbi-visuals-utils-formattingutils; "Unexpected token 'export'" from localizationLoader |
-| §1.6 | `npm audit` moderate warnings from pbiviz tooling → `overrides: { uuid: "^11.1.1" }` | claude-patterns/npm-audit-pbiviz-uuid.md | Certification `npm audit` step; uuid / sockjs / webpack-dev-server advisories |
+| §1.6 | `npm audit` warnings from pbiviz tooling → `overrides: { uuid: "^11.1.1", "websocket-driver": "^0.8.3" }` | claude-patterns/npm-audit-pbiviz-uuid.md | Certification `npm audit` step; uuid / sockjs / webpack-dev-server advisories |
+| §1.7 | PBIP embedding a custom visual: GUID appears twice in the path → 260-char limit; keep the project root short | claude-patterns/pbip-custom-visual-path-length.md | Building or moving a .pbip whose report embeds a custom visual; "path too long" on open |
+| §1.8 | `eslint-disable` comment for a rule the lint config doesn't load → "Linter found N errors" (package still builds): delete the comment | claude-patterns/eslint-disable-unloaded-rule.md | `pbiviz package` reports lint errors; "Definition for rule ... was not found" |
 | §1.9 | `npm audit` critical/high from `websocket-driver` (pbiviz dev chain) → also override `"websocket-driver": "^0.8.3"` | claude-patterns/npm-audit-websocket-driver.md | Certification `npm audit` step still failing after the §1.6 uuid override |
 
 ### Data parsing & dataView shape
@@ -105,7 +107,10 @@
 | §2.9 | Highlight mode (cross-filter data) | claude-patterns/ch2-dataview-types-and-parsing.md | Sibling visual cross-filters yours |
 | §2.10 | Matrix subtotal emission protocol (4 traps) | claude-patterns/ch2-matrix-subtotal-protocol.md | Visual needs subtotal / grand-total nodes from matrix mapping |
 | §2.11 | Measure roles must accept text (FORMAT() returns a string → label renders empty) | claude-patterns/measure-roles-accept-text.md | Any Measure role whose value the visual only displays |
+| §2.12 | Full row count while paging needs a measure role (`metadata.segment` is empty) | claude-patterns/paging-total-row-count.md | Showing "X of N" in a visual that uses window reduction / fetchMoreData |
+| §2.13 | Table mapping: Grouping column from a table the row key doesn't filter → cross-join (rows × N); bind it as First/Min or a measure | claude-patterns/related-table-grouping-cross-join.md | Binding optional text roles from a related / snowflaked table; duplicated rows or markers |
 | §2.14 | A `Grouping` role takes a column, never a measure: a measure there returns no rows → landing page. Docs / POCs must match each role's `kind` | claude-patterns/grouping-role-takes-column.md | Writing USER_GUIDE / POC bindings; "fields are bound but the landing page shows" |
+| §2.15 | `Number(null)` is 0: blank numeric cells (padding rows, optional roles) become real 0 values / 0,0 points — parse with `v == null || v === "" ? NaN : Number(v)` | claude-patterns/number-null-is-zero.md | Parsing any nullable numeric / coordinate cell; markers at 0,0; camera framing toward Null Island |
 
 ### Format pane & settings
 | Anchor | Topic | File | Relevant when… |
@@ -121,6 +126,7 @@
 | §3.6 | Toolbar toggle sync (visual ↔ format pane) | claude-patterns/ch3-format-pane-settings.md | In-visual control mirrors a format-pane setting |
 | §3.7 | Text templates with {tokens}: own-property lookup (`{__proto__}` crash) | claude-patterns/token-templates-own-property.md | Any format-pane text setting that expands tokens (title, footer, labels) |
 | §3.8 | Settings for a variable count (levels, slots): fixed static CompositeCard groups, show / rename per update | claude-patterns/variable-count-settings-static-groups.md | One format-pane group per data-driven item whose count varies |
+| §3.9 | Report-theme wildcard values (`legend.position = "TopRight"`) make dropdowns `undefined` → crash: sanitize every dropdown / number after populate | claude-patterns/theme-wildcard-sanitize-settings.md | Any visual with format-pane dropdowns; "Cannot read properties of undefined (reading 'value')" only in some reports |
 
 ### Architecture & lifecycle
 | Anchor | Topic | File | Relevant when… |
@@ -143,6 +149,7 @@
 | §5.6 | Tooltip | claude-patterns/ch5-selection-interaction.md | Hover tooltips on chart elements |
 | §5.7 | Deferred `selectionManager.clear()` after animation | claude-patterns/ch5-selection-interaction.md | Animation interrupted by selection clear |
 | §5.8 | `applyJsonFilter` needs `general.filter` declared in capabilities (else the filter never leaves the visual) | claude-patterns/applyjsonfilter-needs-general-filter.md | Any visual that calls `host.applyJsonFilter`, even only for blanking / sentinel filters |
+| §5.9 | [retry] Declaring `general.filter` makes PBI ignore `select()` cross-filtering (visual treated as slicer): selection visuals must not declare it | claude-patterns/general-filter-blocks-selection.md | "select() resolves, hasSelection=true, but other visuals don't filter"; visual mixes selection + applyJsonFilter |
 
 ### Rendering & DOM
 | Anchor | Topic | File | Relevant when… |
@@ -154,6 +161,7 @@
 | §6.5 | DOM presence heartbeat (drillthrough return) | claude-patterns/ch6-rendering-dom.md | Visual goes blank after drillthrough back |
 | §6.6 | Scroll sync between paired containers | claude-patterns/ch6-rendering-dom.md | Header + body scroll alignment |
 | §6.7 | Auto-scroll to filtered/highlighted element | claude-patterns/ch6-rendering-dom.md | External filter highlights an off-screen item |
+| §6.8 | Embedded report: downloadService NotSupported, navigator.clipboard blocked, execCommand copy of HTML table works | claude-patterns/embedded-export-clipboard-only.md | Any export / download / copy-to-Excel button in a visual used in an embedded report |
 
 ### Styling & theming
 | Anchor | Topic | File | Relevant when… |
@@ -232,5 +240,7 @@
 | §P42 | A test double must fail where the platform fails (classList.add whitespace crash passed a green suite) | claude-patterns/test-double-strictness.md | Testing a visual against a fake DOM, or any stand-in for a browser API |
 | §P43 | Offline license key: `license.licenseKey` + SHA-256 hash list, key never in the bundle | claude-patterns/offline-license-key.md | Adding / changing a freemium gate, or a POC needs a visual unlocked past its free tier |
 | §P44 | Axis tick step: round UP to a nice step; pitch = widest label + 2em, over the plotted (zoomed) span; no negative ticks for positive data | claude-patterns/axis-tick-step-no-overlap.md | Value-axis tick labels overlap / crowd, or ticks don't re-space on zoom |
+| §P45 | Run formattingSettings / populate logic in plain Node: transpileModule + `powerbi` enum stub + `.js` resolve hook | claude-patterns/node-test-formatting-settings.md | Unit-testing a settings sanitizer or populate behaviour without a pbiviz build |
+| §P46 | Tick loops: step by index with a cap (`v += step` stalls on huge values → hang) | claude-patterns/tick-loop-index-based.md | Writing / reviewing any axis tick or gridline loop |
 
 ---
