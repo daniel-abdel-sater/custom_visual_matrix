@@ -582,25 +582,10 @@ export class HeatmapVisual implements IVisual {
       && !!c.filterRowTargets
       && c.filterRowTargets.some(ft => ft != null);
 
-    // \u2500\u2500 CLICK DIAGNOSTIC \u2014 remove once cross-filter behavior is confirmed \u2500\u2500
-    console.log("[HM click] ========================================");
-    console.log("[HM click] cell key:", key, "| row:", c.rowLabel, "| col:", c.colLabel);
-    console.log("[HM click] subIdx:", subIdx, "| shift:", shift);
-    console.log("[HM click] cell values:", c.values);
-    console.log("[HM click] cell formatted:", c.formatted);
-    console.log("[HM click] selectionIds count:", c.selectionIds?.length ?? 1);
-    console.log("[HM click] mappedFields.filterTargets:", this.mappedFields.filterTargets);
-    console.log("[HM click] filterRowTargets:", JSON.stringify(c.filterRowTargets));
-    console.log("[HM click] hasFilterTargets:", hasFilterTargets);
-    console.log("[HM click] _lastFilteredScope (before):", this._lastFilteredScope);
-    // \u2500\u2500 END DIAG (path-specific logs continue below) \u2500\u2500
-
     // Path 1: no filterTargets \u2192 native selection cross-filter (row+col only).
     if(!hasFilterTargets){
-      console.log("[HM click] PATH: no-filterTargets \u2192 native selectionManager.select");
       _sessionState.selectedKey = _sessionState.selectedKey === key ? null : key;
       const ids = c.selectionIds && c.selectionIds.length > 0 ? c.selectionIds : [c.selectionId];
-      console.log("[HM click] selecting", ids.length, "identities; _sessionState.selectedKey =", _sessionState.selectedKey);
       // Clear a leftover JSON filter BEFORE selecting: an applyJsonFilter call after
       // select() drops the selection's cross-filter (other visuals never filter).
       this.clearJsonFilter();
@@ -613,17 +598,13 @@ export class HeatmapVisual implements IVisual {
     // Path 2: filterTargets bound \u2192 applyJsonFilter with mode-based scope.
     const metaMode = (dv?.metadata?.objects as any)?.filterBehavior?.mode;
     const mode = (typeof metaMode === "string" && metaMode === "independent") ? "independent" : "dependentAnd";
-    console.log("[HM click] PATH: filterTargets-bound \u2192 applyJsonFilter");
-    console.log("[HM click] mode:", mode, "(raw metadata:", metaMode, ")");
 
     let filters: any[] = [];
     let scopeKey: string;
 
     if(mode === "independent"){
       const ft = c.filterRowTargets![subIdx];
-      console.log("[HM click] independent \u2192 slot", subIdx, "target:", JSON.stringify(ft));
       if(!ft || ft.value == null) {
-        console.log("[HM click] slot has no target or null value \u2192 no-op");
         this.render();
         return;
       }
@@ -633,22 +614,17 @@ export class HeatmapVisual implements IVisual {
       // dependentAnd \u2014 if the CLICKED slot is toggled OFF, it acts independently
       // (filter by that slot only). If toggled ON, AND together all toggled-ON slots.
       const clickedIncluded = (s.filterBehavior.includeSlot(subIdx)?.value) !== false;
-      console.log("[HM click] dependentAnd \u2192 clicked slot", subIdx, "included:", clickedIncluded);
       if(!clickedIncluded){
         const ft = c.filterRowTargets![subIdx];
-        console.log("[HM click]   clicked slot toggled OFF \u2192 independent, target:", JSON.stringify(ft));
         if(!ft || ft.value == null){
-          console.log("[HM click]   slot has no target or null value \u2192 no-op");
           this.render();
           return;
         }
         filters = [this.buildBasicFilter(ft)];
         scopeKey = `indep|${key}|${subIdx}`;
       } else {
-        console.log("[HM click]   clicked slot toggled ON \u2192 AND all toggled-ON slots");
         c.filterRowTargets!.forEach((ft, k) => {
           const included = (s.filterBehavior.includeSlot(k)?.value) !== false;
-          console.log("[HM click]     slot", k, "\u2192 include:", included, ", target:", JSON.stringify(ft));
           if(!ft || ft.value == null) return;
           if(!included) return;
           filters.push(this.buildBasicFilter(ft));
@@ -657,12 +633,9 @@ export class HeatmapVisual implements IVisual {
       }
     }
 
-    console.log("[HM click] built", filters.length, "filters:", JSON.stringify(filters));
-    console.log("[HM click] scopeKey:", scopeKey);
 
     // Re-click same scope \u2192 clear
     if(this._lastFilteredScope === scopeKey){
-      console.log("[HM click] same scope as last click \u2192 CLEARING filter");
       _sessionState.selectedKey = null;
       this.clearJsonFilter();
       this.selectionManager.clear();
@@ -673,7 +646,6 @@ export class HeatmapVisual implements IVisual {
 
     if(filters.length === 0){
       // Nothing to apply (all includes off / all nulls) \u2014 fall back to native select.
-      console.log("[HM click] 0 filters (all includes off / nulls) \u2192 fallback to native select");
       _sessionState.selectedKey = _sessionState.selectedKey === key ? null : key;
       const ids = c.selectionIds && c.selectionIds.length > 0 ? c.selectionIds : [c.selectionId];
       this.selectionManager.select(ids as any, shift);
@@ -681,7 +653,6 @@ export class HeatmapVisual implements IVisual {
       return;
     }
 
-    console.log("[HM click] APPLYING json filter; setting selected + scope");
     _sessionState.selectedKey = key;
     (this.host as any).applyJsonFilter(filters, "general", "filter", 0 /* FilterAction.merge */);
     this._lastFilteredScope = scopeKey;
@@ -718,8 +689,6 @@ export class HeatmapVisual implements IVisual {
   private onCellContext(c: Cell, e: MouseEvent, subIdx?: number){
     e.preventDefault();
 
-    console.log("[HM ctx] ====================================");
-    console.log("[HM ctx] cell:", c.rowLabel, "|", c.colLabel, "| rowIdx:", c.rowIdx, "| subIdx:", subIdx);
 
     // Default selector: full-row identity via withTable (what the parser already built).
     let id: any = c.selectionId;
@@ -739,22 +708,14 @@ export class HeatmapVisual implements IVisual {
       if(dv?.table && c.rowIdx !== undefined && valColIdx !== undefined){
         const measureCol: any = (dv.table.columns as any[])[valColIdx];
         const measureId: string | undefined = measureCol?.queryName;
-        console.log("[HM ctx] measureId for slot", subIdx, ":", measureId);
         if(measureId){
           try {
             const builder: any = this.host.createSelectionIdBuilder();
             builder.withTable(dv.table, c.rowIdx);
-            if(typeof builder.withMeasure === "function"){
-              builder.withMeasure(measureId);
-            } else {
-              console.warn("[HM ctx] builder.withMeasure NOT available in this PBI API version");
-            }
+            if(typeof builder.withMeasure === "function") builder.withMeasure(measureId);
             const mid = builder.createSelectionId();
-            console.log("[HM ctx] measure-scoped id getSelector():", JSON.stringify((mid as any)?.getSelector?.()));
             id = mid;
-          } catch(err){
-            console.warn("[HM ctx] withMeasure build threw, falling back to default id:", err);
-          }
+          } catch { /* withMeasure unsupported: keep the row-level id */ }
         }
       }
     }
@@ -976,12 +937,10 @@ export class HeatmapVisual implements IVisual {
   }
 
   private onToolbarChange(partial: Partial<ToolbarState>, commit: boolean){
-    console.log("[HeatmapVisual] click:", JSON.stringify(partial), "commit=", commit);
     this._tbOverride = { ...this._tbOverride, ...partial };
     if(commit){
       this.persistPending = true;
       this.persistTime = performance.now();
-      console.log("[HeatmapVisual] persist:", JSON.stringify(partial));
       this.host.persistProperties({
         merge: [{ objectName: "toolbar", properties: partial as any, selector: null as any }]
       });
