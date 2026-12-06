@@ -99,8 +99,9 @@ export interface GridSettings {
 export interface GridCallbacks {
   onCellClick: (c: Cell, shift: boolean, subIdx?: number) => void;
   onCellContext: (c: Cell, e: MouseEvent, subIdx?: number) => void;
-  onRowHeaderClick: (row: string) => void;
-  onColHeaderClick: (col: string) => void;
+  /** multi = Ctrl / Cmd / Shift held (add to / remove from the header selection). */
+  onRowHeaderClick: (row: string, multi: boolean) => void;
+  onColHeaderClick: (col: string, multi: boolean) => void;
   /** Attach hover/tooltip handlers to an element. `subIdx` is set when the element
    *  is a single sub-box in split mode \u2014 the tooltip then shows only that measure's
    *  value. Undefined for outer cells, row headers, col headers (stack mode and
@@ -566,7 +567,7 @@ export class GridManager {
       hdr.style.gap = effectiveGap + "px";
       cols.forEach((c, ci) => {
         const el = this.elDiv(colLabels[c] ?? c, "hm-col-label" + (s.focusedCol===c ? " focused" : ""));
-        el.addEventListener("click", ()=> this.callbacks.onColHeaderClick(c));
+        el.addEventListener("click", (e)=> this.callbacks.onColHeaderClick(c, e.ctrlKey || e.metaKey || e.shiftKey));
         // Col labels cascade left\u2192right on diagonal 0+ci; sits on the wave
         // front that sweeps across the top of the grid.
         el.style.animationDelay = (ci * baseDelay) + "ms";
@@ -595,7 +596,7 @@ export class GridManager {
             + (focused ? " focused" : "")
             + (dimmed  ? " dim"     : "")
         );
-        rowLabel.addEventListener("click", () => this.callbacks.onRowHeaderClick(r));
+        rowLabel.addEventListener("click", (e) => this.callbacks.onRowHeaderClick(r, e.ctrlKey || e.metaKey || e.shiftKey));
         // Row labels cascade top\u2192bottom on diagonal ri+0; sits on the same
         // diagonal wavefront as the leftmost column of cells.
         rowLabel.style.animationDelay = (ri * baseDelay) + "ms";

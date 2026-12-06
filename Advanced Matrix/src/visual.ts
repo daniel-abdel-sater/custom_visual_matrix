@@ -148,8 +148,8 @@ export class HeatmapVisual implements IVisual {
     this.grid = new GridManager(this.stageEl, {
       onCellClick: (c, shift, subIdx) => this.onCellClick(c, shift, subIdx ?? 0),
       onCellContext: (c, e, subIdx) => this.onCellContext(c, e, subIdx),
-      onRowHeaderClick: (r) => this.onRowHeaderClick(r),
-      onColHeaderClick: (c) => this.onColHeaderClick(c),
+      onRowHeaderClick: (r, multi) => this.onHeaderClick("r", r, multi),
+      onColHeaderClick: (c, multi) => this.onHeaderClick("c", c, multi),
       onAttachHover: (el, cell, subIdx) => {
         if(this.parsedData) this.tooltip.attach(el, cell, this.parsedData, ()=>[], subIdx);
       }
@@ -573,6 +573,8 @@ export class HeatmapVisual implements IVisual {
    *    enabled slot that has a filterTarget binding AND a non-null value). PBI ANDs
    *    them. Re-click same cell \u2192 clear. */
   private onCellClick(c: Cell, shift: boolean, subIdx: number = 0){
+    // A cell click replaces any row / column header selection.
+    if(this._headerSel.size){ this._headerSel.clear(); _sessionState.focusedRow = null; _sessionState.focusedCol = null; }
     const key = c.rowKey + "\u0001" + c.colKey;
     const s = this.formattingSettings;
     const dv = (this as any)._lastDv as DataView | undefined;
@@ -759,14 +761,41 @@ export class HeatmapVisual implements IVisual {
 
     this.selectionManager.showContextMenu(id, { x: e.clientX, y: e.clientY });
   }
-  private onRowHeaderClick(r: string){
-    _sessionState.focusedRow = _sessionState.focusedRow === r ? null : r;
-    _sessionState.focusedCol = null;
-    this.render();
-  }
-  private onColHeaderClick(c: string){
-    _sessionState.focusedCol = _sessionState.focusedCol === c ? null : c;
-    _sessionState.focusedRow = null;
+  /** Selected row / column headers as "r\u0001<key>" / "c\u0001<key>" (display keys). */
+  private _headerSel = new Set<string>();
+
+  /** Header click cross-filters the page by that row / column value: union of the
+   *  identities of every cell in it (shared lesson 5.3). Ctrl / Shift adds or removes headers;
+   *  a plain click on the only selected header clears. */
+  private onHeaderClick(axis: "r" | "c", key: string, multi: boolean){
+    const k = axis + "\u0001" + key;
+    const sel = this._headerSel;
+    if(multi){
+      if(sel.has(k)) sel.delete(k); else sel.add(k);
+    } else if(sel.size === 1 && sel.has(k)){
+      sel.clear();
+    } else {
+      sel.clear(); sel.add(k);
+    }
+    // Visual focus follows the clicked header while it is selected.
+    const on = sel.has(k);
+    _sessionState.focusedRow = axis === "r" && on ? key : null;
+    _sessionState.focusedCol = axis === "c" && on ? key : null;
+    _sessionState.selectedKey = null;
+
+    // Display keys are swapped when pivoted: a row header is a data column.
+    const pivot = !!this.toolbarState().pivot;
+    const ids: any[] = [];
+    for(const c of this.parsedData?.cells ?? []){
+      const rKey = pivot ? c.colKey : c.rowKey, cKey = pivot ? c.rowKey : c.colKey;
+      if(!sel.has("r\u0001" + rKey) && !sel.has("c\u0001" + cKey)) continue;
+      ids.push(...(c.selectionIds && c.selectionIds.length > 0 ? c.selectionIds : [c.selectionId]));
+    }
+    // Clear a leftover JSON filter BEFORE selecting (a later applyJsonFilter drops the selection).
+    this.clearJsonFilter();
+    this._lastFilteredScope = null;
+    if(ids.length) this.selectionManager.select(ids, false);
+    else this.selectionManager.clear();
     this.render();
   }
   /** Focus a cell visually (scroll + flash) without "selecting" it. Selection state
@@ -1455,8 +1484,8 @@ export class HeatmapVisual implements IVisual {
       this.grid = new GridManager(this.stageEl, {
         onCellClick: (c, shift, subIdx) => this.onCellClick(c, shift, subIdx ?? 0),
         onCellContext: (c, e, subIdx) => this.onCellContext(c, e, subIdx),
-        onRowHeaderClick: (r) => this.onRowHeaderClick(r),
-        onColHeaderClick: (c) => this.onColHeaderClick(c),
+        onRowHeaderClick: (r, multi) => this.onHeaderClick("r", r, multi),
+        onColHeaderClick: (c, multi) => this.onHeaderClick("c", c, multi),
         onAttachHover: (elHost, cell, subIdx) => {
           if(this.parsedData) this.tooltip.attach(elHost, cell, this.parsedData, ()=>[], subIdx);
         }
