@@ -255,9 +255,6 @@ export function computeMapped(dv: DataView): MappedFields {
 }
 
 export function parseData(dv: DataView, host: IVisualHost): ParsedData {
-  // Perf instrumentation \u2014 disable by setting globalThis._hmPerf = false.
-  const PERF = (globalThis as any)._hmPerf !== false;
-  const tP0 = PERF ? performance.now() : 0;
 
   const tbl = dv.table!;
   const cols = tbl.columns as any[];
@@ -367,8 +364,6 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
     for(let i=0;i<hl.length;i++){ if(hl[i]!=null){ hasHighlights = true; break; } }
   }
 
-  const tP1 = PERF ? performance.now() : 0;
-  let selectionIdsBuilt = 0;
 
   // Grain-expansion warning: binding filterTargets adds Grouping fields, inflating
   // dv.table.rows.length. One-shot log when we cross a threshold so authors are aware.
@@ -429,7 +424,6 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
 
     if(!cell){
       const sb = host.createSelectionIdBuilder().withTable(tbl, ri).createSelectionId();
-      if(PERF) selectionIdsBuilt++;
       // Search corpus: row label, column label, all Values (formatted), severity,
       // alert reason, tooltip values.
       const searchParts: string[] = [rowDisplay, colDisplay];
@@ -482,7 +476,6 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
       // Collect additional contributing row selectionIds for UNION cross-filter
       // when filterTargets grain expansion produces multiple rows per logical cell.
       const sbAdd = host.createSelectionIdBuilder().withTable(tbl, ri).createSelectionId();
-      if(PERF) selectionIdsBuilt++;
       if(cell.selectionIds) cell.selectionIds.push(sbAdd);
       if(cell.values && cell.hasValues && cell.formatted){
         for(let k = 0; k < valueTypes.length; k++){
@@ -507,21 +500,6 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
     }
     if(cell.severity) severitySet.add(cell.severity);
   });
-  const tP2 = PERF ? performance.now() : 0;
-
-  // Debug: surface distinct severity values so the user can see what PBI actually sent.
-  // One-shot diagnostic for cross-table bindings (canonical skill: /GENERIC:PBI-RolledUpText-Audit).
-  // Fires once per session, and only when the raw column shows delimiter patterns or the parser
-  // normalized at least one value. Silent on clean single-table data.
-  if(iSev >= 0 && !(globalThis as any)._hmRolledUpCheck){
-    const rawSample = rowsRaw.slice(0, 5).map(r => r[iSev]);
-    const looksRolled = rawSample.some(v => typeof v === "string" && /[,;|]/.test(v));
-    if(looksRolled){
-      (globalThis as any)._hmRolledUpCheck = true;
-      console.log("[HeatmapVisual] severity rolled-up text detected. distinct:", [...severitySet],
-                  "| raw sample:", rawSample);
-    }
-  }
 
   // Type-detect each axis from its column metadata and raw values, then sort accordingly.
   // Axis type detection skips when the axis is synthetic (no bound col to introspect).
@@ -652,18 +630,6 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
       if(kind === "bg") fxColIndex[slotIdx].bgIdx   = j;
       else              fxColIndex[slotIdx].textIdx = j;
     }
-  }
-
-  if(PERF){
-    const tP3 = performance.now();
-    const ms = (a: number, b: number) => (b - a).toFixed(1);
-    console.log(
-      `[HeatMap/perf] parseData: rows=${rowsRaw.length} cells=${cells.length} `
-      + `measures=${iVals.length} filterTargets=${iFilters.length} `
-      + `selectionIds=${selectionIdsBuilt} | `
-      + `setup=${ms(tP0, tP1)}ms rowLoop=${ms(tP1, tP2)}ms stats+fx=${ms(tP2, tP3)}ms `
-      + `total=${ms(tP0, tP3)}ms`
-    );
   }
 
   return {

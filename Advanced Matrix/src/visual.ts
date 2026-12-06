@@ -182,9 +182,6 @@ export class HeatmapVisual implements IVisual {
 
   public update(options: VisualUpdateOptions): void {
     this.host.eventService?.renderingStarted(options);
-    const PERF = (globalThis as any)._hmPerf !== false;
-    const tU0 = PERF ? performance.now() : 0;
-    let tParse = 0, tRender = 0, fastPath = false;
     try {
       this._viewport = { width: options.viewport.width, height: options.viewport.height };
       const dv: DataView | undefined = options.dataViews?.[0];
@@ -214,9 +211,7 @@ export class HeatmapVisual implements IVisual {
 
       // Parse data
       try {
-        const t1 = PERF ? performance.now() : 0;
         this.parsedData = parseData(dv!, this.host);
-        if(PERF) tParse = performance.now() - t1;
       } catch(e){
         console.error("HeatmapVisual parse error", e);
         this.parsedData = null;
@@ -263,24 +258,17 @@ export class HeatmapVisual implements IVisual {
       const hash = this.dataHash();
       if(hash === this.lastHash){
         this.applyCssVars();   // settings changes still propagate via CSS vars
-        fastPath = true;
         return;
       }
       this.lastHash = hash;
 
       // Render
       this.applyCssVars();
-      const tR = PERF ? performance.now() : 0;
       this.render();
-      if(PERF) tRender = performance.now() - tR;
     } catch(e){
       console.error("HeatmapVisual update error", e);
     } finally {
       this.host.eventService?.renderingFinished(options);
-      if(PERF && this.hasData){
-        const tag = fastPath ? " (fast-path, hash hit)" : "";
-        console.log(`[HeatMap/perf] update${tag}: parse=${tParse.toFixed(1)}ms render=${tRender.toFixed(1)}ms total=${(performance.now()-tU0).toFixed(1)}ms`);
-      }
     }
   }
 
