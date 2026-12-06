@@ -4,6 +4,7 @@
 Power BI custom visual: one item split drawn as a donut, a single stacked bar or a waffle, with a legend that doubles as a table, a KPI indicator, and full PBI interactivity. Free (no licence key). Spec: SPEC.md + SPEC-ADDENDUM-WAFFLE.md.
 
 ## Key files
+- USER_GUIDE.md — client-facing guide (fields, every setting, gotchas); update it with every new setting
 - src/visual.ts — update(): populate + sanitize settings, buildVm, mode classes, render-key gate, layout → renderers, tooltip items, getFormattingModel (runtime dataPoint colour pickers)
 - src/model.ts — categorical → ViewModel (pure): skip negatives/blanks, maxItems, sort, shares, highlights, indicatorValues()
 - src/layout.ts — regions (legend / chart), placeBlock, legend row heights, waffle allocateCells / cellPosition / waffleGrid (pure)
