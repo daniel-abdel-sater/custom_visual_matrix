@@ -256,6 +256,8 @@ export class HeatmapVisual implements IVisual {
 
       // Apply theme background
       this.applyThemeBackground();
+      // Header (toolbar) visibility — before the hash gate (§P33) so the grid lays out into the freed height.
+      this.toolbarEl.style.display = this.formattingSettings.features.showHeader.value === false ? "none" : "";
 
       // Hash gate (P4)
       const hash = this.dataHash();
@@ -377,6 +379,7 @@ export class HeatmapVisual implements IVisual {
       cellGapV: Number(this.formattingSettings.grid.cellGapV.value),
       cellHeightMax: this.formattingSettings.grid.cellHeight.value,
       cellWidth: Number(this.formattingSettings.grid.cellWidth.value) || 0,
+      cellWidthFit: this.formattingSettings.grid.cellWidthMode.value?.value === "fit",
       zoom: Number(ts.zoomLevel) || 1,
       rowLabelWidth: this.formattingSettings.grid.rowLabelWidth.value,
       totalColWidth: Number(this.formattingSettings.grid.totalColWidth.value) || 0,
@@ -1345,7 +1348,8 @@ export class HeatmapVisual implements IVisual {
       sort: tb.sortMode, rs: tb.rowSort, cs: tb.colSort, sbm: tb.sortByMeasure,
       search: tb.showSearch, panel: tb.showAlertPanel, theme: tb.themeMode,
       cr: s.grid.cellRadius.value, cg: s.grid.cellGap.value, cgv: s.grid.cellGapV.value,
-      ch: s.grid.cellHeight.value, cw: s.grid.cellWidth.value,
+      ch: s.grid.cellHeight.value, cw: s.grid.cellWidth.value, cwm: s.grid.cellWidthMode.value?.value,
+      hdr: s.features.showHeader.value,
       rlw: s.grid.rowLabelWidth.value, tcw: s.grid.totalColWidth.value,
       chh: s.grid.colHeaderHeight.value,
       rmc: s.colors.rowMaxColor.value.value, ndc: s.colors.newDotColor.value.value,

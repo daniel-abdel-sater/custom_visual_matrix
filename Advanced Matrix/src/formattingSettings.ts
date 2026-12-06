@@ -51,6 +51,15 @@ export class GridCard extends Card {
   cellGapV      = new formattingSettings.NumUpDown({ name: "cellGapV",      displayName: "Vertical cell gap (px)",   value: 4 });
   cellHeight    = new formattingSettings.NumUpDown({ name: "cellHeightMax", displayName: "Cell height (0 = dynamic)", value: 0 });
   cellWidth     = new formattingSettings.NumUpDown({ name: "cellWidth",     displayName: "Cell width (0 = dynamic)",  value: 200 });
+  cellWidthMode = new formattingSettings.ItemDropdown({
+    name: "cellWidthMode", displayName: "Cell width mode",
+    description: "Use cell width: the Cell width setting above. Fit to container: columns stretch or shrink so the matrix fills the visual width (no horizontal scroll).",
+    items: [
+      { value: "fixed", displayName: "Use cell width" },
+      { value: "fit",   displayName: "Fit to container" }
+    ],
+    value: { value: "fixed", displayName: "Use cell width" }
+  });
   /** Explicit column-header pane height (the row that holds col-labels). 0 = dynamic
    *  (auto-fits the label font size with padding). Non-zero = explicit px override.
    *  Mirrors `cellHeight` semantics but for the .hm-colhdr pane only. */
@@ -75,7 +84,7 @@ export class GridCard extends Card {
 
   name = "grid"; displayName = "Grid";
   slices = [
-    this.cellRadius, this.cellGap, this.cellGapV, this.cellHeight, this.cellWidth,
+    this.cellRadius, this.cellGap, this.cellGapV, this.cellHeight, this.cellWidth, this.cellWidthMode,
     this.rowLabelWidth, this.totalColWidth, this.colHeaderHeight,
     this.multiValueLayout, this.multiValueGroupBg, this.multiValueGroupPadding,
     this.multiValueBoxGap, this.multiValueColumnGap
@@ -236,6 +245,7 @@ export class ColorsByMeasureCard extends Card {
 }
 
 export class FeaturesCard extends Card {
+  showHeader     = new formattingSettings.ToggleSwitch({ name: "showHeader",     displayName: "Header (toolbar)", description: "Off hides the whole top bar (controls, search, export, alerts button) so only the matrix shows.", value: true });
   showRowLabels  = new formattingSettings.ToggleSwitch({ name: "showRowLabels",  displayName: "Row labels",     value: true });
   showColLabels  = new formattingSettings.ToggleSwitch({ name: "showColLabels",  displayName: "Column labels",  value: true });
   colHeaderPos = new formattingSettings.ItemDropdown({
@@ -264,6 +274,7 @@ export class FeaturesCard extends Card {
   });
   name = "features"; displayName = "Features (defaults)";
   slices = [
+    this.showHeader,
     this.showRowLabels,
     this.showColLabels, this.colHeaderPos,
     this.showLabels, this.labelDensity,

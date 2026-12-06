@@ -429,6 +429,15 @@
             "numeric": true
           }
         },
+        "cellWidthMode": {
+          "displayName": "Cell width mode",
+          "type": {
+            "enumeration": [
+              { "value": "fixed", "displayName": "Use cell width" },
+              { "value": "fit",   "displayName": "Fit to container" }
+            ]
+          }
+        },
         "rowLabelWidth": {
           "displayName": "Row label width",
           "type": {
@@ -879,6 +888,12 @@
     "features": {
       "displayName": "Features (defaults)",
       "properties": {
+        "showHeader": {
+          "displayName": "Header (toolbar)",
+          "type": {
+            "bool": true
+          }
+        },
         "showRowLabels": {
           "displayName": "Row labels",
           "type": {

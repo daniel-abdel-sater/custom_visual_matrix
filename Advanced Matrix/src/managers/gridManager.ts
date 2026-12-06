@@ -29,6 +29,8 @@ export interface GridSettings {
   labelDensity: number;
   compare: boolean; pivot: boolean;
   cellRadius: number; cellGap: number; cellGapV: number; cellHeightMax: number; cellWidth: number;
+  /** "Fit to container": columns share the available width exactly (no horizontal scroll). */
+  cellWidthFit?: boolean;
   /** Explicit column-header pane height in px (0 = dynamic). Mirrors cellHeightMax
    *  semantics but scoped to the .hm-colhdr pane only. Non-zero overrides the
    *  auto-sized value (which adapts to the col-label font size + padding). */
@@ -475,10 +477,13 @@ export class GridManager {
     // Width: 0 = dynamic (fill container, not smaller than header min). >0 = fixed (exact pixels * scale).
     const fixedW = Number(s.cellWidth) || 0;
     let cellW: number;
-    if(fixedW > 0){
+    const cellWFromFit = Math.floor((availW - labelW - totalW - (cols.length+1)*gap) / Math.max(1, cols.length));
+    if(s.cellWidthFit){
+      // Fit to container: no header-width floor, so the grid never scrolls sideways.
+      cellW = Math.max(minCell, cellWFromFit);
+    } else if(fixedW > 0){
       cellW = Math.max(minCell, fixedW * sc);
     } else {
-      const cellWFromFit = Math.floor((availW - labelW - totalW - (cols.length+1)*gap) / Math.max(1, cols.length));
       cellW = Math.max(minCell, cellWFromFit, Math.ceil(headerMinW));
     }
     // Height: 0 = dynamic (fill available). >0 = fixed (exact pixels * scale).
