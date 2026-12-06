@@ -286,7 +286,6 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
   // visual context so filtering another visual by a measure output is nonsensical. We
   // detect and reject these bindings (slot becomes null \u2192 treated as unbound \u2192 click
   // dispatch falls back to native selectionManager cross-filter by row+col).
-  const rejected: { slot: number; qn: string }[] = [];
   const filterTargetMeta: (FilterMeta | null)[] = iVals.map((_, k) => {
     const fi = iFilters[k];
     if(fi === undefined) return null;
@@ -295,14 +294,12 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
     const isFunctionCall = /[()]/.test(qn);
     const dotIdx = qn.indexOf(".");
     if(!qn || dotIdx < 0 || isFunctionCall){
-      rejected.push({ slot: k, qn });
       return null;
     }
     // Reject explicit measures too (col.isMeasure or col.source.isMeasure flag).
     const isMeasure = (cols[fi] as any)?.isMeasure === true
                    || (cols[fi] as any)?.source?.isMeasure === true;
     if(isMeasure){
-      rejected.push({ slot: k, qn });
       return null;
     }
     return {
@@ -311,17 +308,6 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
       column: qn.substring(dotIdx + 1)
     };
   });
-  // One-shot warning so the author understands why their binding was ignored.
-  if(rejected.length > 0 && !(globalThis as any)._hmFilterTargetWarn){
-    (globalThis as any)._hmFilterTargetWarn = true;
-    console.warn(
-      `[HeatMap] filterTargets rejected invalid bindings (measures / aggregations are `
-      + `not valid cross-filter targets \u2014 bind the underlying COLUMN instead, e.g. `
-      + `dimcwp[cwp_name]):`,
-      rejected
-    );
-  }
-
 
   const fmts = buildFormatters(cols);
   const rowFieldName = iRow>=0 ? cols[iRow].displayName : "";
@@ -362,16 +348,6 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
   let hasHighlights = false;
   if(hl){
     for(let i=0;i<hl.length;i++){ if(hl[i]!=null){ hasHighlights = true; break; } }
-  }
-
-
-  // Grain-expansion warning: binding filterTargets adds Grouping fields, inflating
-  // dv.table.rows.length. One-shot log when we cross a threshold so authors are aware.
-  if(iFilters.length > 0 && rowsRaw.length > 10000 && !(globalThis as any)._hmGrainWarn){
-    (globalThis as any)._hmGrainWarn = true;
-    console.warn(`[HeatMap] filterTargets grain expansion: ${rowsRaw.length} dataview rows. `
-      + `If performance suffers, consider binding fewer filterTarget columns or raising `
-      + `dataReductionAlgorithm.top.count in capabilities.json (currently 60000).`);
   }
 
   // When rowCategory or colCategory isn't bound, synthesize a single-value axis
