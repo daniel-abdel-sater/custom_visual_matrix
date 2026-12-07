@@ -6,7 +6,7 @@ import { valueFormatter } from "powerbi-visuals-utils-formattingutils";
 import "./../style/visual.less";
 
 import { buildColumnsCard, ColumnSource, dropdownValue, sanitizeSettings, VisualSettings } from "./settings";
-import { buildColumns, buildModel, BuiltModel, SourceColumn } from "./dataModel";
+import { buildColumns, buildModel, BuiltModel, dropNullColumns, SourceColumn } from "./dataModel";
 import { cellSignature, sameRows } from "./modelCache";
 import { cssVars, resolveTheme, Theme } from "./themes";
 import { ColumnModel, RowModel, SearchKind, TotalKind } from "./types";
@@ -25,7 +25,7 @@ import DataView = powerbi.DataView;
 import DataViewTable = powerbi.DataViewTable;
 
 type Row = RowModel<ISelectionId>;
-const VERSION = "2.6.0.0";
+const VERSION = "2.6.1.0";
 
 export class Visual implements IVisual {
     private host: IVisualHost;
@@ -123,7 +123,7 @@ export class Visual implements IVisual {
         const s = this.settings;
         const theme = this.applyTheme();
 
-        const table = dataView?.table;
+        const table = dropNullColumns(dataView?.table);
         const valueCols = table?.columns.filter(c => c.roles?.["values"]) ?? [];
         if (!table || valueCols.length === 0) {
             this.model = null;

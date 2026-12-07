@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildModel, SourceColumn } from "../src/dataModel";
+import { buildModel, dropNullColumns, SourceColumn } from "../src/dataModel";
 import { CHOICE_NONE, CHOICE_NOTHING, filterRows, highlightRange, parseNumber, parseTerms, pasteAsList, valueCounts } from "../src/filtering";
 import { computeTotal, sortIndices } from "../src/sorting";
 import { buildColumnText, buildTsv } from "../src/copyText";
@@ -510,4 +510,15 @@ test("per-column text size: 0 / blank / junk inherit, others clamp to 8-40 px", 
     } as never);
     assert.equal(m.columns[0].headerFontSize, 20);
     assert.equal(m.columns[0].valueFontSize, undefined);
+});
+
+test("null entries in table.columns are dropped with their cells", () => {
+    const a = { displayName: "A", roles: { values: true } }, b = { displayName: "B", roles: { values: true } };
+    const t = { columns: [a, null, b], rows: [[1, "x", 2], [3, "y", 4]] };
+    const out = dropNullColumns(t)!;
+    assert.deepEqual(out.columns, [a, b]);
+    assert.deepEqual(out.rows!.map(r => [...r]), [[1, 2], [3, 4]]);
+    const clean = { columns: [a], rows: [[1]] };
+    assert.equal(dropNullColumns(clean), clean);
+    assert.equal(dropNullColumns(undefined), undefined);
 });

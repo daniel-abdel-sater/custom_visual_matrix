@@ -64,6 +64,15 @@ export const SLOT_KINDS: SlotKind[] = ["font", "bg", "accent"];
 export function slotProp(slot: number, kind: SlotKind): string { return `c${slot}_${kind}`; }
 const SLOT_RE = /^c(\d+)_(font|bg|accent)$/;
 
+/** Power BI can send null entries in table.columns (seen with inactive projections + a sort on a measure).
+ *  Drop them and their cells so every column index downstream points at a real column. */
+export function dropNullColumns<T extends { columns: unknown[]; rows?: unknown[][] }>(t: T | undefined): T | undefined {
+    if (!t || t.columns.every(c => c != null)) return t;
+    const keep = t.columns.map((c, i) => c != null ? i : -1).filter(i => i >= 0);
+    const rows = t.rows?.map(r => Object.assign(keep.map(i => r[i]), { objects: (r as { objects?: unknown }).objects }));
+    return { ...t, columns: keep.map(i => t.columns[i]), rows };
+}
+
 /** Hex from a rule output cell: "#RRGGBB" string, or a fill object. */
 export function fxValue(v: unknown): string | undefined {
     if (typeof v === "string") { const t = v.trim(); return t ? t : undefined; }

@@ -4,7 +4,7 @@
         "displayName": "Advanced Table",
         "guid": "WorkPacksTable",
         "visualClassName": "Visual",
-        "version": "2.6.0.0",
+        "version": "2.6.1.0",
         "description": "Flat branded table: search on every column, status pills, data bars, deltas, copy actions, sticky header and totals, light / dark / transparent modes.",
         "supportUrl": "https://workpacks.com",
         "gitHubUrl": ""
