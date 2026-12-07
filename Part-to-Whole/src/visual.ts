@@ -25,7 +25,7 @@ import VisualUpdateOptions = powerbi.extensibility.visual.VisualUpdateOptions;
 import DataView = powerbi.DataView;
 import VisualTooltipDataItem = powerbi.extensibility.VisualTooltipDataItem;
 
-export const VERSION = "1.1.0.0";
+export const VERSION = "1.1.1.0";
 let instances = 0;
 
 export class Visual implements IVisual {
@@ -188,7 +188,7 @@ export class Visual implements IVisual {
 
         // legend
         const L = s.legendTable;
-        const m: LegendMetrics = {
+        let m: LegendMetrics = {
             inline: dd(L.valueMode) === "inline", showHeaders: L.showHeaders.value, showTotal: L.showTotal.value,
             showPercent: L.showPercent.value, shareBar: L.shareBar.value, headerFont: L.headerFontSize.value,
             nameFont: L.nameFontSize.value, pctFont: L.percentFontSize.value, valueFont: L.valueFontSize.value
@@ -196,10 +196,18 @@ export class Visual implements IVisual {
         const rows = vm.items.map(it => ({ item: it, valueText: this.fmt(it.value), pctText: formatPct(it.share) }));
         const note = [vm.truncated ? `Showing top ${vm.shownCount}` : "", vm.skipped ? `${vm.skipped} skipped (negative or blank)` : ""].filter(Boolean).join(" · ");
         const legendOn = L.show.value && vm.hasLegend && !empty;
-        const lay = computeLayout({
+        const layoutFor = (mm: LegendMetrics) => computeLayout({
             width: W, height: H, chartPct: s.chart.chartSize.value,
-            legend: { show: legendOn, position: <LegendPos>dd(L.position), align: <Align>s.legendAlign(), widthPct: s.legendWidth(), contentHeight: legendContentHeight(m, rows.length, !!note), minHeight: legendContentHeight(m, Math.min(1, rows.length), false) - (m.showTotal && !m.inline ? legendRowHeight(m) : 0) }
+            legend: { show: legendOn, position: <LegendPos>dd(L.position), align: <Align>s.legendAlign(), widthPct: s.legendWidth(), contentHeight: legendContentHeight(mm, rows.length, !!note), minHeight: legendContentHeight(mm, Math.min(1, rows.length), false) - (mm.showTotal && !mm.inline ? legendRowHeight(mm) : 0) }
         });
+        let lay = layoutFor(m);
+        // A short legend that would scroll: drop the total row, then the headers, if that makes every row fit (alignment then works too)
+        if (lay.legend?.scroll && !m.inline) {
+            for (const drop of [{ showTotal: false }, { showTotal: false, showHeaders: false }]) {
+                const mm = { ...m, ...drop }, l2 = layoutFor(mm);
+                if (l2.legend && !l2.legend.scroll) { m = mm; lay = l2; break; }
+            }
+        }
         if (lay.legend) {
             this.legendBox.style.display = "";
             renderLegend(this.legendBox, rows, {

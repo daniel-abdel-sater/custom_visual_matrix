@@ -1,6 +1,6 @@
 # DanBI Part-to-Whole — User Documentation
 
-Version 1.1.0.0
+Version 1.1.1.0
 
 ## Contents
 
@@ -187,7 +187,7 @@ One colour picker per item. These default to the report theme's palette and only
 | Width % | 60 (bar: 100) | Legend width as % of the visual. Hidden for a Left or Right legend when Chart size % is set |
 | Value | Column | **Inline** stacks the name, % and bar in one compact row |
 | Share bar / Show % | On / On | Optional columns. A narrow legend hides the share bar first, then %, so names and values stay readable |
-| Column headers / Total row | On / On | Column layout only |
+| Column headers / Total row | On / On | Column layout only. In a short legend that would otherwise scroll, the total row (then the headers) is hidden if that makes every row fit |
 | Name header / Value header | Field names | Your own header text |
 | Sort | Value (high to low) | Also Value (low to high) or Data order |
 | Max items | 30 | Keeps the largest N items; 0 = all (up to 1,000) |
@@ -225,6 +225,7 @@ One colour picker per item. These default to the report theme's palette and only
 
 - **A measure in Legend shows the landing page.** Legend needs a column such as `Geo[Region]`, not `[Revenue]`.
 - **The legend disappeared.** In a short visual with a Top or Bottom legend, there may not be room for even one row, so the visual shows the chart alone. Make the visual taller or move the legend to Left or Right.
+- **The legend's Alignment does nothing.** It only has room to move when the legend is shorter than the visual. A legend that fills the height (and scrolls) is already at the top. In waffle mode, use the waffle's Alignment, not the bar's: Chart › Alignment and Legend (table) › Alignment both show the copy for the current chart type.
 - **Some items are missing.** Max items keeps the largest 30; set it to 0 to show all. Negative and blank values are skipped (the legend notes how many).
 - **Target does nothing.** Target is only used when Legend is empty.
 - **The % column vanished.** In a narrow legend it is hidden automatically so the values aren't cut off. Widen the legend, or lower Chart size %.

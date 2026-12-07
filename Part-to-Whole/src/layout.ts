@@ -34,7 +34,7 @@ export function legendContentHeight(m: LegendMetrics, rows: number, truncNote: b
     const head = !m.inline && m.showHeaders ? legendHeaderHeight(m) : 0;
     const total = !m.inline && m.showTotal ? row : 0;
     const note = truncNote ? Math.ceil(12 * LINE + 8) : 0;
-    return head + rows * row + (m.inline ? Math.max(0, rows - 1) * 4 : 0) + total + note;
+    return head + rows * row + (m.inline ? rows * 4 : 0)   /* inline rows: margin-bottom 4px each */ + total + note;
 }
 
 /* ---------------- regions ---------------- */

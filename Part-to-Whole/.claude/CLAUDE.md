@@ -15,4 +15,5 @@
 ## Lesson Index
 | ID | Topic | File | Relevant when... |
 |----|-------|------|-----------------|
+| L2 | [PBI] Short legend scrolls / ignores alignment: drop total row, then headers, if that makes it fit; inline gap = rows × 4 | claude-patterns/short-legend-drop-rows.md | Legend height / scroll / vertical alignment; small tiles |
 | L1 | [PBI] Legend columns collapse in a narrow legend: drop share bar, then %, before names | claude-patterns/narrow-legend-columns.md | Changing legend table columns, widths or font sizes |
