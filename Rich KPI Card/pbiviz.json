@@ -4,7 +4,7 @@
     "displayName": "KPI Hub",
     "guid": "kpiHubVisualAAFF9876543210",
     "visualClassName": "Visual",
-    "version": "1.0.4.0",
+    "version": "1.0.5.0",
     "description": "An all-in-one Power BI card visual that consolidates your key metrics in a single tile. Displays a primary KPI value with supporting labels, directional indicators with trend arrows, a progress bar toward a target, a sparkline/bar chart with a time axis, and a mini data table — all in one compact, themeable card. Dark and light mode support. Designed for executive dashboards and at-a-glance performance monitoring.",
     "supportUrl": "support@danbistudio.com",
     "gitHubUrl": ""

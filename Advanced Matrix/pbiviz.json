@@ -4,7 +4,7 @@
     "displayName": "Matrix",
     "guid": "heatmapVisual1A2B3C4D5E6F",
     "visualClassName": "HeatmapVisual",
-    "version": "1.0.18.0",
+    "version": "1.0.19.0",
     "description": "Row \u00d7 Column matrix with severity-driven animations, per-cell blink, smart search, outliers, row-max outline, new-cell dot, side panel of alerts, theme-aware background.",
     "supportUrl": "support@danbistudio.com",
     "gitHubUrl": ""
