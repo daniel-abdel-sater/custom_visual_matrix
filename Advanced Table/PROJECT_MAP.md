@@ -11,6 +11,7 @@ Flat branded Power BI table visual (table dataView): per-column search, status p
 - src/render/table.ts — virtualised DOM table, header, footer counts, Load all
 - src/render/cells.ts, src/cellColors.ts — how a cell's font / bg / accent are drawn
 - capabilities.json — roles (values, tooltips, totalRows), window 500, 90 fx slot properties with `rule` blocks
+- USER_GUIDE.md — client-facing guide (source of visuals.danbistudio.com/visuals/advanced-table/docs); PRIVACY_POLICY.md — privacy policy. Keep both in sync with settings.ts
 - README.md — feature history + Desktop spike results (fx Field value ✅, Rules ❌ in v1.5.1)
 - workpacks-table-visual-spec.md — original spec (pre-rename; WorkPacks / KENT themes there are gone)
 
