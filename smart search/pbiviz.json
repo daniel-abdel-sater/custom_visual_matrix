@@ -4,7 +4,7 @@
     "displayName": "Smart Search",
     "guid": "smartSearchE497DECA",
     "visualClassName": "Visual",
-    "version": "1.0.3.0",
+    "version": "1.0.4.0",
     "description": "AI-powered slicer with Contains, Exact, Fuzzy, and AI matching modes",
     "supportUrl": "support@danbistudio.com",
     "gitHubUrl": ""

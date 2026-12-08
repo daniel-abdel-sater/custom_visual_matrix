@@ -9,7 +9,7 @@ DanBi Studio respects your privacy. This policy describes what the Advanced Date
 
 ## 1. How Advanced Date Slicer handles your data
 
-The visual runs entirely inside the Power BI sandbox iframe on your device. It reads the Date column you bind plus four optional measures (Default Selection, Week Start, Custom Label, Bar Value) directly from the Power BI dataView. All processing — bucketing, histogram, range computation, label rendering — happens client-side and in memory. The visual makes zero outbound network calls: `capabilities.json` declares `"privileges": []`, so the Power BI service blocks any network egress. The only data the visual emits is the user-selected start and end date, sent to the host via Power BI's `applyJsonFilter` API so sibling visuals on the same page filter accordingly. That filter call stays inside the Power BI session — it does not reach DanBi Studio or any third party.
+The visual runs entirely inside the Power BI sandbox iframe on your device. It reads the Date column you bind plus four optional fields (Default Selection, Week Start and Custom Label accept a column or a measure; Bar Value is a measure) directly from the Power BI dataView. All processing — bucketing, histogram, range computation, label rendering — happens client-side and in memory. The visual makes zero outbound network calls: `capabilities.json` declares `"privileges": []`, so the Power BI service blocks any network egress. The only data the visual emits is the user-selected start and end date, sent to the host via Power BI's `applyJsonFilter` API so sibling visuals on the same page filter accordingly. That filter call stays inside the Power BI session — it does not reach DanBi Studio or any third party.
 
 ## 2. Data Sharing
 

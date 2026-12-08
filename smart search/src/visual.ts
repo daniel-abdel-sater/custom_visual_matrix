@@ -1866,7 +1866,7 @@ export class Visual implements IVisual {
 
         const title = document.createElement("div");
         title.className = "landing-title";
-        title.textContent = "Smart AI Slicer";
+        title.textContent = "Smart Search";
         landing.appendChild(title);
 
         const desc = document.createElement("div");

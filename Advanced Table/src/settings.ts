@@ -254,7 +254,7 @@ export function buildColumnsCard(cols: ColumnSource[], numberColumns: ColumnMode
             new formattingSettings.ColorPicker({
                 name: slotProp(c.model.slot, kind),
                 displayName: label,
-                description: "Pick a colour, or click fx to set a rule (Rules, Gradient or Field value) evaluated for every row.",
+                description: "Pick a colour, or click fx and choose Field value (a measure returning a hex colour), evaluated for every row.",
                 value: { value: value ?? "" },
                 instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule
             });

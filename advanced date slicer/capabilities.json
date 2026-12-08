@@ -26,7 +26,7 @@
         },
         {
             "displayName": "Custom Label",
-            "description": "OPTIONAL. A column or measure returning text. The first non-blank string is shown as a small caption beneath the date readout. Useful for showing the active fiscal period name, a region tag, or any contextual annotation tied to the current report state.",
+            "description": "OPTIONAL. A column or measure returning text. The first non-blank string is shown as a small caption between the preset chips and the track. Useful for showing the active fiscal period name, a region tag, or any contextual annotation tied to the current report state.",
             "name": "customLabel",
             "kind": "GroupingOrMeasure"
         },
