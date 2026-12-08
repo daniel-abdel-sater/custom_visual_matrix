@@ -829,7 +829,7 @@ export class HeatmapVisual implements IVisual {
   private buildAutoFocus(): AutoFocusManager<FocusableCell> {
     return new AutoFocusManager<FocusableCell>({
       focusItemFn:  (f) => this.focusCell(f.cell),
-      focusItemsFn: (fs) => this.focusGroup(fs.map(f => f.cell)),
+      focusItemsFn: (items) => this.focusGroup(items.map(f => f.cell)),
       defocusFn:    () => { /* no-op \u2014 deselect is handled by setting _sessionState.selectedKey = null elsewhere */ },
       getPaddingFn: () => this.getPadding(),
       minWaitMs: 400

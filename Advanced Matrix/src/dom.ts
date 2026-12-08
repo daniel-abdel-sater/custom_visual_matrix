@@ -1,11 +1,9 @@
 export function parseSvg(svg: string): Node {
-  // innerHTML approach is more reliable across WebView2 builds than DOMParser with
-  // "image/svg+xml" \u2014 some chromium contexts strip the svg namespace when you
-  // insert a document-parsed element into the HTML tree, leaving a blank box.
-  const wrap = document.createElement("span");
-  wrap.style.display = "inline-flex";
-  wrap.innerHTML = svg;
-  return wrap.firstElementChild ?? wrap;
+  // Parse as HTML (not "image/svg+xml"): the icon strings carry no xmlns, and the HTML
+  // parser still puts <svg> in the SVG namespace, like inline markup does.
+  const parsed = new DOMParser().parseFromString(svg, "text/html").body.firstElementChild;
+  if (!parsed) throw new Error("parseSvg: invalid SVG markup");
+  return document.importNode(parsed, true);
 }
 
 export function el(tag: string, cls?: string, text?: string): HTMLElement {
