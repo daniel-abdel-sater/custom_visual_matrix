@@ -2,14 +2,14 @@
 
 **Publisher:** Daniel Abdel Sater (DanBi Studio)
 **Visual:** Ranked Bar Card (Power BI custom visual)
-**Effective date:** 2026-09-19
+**Effective date:** 2026-12-08
 **Applies to:** the Ranked Bar Card custom visual, distributed as a direct .pbiviz download (and via Microsoft AppSource once it is published there).
 
 DanBi Studio respects your privacy. This policy describes how the Ranked Bar Card Power BI custom visual handles data when it is loaded into a report. It applies only to the visual itself — Power BI, the host report, and any data sources connected to that report are governed by your organization's and Microsoft's own privacy terms.
 
 ## 1. How Ranked Bar Card handles your data
 
-Ranked Bar Card runs entirely inside Power BI's sandboxed iframe. It receives only the values you bind to its field wells (Axis, Legend, Value, Data label, Percent, Detail, Sort by, Target, Compare to, Tooltips, Footer 1 and Footer 2), computes rankings, percentages and layout in your browser, and draws the result. Selections, cross-filtering, drillthrough and tooltips go through Power BI's own services and stay inside Power BI. The visual does **not**:
+Ranked Bar Card runs entirely inside Power BI's sandboxed iframe. It receives only the values you bind to its field wells (Axis, Legend, Value, Data label, Percent, Detail, Sort by, Target, Compare to, Extra fields, Tooltips, Footer 1 and Footer 2), computes rankings, percentages and layout in your browser, and draws the result. Selections, cross-filtering, drillthrough and tooltips go through Power BI's own services and stay inside Power BI. The visual does **not**:
 
 - send any data over the network — `privileges` in `capabilities.json` is empty, meaning the visual has no permission to make external requests
 - include any analytics, telemetry, or tracking SDK

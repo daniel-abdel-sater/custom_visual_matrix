@@ -436,9 +436,8 @@ Shown only when the [Extra fields](#extra-fields) well has something in it. One 
 
 - **Position** — Before bar or After bar (default)
 - **Column header** — defaults to the field name
+- **Header colour** — overrides Columns → Shared header colour for this column
 - **Header size** — the header text size, default 11
-- **Colour** — follows the theme until you pick one
-- **Font size** — default 12
 - **Colour** — has **fx**, so a rule, gradient or field value can colour each row
 - **Font size** — default 12. **Bold** — default off
 - **Alignment** — Auto (numbers right, text left), Left or Right
