@@ -13,7 +13,7 @@
 - [Sample data model](#sample-data-model)
 - [Conditional formatting with DAX (Advanced)](#conditional-formatting-with-dax-advanced)
   - [How it works](#how-it-works)
-  - [Status and pill colours](#status-and-pill-colours)
+  - [Bar and pill colours](#bar-and-pill-colours)
   - [Flags and font colours](#flags-and-font-colours)
 - [Settings](#settings)
   - [Theme](#theme)
@@ -153,10 +153,24 @@ Total rows    = CALCULATE ( COUNTROWS ( Projects ), ALLSELECTED () )
 - Click **fx** on a slot, choose **Format style › Field value** and pick a measure that returns a hex colour (`"#B8504B"`). It is evaluated for every row.
 - **Rules** and **Gradient** styles are not delivered to custom table visuals by Power BI; write the rule in DAX and use Field value.
 - First match wins per cell: fx value → the slot's constant colour → *Value colours* → the built-in defaults (status words, delta sign, icon role, Primary for bars).
-- A hex equal to a palette colour (e.g. `#2E8B6F` positive, `#B07E1F` warning, `#B8504B` negative) follows that colour into Dark and Transparent mode.
+- A **Pill** or **Bar** colour equal to a palette colour (`#2E8B6F` positive, `#B07E1F` warning, `#B8504B` negative) follows that colour into Dark and Transparent mode. Font and Background colours are used exactly as returned.
 - Up to 30 columns get colour slots. Slots follow the column's position in the well: moving a field moves its colours.
 
-### Status and pill colours
+### Bar and pill colours
+
+Colour each row's bar by a rule:
+
+```DAX
+Progress Colour =
+SWITCH (
+    TRUE (),
+    [Variance pts] >= 0, "#2E8B6F",
+    [Variance pts] > -8, "#B07E1F",
+    "#B8504B"
+)
+```
+
+With Progress % set to Display as = **Bar**, set its **Bar colour › fx › Field value** to `[Progress Colour]`: on-plan rows turn green, slipping rows amber, late rows red.
 
 Colour a pill by a rule that isn't in the status text itself:
 
@@ -176,10 +190,10 @@ Set the Status column's **Pill colour › fx › Field value** to `[Status Colou
 
 ```DAX
 Overdue flag = IF ( MAX ( Projects[Due date] ) < TODAY () && [Progress %] < 1, 1 )
-Overdue Colour = IF ( [Overdue flag] = 1, "#B8504B" )
+Overdue Colour = IF ( [Overdue flag] = 1, "#F7E4E2" )
 ```
 
-Add `[Overdue flag]` as a column with Column type = **Icon flag**, and use `[Overdue Colour]` on the Due date column's **Background** or **Font colour** fx: a negative-coloured date shows the overdue clock.
+Add `[Overdue flag]` as a column with Column type = **Icon flag**. Use `[Overdue Colour]` (the light negative tint) on the Due date column's **Background colour** fx: those dates get a red tint and the overdue clock. Background colours don't change with Mode, so pick a tint that suits the mode you use.
 
 ---
 
