@@ -245,7 +245,7 @@ Apply via **Bubbles → Color** → fx → **Format style: Field value** → bin
 
 ### General
 
-- **Dark mode** — toggle dark / light theme. Default OFF. Independent of the report theme.
+- **Theme** — Dark (default), Light, or Transparent. Transparent draws no background so the report page shows through (dark-mode text and lines). Independent of the report theme.
 - **Layout orientation** — Rows (default) or Columns. Rows: categories on the left, values along the bottom. Columns: categories along the bottom, values on the left, axis inverted (top = high).
 
 ### X axis card
@@ -365,7 +365,7 @@ Empty click on the background or external slicer reset clears the selection.
 - [Layout orientation = Columns](#general) flips the value axis so high values sit at the top — useful when comparing magnitudes (e.g., revenue per region).
 - [Wheel zoom](#pan--zoom) is cursor-anchored. Hover over the area you care about before zooming in.
 - The [X axis min](#x-axis-min) / [X axis max](#x-axis-max) measures let you drive the axis from a slicer or report parameter without editing the visual.
-- [Dark mode](#general) is independent of the report theme — useful when the visual lives inside a dark app shell but the report uses the default theme.
+- [Theme](#general) is independent of the report theme — useful when the visual lives inside a dark app shell but the report uses the default theme.
 
 ---
 
