@@ -11,7 +11,7 @@ A Power BI search slicer: users type or paste terms (chips) matched with Contain
 - src/ApiService.ts — AI webhook POST `{ query, fields }` → `{ values }`
 - capabilities.json — roles (Search Fields, Default Selection), objects, table mapping
 - style/visual.less — all styling
-- USER_GUIDE.md — client docs (Settings section is out of date)
+- USER_GUIDE.md — client docs
 
 ## Architecture
 update() → Pro reject pass → reconcile mode / per-value / chips from `toolbar` persisted objects → parseData (table rows → selection ids) → executeFilter → selectionManager.select(ids). No-match uses a sentinel applyJsonFilter. UI state (chips, mode, per-value) persists in the `toolbar` object.

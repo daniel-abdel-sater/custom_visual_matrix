@@ -7,7 +7,9 @@
   - [Search Fields](#search-fields)
   - [Default Selection](#default-selection)
 - [Settings](#settings)
+  - [Pro Settings](#pro-settings)
   - [Search Settings](#search-settings)
+  - [Selection](#selection)
   - [Appearance](#appearance)
   - [Mode Buttons](#mode-buttons)
   - [Scale](#scale)
@@ -21,7 +23,7 @@
 ## What it does
 
 - A drop-in Power BI **slicer** with four matching modes — Contains, Exact, Fuzzy, and AI.
-- **AI mode** sends the typed query to a webhook URL you configure; the webhook returns matching values that filter the report.
+- **AI mode** (Pro) sends the typed query to a webhook URL you configure; the webhook returns matching values that filter the report.
 - Supports **multi-term chips**, **bulk paste** (comma or newline), **negation** (`!term`, `-term`), and **chip editing** (double-click).
 - A **Default Selection** measure can pre-filter the report on first load.
 - All non-AI matching runs locally inside the Power BI sandbox — no external service calls.
@@ -109,32 +111,53 @@ The slicer has two field wells. Only **Search Fields** is required.
 
 ## Settings
 
-The format pane has four cards: Search Settings, Appearance, Mode Buttons, Scale.
+The format pane has six cards: Pro Settings, Search Settings, Selection, Appearance, Mode Buttons, Scale. Settings marked 🔒 need a Pro licence; without one their group is greyed out with "Requires Pro subscription".
+
+### Pro Settings
+Three groups:
+- **Per-Value Indicator**
+  - **Per-Value Default 🔒** — enables per-value mode tracking. Default: off.
+  - **Dot Color (On)** / **Dot Color (Off)** — colour of the per-value dot when active / inactive. Default: theme.
+  - **Halo Animation** — breathing halo animation on the dot when active. Default: on.
+- **AI Mode**
+  - **AI Mode 🔒** — turns on AI search and shows the AI mode button. Default: off.
+  - **AI Webhook URL** — POST endpoint that receives `{ query, fields }` and returns `{ values: string[] }`. Default: empty. Required for AI mode.
+  - **AI Button Background** — background colour of the AI mode button. Default: transparent.
+- **Search Appearance**
+  - **Inline Search 🔒** — ghost autocomplete inside the input. Default: off.
+  - **Condensed Layout 🔒** — compact single-row layout with a cycling mode pill. Default: off.
 
 ### Search Settings
-- **AI Webhook URL** — the endpoint that receives `{ query, fields }` and returns `{ values: string[] }`. Default: empty. Required for AI mode; ignored otherwise.
-- **Default Search Mode** — which mode is active when the visual first loads. Default: Contains. Options: Contains, Exact, Fuzzy, AI.
+- **Default Search Mode** — which mode is active when the visual first loads. Default: Contains. Options: Contains, Exact, Fuzzy (AI is added when Pro is unlocked).
 - **Fuzzy Match Threshold** — strictness for fuzzy matching. Default: 0.35. Range 0–1: 0 = match everything, 1 = exact only.
 - **Max Rows to Process** — caps how many data rows the slicer scans. Default: 10000. Range 100–30000.
 
-### Appearance
-- **Dark Mode** — switches the slicer's color scheme. Default: off.
-- **Search Background** — background color of the search input. Default: theme.
-- **Input Text Color** — color of typed text. Default: theme.
-- **Chip Text Color** — color of the chip values inside the popover list. Default: theme.
-- **Chip Background** — background color of the popover chip rows. Default: theme.
-- **Status Text Color** — color of the row-count and error text below the slicer. Default: theme.
+### Selection
+- **Selection Mode** — Multi select keeps every chip. Single select keeps one chip: each new term replaces the last. Default: Multi select.
+- **Require Selection** — when nothing is selected, the visuals on the page stay empty until the user selects or excludes a value; the slicer shows "Select a value to populate the page". Default: off.
 
-The visual canvas background is controlled by Power BI's built-in **Background** setting under *Format → Size and Style* — not by this card.
+### Appearance
+- **Theme** — Light / Dark colour scheme. Transparent: dark text with no input or button fills, so the report background shows through. Default: Light. Reports saved with the old Dark Mode toggle on open in Dark.
+- **Search Background** — background colour of the search input.
+- **Focus Border** — border colour of the search box when focused.
+- **Input Text Color** — colour of typed text.
+- **Chip Text Color** / **Chip Background** — text and background colour of the search term chips.
+- **Included Header / Indicator** — background of the Included values title and the positive count badge.
+- **Excluded Header / Indicator** — background of the Excluded values title and the negative count badge.
+- **Status Text Color** — colour of the row-count and error text below the slicer.
+- **Mode Button Background** / **Mode Button Text** — mode buttons (Contains / Exact / Fuzzy) in both layouts. Default: transparent / black.
+- **Mode Button Hover Background** / **Mode Button Hover Text** — on hover (does not affect AI mode).
+- **Mode Button Selected Background** / **Mode Button Selected Text** — the selected mode button (does not affect AI mode). Default: transparent / inherits.
+
+Colours left empty follow the theme. The visual canvas background is controlled by Power BI's built-in **Background** setting under *Format → Size and Style* — not by this card.
 
 ### Mode Buttons
 - **Show Contains** — show or hide the Contains mode button. Default: on.
 - **Show Exact** — show or hide the Exact mode button. Default: on.
 - **Show Fuzzy** — show or hide the Fuzzy mode button. Default: on.
-- **Show AI** — show or hide the AI mode button. Default: on.
 - **Enable Negation (!term or -term)** — when on, chips prefixed with `!` or `-` exclude matching rows from the result. When off, those characters are treated as literal text. Default: off.
 
-If all four mode toggles are off, the mode row collapses entirely. The slicer still filters using whichever mode was last active.
+The AI button has no toggle here: it appears when **Pro Settings → AI Mode** is on. If every mode button is hidden, the mode row collapses entirely. If the active mode is hidden, the slicer switches to the first visible mode.
 
 ### Scale
 - **Scale Mode** — Auto (scales with container size) or Fixed (manual value). Default: Auto.
