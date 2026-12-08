@@ -1407,12 +1407,12 @@ export class HeatmapVisual implements IVisual {
       inner.appendChild(el("div", "hm-landing-title", "Matrix"));
       inner.appendChild(el("div", "hm-landing-sub", "Bind Row, Column, and Values to begin."));
       const ul = document.createElement("ul");
-      ["Row accepts up to 2 fields (parent/child hierarchy)",
+      ["Row accepts 1 field",
        "Column accepts 1 field",
        "Values accepts up to 6 measures of any type (text, number, %, date)",
        "Format pane adapts color options per measure based on its detected type",
-       "Severity \u2014 per-cell blink/pulse animations",
-       "Alert reason, New flag, Prior value, Color override, Animation style, Tooltips"
+       "Alerts \u2014 per-cell blink/pulse animations",
+       "Alerts Description, New flag, Outlier flag, Animation, Tooltips"
       ].forEach(t => ul.appendChild(el("li", "", t)));
       inner.appendChild(ul);
     }
