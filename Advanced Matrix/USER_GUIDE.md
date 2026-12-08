@@ -290,7 +290,7 @@ Pick which numeric measure drives each feature (default: the first numeric measu
 - **Row labels** / **Column labels** — default on
 - **Column header position** — Top or Bottom (default)
 - **Cell value** — default on
-- **Cell value density (0-100)** — share of regular cells that show their value. Alert, new and outlier cells always show. Default 100
+- **Cell value density (0-100)** — share of regular cells that show their value. Alert, new and outlier cells always show, so 0 labels only those. Default 100
 - **Row/Col totals** — default off
 - **Outlier markers** / **Row-max outline** / **New dot** — default off
 - **Alerts side panel** — default on
