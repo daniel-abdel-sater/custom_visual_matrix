@@ -6,13 +6,13 @@
         "visualClassName": "Visual",
         "version": "2.6.1.0",
         "description": "Flat branded table: search on every column, status pills, data bars, deltas, copy actions, sticky header and totals, light / dark / transparent modes.",
-        "supportUrl": "https://workpacks.com",
+        "supportUrl": "mailto:support@danbistudio.com",
         "gitHubUrl": ""
     },
     "apiVersion": "5.11.1",
     "author": {
         "name": "Daniel Abdel Sater",
-        "email": "daniel@workpacks.com"
+        "email": "support@danbistudio.com"
     },
     "assets": {
         "icon": "assets/icon.png"

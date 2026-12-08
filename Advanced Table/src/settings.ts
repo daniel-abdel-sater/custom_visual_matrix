@@ -308,7 +308,7 @@ export function buildColumnsCard(cols: ColumnSource[], numberColumns: ColumnMode
         if (c.model.type === "delta") slices.push(sel(text("deltaSuffix", "Delta suffix", raw("deltaSuffix", ""), "e.g. pts")));
         if (c.model.type === "icon") {
             const pick = sel(dropdown("iconName", "Icon", ICON_ITEMS, raw("iconName", "warning")));
-            pick.description = "Shown in every row where this column's value is 1. Other rows stay blank. Colour it with Font colour (fx).";
+            pick.description = "Shown in every row with a value (0 included). Blank or false rows stay empty. Colour it with Font colour (fx).";
             slices.push(pick);
             // Legacy text mapping: only shown while a report still has one saved, so it can be cleared.
             if (raw("iconMap", "").trim()) slices.push(sel(text("iconMap", "Icon mapping (legacy)", raw("iconMap", ""), "Hold=hold; HSE=hse")));
