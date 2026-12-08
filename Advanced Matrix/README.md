@@ -14,21 +14,21 @@ pbiviz package    # produces .pbiviz
 
 ## Data roles
 
-| Role | Kind | Max | Purpose |
+| Role (field well) | Kind | Max | Purpose |
 |---|---|---|---|
-| Row | Grouping | 1 | Y-axis category (required) |
+| Row | Grouping | 2 | Y-axis category (required). Only the first field is drawn |
 | Column | Grouping | 1 | X-axis category (required) |
-| Value | Measure | 1 | Cell magnitude \u2192 drives color (required) |
-| Severity | Grouping\|Measure | 1 | Cell severity; drives animation preset + color |
-| Alert reason | Grouping\|Measure | 1 | Text shown in tooltip + side panel |
-| New flag | Measure | 1 | 0/1 flag \u2192 green dot |
-| Outlier flag | Grouping\|Measure | 1 | `"top"` \| `"bottom"` \u2192 corner marker (fallback: p10/p90 auto) |
-| Prior value | Measure | 1 | Enables Compare mode delta badge |
-| Color override | Grouping\|Measure | 1 | Per-cell hex override |
-| Animation style | Grouping\|Measure | 1 | Per-cell animation name (wins over severity) |
-| Animation speed | Measure | 1 | Per-cell speed 0-100 |
-| Search fields | Grouping | many | Additional columns to search across |
+| Values | Grouping\|Measure | 6 | One sub-box per bound field; drives colour (required) |
+| Alerts | Grouping\|Measure | 1 | Cell alert value; drives animation preset + colour |
+| Alerts Description | Grouping\|Measure | 1 | Text shown in tooltip + alerts panel |
+| New flag (0/1) | Measure | 1 | 1 = new-dot marker |
+| Outlier flag | Grouping\|Measure | 1 | `"top"` \| `"bottom"` → corner marker (fallback: p10/p90 auto) |
+| Animation | Grouping\|Measure | 1 | Per-cell animation name (wins over Alerts) |
+| Animation speed (0-100) | Measure | 1 | Per-cell speed 0-100 |
 | Tooltips | Measure | many | Native Power BI tooltip rows |
+| Filter target columns | Grouping\|Measure | 6 | Columns paired with Values for cross-filter and drillthrough |
+
+Compare mode (prior-value delta badge) and per-cell colour override are not in this version: there are no field wells for them and compare is hard-coded off in `visual.ts`.
 
 ## Animation priority
 
