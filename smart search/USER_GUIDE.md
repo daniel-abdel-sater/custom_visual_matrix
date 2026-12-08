@@ -1,4 +1,4 @@
-# Smart AI Slicer — User Documentation
+# Smart Search — User Documentation
 
 ## Contents
 - [What it does](#what-it-does)
@@ -75,7 +75,7 @@ VAR IssueRows = CALCULATE(COUNTROWS(Sales), Sales[Status] = "Disputed")
 RETURN IF(IssueRows > 0, 1, 0)
 ```
 
-Mental model: drag a column into the slicer, type or paste values, and the rest of the report filters to matching rows.
+Mental model: drag a column into the slicer, type or paste values, and the other visuals on the page filter to matching rows.
 
 ---
 
@@ -177,7 +177,7 @@ The slicer's in-visual controls are inline with the search input.
 | Control | What it does |
 |---|---|
 | **Mode buttons** | Switch between Contains, Exact, Fuzzy, AI. User selection persists across page navigation. |
-| **Clear (×)** | One-click reset — clears all chips and removes the report filter. |
+| **Clear (×)** | One-click reset — clears all chips and the selection, so the other visuals show all rows again. |
 | **Counter badges** | Two small pills inside the input: blue = positive chip count, red = negative chip count. Click a badge to open a popover listing those chips. Each row has remove (×) and double-click to edit. |
 | **Search button** (AI mode only) | Triggers the webhook call. AI mode does not filter while typing — only when the button is clicked. |
 
@@ -186,7 +186,7 @@ The slicer's in-visual controls are inline with the search input.
 ## Common gotchas
 
 - **AI mode requires WebAccess** — the visual is shipped with `WebAccess` privilege, but the host environment (PBI Desktop, Service, embed) must allow the webhook URL. Localhost URLs typically fail in PBI Service due to CORS; use a public HTTPS endpoint or a tunnel.
-- **Other visuals don't filter when I select a value** — Power BI's per-visual interactions setting may be set to "Highlight" instead of "Filter." Click the Smart AI Slicer → Format ribbon → Edit interactions → set the target visual to the filter icon. See [Search Fields](#search-fields).
+- **Other visuals don't filter when I select a value** — Power BI's per-visual interactions setting may be set to "Highlight" instead of "Filter." Click the Smart Search visual → Format ribbon → Edit interactions → set the target visual to the filter icon. See [Search Fields](#search-fields).
 - **Fuzzy threshold = 1 returns nothing** — that's intentional: 1 means "exact match only." Set to ~0.3 for typo tolerance.
 - **Pasting a list creates one chip, not multiple** — bulk paste only triggers when the clipboard text contains `\n` or `,`. Single terms get pasted as plain input. AI mode never splits.
 - **My default selection isn't appearing** — verify the measure returns exactly `1` (number, not text) for the rows you want pre-selected. The visual reads `Number(value) === 1`. See [Default Selection](#default-selection).
@@ -207,6 +207,6 @@ The slicer's in-visual controls are inline with the search input.
 
 ## Support
 
-- **Email**: dev@smartaislicer.com
-- **License**: Free for all users — no paid tier
+- **Email**: support@danbistudio.com
+- **License**: Free core features. Per-Value Indicator, AI Mode, Inline Search and Condensed Layout (🔒) need Pro
 - **Privacy**: Local matching modes (Contains / Exact / Fuzzy) never call any external service. AI mode sends only the typed query and the *names* of bound columns to the webhook URL you configure. The visual bundles no third-party AI keys and no telemetry.

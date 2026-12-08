@@ -252,7 +252,7 @@ Mental model: with `StoreName` on Axis, every measure is evaluated once per stor
 
 ### How it works
 
-- **Where**: the **fx** button next to Bars → Bar colour, Category → Colour, Value label → Colour, Percent label → Colour and Detail → Colour (no sign)
+- **Where**: the **fx** button next to Bars → Bar colour, Category → Colour, Category → Pill colour, Category → Text on pill, Value label → Colour, Percent label → Colour, Detail → Colour (no sign), and each Extra field's Colour, Pill colour and Text on pill
 - **Without an Axis**: every fx-capable colour picker automatically becomes a normal static picker, because there is no Axis row on which Power BI can evaluate a conditional-formatting rule
 - **Per bar**: Power BI evaluates your rule once per Axis value, so every bar can get its own colour
 - **Field value**: the measure must return a hex string starting with `#`, e.g. `"#10B981"`

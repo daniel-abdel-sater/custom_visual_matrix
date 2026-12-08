@@ -159,7 +159,7 @@ Settings that don't apply to the current chart type or data are hidden. For exam
 | Gap | 4 | Space between slices or segments (donut and bar) |
 | Alignment | Middle donut and waffle / Start bar | Moves the chart within its area: Start, Middle or End |
 | Inside labels | On | Bar only: shows % inside segments that are big enough |
-| Color (no legend) | Theme colour 1 | Fill when Legend is empty |
+| Color (no legend) | A theme colour | Fill when Legend is empty. By default it takes a colour from the report theme's palette, picked by the Values field's name, so it may not be the first theme colour |
 | Track color | Follows Mode | Colour of the empty track in target mode |
 
 ### Colors
@@ -170,7 +170,7 @@ One colour picker per item. These default to the report theme's palette and only
 
 | Setting | Default | What it does |
 |---|---|---|
-| Show | On | Shows the headline number. It sits in the donut hole, above a horizontal bar, beside a vertical bar, and beside a waffle (above it when the legend is Left or Right) |
+| Show | On | Shows the headline number. It sits in the donut hole, above a horizontal bar, beside a vertical bar, and beside a waffle (above it when the legend is Left or Right). In the donut it only shows when the hole is at least 60 px across. Below 160 × 120 px the indicator and legend are hidden |
 | Value | Total | **Selection** sums only the clicked items and lists their names |
 | Label | "Total {value field}" | Your own text instead of the default label |
 | Show change | On | Shows "▲ x% {suffix}"; needs Comparison |
@@ -216,7 +216,7 @@ One colour picker per item. These default to the report theme's palette and only
 
 | Setting | Default | What it does |
 |---|---|---|
-| Dim opacity % | 28 | How faded the unselected items are |
+| Dim opacity % | 28 | How faded the unselected slices, segments or cells are. Unselected legend rows always fade to 40% |
 | Hover lift | On | Hovered slices, segments or cells move out slightly |
 
 ---

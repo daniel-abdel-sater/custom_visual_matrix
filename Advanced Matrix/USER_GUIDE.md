@@ -318,7 +318,7 @@ Appears when [Alerts](#alerts) is bound: four settings per distinct alert value,
 
 ## Toolbar controls
 
-- **Rows ▼▲ / Cols ▼▲** — sort rows or columns descending or ascending by their label; click the active button again to reset
+- **Rows ▼▲ / Cols ▼▲** — ▼ reverses the natural order, ▲ keeps it (text labels keep data order; numbers and dates run low to high). With **Sort by** set to a measure, Rows ▼ is high to low and ▲ low to high; click the active button again to reset
 - **Sort by** — Axis, or any bound measure (rows ordered by that measure)
 - **Search** — magnifier opens it. Matches row and column labels, values, alerts and tooltips; other cells fade, a single match scrolls into view and flashes. Esc closes it
 - **– 100 % +** — zoom from 10 % to 300 %
@@ -347,7 +347,7 @@ Toolbar changes are saved with the report and survive page navigation.
 - **Outlier markers or row-max outline don't show** — turn them on in [Features](#features-defaults) or the toolbar, and make sure a numeric measure is bound
 - **Alert colours don't change the cell** — the colour row is empty by default; pick a colour to override the scale
 - **Excel button says "Failed"** — hover it for the reason; usually downloads from custom visuals are turned off by your admin
-- **Toolbar settings don't follow the format pane** — toolbar clicks override the defaults for that report; change the format-pane value again to reset
+- **Toolbar settings don't follow the format pane** — toolbar clicks override the format-pane values for that report, and later format-pane changes don't undo them; use the toolbar control again to change it back
 
 ---
 

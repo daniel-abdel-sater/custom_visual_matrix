@@ -114,21 +114,21 @@ Category-grouped beeswarm scatter chart for Power BI. Each row (or column) is a 
 
 - **What it is**: dynamic lower bound for the value axis (numeric or date)
 - **Required**: ⚪
-- **How to use**: bind a measure to make the axis adapt to filters; leave unbound to fall back to the data extent (with a small padding).
+- **How to use**: bind a measure to make the axis adapt to filters. Used only when [X axis max](#x-axis-max) is also bound and min is smaller than max; otherwise the axis falls back to the data extent (with 5% padding).
 - **Special treatment**: ignored when [X value](#x-value) is text — the axis spans the full ordinal range of categories.
 
 ### X axis max
 
 - **What it is**: dynamic upper bound for the value axis (numeric or date)
 - **Required**: ⚪
-- **How to use**: bind a measure to make the axis adapt to filters; leave unbound to fall back to the data extent.
+- **How to use**: bind a measure to make the axis adapt to filters. Used only together with [X axis min](#x-axis-min) (min smaller than max); otherwise the axis falls back to the data extent.
 - **Special treatment**: ignored when [X value](#x-value) is text.
 
 ### Bubble size
 
 - **What it is**: numeric measure controlling bubble area
 - **Required**: ✅
-- **How to use**: bind any positive numeric measure. Values are sqrt-scaled between [Bubbles](#bubbles-card) → Min size and Max size.
+- **How to use**: bind any positive numeric measure. Values are sqrt-scaled between [Bubbles](#bubbles-card) → Min size and Max size, on a scale that starts at 0 (or at the lowest value, if negative). A blank size counts as 1.
 - **DAX example**:
   ```dax
   Planned Hours = SUM(Tasks[PlannedHours])
@@ -139,7 +139,7 @@ Category-grouped beeswarm scatter chart for Power BI. Each row (or column) is a 
 - **What it is**: dynamic position for the reference line (numeric or date)
 - **Required**: ⚪
 - **How to use**: bind a measure (e.g., a target or average); leave unbound to use the static [X axis](#x-axis-card) → Reference value.
-- **Special treatment**: hidden when [X value](#x-value) is text — a fixed reference position has no meaningful interpretation against ordinal categories.
+- **Special treatment**: hidden when [X value](#x-value) is text — a fixed reference position has no meaningful interpretation against ordinal categories. Also hidden when the value falls outside the visible axis range.
 - **DAX example**:
   ```dax
   Avg Planned = AVERAGE(Tasks[PlannedHours])
@@ -322,7 +322,7 @@ Up to 20 per-legend-value color pickers. The card reveals one slot per active le
 |---|---|
 | Click bubble | Cross-filter siblings on the bubble's full identity (Y category × Plotted value × Legend if bound) |
 | Click lane label | Cross-filter on the Y category only |
-| Click legend item | Mute / unmute that legend group locally (visual dim only — no cross-filter) |
+| Click legend item | Cross-filter on that legend group (its bubbles stay, other groups dim). Click again to clear |
 | Right-click bubble | Drillthrough at the bubble's full scope |
 | Right-click lane label | Drillthrough at the Y category scope |
 | Right-click legend item | Drillthrough at the legend group scope |
@@ -375,4 +375,4 @@ Empty click on the background or external slicer reset clears the selection.
 - **Website**: https://danbistudio.com
 - **Response time**: typically within 1–2 business days.
 
-Beeswarm Chart ships as a single edition — no Free vs Pro split.
+Beeswarm Chart is free with every feature up to 3 Y categories, 20 plotted values and 2 legend groups; above any of these the chart shows a "Free tier limit" overlay. Pro removes the limits.

@@ -178,7 +178,7 @@ Settings:
 
 - **Configure Indicator** — "All Indicators" or a specific slot (1–10) to expose per-slot overrides
 - **Color by Direction** — auto-color green (up) / red (down) / neutral (zero)
-- **Arrow Style** — Triangles / Carets / Chevrons / Filled SVG variants
+- **Arrow Style** — 37 styles: static glyphs (triangles, chevrons, arrows, carets, plus/minus, circles, stars, flags, check/cross, …), animated SVG variants, or None
 - **Per-indicator**: font size, text color, label color, background, invert direction, show label, display units
 - **Columns** — 1–10 (grid columns for chip layout)
 - **Per-column width** — pin a specific column to N px (`0` = auto)
@@ -236,8 +236,8 @@ Settings:
 
 - **Line Chart Title** — title rendered above the chart
 - **Line Chart X-Axis** — date or category (max 1 column)
-- **Line Chart Y-Axis × 4** — line series (one measure per series)
-- **Bar Chart Y-Axis × 4** — bar series (rendered alongside lines)
+- **Line Chart Y-Axis × 4** — line series (one measure per series; per-series styling covers series 1–3)
+- **Bar Chart Y-Axis × 4** — bar series (rendered alongside lines; per-series styling covers series 1–3)
 
 > X and Y can be mixed: bind only lines, only bars, or both. The X-axis is shared.
 
@@ -250,7 +250,7 @@ Settings:
 - **Show X labels / Y labels** — independent toggles
 - **X Label Size**, **Y Label Size**
 - **Show Data Points** + **Point Radius** — dots at each (x, y)
-- **Upper / Lower Radius** — soft glow above and below each line (and per-series overrides)
+- **Upper / Lower Radius** — corner radius of the top and bottom of each bar (per-bar overrides in Bar series settings)
 
 ---
 
@@ -261,7 +261,6 @@ Per series (1–3, plus a global "All Series" mode):
 - **Line Color**
 - **Line Style** — solid / dashed / dotted
 - **Area Opacity %** — fill below the line (0 = no fill)
-- **Upper Radius / Lower Radius** — glow above / below
 - **Second Y-Axis** — toggle to plot this series on the secondary axis
 - **Follow Glow Color** — sync the follow-glow underline to this series's color
 - **Display Units** — Auto / None / K / M / B / T
@@ -273,8 +272,9 @@ Per series (1–3, plus a global "All Series" mode):
 Per bar series (1–3, plus global "All Bars"):
 
 - **Bar Color**, **Bar Opacity %**, **Bar Width %**
-- **Bar Type** — solid / mixed pattern
-- **Mix Pattern** — pattern style when Bar Type = mixed
+- **Bar Type** — Clustered / Stacked / Mix
+- **Mix Pattern** — when Bar Type = Mix, group sizes in bar order (e.g. `2 1 1` stacks bars 1–2 and keeps 3 and 4 side by side)
+- **Upper Radius / Lower Radius** — top / bottom corner radius for this bar series
 - **Category Space %**, **Bar Overlap %** — spacing when multiple bars share an X value
 - **Secondary Y-Axis** + **Show Second Y-Axis Label / Line**
 - **Follow Glow Color**
@@ -330,7 +330,7 @@ Dates with no Y values across any line/bar series are filtered automatically —
 - **Target Value** — current value, drives the fill width
 - **Target Goal** — full-bar reference (100% point)
 - **Target Marker** — *optional* checkpoint value in the same units as Target Value / Goal (e.g. a pace-to-date or budget target). Draws a tick at `Target Marker / Target Goal` with the value as its label (e.g. `8.5M target`). No tick when unbound or blank.
-- **Bar Color Gradient** — *optional* measure returning a color stop value for dynamic gradient stops along the bar
+- **Bar Color Gradient** — *optional* text measure listing color stops as `"#color|threshold, …, #color"`, thresholds in the same units as Target Goal (e.g. `"#ef4444|500000, #f59e0b|1000000, #22c55e"`)
 
 > Fill percentage = `Target Value / Target Goal`, clamped to 0–100%. Marker position = `Target Marker / Target Goal`, clamped the same way.
 
@@ -390,7 +390,7 @@ Cols:   Table Values × 10 slots   (each can be Number, Bar, or Indicator)
 
 ### Header
 
-- **Configure Column** — "All Columns" or a specific column (1–3) for per-column overrides
+- **Configure Column** — "All Columns" or a specific column (1–3, where 1 is the category column) for per-column overrides
 - **Alignment** — left / center / right
 - **Header Font Size**, **Header Text Color**, **Header Background**
 - **Per-column overrides (1–3)** — font size + text + background
@@ -426,14 +426,17 @@ Per column (global + per-slot 1–10) — pick one of three types:
   - **Bar Color** (FX), **Track Color** (FX)
   - **Show Value**, **Value Size**, **% Size**
 - **Indicator** — arrow chip with value
-  - **Arrow Style** — Triangles / Carets / Chevrons / SVG variants
+  - **Arrow Style** — 37 styles: static glyphs (triangles, chevrons, arrows, carets, plus/minus, circles, stars, flags, check/cross, …), animated SVG variants, or None
   - **Position** — left or right of value
   - **Invert Direction** — flip up/down logic (e.g. cost where lower is better)
   - **Indicator Color** (FX), **Show Value**, **Indicator Size**
 
 ---
 
-### Subtotals — `Subtotals` format card
+### Subtotals (hidden)
+
+This card never appears in the Format pane. The visual keeps the settings below on by itself.
+
 
 - **Row Subtotals** — emit a grand-total row at the bottom (always required for matrix reads to work)
 - **Per Row Level** — toggle per row hierarchy level (only relevant with multi-level categories)
@@ -441,7 +444,7 @@ Per column (global + per-slot 1–10) — pick one of three types:
 - **Per Column Level** — toggle per column hierarchy level
 - **Level Subtotal** — master toggle
 
-> Leave Row Subtotals **on**. The visual reads scalar KPIs and table values from the row subtotal node; turning it off blanks the KPI hero.
+> Row Subtotals must stay **on** — the visual reads scalar KPIs and table values from the row subtotal node. Only a hand-edited report can turn it off, which blanks the KPI hero.
 
 ---
 
@@ -476,7 +479,7 @@ Then in the format pane: Table → Values Color → click the **fx** button → 
 
 - **Blank visual after binding only `Table Category`** — bind at least one measure too (e.g. `KPI Value` or `Table Values`). Categories alone don't show rows.
 - **Cross-join confusion** — binding both `Table Category` AND `Line Chart X-Axis` creates a category × date matrix. The visual auto-aggregates; you don't need to write a SUMX.
-- **KPI shows 0 / blank** — check Subtotals → Row Subtotals is **on**. The visual reads scalar values from the row-subtotal node.
+- **KPI shows 0 / blank** — check that the report file has not set the hidden Row Subtotals setting to off. The visual reads scalar values from the row-subtotal node.
 - **X-axis labels render as `2026\-01`** — that's the literal backslash in your format string. The visual now treats `\X` as escape; if you still see the slash, the column is type "Text" instead of "Date" — change it in the model.
 - **FX color doesn't apply per row** — make sure `Table Category` is bound (the rule needs a row dimension to evaluate against).
 

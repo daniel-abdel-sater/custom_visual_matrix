@@ -110,7 +110,7 @@ Three steps to a working table. Everything else is optional and explained below.
 | **Text** | Any other text column | Plain text |
 | **Number** | Numeric field | Formatted number, true minus sign |
 | **Percent** | Numeric field whose format string has `%` | Formatted percent |
-| **Date** | Date field | Date; a negative-coloured date gets a clock (overdue) |
+| **Date** | Date field | Date in the field's format string, or `19 Oct 2026` (dd MMM yyyy) when it has none; a negative-coloured date gets a clock (overdue) |
 | **Status** | Text field whose name contains "status" | Pill: on track = green, at risk = amber, late = red, no forecast = grey |
 | **Delta** | Set by hand | ▲ / ▼ by sign, plus an optional suffix (e.g. `+2.6 pts`) |
 | **Icon flag** | Set by hand | One icon (Warning, HSE, On hold, Material, Info, Check) on every row with a value |

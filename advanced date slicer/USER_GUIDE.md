@@ -65,7 +65,7 @@ That's it — the slicer is now driving filters for every other visual on the pa
 - 21 toggleable preset chips (Today, YTD, Last 30 Days, This Quarter, etc.) plus configurable Reference 'Today' anchor.
 - Three-mode out-of-scope handling for selections that fall partly or fully outside the bound calendar data.
 - Wave shimmer animation across the lit bars (color, duration, opacity all configurable; FX-enabled for measure-driven coloring).
-- Light / dark themes, container-aware scaling, and Windows high-contrast mode support.
+- Light / dark / transparent themes, container-aware scaling, and Windows high-contrast mode support.
 
 ---
 
@@ -200,7 +200,7 @@ Each card listed below maps directly to a section in the Format pane.
 
 ### Five settings you'll touch most
 
-1. **Container → Theme** (Dark / Light) — sets the entire color palette in one move.
+1. **Container → Theme** (Dark / Light / Transparent) — sets the entire color palette in one move.
 2. **Track → Track Height** — controls how tall the histogram bars grow.
 3. **Behavior → Apply Filter On Release** — turn off if you want live filtering as you drag.
 4. **Predefined Selections → per-preset toggles** — show only the chips your audience actually uses.
@@ -208,7 +208,7 @@ Each card listed below maps directly to a section in the Format pane.
 
 ### Container
 
-- **Theme** — Dark or Light. Default: Dark. Drives every color picker's fallback palette; user-customized colors persist across theme switches.
+- **Theme** — Dark, Light or Transparent (dark palette without the container, chip and granularity background fills). Default: Dark. Drives every color picker's fallback palette; user-customized colors persist across theme switches.
 - **Background** — Shell background color. Default: theme-driven.
 - **Border Color** — Outer hairline. Default: theme-driven.
 - **Corner Radius** — Outer border radius (px). Default: 18.
@@ -244,7 +244,7 @@ Each card listed below maps directly to a section in the Format pane.
 
 - **Fill Color** / **Border Color** / **Glow Color** — Defaults: theme-driven.
 - **Glow Size** — Outer halo size (px). Default: 18.
-- **Size** — Knob diameter (px). Default: 6.
+- **Size** — Knob radius (px). Default: 6.
 - **Border Width** — Knob stroke (px). Default: 1.
 - **Stem Height (px)** — Vertical extent of the thumb stem. Default: 70. The stem is independent of [Track Height](#track) so the knobs can sit above and below the bars area.
 

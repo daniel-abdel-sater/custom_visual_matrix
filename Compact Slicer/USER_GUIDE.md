@@ -51,7 +51,7 @@ Three steps to a working slicer. Everything else is optional and explained below
 | **Thumb** | A small vertical handle on the track. Drag it to change a bound |
 | **Ticks** | Small marks along the track. Ticks inside the selected range are highlighted |
 | **Discrete mode** | When the column has 50 unique values or fewer, thumbs snap to those exact values and there is one tick per value |
-| **Default Selection** | An optional measure that sets the range the slicer opens with and returns to on Restore |
+| **Default Selection** | An optional measure that sets the range the slicer opens with and returns to on Reset to default |
 | **Reset menu** | The three-button menu that replaces the × when you right-click it |
 
 ---
@@ -81,8 +81,8 @@ Three steps to a working slicer. Everything else is optional and explained below
 - **Required**: ⚪
 - **How to use**: bind a measure that returns one of two shapes, evaluated per value of the Field:
   - **Flag**: `1` (or TRUE) for values to pre-select, `0` / blank otherwise. The slicer uses the smallest and largest flagged values
-  - **Direct**: the field value itself for matching rows, blank otherwise
-- **Special treatment**: the lowest value becomes the lower bound and the highest the upper bound. The inputs and thumbs show this range while no filter is set, and **Restore default** in the [reset menu](#clear-and-reset-menu) applies it as a Between filter. It is re-evaluated on every refresh, so relative-date measures stay current. A default outside the current data range is ignored
+  - **Direct**: the field value itself for matching rows, blank otherwise. A measure that returns only 0 and 1 is read as Flag
+- **Special treatment**: the lowest value becomes the lower bound and the highest the upper bound. The inputs and thumbs show this range while no filter is set, and **Reset to default** in the [reset menu](#clear-and-reset-menu) applies it as a Between filter. It is re-evaluated on every refresh, so relative-date measures stay current. A default outside the current data range is ignored
 - **DAX example**: see [Sample data model](#sample-data-model) (`Default Last 30 Days`, `Default Mid Price`)
 
 ---
@@ -201,17 +201,19 @@ The format pane has 9 cards, in this order. Every colour picker is empty by defa
 ### Clear and reset menu
 
 - The **×** appears once a value is set. Click it to clear the filter.
-- **Right-click the ×** to open the reset menu: **Reset values** (clear, keep the operator), **Restore default** (apply the [Default Selection](#default-selection) range; hover to see it) and **Cancel**. Esc or a click outside also closes it.
+- **Right-click the ×** to open the reset menu: three icon buttons, named on hover. **Reset values** clears, keeping the operator. **Reset to default** switches to Between and applies the [Default Selection](#default-selection) range (the hover text shows it); with no Default Selection bound it just clears the values. **Cancel** closes the menu. Esc or a click outside also closes it.
 
 ---
 
 ## Common gotchas
 
-- **The Default Selection range isn't filtering the report.** It is shown, not applied. Drag, type, or choose **Restore default** to apply it.
+- **The Default Selection range isn't filtering the report.** It is shown, not applied. Drag, type, or choose **Reset to default** to apply it.
 - **The track doesn't shrink when I filter.** By design: the track keeps the full range while your own filter is active, so you can widen it again. Filters from other visuals do refresh the range.
 - **A text column shows a message instead of the slicer.** Only numeric and date columns are supported.
 - **The slicer looks stretched in a tall tile.** Auto scaling grows the slicer with the tile height. Make the tile one row high or switch [Scaling](#scaling) to Fixed.
 - **My saved values disappeared after rebinding.** Saved values belong to the column they were set on; a different column starts fresh.
+- **The inputs don't show my currency or thousands separators.** Inputs show plain numbers; the column's format string isn't applied.
+- **The range looks cut off on a very large column.** The slicer reads up to 30,000 distinct values of the Field.
 
 ---
 
@@ -219,7 +221,7 @@ The format pane has 9 cards, in this order. Every colour picker is empty by defa
 
 - Turn off the operators you don't need in [Slicer mode](#slicer-mode). A price slicer may only need Between and Less than.
 - Use **Transparent** theme to place the slicer directly on a coloured header band.
-- Pair a relative-date **Default Selection** measure with **Restore default** to give readers a one-click "back to last 30 days".
+- Pair a relative-date **Default Selection** measure with **Reset to default** to give readers a one-click "back to last 30 days".
 - The slicer works with Power BI's **Sync slicers** pane and keeps its value when the report is saved.
 
 ---
