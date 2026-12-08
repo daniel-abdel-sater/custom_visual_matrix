@@ -551,7 +551,6 @@ export class Visual implements IVisual {
         setVar("--cs-tick-on",        (s.ticks.activeColor as any)?.value?.value);
         setVar("--cs-input-color",    (s.inputText.valueColor as any)?.value?.value);
         setVar("--cs-operator-color", (s.inputText.operatorColor as any)?.value?.value);
-        setVar("--cs-conj-color",     (s.inputText.conjunctionColor as any)?.value?.value);
     }
 
     // ─── Apply filter to Power BI host ─────────────────────────────────────────
@@ -575,12 +574,11 @@ export class Visual implements IVisual {
         if (this.mode === "numeric") {
             let a = parseFloat(state.a);
             let b = parseFloat(state.b);
-            const dom = this.domainSnapshot;
 
             if (state.op === "between") {
-                // Open-bound fallback (spec §7): missing a → domainMin, missing b → domainMax
-                if (isNaN(a) && dom) a = dom.min;
-                if (isNaN(b) && dom) b = dom.max;
+                // Open bound: same value the empty input displays (getDisplayFallback)
+                if (isNaN(a)) a = this.openBound("a") ?? NaN;
+                if (isNaN(b)) b = this.openBound("b") ?? NaN;
                 if (isNaN(a) || isNaN(b)) { clearFilter(this.host); return; }
             } else {
                 if (isNaN(a)) { clearFilter(this.host); return; }
@@ -589,10 +587,9 @@ export class Visual implements IVisual {
         } else {
             let aStr = state.a;
             let bStr = state.b;
-            const dom = this.domainSnapshot;
             if (state.op === "between") {
-                if (!aStr && dom) aStr = toIso(dom.min);
-                if (!bStr && dom) bStr = toIso(dom.max);
+                if (!aStr) { const n = this.openBound("a"); if (n != null) aStr = toIso(n); }
+                if (!bStr) { const n = this.openBound("b"); if (n != null) bStr = toIso(n); }
             }
             filter = buildDateFilter(state.op, aStr, bStr, this.filterTarget as any);
         }
@@ -607,6 +604,17 @@ export class Visual implements IVisual {
     // ─── Persist slicer state via persistProperties ────────────────────────────
     // Tag with current colKey so a later column rebind can detect that the
     // persisted state belongs to a different column and discard it.
+    /** Value for an empty Between bound — mirrors the slicer's display
+     *  fallback: Default Selection value inside the domain → domain edge. */
+    private openBound(bind: "a" | "b"): number | null {
+        const dom = this.domainSnapshot;
+        if (!dom) return null;
+        const def = bind === "a" ? this.defaults.a : this.defaults.b;
+        const n = !def ? null : this.mode === "date" ? toMs(def) : parseFloat(def);
+        if (n != null && !isNaN(n) && n >= dom.min && n <= dom.max) return n;
+        return bind === "a" ? dom.min : dom.max;
+    }
+
     private persistState(state: SlicerState): void {
         this.host.persistProperties({
             merge: [{

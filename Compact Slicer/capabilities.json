@@ -235,16 +235,6 @@
                             }
                         }
                     }
-                },
-                "conjunctionColor": {
-                    "displayName": "'and' conjunction color",
-                    "type": {
-                        "fill": {
-                            "solid": {
-                                "color": true
-                            }
-                        }
-                    }
                 }
             }
         },

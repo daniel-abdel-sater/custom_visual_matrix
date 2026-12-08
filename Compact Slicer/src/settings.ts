@@ -154,13 +154,7 @@ class InputTextCard extends formattingSettings.SimpleCard {
         value: { value: null }
     });
 
-    conjunctionColor = new formattingSettings.ColorPicker({
-        name: "conjunctionColor",
-        displayName: "'and' color",
-        value: { value: null }
-    });
-
-    slices = [this.valueColor, this.operatorColor, this.conjunctionColor];
+    slices = [this.valueColor, this.operatorColor];
 }
 
 class SlicerModeCard extends formattingSettings.SimpleCard {

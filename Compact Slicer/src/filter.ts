@@ -195,9 +195,6 @@ export function readExistingFilter(raw: any, mode: FieldMode): SlicerState | nul
                 const d = v instanceof Date ? v : new Date(v);
                 return isNaN(d.getTime()) ? "" : toIso(d.getTime());
             };
-            if (conds.length === 2 && conds[0]?.operator === "GreaterThanOrEqual") {
-                return { op: "between", a: toDateStr(conds[0].value), b: toDateStr(conds[1].value) };
-            }
             if (conds.length === 1) {
                 const c = conds[0];
                 if (c.operator === "GreaterThan")        return { op: "gt",  a: toDateStr(c.value), b: "" };
@@ -205,7 +202,7 @@ export function readExistingFilter(raw: any, mode: FieldMode): SlicerState | nul
                 if (c.operator === "LessThan")           return { op: "lt",  a: toDateStr(c.value), b: "" };
                 if (c.operator === "LessThanOrEqual")    return { op: "lte", a: toDateStr(c.value), b: "" };
             }
-            // eq is stored as 2-condition between on same day
+            // between and eq are both 2 conditions; eq starts and ends on the same day
             if (conds.length === 2 && conds[0]?.operator === "GreaterThanOrEqual" && conds[1]?.operator === "LessThanOrEqual") {
                 const da = toDateStr(conds[0].value);
                 const db = toDateStr(conds[1].value);

@@ -145,7 +145,7 @@ The format pane has 9 cards, in this order. Every colour picker is empty by defa
 ### Operator pill
 
 - **Background** — fill of the operator pill
-- **Text color** — currently has no visible effect; use [Text → Operator label color](#text) to colour the pill label
+- **Text color** — the operator name on the pill (e.g. "Between"). [Text → Operator label color](#text) overrides it when set
 
 ### Slider area
 
@@ -169,8 +169,7 @@ The format pane has 9 cards, in this order. Every colour picker is empty by defa
 ### Text
 
 - **Input value color** — the numbers or dates in the inputs
-- **Operator label color** — the operator name on the pill (e.g. "Between")
-- **'and' color** — reserved; the Between row shows no "and" word in this version, so it has no visible effect
+- **Operator label color** — the operator name on the pill (e.g. "Between"); wins over [Operator pill → Text color](#operator-pill)
 
 ### Scaling
 
@@ -196,6 +195,7 @@ The format pane has 9 cards, in this order. Every colour picker is empty by defa
 - **Type in an input**; the report updates about 200 ms after you stop typing. Date inputs open the calendar picker.
 - **Keyboard**: on a thumb, Arrow keys step and Home / End jump to the ends. In an input, Arrow Up / Down step; hold Shift for 10 steps.
 - **Step size**: 1 day for dates; for numbers 10, 1 or 0.01 depending on the column's range. In [discrete mode](#glossary) every step is the next real value.
+- In Between, if you set only one bound, the other uses the value its empty input shows: the Default Selection value when it lies inside the data, otherwise the column's min or max.
 - If the lower bound of Between is above the upper bound, the slicer shows a red ring and sends no filter until you fix it.
 
 ### Clear and reset menu
