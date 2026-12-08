@@ -10,6 +10,8 @@ A compact single-row Power BI custom visual that filters a numeric or date colum
 - `src/settings.ts` — VisualSettings (7 format pane cards)
 - `src/types.ts` — Op, FieldMode, SlicerState, Defaults, OP_CYCLE, OP_LABEL, OP_LABEL_DATE, OP_SYM
 - `style/visual.less` — CSS variables (light + dark), all component styles, inline reset menu, landing page
+- `USER_GUIDE.md` — client-facing guide (source of visuals.danbistudio.com/visuals/compact-slicer/docs); keep in sync with settings.ts
+- `PRIVACY_POLICY.md` — AppSource privacy policy
 - `capabilities.json` — 2 data roles: field (Grouping), defaultSelection (GroupingOrMeasure optional)
 
 ## Architecture
