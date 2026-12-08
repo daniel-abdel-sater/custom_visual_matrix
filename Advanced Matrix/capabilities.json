@@ -336,6 +336,11 @@
             "text": true
           }
         },
+        "sortByMeasure": {
+          "type": {
+            "numeric": true
+          }
+        },
         "showLabelsDefault": {
           "type": {
             "bool": true

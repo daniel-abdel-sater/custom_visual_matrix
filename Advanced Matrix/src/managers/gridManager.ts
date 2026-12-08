@@ -782,7 +782,7 @@ export class GridManager {
         }
 
         // Labels \u2014 density-gated; special cells always show
-        const densityV = Math.max(0, Math.min(100, Number(s.labelDensity) || 100));
+        const densityV = Math.max(0, Math.min(100, Number(s.labelDensity ?? 100)));
         const isSpecial = !!cell.severity || !!cell.isNew || isOutlierTop || isOutlierBot;
         let h = 0; const key = r + "|" + c;
         for(let k=0;k<key.length;k++) h = ((h<<5) - h + key.charCodeAt(k)) | 0;
