@@ -170,7 +170,7 @@ One colour picker per item. These default to the report theme's palette and only
 
 | Setting | Default | What it does |
 |---|---|---|
-| Show | On | Shows the headline number. It sits in the donut hole, above a horizontal bar, or beside a vertical bar or waffle |
+| Show | On | Shows the headline number. It sits in the donut hole, above a horizontal bar, beside a vertical bar, and beside a waffle (above it when the legend is Left or Right) |
 | Value | Total | **Selection** sums only the clicked items and lists their names |
 | Label | "Total {value field}" | Your own text instead of the default label |
 | Show change | On | Shows "▲ x% {suffix}"; needs Comparison |
@@ -235,7 +235,7 @@ One colour picker per item. These default to the report theme's palette and only
 ## Tips
 
 - With Chart size % set and the legend on Left or Right, the chart and legend split stays the same when you resize the visual.
-- Combine Indicator › Value = Selection with the legend table: click rows to see the sum of the selected items in the headline.
+- Combine Indicator › Value = Selection with the legend table: click a row, Ctrl+click more rows, and the headline shows the sum of the selected items. Click empty space to clear.
 - Keyboard: Tab into the visual, use the arrow keys to move between items, Enter or Space to select, Shift+F10 to open the right-click menu, and Esc to clear.
 - For a DanBI page card, turn the Power BI container background off and leave Theme › Mode on Transparent.
 - Use Format → General → Title for a heading. The visual doesn't draw its own title.
