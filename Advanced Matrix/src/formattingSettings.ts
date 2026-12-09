@@ -492,6 +492,15 @@ export class TypographyCard extends Card {
   ];
 }
 
+/** Export buttons in the toolbar. Shown only once Power BI has reported its download status. */
+export class ExportCard extends Card {
+  show  = new formattingSettings.ToggleSwitch({ name: "show",  displayName: "Show export buttons", value: true });
+  excel = new formattingSettings.ToggleSwitch({ name: "excel", displayName: "Excel", value: true });
+  pdf   = new formattingSettings.ToggleSwitch({ name: "pdf",   displayName: "PDF",   value: true });
+  name = "exportOptions"; displayName = "Export";
+  slices = [this.show, this.excel, this.pdf];
+}
+
 export class HeatmapModel extends Model {
   general          = new GeneralCard();
   grid             = new GridCard();
@@ -503,5 +512,6 @@ export class HeatmapModel extends Model {
   features         = new FeaturesCard();
   severity         = new SeverityCard();
   scaling          = new ScalingCard();
-  cards: any[] = [this.general, this.grid, this.typography, this.colors, this.colorsByMeasure, this.bindingFields, this.filterBehavior, this.features, this.severity, this.scaling];
+  exportOptions    = new ExportCard();
+  cards: any[] = [this.general, this.grid, this.typography, this.colors, this.colorsByMeasure, this.bindingFields, this.filterBehavior, this.features, this.severity, this.scaling, this.exportOptions];
 }

@@ -52,6 +52,22 @@
      spec px wrapped in calc(var(--hm-toolbar-s, 1) * Npx) so user-driven toolbar
      scaling keeps working. */
   .hm-toolbar-wrap { flex-shrink: 0; }
+
+  /* Export result banner: small, top-centre, never covers the whole grid. */
+  .hm-export-banner {
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+    z-index: 50; max-width: calc(100% - 16px);
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 6px 8px 6px 12px;
+    background: var(--hm-surface); color: var(--hm-text);
+    border: 1px solid var(--hm-border); border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    font-size: 12px; line-height: 1.4;
+  }
+  .hm-export-banner-close {
+    flex-shrink: 0; border: 0; background: transparent; color: var(--hm-muted);
+    font-size: 16px; line-height: 1; cursor: pointer; padding: 0 2px;
+  }
   .hm-toolbar {
     display: flex; align-items: center;
     height: calc(var(--hm-toolbar-s, 1) * 44px);

@@ -26,9 +26,11 @@ export interface ToolbarState {
 
 export interface ToolbarCallbacks {
   onChange: (next: Partial<ToolbarState>, commit: boolean) => void;
-  /** Downloads the matrix as an .xlsx file; rejects with the reason. */
-  onExport: () => Promise<void>;
+  /** Builds and saves the export; reports its own result, never rejects. */
+  onExport: (kind: ExportKind) => Promise<void>;
 }
+
+export type ExportKind = "xlsx" | "pdf";
 
 export class ToolbarManager {
   private root: HTMLElement;
@@ -41,7 +43,8 @@ export class ToolbarManager {
 
   private searchExpanded = false;
 
-  render(state: ToolbarState, isCompact: boolean, searchEl?: HTMLElement){
+  /** `exports`: the export buttons to show (empty until Power BI reports its download status). */
+  render(state: ToolbarState, isCompact: boolean, searchEl?: HTMLElement, exports: ExportKind[] = []){
     this.root.classList.toggle("compact", isCompact);
     clear(this.root);
 
@@ -179,7 +182,7 @@ export class ToolbarManager {
         iconBtn.appendChild(parseSvg(ICONS.search));
         iconBtn.addEventListener("click", () => {
           this.searchExpanded = true;
-          this.render(state, isCompact, searchEl);
+          this.render(state, isCompact, searchEl, exports);
           const input = searchEl.querySelector("input") as HTMLInputElement | null;
           input?.focus();
         });
@@ -196,7 +199,7 @@ export class ToolbarManager {
               input.value = "";
               input.dispatchEvent(new Event("input", { bubbles: true }));
               this.searchExpanded = false;
-              this.render(state, isCompact, searchEl);
+              this.render(state, isCompact, searchEl, exports);
             }
           });
         }
@@ -209,7 +212,7 @@ export class ToolbarManager {
           clearBtn.addEventListener("click", () => {
             this.searchExpanded = false;
             // Defer re-render so searchManager's own click handler runs first (clears value).
-            setTimeout(() => this.render(state, isCompact, searchEl), 0);
+            setTimeout(() => this.render(state, isCompact, searchEl, exports), 0);
           });
         }
       }
@@ -249,28 +252,26 @@ export class ToolbarManager {
 
     this.root.appendChild(divider());
 
-    // Excel export: builds the .xlsx in the visual and downloads it through Power BI.
-    const exportBtn = (label: string, title: string) => {
+    // Export buttons: the visual builds the file and reports the result in its banner.
+    const exportBtn = (kind: ExportKind, label: string, title: string, icon: string) => {
       const b = document.createElement("button");
       b.className = "hm-btn";
       b.title = title;
       b.setAttribute("aria-label", title);
-      b.appendChild(parseSvg(ICONS.excel));
+      b.appendChild(parseSvg(icon));
       const span = document.createElement("span");
       span.textContent = label;
       b.appendChild(span);
       b.addEventListener("click", () => {
         span.textContent = "Exporting…";
-        this.callbacks.onExport().then(
-          () => { span.textContent = "Downloaded"; },
-          (e: Error) => { span.textContent = "Failed (hover)"; b.title = `${title}\n${e?.message ?? e}`; }
-        ).finally(() => window.setTimeout(() => { span.textContent = label; }, 4000));
+        b.disabled = true;
+        this.callbacks.onExport(kind).finally(() => { span.textContent = label; b.disabled = false; });
       });
       return b;
     };
-    this.root.appendChild(exportBtn("Excel", "Export Matrix to Excel"));
-
-    this.root.appendChild(divider());
+    if(exports.includes("xlsx")) this.root.appendChild(exportBtn("xlsx", "Excel", "Export Matrix to Excel", ICONS.excel));
+    if(exports.includes("pdf"))  this.root.appendChild(exportBtn("pdf",  "PDF",   "Export Matrix to PDF",   ICONS.pdf));
+    if(exports.length) this.root.appendChild(divider());
 
     // Alerts: bell + "Alerts" label + live red-dot badge when severity cells exist.
     const alertCount = state.alertCount ?? 0;

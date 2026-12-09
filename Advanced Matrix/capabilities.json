@@ -991,6 +991,29 @@
         }
       }
     },
+    "exportOptions": {
+      "displayName": "Export",
+      "properties": {
+        "show": {
+          "displayName": "Show export buttons",
+          "type": {
+            "bool": true
+          }
+        },
+        "excel": {
+          "displayName": "Excel",
+          "type": {
+            "bool": true
+          }
+        },
+        "pdf": {
+          "displayName": "PDF",
+          "type": {
+            "bool": true
+          }
+        }
+      }
+    },
     "scaling": {
       "displayName": "Scaling",
       "properties": {

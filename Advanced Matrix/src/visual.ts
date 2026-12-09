@@ -21,7 +21,7 @@ import { ParsedData, Cell, MappedFields, AnimName } from "./types";
 import { luminance } from "./colorScales";
 
 import { GridManager } from "./managers/gridManager";
-import { ToolbarManager, ToolbarState } from "./managers/toolbarManager";
+import { ToolbarManager, ToolbarState, ExportKind } from "./managers/toolbarManager";
 import { AlertPanelManager } from "./managers/alertPanelManager";
 import { SearchManager } from "./managers/searchManager";
 import { TooltipManager } from "./managers/tooltipManager";
@@ -30,6 +30,8 @@ import { AutoFocusManager } from "./managers/autoFocusManager";
 import { el, clear } from "./dom";
 import { snapshotGrid, buildSpec } from "./excelExport";
 import { buildXlsx, toBase64 } from "./xlsx";
+import { renderSpecToCanvas, canvasToPdf } from "./pdfExport";
+import { WpExporter, EXPORT_TYPES, SaveResult } from "./wpExport";
 
 /** Adapter shape for AutoFocusManager \u2014 a cell keyed by row+col. */
 interface FocusableCell { id: string; cell: Cell; [k: string]: unknown; }
@@ -70,6 +72,11 @@ export class HeatmapVisual implements IVisual {
   private search!: SearchManager;
   private tooltip!: TooltipManager;
   private autoFocus!: AutoFocusManager<FocusableCell>;
+  private exporter!: WpExporter;
+  /** Export buttons the toolbar was last rendered with (joined), to re-render only on change. */
+  private _exportSig = "";
+  private bannerEl: HTMLElement | null = null;
+  private _bannerTimer = 0;
 
   private lastHash = "";
   private lastHashForSettings = "";
@@ -119,11 +126,13 @@ export class HeatmapVisual implements IVisual {
     // Toolbar
     this.toolbarEl = document.createElement("div");
     this.toolbarEl.className = "hm-toolbar-wrap";
+    this.toolbarEl.style.display = "none";   // shown by update(), so buttons don't flash before the first render
     this.root.appendChild(this.toolbarEl);
     this.toolbar = new ToolbarManager(this.toolbarEl, {
       onChange: (next, commit) => this.onToolbarChange(next, commit),
-      onExport: () => this.downloadXlsx()
+      onExport: (kind) => this.runExport(kind)
     });
+    this.exporter = new WpExporter(this.host, "Matrix", () => this.updateToolbar());
 
     // Main split
     this.mainEl = document.createElement("div");
@@ -268,6 +277,8 @@ export class HeatmapVisual implements IVisual {
     } catch(e){
       console.error("HeatmapVisual update error", e);
     } finally {
+      this.exporter.connect();
+      this.updateToolbar();
       this.host.eventService?.renderingFinished(options);
     }
   }
@@ -500,7 +511,9 @@ export class HeatmapVisual implements IVisual {
     this.root.classList.toggle("compact-body",    isBodyCompact);
     this.root.classList.toggle("compact-toolbar", isToolbarCompact);
 
-    this.toolbar.render(ts, isToolbarCompact, this.search.getRoot());
+    const exports = this.exportKinds();
+    this._exportSig = exports.join();
+    this.toolbar.render(ts, isToolbarCompact, this.search.getRoot(), exports);
 
     // Search
     this.search.setCells(this.parsedData.cells);
@@ -937,19 +950,54 @@ export class HeatmapVisual implements IVisual {
     this.render();
   }
 
-  /** Builds the .xlsx in the visual and downloads it through Power BI (ExportContent privilege).
-   *  Desktop and the Service only; the tenant setting "Allow downloads from custom visuals" must be on. */
-  private async downloadXlsx(): Promise<void> {
-    if(!this.parsedData) throw new Error("No data bound");
-    const ds = this.host.downloadService;
-    if(!ds) throw new Error("This Power BI host doesn't offer downloads from custom visuals.");
-    const status = await ds.exportStatus();
-    if(status === powerbi.PrivilegeStatus.DisabledByAdmin) throw new Error("Downloads from custom visuals are turned off by your Power BI admin (tenant setting).");
-    if(status === powerbi.PrivilegeStatus.NotSupported) throw new Error("Downloads from custom visuals aren't supported here (Desktop and the Service only).");
-    if(status === powerbi.PrivilegeStatus.NotDeclared) throw new Error("This version of the visual doesn't declare the ExportContent privilege.");
-    const bytes = buildXlsx(buildSpec(snapshotGrid(this.grid.getRoot(), this.parsedData)));
-    const ok = await ds.exportVisualsContent(toBase64(bytes), "Matrix.xlsx", "base64", "Matrix export (Excel workbook)");
-    if(!ok) throw new Error("The download was cancelled.");
+  /** Export buttons to show: none until Power BI has reported its download status. */
+  private exportKinds(): ExportKind[] {
+    const s = this.formattingSettings.exportOptions;
+    if(!this.exporter.ready || !s.show.value) return [];
+    const kinds: ExportKind[] = [];
+    if(s.excel.value) kinds.push("xlsx");
+    if(s.pdf.value) kinds.push("pdf");
+    return kinds;
+  }
+
+  /** Re-renders the toolbar when the set of export buttons changes (exporter ready, format pane). */
+  private updateToolbar(){
+    if(this.exportKinds().join() !== this._exportSig) this.render();
+  }
+
+  /** Builds the .xlsx or .pdf from the grid as rendered and saves it through Power BI or the embedding page. */
+  private async runExport(kind: ExportKind): Promise<void> {
+    try {
+      if(!this.parsedData) throw new Error("No data bound");
+      const spec = buildSpec(snapshotGrid(this.grid.getRoot(), this.parsedData));
+      let result: SaveResult;
+      if(kind === "xlsx"){
+        result = await this.exporter.save(toBase64(buildXlsx(spec)), "Matrix.xlsx", EXPORT_TYPES.xlsx, "Matrix (Excel)");
+      } else {
+        const { canvas, width, height } = renderSpecToCanvas(spec);
+        result = await this.exporter.save(toBase64(canvasToPdf(canvas, width, height)), "Matrix.pdf", EXPORT_TYPES.pdf, "Matrix (PDF)");
+      }
+      if(result === "disabledByAdmin") this.showBanner("Downloads from custom visuals are turned off by your Power BI admin (Admin portal > Tenant settings > Allow downloads from custom visuals).");
+      else if(result === "attempted") this.showBanner("If the file didn't download: the web page embedding this report needs the Workpacks export script (wp-visual-export-host.js).");
+    } catch(e){
+      this.showBanner(`Export failed: ${(e as Error)?.message ?? e}`);
+    }
+  }
+
+  /** Small non-blocking message at the top of the visual; hides after 8 s or on ×. */
+  private showBanner(message: string){
+    this.bannerEl?.remove();
+    window.clearTimeout(this._bannerTimer);
+    const banner = el("div", "hm-export-banner");
+    banner.setAttribute("role", "status");
+    banner.appendChild(el("span", undefined, message));
+    const close = el("button", "hm-export-banner-close", "×");
+    close.setAttribute("aria-label", "Close");
+    close.addEventListener("click", () => banner.remove());
+    banner.appendChild(close);
+    this.root.appendChild(banner);
+    this.bannerEl = banner;
+    this._bannerTimer = window.setTimeout(() => banner.remove(), 8000);
   }
 
   // ========= Theme background =========

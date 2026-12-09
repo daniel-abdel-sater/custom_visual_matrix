@@ -254,11 +254,20 @@ export function computeMapped(dv: DataView): MappedFields {
   return mf;
 }
 
+/** Power BI can send date-only values as midnight UTC, which reads as the previous day
+ *  west of UTC. Move those to local midnight; values with a real time of day stay as they are. */
+function fixUtcMidnight(v: any): any {
+  if(!(v instanceof Date)) return v;
+  const utcMidnight = v.getUTCHours() === 0 && v.getUTCMinutes() === 0 && v.getUTCSeconds() === 0 && v.getUTCMilliseconds() === 0;
+  const localMidnight = v.getHours() === 0 && v.getMinutes() === 0 && v.getSeconds() === 0 && v.getMilliseconds() === 0;
+  return utcMidnight && !localMidnight ? new Date(v.getUTCFullYear(), v.getUTCMonth(), v.getUTCDate()) : v;
+}
+
 export function parseData(dv: DataView, host: IVisualHost): ParsedData {
 
   const tbl = dv.table!;
   const cols = tbl.columns as any[];
-  const rowsRaw = tbl.rows as any[];
+  const rowsRaw = (tbl.rows as any[]).map(r => r.map(fixUtcMidnight));
   const hl = (tbl as any).highlights as any[] | undefined;
 
   const iRow  = colIdx(cols, "rowCategory");
