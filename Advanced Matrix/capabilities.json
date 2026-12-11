@@ -160,7 +160,7 @@
           ],
           "dataReductionAlgorithm": {
             "top": {
-              "count": 60000
+              "count": 10000
             }
           }
         }

@@ -76,6 +76,8 @@ export interface Cell {
    *  UNION cross-filter semantics matching all contributing identities. Used by the
    *  fallback path (filterTargets not bound \u2192 just [selectionId]). */
   selectionIds?: ISelectionId[];
+  /** dv.table row indices behind selectionIds (ids are built lazily from these). */
+  rowIdxs?: number[];
   /** Per-slot target column metadata + resolved VALUE at this cell. Aligned with
    *  Values slot index (filterRowTargets[k] pairs with Values[k]). Populated only
    *  when filterTargets is bound at slot k; null/undefined otherwise. Used by the

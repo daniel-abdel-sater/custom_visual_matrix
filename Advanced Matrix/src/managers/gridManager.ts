@@ -1,7 +1,8 @@
 import { Cell, ParsedData } from "../types";
 import { colorForValue, textColorFor } from "../colorScales";
 import { planAnimation, SeverityPreset } from "./animationManager";
-import { clear, rnd01 } from "../dom";
+import { clear, rnd01, parseSvg } from "../dom";
+import { ICONS } from "../icons";
 
 function hexToRgbTriple(hex: string): string {
   if(!hex || !hex.startsWith('#')) return "148,163,184"; // fallback for "transparent" / named colors
@@ -110,13 +111,15 @@ export interface GridCallbacks {
   /** multi = Ctrl / Cmd / Shift held (add to / remove from the header selection). */
   onRowHeaderClick: (row: string, multi: boolean) => void;
   onColHeaderClick: (col: string, multi: boolean) => void;
-  /** Attach hover/tooltip handlers to an element. `subIdx` is set when the element
-   *  is a single sub-box in split mode \u2014 the tooltip then shows only that measure's
-   *  value. Undefined for outer cells, row headers, col headers (stack mode and
-   *  single-measure cells). Mirrors native matrix visual behaviour: each per-measure
-   *  cell has its own per-measure tooltip. */
-  onAttachHover: (el: HTMLElement, c: Cell, subIdx?: number) => void;
+  /** Tooltip hover on a cell (stack / single measure) or one sub-box (split: `subIdx` set,
+   *  the tooltip shows only that measure, like the native matrix). */
+  /** Copy icon on the selected column header (runs inside the click: clipboard needs it). */
+  onCopyColumns: () => boolean;
+  onHover: (phase: "show" | "move" | "hide", e: MouseEvent, c?: Cell, subIdx?: number) => void;
 }
+
+/** What a hoverable / clickable grid element stands for (one shared set of listeners on the data pane). */
+type Hit = { cell: Cell; subIdx?: number; cellEl: HTMLElement };
 
 export class GridManager {
   /** Outer CSS-grid wrapper containing the 4 panes. Exposed via getRoot() for
@@ -239,6 +242,78 @@ export class GridManager {
     };
     this.data.addEventListener("pointerup",     end);
     this.data.addEventListener("pointercancel", end);
+    this.wireCellEvents();
+  }
+
+  private hits = new WeakMap<HTMLElement, Hit>();
+  private cellHits = new WeakMap<HTMLElement, Cell>();
+  private hovered: Hit | null = null;
+  private hoverThrottle = 0;
+  private lastSettings?: GridSettings;
+
+  private hitAt(t: EventTarget | null): Hit | null {
+    for(let n = t as HTMLElement | null; n && n !== this.data; n = n.parentElement){
+      const h = this.hits.get(n);
+      if(h) return h;
+    }
+    return null;
+  }
+
+  /** One listener per event type on the data pane (instead of ~5 per cell), resolved
+   *  to the cell / sub-box through `hits`. Same behaviour as per-element listeners:
+   *  sub-box click / right-click carry the slot, hover previews the filter scope. */
+  private wireCellEvents(){
+    this.data.addEventListener("click", (e) => {
+      const h = this.hitAt(e.target);
+      if(h) this.callbacks.onCellClick(h.cell, e.shiftKey, h.subIdx);
+    });
+    this.data.addEventListener("contextmenu", (e) => {
+      const h = this.hitAt(e.target);
+      if(h){ this.callbacks.onCellContext(h.cell, e, h.subIdx); return; }
+      for(let n = e.target as HTMLElement | null; n && n !== this.data; n = n.parentElement){
+        const c = this.cellHits.get(n);
+        if(c){ this.callbacks.onCellContext(c, e); return; }
+      }
+    });
+    this.data.addEventListener("mouseover", (e) => {
+      const h = this.hitAt(e.target);
+      if(h === this.hovered) return;
+      this.leaveHover(e);
+      if(!h) return;
+      this.hovered = h;
+      if(h.subIdx !== undefined) this.subHover(h);
+      this.callbacks.onHover("show", e, h.cell, h.subIdx);
+    });
+    this.data.addEventListener("mousemove", (e) => {
+      if(!this.hovered || this.hoverThrottle) return;
+      this.hoverThrottle = window.setTimeout(() => { this.hoverThrottle = 0; }, 50);
+      this.callbacks.onHover("move", e, this.hovered.cell, this.hovered.subIdx);
+    });
+    this.data.addEventListener("mouseleave", (e) => this.leaveHover(e));
+  }
+
+  private leaveHover(e: MouseEvent){
+    const h = this.hovered;
+    if(!h) return;
+    this.hovered = null;
+    h.cellEl.querySelectorAll(".hm-subbox.hm-subbox-hover").forEach(sib => sib.classList.remove("hm-subbox-hover"));
+    this.callbacks.onHover("hide", e);
+  }
+
+  /** Sub-box hover mirrors the click scope: dependentAnd + slot on -> all slots that are on. */
+  private subHover(h: Hit){
+    const s = this.lastSettings;
+    const k = h.subIdx!;
+    const inc = s?.includedSlots ?? [];
+    const subs = Array.from(h.cellEl.querySelectorAll<HTMLElement>(".hm-subbox"));
+    if((s?.filterMode ?? "dependentAnd") === "dependentAnd" && inc[k] !== false){
+      subs.forEach(sib => {
+        const j = Number(sib.dataset.slot);
+        if(isFinite(j) && inc[j] !== false) sib.classList.add("hm-subbox-hover");
+      });
+    } else {
+      subs.find(sib => Number(sib.dataset.slot) === k)?.classList.add("hm-subbox-hover");
+    }
   }
 
   /** Outer CSS-grid element. Used by visual.ts for class toggles, CSS vars,
@@ -282,6 +357,8 @@ export class GridManager {
    *  keyframe start backward by `tRebuild`. No separate erase/redraw
    *  classes; no pseudo-elements; only transform + opacity. */
   render(data: ParsedData, s: GridSettings, animateReorder = false){
+    this.lastSettings = s;
+    this.hovered = null;
     // Cancel any pending timers and strip stale class.
     if(this._reorderTimer  !== null){ clearTimeout(this._reorderTimer);  this._reorderTimer  = null; }
     if(this._reorderTimer2 !== null){ clearTimeout(this._reorderTimer2); this._reorderTimer2 = null; }
@@ -632,6 +709,18 @@ export class GridManager {
       cols.forEach((c, ci) => {
         const el = this.elDiv(colLabels[c] ?? c, "hm-col-label" + (s.focusedCol===c ? " focused" : ""));
         el.addEventListener("click", (e)=> this.callbacks.onColHeaderClick(c, e.ctrlKey || e.metaKey || e.shiftKey));
+        if(s.focusedCol === c){   // selected column: copy icon (copy with formatting, paste into Excel)
+          const copy = document.createElement("button");
+          copy.className = "hm-col-copy";
+          copy.title = "Copy column with formatting";
+          copy.setAttribute("aria-label", "Copy column with formatting");
+          copy.appendChild(parseSvg(ICONS.copy));
+          copy.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if(this.callbacks.onCopyColumns()){ copy.classList.add("done"); window.setTimeout(() => copy.classList.remove("done"), 1200); }
+          });
+          el.appendChild(copy);
+        }
         // Col labels cascade left\u2192right on diagonal 0+ci; sits on the wave
         // front that sweeps across the top of the grid.
         el.style.animationDelay = (ci * baseDelay) + "ms";
@@ -977,43 +1066,12 @@ export class GridManager {
             // prevents the outer cell listener from also firing (which would filter by all).
             const subSlotIdx = vi;
             sub.dataset.slot = String(subSlotIdx);
-            sub.addEventListener("click", (e) => {
-              e.stopPropagation();
-              this.callbacks.onCellClick(cell, e.shiftKey, subSlotIdx);
-            });
-            sub.addEventListener("contextmenu", (e) => {
-              e.stopPropagation();
-              this.callbacks.onCellContext(cell, e as MouseEvent, subSlotIdx);
-            });
+            this.hits.set(sub, { cell, subIdx: subSlotIdx, cellEl: el });
             // Per-sub-box hover that mirrors filter-click scope.
             //   independent \u2192 only this sub-box highlights.
             //   dependentAnd + slot toggled ON  \u2192 highlight all toggled-ON siblings.
             //   dependentAnd + slot toggled OFF \u2192 only this sub-box (acts independent).
             // This matches the click contract: hovering previews what clicking would do.
-            sub.addEventListener("mouseenter", () => {
-              const mode = s.filterMode ?? "dependentAnd";
-              const inc  = s.includedSlots ?? [];
-              const groupWithSiblings = mode === "dependentAnd" && inc[subSlotIdx] !== false;
-              if(groupWithSiblings){
-                const subs = el.querySelectorAll<HTMLElement>(".hm-subbox");
-                subs.forEach(sib => {
-                  const k = Number(sib.dataset.slot);
-                  if(!isFinite(k)) return;
-                  if(inc[k] !== false) sib.classList.add("hm-subbox-hover");
-                });
-              } else {
-                sub.classList.add("hm-subbox-hover");
-              }
-            });
-            sub.addEventListener("mouseleave", () => {
-              const subs = el.querySelectorAll<HTMLElement>(".hm-subbox.hm-subbox-hover");
-              subs.forEach(sib => sib.classList.remove("hm-subbox-hover"));
-            });
-            // Per-sub-box tooltip \u2014 shows ONLY this measure's value, mirroring
-            // native matrix. The outer `el` tooltip is skipped in split mode
-            // (below) so hovering moves cleanly from one sub-box to the next with
-            // no "all measures" tooltip leaking through.
-            this.callbacks.onAttachHover(sub, cell, subSlotIdx);
             sub.style.cursor = "pointer";
             el.appendChild(sub);
           }
@@ -1096,18 +1154,14 @@ export class GridManager {
         // the cell's gap/padding \u2014 producing an all-measures AND filter in dependent
         // mode. That contradicts "click per each measure, not all cells." Outer click
         // is only wired up when the cell renders as a single box (stack / single measure).
-        if(!isSplit){
-          el.addEventListener("click", (e) => this.callbacks.onCellClick(cell, e.shiftKey));
-        }
-        el.addEventListener("contextmenu", (e) => this.callbacks.onCellContext(cell, e));
+        if(!isSplit) this.hits.set(el, { cell, cellEl: el });
+        else this.cellHits.set(el, cell);   // gaps / padding of a split cell: right-click only
         // Outer-cell tooltip only for single-box renderings (single measure /
         // stack mode). In split mode each sub-box has its own per-measure tooltip
         // wired up above; an outer tooltip here would leak "all-measures" into
         // sub-box hovers and contradict the native-matrix-style single-measure
         // contract the user asked for.
-        if(!isSplit){
-          this.callbacks.onAttachHover(el, cell);
-        }
+
 
         row.appendChild(el);
       });

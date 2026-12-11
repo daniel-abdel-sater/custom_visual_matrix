@@ -224,3 +224,57 @@ export function paintColor(css: string | undefined): string | undefined {
   if (!s || s === "transparent" || /^rgba\(.*,\s*0(\.0+)?\)$/.test(s)) return undefined;
   return s;
 }
+
+/** The snapshot narrowed to some display columns (screen order kept, totals aligned). */
+export function pickColumns(g: GridSnapshot, keys: Set<string>): GridSnapshot {
+  const idx = g.cols.map((c, i) => keys.has(c.key) ? i : -1).filter(i => i >= 0);
+  return {
+    ...g,
+    cols: idx.map(i => g.cols[i]),
+    totals: g.totals && { ...g.totals, cols: idx.map(i => g.totals!.cols[i] ?? "") },
+  };
+}
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** HTML table for the clipboard: Excel / Word / Outlook keep the spans, fills, fonts, borders. */
+export function specToHtml(t: ExportTable): string {
+  const cols = (t.colWidthsPx ?? []).map(w => w ? `<col width="${Math.round(w)}">` : "<col>").join("");
+  const rows = t.rows.map((line, r) => {
+    const h = t.rowHeightsPx?.[r];
+    const cells = line.map(c => {
+      const st: string[] = [];
+      if (c.empty) st.push("border:none");
+      else st.push(c.outline ? `border:2px solid ${c.outline}` : "border:1px solid #d0d7de");
+      if (c.bg) st.push(`background:${c.bg}`);
+      st.push(`color:${c.color ?? "#1f2328"}`);
+      if (c.bold) st.push("font-weight:600");
+      if (c.fontPx) st.push(`font-size:${Math.round(c.fontPx * 0.75 * 2) / 2}pt`);
+      st.push(`text-align:${c.align ?? (c.bold ? "center" : "right")}`);
+      st.push("vertical-align:middle", c.wrap ? "white-space:normal" : "white-space:nowrap");
+      if (c.asText) st.push("mso-number-format:'\\@'");
+      const span = (c.colspan && c.colspan > 1 ? ` colspan="${c.colspan}"` : "") + (c.rowspan && c.rowspan > 1 ? ` rowspan="${c.rowspan}"` : "");
+      return `<td${span} style="${st.join(";")}">${esc(c.text)}</td>`;
+    }).join("");
+    return `<tr${h ? ` style="height:${Math.round(h)}px"` : ""}>${cells}</tr>`;
+  }).join("");
+  return `<table style="border-collapse:collapse;font-family:'Segoe UI',Arial,sans-serif;font-size:11pt">${cols}${rows}</table>`;
+}
+
+/** Plain-text fallback: tab-separated, merged cells repeated as blanks so columns line up. */
+export function specToTsv(t: ExportTable): string {
+  const grid: string[][] = [];
+  t.rows.forEach((line, r) => {
+    grid[r] ??= [];
+    let c = 0;
+    for (const cell of line) {
+      while (grid[r][c] !== undefined) c++;
+      for (let dr = 0; dr < (cell.rowspan ?? 1); dr++)
+        for (let dc = 0; dc < (cell.colspan ?? 1); dc++) {
+          (grid[r + dr] ??= [])[c + dc] = dr === 0 && dc === 0 ? cell.text.replace(/[\t\r\n]+/g, " ") : "";
+        }
+      c += cell.colspan ?? 1;
+    }
+  });
+  return grid.map(l => Array.from(l, v => v ?? "").join("\t")).join("\r\n");
+}

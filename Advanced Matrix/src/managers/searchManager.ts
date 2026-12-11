@@ -17,6 +17,7 @@ export interface SearchCallbacks {
 export class SearchManager {
   private root: HTMLElement;
   private input: HTMLInputElement | null = null;
+  private typingTimer = 0;
   private cells: Cell[] = [];
   private prevState: { mode: "empty" | "one" | "many" | "none"; cellKey?: string; matchHash?: string } = { mode: "empty" };
   private currentValue = "";
@@ -38,7 +39,11 @@ export class SearchManager {
     this.root.appendChild(clearBtn);
     if(container) container.appendChild(this.root);
 
-    this.input.addEventListener("input", () => this.onInput());
+    // Typing re-renders the grid; wait for a short pause so each keystroke doesn't rebuild it.
+    this.input.addEventListener("input", () => {
+      window.clearTimeout(this.typingTimer);
+      this.typingTimer = window.setTimeout(() => this.onInput(), 150);
+    });
     clearBtn.addEventListener("click", () => { this.setValue(""); });
   }
 
@@ -48,6 +53,7 @@ export class SearchManager {
   setCells(cells: Cell[]){ this.cells = cells; }
   setVisible(v: boolean){ this.root.style.display = v ? "flex" : "none"; }
   setValue(s: string){
+    window.clearTimeout(this.typingTimer);
     if(this.input){ this.input.value = s; }
     this.currentValue = s;
     this.onInput();

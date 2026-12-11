@@ -4,8 +4,6 @@ import ISelectionId = powerbi.visuals.ISelectionId;
 import { Cell, ParsedData } from "../types";
 
 export class TooltipManager {
-  private throttleTimer = 0;
-
   constructor(private tooltipService: ITooltipService) {}
 
   /** `subIdx` (when provided) narrows the tooltip to a single measure \u2014 used by
@@ -13,17 +11,7 @@ export class TooltipManager {
    *  contract. When undefined, the tooltip shows every bound Values measure
    *  (used by stack mode and single-measure cells where the outer cell IS the
    *  whole story). */
-  attach(el: HTMLElement, cell: Cell, data: ParsedData, extras: () => { displayName: string; value: string }[], subIdx?: number){
-    el.addEventListener("mouseenter", e => this.show(e, cell, data, extras(), subIdx));
-    el.addEventListener("mousemove",  e => {
-      if(this.throttleTimer) return;
-      this.throttleTimer = window.setTimeout(()=>{ this.throttleTimer = 0; }, 50);
-      this.move(e, cell, data, extras(), subIdx);
-    });
-    el.addEventListener("mouseleave", () => this.hide());
-  }
-
-  private items(cell: Cell, data: ParsedData, extras: { displayName: string; value: string }[], subIdx?: number){
+  private items(cell: Cell, data: ParsedData, subIdx?: number){
     const fmt = (n:any)=>{
       if(n == null) return "\u2014";
       if(n instanceof Date) return n.toLocaleDateString();
@@ -60,22 +48,22 @@ export class TooltipManager {
     if(cell.alertReason) base.push({ displayName: "Alert description", value: cell.alertReason });
     if(cell.outlierFlag) base.push({ displayName: "Outlier",      value: cell.outlierFlag });
     if(cell.isNew)       base.push({ displayName: "New",          value: "yes" });
-    return [...base, ...extras, ...(cell.tooltipItems ?? [])];
+    return [...base, ...(cell.tooltipItems ?? [])];
   }
 
-  private show(e: MouseEvent, cell: Cell, data: ParsedData, extras: {displayName:string;value:string}[], subIdx?: number){
+  show(e: MouseEvent, cell: Cell, data: ParsedData, subIdx?: number){
     this.tooltipService.show({
       coordinates: [e.clientX, e.clientY],
       isTouchEvent: false,
-      dataItems: this.items(cell, data, extras, subIdx),
+      dataItems: this.items(cell, data, subIdx),
       identities: [cell.selectionId]
     });
   }
-  private move(e: MouseEvent, cell: Cell, data: ParsedData, extras: {displayName:string;value:string}[], subIdx?: number){
+  move(e: MouseEvent, cell: Cell, data: ParsedData, subIdx?: number){
     this.tooltipService.move({
       coordinates: [e.clientX, e.clientY],
       isTouchEvent: false,
-      dataItems: this.items(cell, data, extras, subIdx),
+      dataItems: this.items(cell, data, subIdx),
       identities: [cell.selectionId]
     });
   }

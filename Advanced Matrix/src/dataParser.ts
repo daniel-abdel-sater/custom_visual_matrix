@@ -1,4 +1,5 @@
 import powerbi from "powerbi-visuals-api";
+import ISelectionId = powerbi.visuals.ISelectionId;
 import DataView = powerbi.DataView;
 import IVisualHost = powerbi.extensibility.visual.IVisualHost;
 import { valueFormatter as vf } from "powerbi-visuals-utils-formattingutils";
@@ -408,18 +409,18 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
     }
 
     if(!cell){
-      const sb = host.createSelectionIdBuilder().withTable(tbl, ri).createSelectionId();
+      let lazyIds: ISelectionId[] | undefined;
       // Search corpus: row label, column label, all Values (formatted), severity,
       // alert reason, tooltip values.
       const searchParts: string[] = [rowDisplay, colDisplay];
       formattedThisRow.forEach(s => { if(s) searchParts.push(s); });
       if(iSev >= 0){ const v = toStr(r[iSev]); if(v) searchParts.push(v); }
       if(iRes >= 0){ const v = toStr(r[iRes]); if(v) searchParts.push(v); }
-      iTips.forEach(ti => { const v = fmts[ti](r[ti]); if(v) searchParts.push(v); });
       const tipItems = iTips.map(ti=>({
         displayName: cols[ti].displayName as string,
         value: fmts[ti](r[ti])
       }));
+      tipItems.forEach(t => { if(t.value) searchParts.push(t.value); });
 
       // Build per-slot filterRowTargets: resolved value + metadata at this row,
       // aligned with Values[k]. null for slots where filterTargets isn't bound.
@@ -448,8 +449,13 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
         animStyle:     iAnm>=0 ? normalizeAnim(r[iAnm]) : undefined,
         animSpeed:     iAsp>=0 ? toNum(r[iAsp]) : undefined,
         tooltipItems:  tipItems.length ? tipItems : undefined,
-        selectionId: sb,
-        selectionIds: [sb],
+        // Selection ids are built on first use (click / hover / context menu), not per row
+        // on every update (§P37). Same ids, same order as building them here.
+        rowIdxs: [ri],
+        get selectionIds(): ISelectionId[] {
+          return lazyIds ??= this.rowIdxs!.map((i: number) => host.createSelectionIdBuilder().withTable(tbl, i).createSelectionId());
+        },
+        get selectionId(): ISelectionId { return this.selectionIds![0]; },
         filterRowTargets,
         searchable: searchParts.join(" ").toLowerCase(),
         highlighted: hl ? hl[ri] != null : false
@@ -460,8 +466,7 @@ export function parseData(dv: DataView, host: IVisualHost): ParsedData {
       if(primHas) { cell.value += primValue; cell.hasValue = true; }
       // Collect additional contributing row selectionIds for UNION cross-filter
       // when filterTargets grain expansion produces multiple rows per logical cell.
-      const sbAdd = host.createSelectionIdBuilder().withTable(tbl, ri).createSelectionId();
-      if(cell.selectionIds) cell.selectionIds.push(sbAdd);
+      cell.rowIdxs!.push(ri);
       if(cell.values && cell.hasValues && cell.formatted){
         for(let k = 0; k < valueTypes.length; k++){
           const t = valueTypes[k];

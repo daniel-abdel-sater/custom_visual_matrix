@@ -1,6 +1,6 @@
 // Run: node test/excelExport.check.mts   (Node 23.6+ strips types natively)
 import assert from "node:assert/strict";
-import { buildSpec, paintColor, type GridSnapshot } from "../src/excelExport.ts";
+import { buildSpec, paintColor, pickColumns, specToHtml, specToTsv, type GridSnapshot } from "../src/excelExport.ts";
 
 const base: GridSnapshot = {
   rowHeader: "Region",
@@ -101,5 +101,21 @@ assert.deepEqual(nc.colWidthsPx, [192, 100, 60, 100, 60]);
 
 // Nothing shown above the grid: no header rows at all.
 assert.equal(buildSpec({ ...base, showColLabels: false, valueHeaders: undefined }).rows.length, 2);
+
+// Copy column: only the selected column(s), row labels kept, totals aligned; HTML keeps styling.
+const pick = buildSpec(pickColumns({ ...base, totals: { rows: ["t1", "t2"], cols: ["T1", "T2"], grand: "G" } }, new Set(["q2"])));
+assert.deepEqual(pick.rows.map(l => l.map(c => c.text)), [
+  ["Region", "Q2", "Total"],
+  ["Sales", "Status"],
+  ["Africa", "aq2", "OK", "t1"],
+  ["EMEA", "", "", "t2"],
+  ["Total", "T2", "G"],
+]);
+const html = specToHtml({ rows: [[{ text: "A<b>", bold: true, colspan: 2, bg: "#ff0000", asText: true }], [{ text: "1", outline: "#fcd34d" }, { text: "", empty: true }]], colWidthsPx: [80, undefined], rowHeightsPx: [undefined, 30] });
+assert.match(html, /<col width="80"><col>/);
+assert.match(html, /<td colspan="2" style="[^"]*background:#ff0000[^"]*font-weight:600[^"]*mso-number-format:'\\@'">A&lt;b&gt;<\/td>/);
+assert.match(html, /<tr style="height:30px"><td style="border:2px solid #fcd34d/);
+assert.match(html, /<td style="border:none;/);
+assert.equal(specToTsv(pick), "Region\tQ2\t\tTotal\r\n\tSales\tStatus\t\r\nAfrica\taq2\tOK\tt1\r\nEMEA\t\t\tt2\r\nTotal\tT2\t\tG");
 
 console.log("excelExport checks passed");

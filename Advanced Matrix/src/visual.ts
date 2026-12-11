@@ -28,7 +28,7 @@ import { TooltipManager } from "./managers/tooltipManager";
 import { SeverityPreset } from "./managers/animationManager";
 import { AutoFocusManager } from "./managers/autoFocusManager";
 import { el, clear } from "./dom";
-import { snapshotGrid, buildSpec } from "./excelExport";
+import { snapshotGrid, buildSpec, pickColumns, specToHtml, specToTsv } from "./excelExport";
 import { buildXlsx, toBase64 } from "./xlsx";
 import { renderSpecToCanvas, canvasToPdf } from "./pdfExport";
 import { WpExporter, EXPORT_TYPES, SaveResult } from "./wpExport";
@@ -77,6 +77,9 @@ export class HeatmapVisual implements IVisual {
   private _exportSig = "";
   private bannerEl: HTMLElement | null = null;
   private _bannerTimer = 0;
+  private _cappedShown = false;
+  private _persistQueue: Partial<ToolbarState> = {};
+  private _persistTimer = 0;
 
   private lastHash = "";
   private lastHashForSettings = "";
@@ -164,9 +167,8 @@ export class HeatmapVisual implements IVisual {
       onCellContext: (c, e, subIdx) => this.onCellContext(c, e, subIdx),
       onRowHeaderClick: (r, multi) => this.onHeaderClick("r", r, multi),
       onColHeaderClick: (c, multi) => this.onHeaderClick("c", c, multi),
-      onAttachHover: (el, cell, subIdx) => {
-        if(this.parsedData) this.tooltip.attach(el, cell, this.parsedData, ()=>[], subIdx);
-      }
+      onHover: (phase, e, cell, subIdx) => this.onCellHover(phase, e, cell, subIdx),
+      onCopyColumns: () => this.copySelectedColumns()
     });
 
     // Alert panel
@@ -237,6 +239,10 @@ export class HeatmapVisual implements IVisual {
           failure = "parse error: " + String(e);
           return;
         }
+        // Row cap hit (capabilities top.count): say so, so a cut result isn't read as complete.
+        const capped = !!dv!.metadata?.segment;
+        if(capped && !this._cappedShown) this.showBanner("Showing the first 10,000 rows. Filter the page to see all of the data.");
+        this._cappedShown = capped;
       }
 
       // Configure severity card slots from observed values
@@ -959,11 +965,18 @@ export class HeatmapVisual implements IVisual {
   private onToolbarChange(partial: Partial<ToolbarState>, commit: boolean){
     this._tbOverride = { ...this._tbOverride, ...partial };
     if(commit){
-      this.persistPending = true;
-      this.persistTime = performance.now();
-      this.host.persistProperties({
-        merge: [{ objectName: "toolbar", properties: partial as any, selector: null as any }]
-      });
+      // Save once per burst of clicks (zoom +/- clicked several times = one save, one host update).
+      this._persistQueue = { ...this._persistQueue, ...partial };
+      window.clearTimeout(this._persistTimer);
+      this._persistTimer = window.setTimeout(() => {
+        const properties = this._persistQueue;
+        this._persistQueue = {};
+        this.persistPending = true;
+        this.persistTime = performance.now();
+        this.host.persistProperties({
+          merge: [{ objectName: "toolbar", properties: properties as any, selector: null as any }]
+        });
+      }, 400);
     }
     this.lastHash = "";
     this.render();
@@ -1526,14 +1539,47 @@ export class HeatmapVisual implements IVisual {
         onCellContext: (c, e, subIdx) => this.onCellContext(c, e, subIdx),
         onRowHeaderClick: (r, multi) => this.onHeaderClick("r", r, multi),
         onColHeaderClick: (c, multi) => this.onHeaderClick("c", c, multi),
-        onAttachHover: (elHost, cell, subIdx) => {
-          if(this.parsedData) this.tooltip.attach(elHost, cell, this.parsedData, ()=>[], subIdx);
-        }
+        onHover: (phase, e, cell, subIdx) => this.onCellHover(phase, e, cell, subIdx),
+      onCopyColumns: () => this.copySelectedColumns()
       });
       clear(this.panelHost);
       this.alertPanel = new AlertPanelManager((c) => this.focusCell(c));
       this.alertPanel.mount(this.panelHost);
     }
+  }
+
+  /** Copies the selected column(s), as drawn (row labels, headers, colours, formats), to the
+   *  clipboard as an HTML table + tab text. Must run inside the click: execCommand("copy")
+   *  needs the user's gesture, and navigator.clipboard is blocked in Power BI (§6.8). */
+  private copySelectedColumns(): boolean {
+    if(!this.parsedData) return false;
+    const keys = new Set([...this._headerSel].filter(k => k.startsWith("c\u0001")).map(k => k.slice(2)));
+    if(!keys.size) return false;
+    const table = buildSpec(pickColumns(snapshotGrid(this.grid.getRoot(), this.parsedData), keys));
+    const html = specToHtml(table), text = specToTsv(table);
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+    document.body.appendChild(ta);
+    ta.select();
+    const onCopy = (e: ClipboardEvent) => {
+      if(!e.clipboardData) return;
+      e.clipboardData.setData("text/html", html);
+      e.clipboardData.setData("text/plain", text);
+      e.preventDefault();
+    };
+    document.addEventListener("copy", onCopy);
+    let ok = false;
+    try { ok = document.execCommand("copy"); }
+    finally { document.removeEventListener("copy", onCopy); ta.remove(); }
+    if(!ok) this.showBanner("Copy is blocked here. Use Export to Excel instead.");
+    return ok;
+  }
+
+  private onCellHover(phase: "show" | "move" | "hide", e: MouseEvent, cell?: Cell, subIdx?: number){
+    if(phase === "hide") this.tooltip.hide();
+    else if(cell && this.parsedData) this.tooltip[phase](e, cell, this.parsedData, subIdx);
   }
 
   // ========= Format pane model =========
