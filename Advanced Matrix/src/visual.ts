@@ -106,6 +106,11 @@ export class HeatmapVisual implements IVisual {
    *  "user edited a slice" (DO persist). Without this, switching measures writes the old
    *  measure's slice values into the new measure's config. */
   private _lastSelectedMeasure: string | null = null;
+  private _viewMode: powerbi.ViewMode | undefined;
+  private _sessionSeverityMap: Record<string, number> = {};
+  private _lastPersistedSeverityMap = "";
+  private _cellsHash = "";
+  private _cellsHashFor: ParsedData | null = null;
   /** Binding Fields: user-chosen measure index per feature. -1 means "use primary numeric
    *  measure" (first numeric/date). Updated every update() via configureBindingFieldsCard. */
   private _bindingFields: { rowTotal: number; outlier: number; rowMax: number; compare: number; glow: number } =
@@ -191,8 +196,10 @@ export class HeatmapVisual implements IVisual {
 
   public update(options: VisualUpdateOptions): void {
     this.host.eventService?.renderingStarted(options);
+    let failure: string | null = null;
     try {
       this._viewport = { width: options.viewport.width, height: options.viewport.height };
+      this._viewMode = options.viewMode;
       const dv: DataView | undefined = options.dataViews?.[0];
       (this as any)._lastDv = dv;   // make dv available to configureSeveritySlots etc.
       this.mappedFields = dv ? computeMapped(dv) : this.mappedFields;
@@ -218,13 +225,18 @@ export class HeatmapVisual implements IVisual {
 
       this.clearLandingPage();
 
-      // Parse data
-      try {
-        this.parsedData = parseData(dv!, this.host);
-      } catch(e){
-        console.error("HeatmapVisual parse error", e);
-        this.parsedData = null;
-        return;
+      // Parse data. Resize / view-mode updates carry the same dataView (no Data or Style
+      // flag), so the last parse is reused instead of re-reading every row.
+      const dataFlags = VisualUpdateType.Data | VisualUpdateType.Style;
+      if(!this.parsedData || (options.type & dataFlags) !== 0){
+        try {
+          this.parsedData = parseData(dv!, this.host);
+        } catch(e){
+          console.error("HeatmapVisual parse error", e);
+          this.parsedData = null;
+          failure = "parse error: " + String(e);
+          return;
+        }
       }
 
       // Configure severity card slots from observed values
@@ -276,10 +288,12 @@ export class HeatmapVisual implements IVisual {
       this.render();
     } catch(e){
       console.error("HeatmapVisual update error", e);
+      failure = "update error: " + String(e);
     } finally {
       this.exporter.connect();
       this.updateToolbar();
-      this.host.eventService?.renderingFinished(options);
+      if(failure) this.host.eventService?.renderingFailed(options, failure);
+      else this.host.eventService?.renderingFinished(options);
     }
   }
 
@@ -1051,8 +1065,13 @@ export class HeatmapVisual implements IVisual {
     let indexMap: Record<string, number> = {};
     try { if(typeof rawMap === "string" && rawMap) indexMap = JSON.parse(rawMap); } catch(e){}
 
-    // Assign new names to next free slot
+    // Slots assigned earlier this session but not saved (view mode can't save) keep their slot.
     const used = new Set(Object.values(indexMap));
+    for(const [n, slot] of Object.entries(this._sessionSeverityMap)){
+      if(indexMap[n] === undefined && !used.has(slot)){ indexMap[n] = slot; used.add(slot); }
+    }
+
+    // Assign new names to next free slot
     let dirty = false;
     for(const n of names){
       if(indexMap[n] !== undefined) continue;
@@ -1060,11 +1079,15 @@ export class HeatmapVisual implements IVisual {
       while(used.has(free) && free < 20) free++;
       if(free < 20){ indexMap[n] = free; used.add(free); dirty = true; }
     }
-    if(dirty){
+    const json = JSON.stringify(indexMap);
+    if(dirty) this._sessionSeverityMap = { ...indexMap };
+    // Each persist re-runs update() for the visual: only save in edit mode, and never the same map twice.
+    if(dirty && this._viewMode !== powerbi.ViewMode.View && json !== this._lastPersistedSeverityMap){
+      this._lastPersistedSeverityMap = json;
       this.host.persistProperties({
         merge: [{
           objectName: "severityCard",
-          properties: { indexMap: JSON.stringify(indexMap) } as any,
+          properties: { indexMap: json } as any,
           selector: null as any
         }]
       });
@@ -1364,10 +1387,15 @@ export class HeatmapVisual implements IVisual {
     if(!this.parsedData) return "";
     const s = this.formattingSettings;
     const tb = this.toolbarState();
-    const data = this.parsedData.cells.map(c => {
-      const vs = c.formatted ? c.formatted.join(",") : String(c.value);
-      return `${c.rowKey}|${c.colKey}|${vs}|${c.severity||""}|${c.isNew?1:0}|${c.outlierFlag||""}|${c.animStyle||""}|${c.animSpeed??""}|${c.highlighted?1:0}`;
-    }).join(";");
+    // Cells never change after parseData, so their part of the hash is built once per parse.
+    if(this._cellsHashFor !== this.parsedData){
+      this._cellsHashFor = this.parsedData;
+      this._cellsHash = this.parsedData.cells.map(c => {
+        const vs = c.formatted ? c.formatted.join(",") : String(c.value);
+        return `${c.rowKey}|${c.colKey}|${vs}|${c.severity||""}|${c.isNew?1:0}|${c.outlierFlag||""}|${c.animStyle||""}|${c.animSpeed??""}|${c.highlighted?1:0}`;
+      }).join(";");
+    }
+    const data = this._cellsHash;
     const settings = JSON.stringify({
       scale: tb.scaleName, div: tb.diverging,
       labels: tb.showLabels, totals: tb.showTotals, outliers: tb.showOutliers,

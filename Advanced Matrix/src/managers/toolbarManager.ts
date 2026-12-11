@@ -42,11 +42,13 @@ export class ToolbarManager {
   }
 
   private searchExpanded = false;
+  private outsideClick: ((e: MouseEvent) => void) | null = null;
 
   /** `exports`: the export buttons to show (empty until Power BI reports its download status). */
   render(state: ToolbarState, isCompact: boolean, searchEl?: HTMLElement, exports: ExportKind[] = []){
     this.root.classList.toggle("compact", isCompact);
     clear(this.root);
+    if(this.outsideClick){ document.removeEventListener("click", this.outsideClick, true); this.outsideClick = null; }
 
     const divider = () => {
       const d = document.createElement("span");
@@ -150,9 +152,8 @@ export class ToolbarManager {
     sbyG.appendChild(wrap);
     this.root.appendChild(sbyG);
 
-    // Close dropdown when clicking outside (one-shot listener per render; re-render
-    // drops it cleanly). Using capture phase so it fires even if the grid has its
-    // own handlers.
+    // Close dropdown when clicking outside. One listener at a time: the next render
+    // removes this one. Capture phase so it fires even if the grid has its own handlers.
     const outsideClick = (e: MouseEvent) => {
       if(!wrap.contains(e.target as Node)){
         panel.classList.remove("open");
@@ -160,6 +161,7 @@ export class ToolbarManager {
       }
     };
     document.addEventListener("click", outsideClick, true);
+    this.outsideClick = outsideClick;
 
     // Spacer.
     const spacer = document.createElement("div");
