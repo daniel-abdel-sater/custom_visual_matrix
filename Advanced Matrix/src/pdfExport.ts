@@ -1,4 +1,4 @@
-import type { XCell } from "./excelExport";
+import type { XCell, ExportTable } from "./excelExport";
 
 // PDF export: paint the same table spec the Excel export uses onto a canvas, then wrap a JPEG
 // of it in a one-page PDF. No dependencies.
@@ -35,17 +35,19 @@ function place(spec: XCell[][]): { placed: Placed[]; nCols: number } {
 
 const font = (cell: XCell) => `${cell.bold ? "600 " : ""}${cell.fontPx ?? FONT_PX}px "Segoe UI", Arial, sans-serif`;
 
-/** Draws the table on a white canvas sized to fit it. */
-export function renderSpecToCanvas(spec: XCell[][]): { canvas: HTMLCanvasElement; width: number; height: number } {
+/** Draws the table on a white canvas: screen column widths / row heights when given, else fitted to the text. */
+export function renderSpecToCanvas(table: ExportTable): { canvas: HTMLCanvasElement; width: number; height: number } {
+  const spec = table.rows;
   const { placed, nCols } = place(spec);
+  const fixed = (c: number) => table.colWidthsPx?.[c];
   const measure = document.createElement("canvas").getContext("2d");
   if (!measure) throw new Error("Canvas is not available");
   const textW = (cell: XCell) => { measure.font = font(cell); return measure.measureText(cell.text).width + PAD * 2; };
 
-  const colW = new Array<number>(nCols).fill(MIN_COL);
-  for (const p of placed) if (p.cs === 1) colW[p.c] = Math.max(colW[p.c], textW(p.cell));
+  const colW = Array.from({ length: nCols }, (_, c) => fixed(c) ?? MIN_COL);
+  for (const p of placed) if (p.cs === 1 && !fixed(p.c)) colW[p.c] = Math.max(colW[p.c], textW(p.cell));
   for (const p of placed) {
-    if (p.cs === 1) continue;
+    if (p.cs === 1 || fixed(p.c)) continue;
     const span = colW.slice(p.c, p.c + p.cs).reduce((a, b) => a + b, 0);
     const extra = (textW(p.cell) - span) / p.cs;
     if (extra > 0) for (let j = p.c; j < p.c + p.cs; j++) colW[j] += extra;
@@ -53,7 +55,9 @@ export function renderSpecToCanvas(spec: XCell[][]): { canvas: HTMLCanvasElement
   const colX = [MARGIN];
   colW.forEach(w => colX.push(colX[colX.length - 1] + w));
   const width = Math.ceil(colX[nCols] + MARGIN);
-  const height = spec.length * ROW_H + MARGIN * 2;
+  const rowY = [MARGIN];
+  spec.forEach((_, r) => rowY.push(rowY[r] + (table.rowHeightsPx?.[r] ?? ROW_H)));
+  const height = Math.ceil(rowY[spec.length] + MARGIN);
 
   // ponytail: one canvas, scaled down for huge matrices (text gets small); split pages if that matters.
   const scale = Math.min(2, MAX_CANVAS_SIDE / width, MAX_CANVAS_SIDE / height, Math.sqrt(MAX_CANVAS_AREA / (width * height)));
@@ -69,13 +73,25 @@ export function renderSpecToCanvas(spec: XCell[][]): { canvas: HTMLCanvasElement
   ctx.lineWidth = 1;
 
   for (const p of placed) {
-    const x = colX[p.c], y = MARGIN + p.r * ROW_H;
-    const w = colX[p.c + p.cs] - x, h = p.rs * ROW_H;
+    const x = colX[p.c], y = rowY[p.r];
+    const w = colX[p.c + p.cs] - x, h = rowY[p.r + p.rs] - y;
     if (p.cell.empty) continue;   // empty value slot: nothing drawn, like on screen
-    ctx.fillStyle = p.cell.bg ?? (p.cell.bold ? "#f1f5f9" : "#ffffff");
+    ctx.fillStyle = p.cell.bg ?? "#ffffff";
     ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = "#d0d7de";
     ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+    if (p.cell.outline) {   // row-max outline
+      ctx.save(); ctx.lineWidth = 2; ctx.strokeStyle = p.cell.outline; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); ctx.restore();
+    }
+    const leg = Math.min(w, h) * 0.3;
+    if (p.cell.marker) {    // outlier triangle, top-right corner
+      ctx.fillStyle = p.cell.marker;
+      ctx.beginPath(); ctx.moveTo(x + w - leg, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + leg); ctx.closePath(); ctx.fill();
+    }
+    if (p.cell.dot) {       // "new" dot, top-right
+      ctx.fillStyle = p.cell.dot;
+      ctx.beginPath(); ctx.arc(x + w - 9, y + 8, 3, 0, Math.PI * 2); ctx.fill();
+    }
     if (!p.cell.text) continue;
     ctx.save();
     ctx.beginPath();
@@ -83,9 +99,9 @@ export function renderSpecToCanvas(spec: XCell[][]): { canvas: HTMLCanvasElement
     ctx.clip();
     ctx.font = font(p.cell);
     ctx.fillStyle = p.cell.color ?? "#1f2328";
-    const left = p.c === 0 || p.cell.asText || p.cs > 1;
-    ctx.textAlign = left ? "left" : "right";
-    ctx.fillText(p.cell.text, left ? x + PAD : x + w - PAD, y + h / 2);
+    const align = p.cell.align ?? (p.c === 0 || p.cell.asText || p.cs > 1 ? "left" : "right");
+    ctx.textAlign = align;
+    ctx.fillText(p.cell.text, align === "left" ? x + PAD : align === "right" ? x + w - PAD : x + w / 2, y + h / 2);
     ctx.restore();
   }
   return { canvas, width, height };

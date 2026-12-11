@@ -969,6 +969,7 @@ export class GridManager {
                 ? Math.max(1, Math.floor(slotFs * sc))
                 : Math.max(10 * sc, Math.min(heightCap, widthCap));
               v.style.fontSize = valFs + "px";
+              if(slotFs > 0) v.dataset.fs = String(slotFs);   // export: the user-set size
               sub.appendChild(v);
             }
             // Sub-box click \u2192 pass the slot index to the click callback so independent
@@ -1039,6 +1040,7 @@ export class GridManager {
             // Per-measure override wins over the shared auto cap. Scaled by body zoom.
             const slotFs = (s.slotFontSizes?.[vi] ?? 0);
             v.style.fontSize = (slotFs > 0 ? Math.max(1, Math.floor(slotFs * sc)) : autoFs) + "px";
+            if(slotFs > 0) v.dataset.fs = String(slotFs);   // export: the user-set size
             pair.appendChild(v);
             stack.appendChild(pair);
           }

@@ -18,10 +18,10 @@ const spec: XCell[][] = [
   [{ text: "Store", rowspan: 2, bold: true, asText: true }, { text: "JAN", colspan: 2, bold: true, asText: true }],
   [{ text: "Sales", bold: true, wrap: true, fontPx: 12, color: "#334155", bg: "#e2e8f0" }, { text: "Status", bold: true, wrap: true, fontPx: 12 }],
   [{ text: "A & <B>", bold: true, asText: true }, { text: "1,234.50", bg: "rgb(0, 128, 0)", color: "rgb(255, 255, 255)" }, { text: "OK\u0001", asText: true }],
-  [{ text: "B", bold: true, asText: true }, { text: "", empty: true }, { text: "x", asText: true }],
+  [{ text: "B", bold: true, asText: true }, { text: "", empty: true }, { text: "x", asText: true, outline: "#fcd34d", align: "center" }],
   [{ text: "Total", bold: true }, { text: "50%", colspan: 2, bold: true }],
 ];
-const bytes = buildXlsx(spec);
+const bytes = buildXlsx({ rows: spec, colWidthsPx: [192, undefined, 75], rowHeightsPx: [undefined, undefined, 40] });
 
 // Walk the zip: every local entry's CRC must match its data (stored entries).
 const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -44,7 +44,7 @@ assert.equal(Buffer.from(toBase64(bytes), "base64").equals(Buffer.from(bytes)), 
 // Value-header row: wrap text + 2-line row height, 9 pt font (12 px), hex colours.
 const sheet = files["xl/worksheets/sheet1.xml"], styles = files["xl/styles.xml"];
 assert.match(sheet, /<row r="2" ht="\d+" customHeight="1">/);
-assert.doesNotMatch(sheet, /<row r="3" ht=/);
+assert.doesNotMatch(sheet, /<row r="4" ht=/);
 assert.match(styles, /wrapText="1"/);
 assert.match(styles, /<sz val="9"\/><color rgb="FF334155"\/>/);
 assert.match(styles, /<fgColor rgb="FFE2E8F0"\/>/);
@@ -52,6 +52,14 @@ assert.match(styles, /<fgColor rgb="FFE2E8F0"\/>/);
 const xfs = [...styles.slice(styles.indexOf("<cellXfs")).matchAll(/<xf numFmtId="\d+" fontId="\d+" fillId="(\d+)" borderId="(\d+)"/g)];
 const b2 = /<c r="B4" s="(\d+)"/.exec(sheet)!;
 assert.deepEqual([xfs[+b2[1]][1], xfs[+b2[1]][2]], ["0", "0"]);
+
+// Screen sizes: widths (px -> Excel units), default where unknown; body row height in pt.
+assert.match(sheet, /<col min="1" max="1" width="26.71" customWidth="1"\/><col min="2" max="2" width="14" customWidth="1"\/><col min="3" max="3" width="10" customWidth="1"\/>/);
+assert.match(sheet, /<row r="3" ht="30" customHeight="1">/);
+// Row-max outline: medium border in its colour; explicit alignment.
+assert.match(styles, /<left style="medium"><color rgb="FFFCD34D"\/><\/left>/);
+const c4 = /<c r="C4" s="(\d+)"/.exec(sheet)!;
+assert.match(styles.slice(styles.indexOf("<cellXfs")).match(/<xf [^>]*>(<alignment[^>]*>)?/g)![+c4[1]], /horizontal="center"/);
 
 if (process.argv[2]) writeFileSync(process.argv[2], bytes);
 console.log("xlsx checks passed");
