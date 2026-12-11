@@ -168,7 +168,7 @@ export class HeatmapVisual implements IVisual {
       onRowHeaderClick: (r, multi) => this.onHeaderClick("r", r, multi),
       onColHeaderClick: (c, multi) => this.onHeaderClick("c", c, multi),
       onHover: (phase, e, cell, subIdx) => this.onCellHover(phase, e, cell, subIdx),
-      onCopyColumns: () => this.copySelectedColumns()
+      onCopyColumns: (col) => this.copySelectedColumns(col)
     });
 
     // Alert panel
@@ -1540,7 +1540,7 @@ export class HeatmapVisual implements IVisual {
         onRowHeaderClick: (r, multi) => this.onHeaderClick("r", r, multi),
         onColHeaderClick: (c, multi) => this.onHeaderClick("c", c, multi),
         onHover: (phase, e, cell, subIdx) => this.onCellHover(phase, e, cell, subIdx),
-      onCopyColumns: () => this.copySelectedColumns()
+      onCopyColumns: (col) => this.copySelectedColumns(col)
       });
       clear(this.panelHost);
       this.alertPanel = new AlertPanelManager((c) => this.focusCell(c));
@@ -1548,13 +1548,14 @@ export class HeatmapVisual implements IVisual {
     }
   }
 
-  /** Copies the selected column(s), as drawn (row labels, headers, colours, formats), to the
+  /** Copies a column (or the selected columns), as drawn (row labels, headers, colours, formats), to the
    *  clipboard as an HTML table + tab text. Must run inside the click: execCommand("copy")
    *  needs the user's gesture, and navigator.clipboard is blocked in Power BI (§6.8). */
-  private copySelectedColumns(): boolean {
+  private copySelectedColumns(col: string): boolean {
     if(!this.parsedData) return false;
-    const keys = new Set([...this._headerSel].filter(k => k.startsWith("c\u0001")).map(k => k.slice(2)));
-    if(!keys.size) return false;
+    // The clicked column; or all selected columns when it is one of them.
+    const sel = [...this._headerSel].filter(k => k.startsWith("c\u0001")).map(k => k.slice(2));
+    const keys = new Set(sel.includes(col) ? sel : [col]);
     const table = buildSpec(pickColumns(snapshotGrid(this.grid.getRoot(), this.parsedData), keys));
     const html = specToHtml(table), text = specToTsv(table);
     const ta = document.createElement("textarea");

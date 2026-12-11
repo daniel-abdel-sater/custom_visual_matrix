@@ -113,8 +113,8 @@ export interface GridCallbacks {
   onColHeaderClick: (col: string, multi: boolean) => void;
   /** Tooltip hover on a cell (stack / single measure) or one sub-box (split: `subIdx` set,
    *  the tooltip shows only that measure, like the native matrix). */
-  /** Copy icon on the selected column header (runs inside the click: clipboard needs it). */
-  onCopyColumns: () => boolean;
+  /** Copy icon on a column header (runs inside the click: clipboard needs it). */
+  onCopyColumns: (col: string) => boolean;
   onHover: (phase: "show" | "move" | "hide", e: MouseEvent, c?: Cell, subIdx?: number) => void;
 }
 
@@ -709,7 +709,7 @@ export class GridManager {
       cols.forEach((c, ci) => {
         const el = this.elDiv(colLabels[c] ?? c, "hm-col-label" + (s.focusedCol===c ? " focused" : ""));
         el.addEventListener("click", (e)=> this.callbacks.onColHeaderClick(c, e.ctrlKey || e.metaKey || e.shiftKey));
-        if(s.focusedCol === c){   // selected column: copy icon (copy with formatting, paste into Excel)
+        {   // copy icon: on hover, and kept visible on the selected column (CSS)
           const copy = document.createElement("button");
           copy.className = "hm-col-copy";
           copy.title = "Copy column with formatting";
@@ -717,7 +717,7 @@ export class GridManager {
           copy.appendChild(parseSvg(ICONS.copy));
           copy.addEventListener("click", (e) => {
             e.stopPropagation();
-            if(this.callbacks.onCopyColumns()){ copy.classList.add("done"); window.setTimeout(() => copy.classList.remove("done"), 1200); }
+            if(this.callbacks.onCopyColumns(c)){ copy.classList.add("done"); window.setTimeout(() => copy.classList.remove("done"), 1200); }
           });
           el.appendChild(copy);
         }

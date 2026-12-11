@@ -1,6 +1,6 @@
 {
   "name": "heatmapvisual",
-  "version": "1.0.25",
+  "version": "1.0.26",
   "description": "Power BI Matrix custom visual with animated alerts, severity tiers, and smart search",
   "scripts": {
     "pbiviz": "pbiviz",
