@@ -4,8 +4,10 @@ import type { XCell } from "./excelExport";
 // font colours, bold, thin borders, number formats. Zip entries are stored (no compression).
 // ponytail: stored zip, fine for matrix-sized exports; deflate via CompressionStream if files get large.
 
-/** "rgb(0, 128, 0)" / "rgba(..)" -> "FF008000"; transparent or unparsable -> null. */
+/** "rgb(0, 128, 0)" / "rgba(..)" / "#008000" / "#080" -> "FF008000"; transparent or unparsable -> null. */
 export function argb(css: string | undefined): string | null {
+  const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec((css || "").trim());
+  if (hex) return "FF" + (hex[1].length === 3 ? hex[1].replace(/./g, "$&$&") : hex[1]).toUpperCase();
   const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(css || "");
   if (!m || m[4] === "0") return null;
   return "FF" + [m[1], m[2], m[3]].map(n => (+n).toString(16).padStart(2, "0")).join("").toUpperCase();
@@ -41,11 +43,12 @@ export function buildXlsx(spec: XCell[][], sheetName = "Matrix"): Uint8Array {
 
   const style = (cell: XCell, fmt: string | null): number => {
     const color = argb(cell.color), bg = argb(cell.bg);
-    const fontId = idx(fonts, `<font>${cell.bold ? "<b/>" : ""}<sz val="11"/>${color ? `<color rgb="${color}"/>` : ""}<name val="Calibri"/></font>`);
+    const sz = cell.fontPx ? Math.round(cell.fontPx * 1.5) / 2 : 11;   // CSS px -> pt (0.75), to 0.5 pt
+    const fontId = idx(fonts, `<font>${cell.bold ? "<b/>" : ""}<sz val="${sz}"/>${color ? `<color rgb="${color}"/>` : ""}<name val="Calibri"/></font>`);
     const fillId = bg ? idx(fills, `<fill><patternFill patternType="solid"><fgColor rgb="${bg}"/><bgColor indexed="64"/></patternFill></fill>`) : 0;
     const numFmtId = fmt === null ? 0 : fmt === "0" ? 1 : 164 + idx(numFmts, fmt);
-    return idx(xfs, `<xf numFmtId="${numFmtId}" fontId="${fontId}" fillId="${fillId}" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">`
-      + `<alignment horizontal="${cell.bold ? "center" : "right"}" vertical="center"/></xf>`);
+    return idx(xfs, `<xf numFmtId="${numFmtId}" fontId="${fontId}" fillId="${fillId}" borderId="${cell.empty ? 0 : 1}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">`
+      + `<alignment horizontal="${cell.bold ? "center" : "right"}" vertical="center"${cell.wrap ? " wrapText=\"1\"" : ""}/></xf>`);
   };
 
   const rowsXml: string[] = [];
@@ -69,7 +72,9 @@ export function buildXlsx(spec: XCell[][], sheetName = "Matrix"): Uint8Array {
       c += cs;
     }
     width = Math.max(width, c);
-    rowsXml.push(`<row r="${r + 1}">${cells.join("")}</row>`);
+    // Wrapped cells get room for 2 lines (Excel doesn't autofit row height on open).
+    const wrapPt = Math.max(0, ...line.filter(x => x.wrap).map(x => (x.fontPx ?? 14.67) * 0.75));
+    rowsXml.push(`<row r="${r + 1}"${wrapPt ? ` ht="${Math.ceil(wrapPt * 2.6 + 4)}" customHeight="1"` : ""}>${cells.join("")}</row>`);
   });
 
   const cols = width ? `<cols><col min="1" max="1" width="24" customWidth="1"/>${width > 1 ? `<col min="2" max="${width}" width="14" customWidth="1"/>` : ""}</cols>` : "";

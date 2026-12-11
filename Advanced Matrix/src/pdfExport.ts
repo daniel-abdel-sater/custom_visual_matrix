@@ -33,14 +33,14 @@ function place(spec: XCell[][]): { placed: Placed[]; nCols: number } {
   return { placed, nCols };
 }
 
-const font = (bold?: boolean) => `${bold ? "600 " : ""}${FONT_PX}px "Segoe UI", Arial, sans-serif`;
+const font = (cell: XCell) => `${cell.bold ? "600 " : ""}${cell.fontPx ?? FONT_PX}px "Segoe UI", Arial, sans-serif`;
 
 /** Draws the table on a white canvas sized to fit it. */
 export function renderSpecToCanvas(spec: XCell[][]): { canvas: HTMLCanvasElement; width: number; height: number } {
   const { placed, nCols } = place(spec);
   const measure = document.createElement("canvas").getContext("2d");
   if (!measure) throw new Error("Canvas is not available");
-  const textW = (cell: XCell) => { measure.font = font(cell.bold); return measure.measureText(cell.text).width + PAD * 2; };
+  const textW = (cell: XCell) => { measure.font = font(cell); return measure.measureText(cell.text).width + PAD * 2; };
 
   const colW = new Array<number>(nCols).fill(MIN_COL);
   for (const p of placed) if (p.cs === 1) colW[p.c] = Math.max(colW[p.c], textW(p.cell));
@@ -71,6 +71,7 @@ export function renderSpecToCanvas(spec: XCell[][]): { canvas: HTMLCanvasElement
   for (const p of placed) {
     const x = colX[p.c], y = MARGIN + p.r * ROW_H;
     const w = colX[p.c + p.cs] - x, h = p.rs * ROW_H;
+    if (p.cell.empty) continue;   // empty value slot: nothing drawn, like on screen
     ctx.fillStyle = p.cell.bg ?? (p.cell.bold ? "#f1f5f9" : "#ffffff");
     ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = "#d0d7de";
@@ -80,7 +81,7 @@ export function renderSpecToCanvas(spec: XCell[][]): { canvas: HTMLCanvasElement
     ctx.beginPath();
     ctx.rect(x, y, w, h);
     ctx.clip();
-    ctx.font = font(p.cell.bold);
+    ctx.font = font(p.cell);
     ctx.fillStyle = p.cell.color ?? "#1f2328";
     const left = p.c === 0 || p.cell.asText || p.cs > 1;
     ctx.textAlign = left ? "left" : "right";

@@ -12,7 +12,15 @@ export interface XCell {
   bold?: boolean;
   /** Keep as literal text in Excel (labels like "Jan-25" would otherwise become dates). */
   asText?: boolean;
+  /** An empty value slot: no fill, no border (nothing is drawn on screen either). */
+  empty?: boolean;
+  /** Font size in CSS px (default 11 pt in Excel, 12 px in PDF). */
+  fontPx?: number;
+  /** Wrap text (Excel wrap text, 2 lines). */
+  wrap?: boolean;
 }
+
+export type SnapValue = { text: string; bg?: string; color?: string; empty?: boolean };
 
 export interface GridSnapshot {
   rowHeader: string;
@@ -21,23 +29,26 @@ export interface GridSnapshot {
   measureNames: string[];
   measureIsText: boolean[];
   /** Per display (row, col): one entry per measure, or null for an empty cell. */
-  cellAt: (rowKey: string, colKey: string) => { text: string; bg?: string; color?: string }[] | null;
+  cellAt: (rowKey: string, colKey: string) => SnapValue[] | null;
   /** Present only when the grid shows totals. */
   totals?: { rows: string[]; cols: string[]; grand: string };
+  /** Present only when the grid shows value headers (setting on, Split, 2+ values). */
+  valueHeaders?: { color?: string; bg?: string; fontPx?: number; wrap: boolean };
 }
 
 /** Pure layout: header row(s) + body rows, merging each column header across its measures. */
 export function buildSpec(g: GridSnapshot): XCell[][] {
   const m = Math.max(1, g.measureNames.length);
-  const multi = m > 1;
-  const hdrSpan = multi ? 2 : 1;
+  const vh = m > 1 ? g.valueHeaders : undefined;
+  const hdrSpan = vh ? 2 : 1;
   const out: XCell[][] = [];
 
   const top: XCell[] = [{ text: g.rowHeader, rowspan: hdrSpan, bold: true, asText: true }];
   for (const c of g.cols) top.push({ text: c.label, colspan: m, bold: true, asText: true });
   if (g.totals) top.push({ text: "Total", rowspan: hdrSpan, bold: true });
   out.push(top);
-  if (multi) out.push(g.cols.flatMap(() => g.measureNames.map(n => ({ text: n, bold: true, asText: true }))));
+  if (vh) out.push(g.cols.flatMap(() => g.measureNames.map(n =>
+    ({ text: n, bold: true, asText: true, color: vh.color, bg: vh.bg, fontPx: vh.fontPx, wrap: vh.wrap }))));
 
   g.rows.forEach((r, ri) => {
     const line: XCell[] = [{ text: r.label, bold: true, asText: true }];
@@ -45,7 +56,7 @@ export function buildSpec(g: GridSnapshot): XCell[][] {
       const vals = g.cellAt(r.key, c.key);
       for (let i = 0; i < m; i++) {
         const v = vals?.[i];
-        line.push(v ? { text: v.text, bg: v.bg, color: v.color, asText: g.measureIsText[i] } : { text: "" });
+        line.push(v && !v.empty ? { text: v.text, bg: v.bg, color: v.color, asText: g.measureIsText[i] } : { text: "", empty: true });
       }
     }
     if (g.totals) line.push({ text: g.totals.rows[ri] ?? "", bold: true });
@@ -84,20 +95,32 @@ export function snapshotGrid(gridRoot: HTMLElement, data: ParsedData): GridSnaps
   gridRoot.querySelectorAll<HTMLElement>(".hm-data-row .hm-cell").forEach(c => elByRC.set(c.dataset.r + SEP + c.dataset.c, c));
 
   const measureNames = data.valueFieldNames.length ? data.valueFieldNames : [data.valuesFieldName];
-  const cellAt = (r: string, c: string) => {
+  const cellAt = (r: string, c: string): SnapValue[] | null => {
     const el = elByRC.get(r + SEP + c);
     const cell = el && data.cellByKey.get(el.dataset.key!);
-    if (!el || !cell) return null;
+    if (!el || !cell || el.classList.contains("empty")) return null;
     const subs = el.querySelectorAll<HTMLElement>(".hm-subbox");
     return measureNames.map((_, i) => {
       const paint = subs[i] ?? el;
+      if (paint.classList.contains("hm-subbox-empty")) return { text: "", empty: true };
       return {
         text: cell.formatted?.[i] ?? String(cell.values?.[i] ?? cell.value ?? ""),
-        bg: paint.style.backgroundColor || undefined,
-        color: paint.style.color || undefined,
+        bg: paintColor(paint.style.backgroundColor),
+        color: paintColor(paint.style.color),
       };
     });
   };
+
+  // Value headers: exported only when the grid draws them; styling from the same CSS vars.
+  const vhRow = gridRoot.querySelector<HTMLElement>(".hm-value-header");
+  const css = getComputedStyle(gridRoot);
+  const v = (name: string) => css.getPropertyValue(name).trim() || undefined;
+  const valueHeaders = vhRow ? {
+    color: v("--hm-vh-fg") ?? v("--hm-col-label-fg"),
+    bg: paintColor(v("--hm-vh-bg") ?? v("--hm-col-label-bg")),
+    fontPx: parseFloat(v("--hm-vh-fs") ?? "") || undefined,
+    wrap: !vhRow.classList.contains("nowrap"),
+  } : undefined;
 
   const chips = (sel: string) => Array.from(gridRoot.querySelectorAll<HTMLElement>(sel)).map(e => e.textContent ?? "");
   const totalRow = gridRoot.querySelector(".hm-col-total-row");
@@ -111,7 +134,14 @@ export function snapshotGrid(gridRoot: HTMLElement, data: ParsedData): GridSnaps
     rowHeader: pivot ? data.colFieldName : data.rowFieldName,
     rows, cols, measureNames,
     measureIsText: measureNames.map((_, i) => data.valueTypes[i] === "text"),
-    cellAt, totals,
+    cellAt, totals, valueHeaders,
   };
+}
+
+/** A painted colour, or undefined when there is none (unset, transparent, alpha 0). */
+export function paintColor(css: string | undefined): string | undefined {
+  const s = (css || "").trim();
+  if (!s || s === "transparent" || /^rgba\(.*,\s*0(\.0+)?\)$/.test(s)) return undefined;
+  return s;
 }
 
