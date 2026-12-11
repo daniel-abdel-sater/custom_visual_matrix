@@ -38,6 +38,14 @@ export interface GridSettings {
   /** Col-label font size (px) from the Typography card. Used by the dynamic
    *  headerH calculation so taller fonts automatically get more header space. */
   colLabelFontSize?: number;
+  /** One label per value box under/over each column label (split layout, 2+ values). */
+  showValueHeaders?: boolean;
+  valueHeaderFontSize?: number;
+  valueHeaderWrap?: boolean;
+  /** Value-header row height in px (0 = dynamic: fits the text). */
+  valueHeaderHeight?: number;
+  /** Where rows sit when they don't fill the body height. */
+  rowAlign?: "top" | "middle" | "bottom";
   zoom: number;
   // Multi-value layout
   multiValueLayout: "split" | "stack";
@@ -262,6 +270,8 @@ export class GridManager {
    *  `animateReorder=true`, read by `_doRender` so freshly-created cells are
    *  written with the SAME delay scale the old cells were reset to. */
   private _effectiveBaseDelay: number = GridManager.BASE_DELAY;
+  /** Row count + alignment of the last render (drives the initial bottom scroll). */
+  private _alignSig = "";
 
   /** Top-level render entry. When `animateReorder` is true, plays a SINGLE
    *  per-cell keyframe (`hm-erase-redraw`) on every cell / row-label /
@@ -487,13 +497,34 @@ export class GridManager {
     } else {
       cellW = Math.max(minCell, cellWFromFit, Math.ceil(headerMinW));
     }
+    // Value headers: one label per value box, laid out with the split sub-box geometry.
+    // Only in split layout with 2+ values; stack layout has no box per value.
+    const valueNames = data.valueFieldNames ?? [];
+    const anyCellSplit = s.multiValueLayout === "split" &&
+      !!data.cells.find(c => c.values && c.values.length > 1);
+    const showVH = !!s.showValueHeaders && anyCellSplit && valueNames.length > 1;
+    const boxGap   = (Number(s.multiValueBoxGap) || 0) * sc;
+    const groupPad = s.multiValueGroupBg ? (Number(s.multiValueGroupPadding) || 0) * sc : 0;
+    let vhH = 0;
+    if(showVH){
+      const vhFs = Math.max(1, Number(s.valueHeaderFontSize ?? 11));
+      let lines = 1;
+      if(s.valueHeaderWrap !== false){
+        const widths = valueNames.map((_, vi) => (s.slotWidths[vi] ?? 0) * sc);
+        const autoCount = widths.filter(w => w <= 0).length;
+        const autoW = (cellW - 2 * groupPad - (valueNames.length - 1) * boxGap - widths.reduce((a, w) => a + Math.max(0, w), 0)) / Math.max(1, autoCount);
+        if(valueNames.some((n, vi) => this.measureMaxText([n], vhFs, 600) > (widths[vi] > 0 ? widths[vi] : autoW) - 4 * sc)) lines = 2;
+      }
+      const fixedVH = Number(s.valueHeaderHeight) || 0;
+      vhH = fixedVH > 0 ? fixedVH * sc : Math.ceil(vhFs * 1.2 * lines + 8 * sc);
+    }
     // Height: 0 = dynamic (fill available). >0 = fixed (exact pixels * scale).
     const fixedH = Number(s.cellHeightMax) || 0;
     let cellH: number;
     if(fixedH > 0){
       cellH = Math.max(minCell, fixedH * sc);
     } else {
-      const cellHFromAvail = Math.floor((availH - headerH - totalRowH - (rows.length+1)*gapV) / Math.max(1, rows.length));
+      const cellHFromAvail = Math.floor((availH - headerH - vhH - totalRowH - (rows.length+1)*gapV) / Math.max(1, rows.length));
       cellH = Math.max(minCell, cellHFromAvail);
     }
     // gridTemplate is for the INNER rows (col-header row + data rows + col-total row).
@@ -512,8 +543,12 @@ export class GridManager {
     const colHeaderVisible = s.showColLabels;
     const colTrackA = rowLabelsVisible ? `${labelW}px` : "0";
     const colTrackB = "1fr";
-    const headerTrack = colHeaderVisible ? `${headerH}px` : "0";
+    const headerPx = (colHeaderVisible ? headerH : 0) + vhH;
+    const headerTrack = headerPx > 0 ? `${headerPx}px` : "0";
     const atBottom = s.colHeaderPos === "bottom";
+    // Row alignment when the rows don't fill the body (CSS: auto margins, so overflow still scrolls).
+    this.root.classList.toggle("hm-align-middle", s.rowAlign === "middle");
+    this.root.classList.toggle("hm-align-bottom", s.rowAlign === "bottom");
     if(atBottom){
       this.root.style.gridTemplateColumns = `${colTrackA} ${colTrackB}`;
       this.root.style.gridTemplateRows    = `1fr ${headerTrack}`;
@@ -545,8 +580,6 @@ export class GridManager {
     this.root.style.setProperty("--hm-outlier-bot", s.outlierBot);
 
     // Extra column gap for multi-value split mode (affects header row + all data rows).
-    const anyCellSplit = s.multiValueLayout === "split" &&
-      !!data.cells.find(c => c.values && c.values.length > 1);
     const colExtra = anyCellSplit ? Math.max(0, Number(s.multiValueColumnGap) || 0) * sc : 0;
     const effectiveGap = gap + colExtra;
 
@@ -560,11 +593,42 @@ export class GridManager {
     // is always in its own pane, no longer interleaved with data rows). The position
     // class (`col-hdr-top` / `col-hdr-bottom`) is on the PANE itself for drop-shadow
     // direction; the row inside just carries visual styling.
+    // Value-header row: sits on the grid side of the column labels (below them at top,
+    // above them at bottom). Each column mirrors a split cell: same padding, box gap, box widths.
+    let vhRow: HTMLElement | null = null;
+    if(showVH){
+      const row = document.createElement("div");
+      row.className = "hm-row hm-value-header" + (s.valueHeaderWrap === false ? " nowrap" : "");
+      row.style.gridTemplateColumns = gridTemplate;
+      row.style.gap = effectiveGap + "px";
+      row.style.height = vhH + "px";
+      cols.forEach(() => {
+        const g = document.createElement("div");
+        g.className = "hm-vh-group";
+        g.style.gap = boxGap + "px";
+        g.style.padding = `0 ${groupPad}px`;
+        valueNames.forEach((n, vi) => {
+          const h = document.createElement("div");
+          h.className = "hm-vh";
+          h.title = n;
+          const slotW = s.slotWidths[vi] ?? 0;
+          if(slotW > 0){ h.style.flex = `0 0 ${slotW * sc}px`; h.style.width = (slotW * sc) + "px"; }
+          h.appendChild(this.elDiv(n, "hm-vh-text"));
+          g.appendChild(h);
+        });
+        row.appendChild(g);
+      });
+      if(s.showTotals) row.appendChild(document.createElement("div"));
+      vhRow = row;
+    }
+    if(vhRow && atBottom) this.colhdr.appendChild(vhRow);
+
     if(s.showColLabels){
       const hdr = document.createElement("div");
       hdr.className = "hm-row hm-col-header";
       hdr.style.gridTemplateColumns = gridTemplate;
       hdr.style.gap = effectiveGap + "px";
+      if(vhRow) hdr.style.height = headerH + "px";
       cols.forEach((c, ci) => {
         const el = this.elDiv(colLabels[c] ?? c, "hm-col-label" + (s.focusedCol===c ? " focused" : ""));
         el.addEventListener("click", (e)=> this.callbacks.onColHeaderClick(c, e.ctrlKey || e.metaKey || e.shiftKey));
@@ -576,6 +640,7 @@ export class GridManager {
       if(s.showTotals) hdr.appendChild(this.elDiv("\u03a3", "hm-col-total-spacer"));
       this.colhdr.appendChild(hdr);
     }
+    if(vhRow && !atBottom) this.colhdr.appendChild(vhRow);
 
     // data rows (+ parallel row-label per data row; labels go into .hm-rowlbl pane).
     //
@@ -643,6 +708,15 @@ export class GridManager {
           return;
         }
 
+        // Slot k is empty when it holds no value (null, BLANK, ""). An empty slot draws no box.
+        const slotEmpty = (k: number) => cell.hasValues ? !cell.hasValues[k]
+          : (cell.values?.[k] == null || cell.values?.[k] === "");
+        if(cell.values && cell.values.length > 0 && !cell.severity && cell.values.every((_, k) => slotEmpty(k))){
+          el.classList.add("empty");
+          row.appendChild(el);
+          return;
+        }
+
         // Multi-value split detection: user bound 2+ Cell value fields AND layout is "split".
         const valuesCount = cell.values ? cell.values.length : 1;
         const isSplit = valuesCount > 1 && s.multiValueLayout === "split";
@@ -660,11 +734,12 @@ export class GridManager {
         let baseBg: string;
         if(primaryType === "text"){
           // Text val:0 \u2014 always route through per-slot FX/picker. Rule output > constant.
+          // No colour (blank fx, no constant) = transparent.
           const fxColor = cell.rowIdx !== undefined ? s.fxReader(cell.rowIdx, colIdx0, "m0_bgFx") : null;
-          baseBg = fxColor ?? s.slotBgFx[0] ?? "#3b82f6";
+          baseBg = fxColor || s.slotBgFx[0] || "transparent";
         } else if(primaryCfg && primaryCfg.bgScale === "conditional"){
           const fxColor = cell.rowIdx !== undefined ? s.fxReader(cell.rowIdx, colIdx0, "m0_bgFx") : null;
-          baseBg = fxColor ?? s.slotBgFx[0] ?? "#3b82f6";
+          baseBg = fxColor || s.slotBgFx[0] || "transparent";
         } else if(primaryCfg && primaryCfg.bgScale){
           // Per-measure scale override (e.g., Viridis/Plasma/...).
           const mn0 = data.mins[0]  ?? data.min;
@@ -706,18 +781,20 @@ export class GridManager {
           // Text color: per-measure config (val:0) wins; fallback to luminance flip.
           // For TEXT val:0, color scale path is skipped \u2014 only FX or auto.
           let primaryText: string;
+          // "" = the theme's text colour (also the only sane choice on a transparent cell).
+          const autoText = isTransparent ? "" : textColorFor(bg);
           if(primaryCfg && primaryCfg.textScale === "conditional"){
             const fxColor = cell.rowIdx !== undefined ? s.fxReader(cell.rowIdx, colIdx0, "m0_textFx") : null;
-            primaryText = fxColor ?? s.slotTextFx[0] ?? textColorFor(bg);
-          } else if(primaryCfg && primaryCfg.textScale && primaryCfg.textScale !== "auto" && primaryType !== "text"){
+            primaryText = fxColor || s.slotTextFx[0] || autoText;
+          } else if(primaryCfg && primaryCfg.textScale && primaryCfg.textScale !== "auto" && primaryType !== "text" && !isTransparent){
             const mn0 = data.mins[0]  ?? data.min;
             const mx0 = data.maxes[0] ?? data.max;
             const me0 = data.means[0] ?? data.mean;
             primaryText = colorForValue(cell.value, mn0, mx0, me0, primaryCfg.textScale, s.diverging);
           } else {
-            primaryText = textColorFor(bg);
+            primaryText = autoText;
           }
-          el.style.color = isTransparent ? "" : primaryText;
+          el.style.color = primaryText;
         }
         // Border/glow color for animations (beacon, alert rings). Defaults to the outer
         // cell's resolved bg; when the Binding Fields glowMeasure is set to a different
@@ -730,7 +807,7 @@ export class GridManager {
           const glowSlotProp = `m${glowIdx}_bgFx`;
           if(gType === "text"){
             const fx = cell.rowIdx !== undefined ? s.fxReader(cell.rowIdx, data.valueColIndex[glowIdx], glowSlotProp) : null;
-            glowColor = fx ?? s.slotBgFx[glowIdx] ?? glowColor;
+            glowColor = fx || s.slotBgFx[glowIdx] || glowColor;
           } else {
             const mnG = data.mins[glowIdx]  ?? data.min;
             const mxG = data.maxes[glowIdx] ?? data.max;
@@ -738,7 +815,7 @@ export class GridManager {
             const vN = valAsNumber(cell.values[glowIdx]);
             if(glowCfg?.bgScale === "conditional"){
               const fx = cell.rowIdx !== undefined ? s.fxReader(cell.rowIdx, data.valueColIndex[glowIdx], glowSlotProp) : null;
-              glowColor = fx ?? s.slotBgFx[glowIdx] ?? glowColor;
+              glowColor = fx || s.slotBgFx[glowIdx] || glowColor;
             } else if(isFinite(vN)){
               glowColor = colorForValue(vN, mnG, mxG, meG, glowCfg?.bgScale || s.scaleName, s.diverging);
             }
@@ -804,7 +881,7 @@ export class GridManager {
             sub.className = "hm-subbox";
 
             const mKey = "val:" + vi;
-            const cfg = s.measureConfigs[mKey] ?? { bgScale: "", bgFx: "#3b82f6", textScale: "auto", textFx: "#ffffff", width: 0 };
+            const cfg = s.measureConfigs[mKey] ?? { bgScale: "", bgFx: "", textScale: "auto", textFx: "", width: 0 };
             const vType = data.valueTypes[vi] ?? "number";
             // Per-measure width: 0 = flex equal share (default), >0 = fixed px * scale.
             // Per-measure width comes from the per-slot m<vi>_boxWidth property
@@ -814,6 +891,13 @@ export class GridManager {
               const w = slotW * sc;
               sub.style.flex = `0 0 ${w}px`;
               sub.style.width = w + "px";
+            }
+            // Empty slot: keep its space (alignment with the other boxes and the value
+            // headers) but draw nothing and take no hover / tooltip / click.
+            if(slotEmpty(vi)){
+              sub.classList.add("hm-subbox-empty");
+              el.appendChild(sub);
+              continue;
             }
             const colIdx = data.valueColIndex[vi];
             const mn = data.mins[vi]   ?? data.min;
@@ -828,15 +912,16 @@ export class GridManager {
             //   bgScale === "" (default)     \u2192 colorForValue with the global scale
             const slotBgProp = `m${vi}_bgFx`;
             const slotTextProp = `m${vi}_textFx`;
-            const slotBgConst   = s.slotBgFx[vi]   ?? "#3b82f6";
-            const slotTextConst = s.slotTextFx[vi] ?? "#ffffff";
+            // "" = no colour: transparent box (the cell / group background shows through).
+            const slotBgConst   = s.slotBgFx[vi]   ?? "";
+            const slotTextConst = s.slotTextFx[vi] ?? "";
             let subBg: string;
             if(vType === "text"){
               const fxColor = cell.rowIdx !== undefined ? s.fxReader(cell.rowIdx, colIdx, slotBgProp) : null;
-              subBg = fxColor ?? slotBgConst;
+              subBg = fxColor || slotBgConst;
             } else if(cfg.bgScale === "conditional"){
               const fxColor = cell.rowIdx !== undefined ? s.fxReader(cell.rowIdx, colIdx, slotBgProp) : null;
-              subBg = fxColor ?? slotBgConst;
+              subBg = fxColor || slotBgConst;
             } else {
               const scale = cfg.bgScale || s.scaleName;
               subBg = colorForValue(isFinite(vNum) ? vNum : 0, mn, mx, me, scale, s.diverging);
@@ -853,12 +938,14 @@ export class GridManager {
             //   textScale === "conditional" \u2192 per-slot FX rule ?? per-slot constant ?? luminance flip
             //   textScale === "auto"         \u2192 luminance flip
             //   textScale is a named scale (numeric only) \u2192 colorForValue applied to text color
+            // No background = theme text colour ("" inherits); white on transparent is invisible.
             let subTxt: string;
+            const autoTxt = subBg ? textColorFor(subBg) : "";
             if(cfg.textScale === "conditional"){
               const fxColor = cell.rowIdx !== undefined ? s.fxReader(cell.rowIdx, colIdx, slotTextProp) : null;
-              subTxt = fxColor ?? slotTextConst ?? textColorFor(subBg);
+              subTxt = fxColor || slotTextConst || autoTxt;
             } else if(cfg.textScale === "auto" || !cfg.textScale || vType === "text"){
-              subTxt = textColorFor(subBg);
+              subTxt = autoTxt;
             } else {
               subTxt = colorForValue(isFinite(vNum) ? vNum : 0, mn, mx, me, cfg.textScale, s.diverging);
             }
@@ -1071,6 +1158,11 @@ export class GridManager {
     // dataset don't leave the slaves mis-aligned.
     this.data.scrollLeft = prevScrollLeft;
     this.data.scrollTop  = prevScrollTop;
+    // Bottom-aligned rows that overflow start scrolled to the bottom (rows nearest the axis),
+    // on first render and whenever the row count or alignment changes.
+    const alignSig = rows.length + "|" + s.rowAlign;
+    if(s.rowAlign === "bottom" && alignSig !== this._alignSig) this.data.scrollTop = this.data.scrollHeight;
+    this._alignSig = alignSig;
     if(this.data.scrollWidth  <= this.data.clientWidth)  this.colhdr.scrollLeft = 0;
     if(this.data.scrollHeight <= this.data.clientHeight) this.rowlbl.scrollTop  = 0;
     // Explicit sync once \u2014 programmatic scroll writes may or may not dispatch

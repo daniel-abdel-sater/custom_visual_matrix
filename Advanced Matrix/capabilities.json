@@ -458,6 +458,17 @@
             "numeric": true
           }
         },
+        "valueHeaderHeight": { "displayName": "Value header height (0 = dynamic)", "type": { "numeric": true } },
+        "rowAlign": {
+          "displayName": "Row alignment",
+          "type": {
+            "enumeration": [
+              { "value": "top",    "displayName": "Top" },
+              { "value": "middle", "displayName": "Middle" },
+              { "value": "bottom", "displayName": "Bottom" }
+            ]
+          }
+        },
         "multiValueLayout": {
           "displayName": "Multi-value layout",
           "type": {
@@ -550,7 +561,11 @@
         "rowLabelBgColor":    { "displayName": "Row label background",            "type": { "fill": { "solid": { "color": true } } } },
         "colLabelFontSize":   { "displayName": "Column label font size (px)",     "type": { "numeric": true } },
         "colLabelFontColor":  { "displayName": "Column label font color",         "type": { "fill": { "solid": { "color": true } } } },
-        "colLabelBgColor":    { "displayName": "Column label background",         "type": { "fill": { "solid": { "color": true } } } }
+        "colLabelBgColor":    { "displayName": "Column label background",         "type": { "fill": { "solid": { "color": true } } } },
+        "valueHeaderFontSize":  { "displayName": "Value header font size (px)",  "type": { "numeric": true } },
+        "valueHeaderFontColor": { "displayName": "Value header font color",      "type": { "fill": { "solid": { "color": true } } } },
+        "valueHeaderBgColor":   { "displayName": "Value header background",      "type": { "fill": { "solid": { "color": true } } } },
+        "valueHeaderWrap":      { "displayName": "Wrap value headers (2 lines)", "type": { "bool": true } }
       }
     },
     "bindingFields": {
@@ -908,6 +923,7 @@
             "bool": true
           }
         },
+        "showValueHeaders": { "displayName": "Value headers", "type": { "bool": true } },
         "colHeaderPos": {
           "displayName": "Column header position",
           "type": {

@@ -495,7 +495,7 @@
     overflow: hidden;
   }
   .hm-cell:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.2) inset; animation-play-state: paused; filter: brightness(1.2); }
-  .hm-cell.empty { background: transparent; cursor: default; }
+  .hm-cell.empty { background: transparent; cursor: default; pointer-events: none; }
   .hm-cell.transparent { background: transparent !important; box-shadow: none; }
   .hm-cell.transparent:hover { transform: none; box-shadow: none; filter: none; }
   .hm-cell.dim { opacity: .2; }
@@ -602,6 +602,44 @@
     overflow: hidden;
     transition: background-color .15s ease;
   }
+  // Empty value slot: space kept, nothing drawn, not a target.
+  .hm-subbox.hm-subbox-empty { background: none; pointer-events: none; }
+
+  // Value headers: one label per value box, same geometry as the split cells.
+  .hm-value-header { margin-bottom: 0; align-items: stretch; }
+  .hm-vh-group { display: flex; flex-direction: row; align-items: stretch; min-width: 0; }
+  .hm-vh {
+    flex: 1 1 0; min-width: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: var(--hm-vh-fs, 11px); font-weight: 600; line-height: 1.2;
+    color: var(--hm-vh-fg, var(--hm-col-label-fg, var(--hm-muted)));
+    background: var(--hm-vh-bg, var(--hm-col-label-bg, transparent));
+    border-radius: calc(var(--hm-cell-radius) * .7);
+    overflow: hidden; text-align: center;
+  }
+  .hm-vh-text {
+    max-width: 100%; padding: 0 calc(var(--hm-s) * 2px);
+    overflow: hidden; word-break: break-word;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  }
+  .hm-value-header.nowrap .hm-vh-text { display: block; white-space: nowrap; text-overflow: ellipsis; }
+
+  // Row alignment (grid.rowAlign): auto margins push the rows down / to the middle while
+  // they fit; once they overflow the margins collapse to 0 and the pane scrolls as usual.
+  .hm-grid-wrap.hm-align-middle, .hm-grid-wrap.hm-align-bottom {
+    .hm-data, .hm-rowlbl { display: flex; flex-direction: column; }
+    .hm-data > *, .hm-rowlbl > * { flex-shrink: 0; }
+    .hm-data > :first-child, .hm-rowlbl > :first-child { margin-top: auto; }
+    // The col-total row has 17px of extra top spacing; its sigma label must match so labels stay aligned.
+    .hm-rowlbl > .hm-row-label.muted { margin-top: 8px; padding-top: 9px; height: calc(var(--hm-cell-h) + 9px); }
+  }
+  .hm-grid-wrap.hm-align-bottom {
+    .hm-data > :last-child, .hm-rowlbl > :last-child { margin-bottom: 0; }
+  }
+  .hm-grid-wrap.hm-align-middle {
+    .hm-data > :last-child, .hm-rowlbl > :last-child { margin-bottom: auto; }
+  }
+
   .hm-subbox .hm-v, .hm-subbox .hm-t {
     line-height: 1.05; max-width: 92%;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

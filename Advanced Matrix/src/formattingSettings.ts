@@ -45,6 +45,12 @@ export class GeneralCard extends Card {
   slices = [this.themeMode, this.defaultAnimation, this.shimmerIntensity, this.defaultAnimationSpeed, this.animationRandomness, this.maxAnimatedCells];
 }
 
+export const ROW_ALIGN_ITEMS = [
+  { value: "top",    displayName: "Top" },
+  { value: "middle", displayName: "Middle" },
+  { value: "bottom", displayName: "Bottom" }
+];
+
 export class GridCard extends Card {
   cellRadius    = new formattingSettings.NumUpDown({ name: "cellRadius",    displayName: "Cell radius (px)", value: 10 });
   cellGap       = new formattingSettings.NumUpDown({ name: "cellGap",       displayName: "Horizontal cell gap (px)", value: 4 });
@@ -82,10 +88,20 @@ export class GridCard extends Card {
   multiValueColumnGap     = new formattingSettings.NumUpDown    ({ name: "multiValueColumnGap",     displayName: "Extra space between columns (multi-value, px)", value: 20  });
   multiValueGroupPadding  = new formattingSettings.NumUpDown    ({ name: "multiValueGroupPadding",  displayName: "Group background padding (px)",                 value: 2   });
 
+  /** Value-header row height (0 = dynamic: fits the wrapped text). */
+  valueHeaderHeight = new formattingSettings.NumUpDown({ name: "valueHeaderHeight", displayName: "Value header height (0 = dynamic)", value: 0 });
+  /** Where rows sit when they don't fill the body height. Top = 1.0.21.0 layout. */
+  rowAlign = new formattingSettings.ItemDropdown({
+    name: "rowAlign", displayName: "Row alignment",
+    description: "Where the rows sit when they don't fill the visual's height. Bottom: rows rest on the column header (skyline).",
+    items: ROW_ALIGN_ITEMS,
+    value: ROW_ALIGN_ITEMS[0]
+  });
+
   name = "grid"; displayName = "Grid";
   slices = [
     this.cellRadius, this.cellGap, this.cellGapV, this.cellHeight, this.cellWidth, this.cellWidthMode,
-    this.rowLabelWidth, this.totalColWidth, this.colHeaderHeight,
+    this.rowLabelWidth, this.totalColWidth, this.colHeaderHeight, this.valueHeaderHeight, this.rowAlign,
     this.multiValueLayout, this.multiValueGroupBg, this.multiValueGroupPadding,
     this.multiValueBoxGap, this.multiValueColumnGap
   ];
@@ -183,18 +199,18 @@ export class ColorsByMeasureCard extends Card {
   // Per-slot FX ColorPickers \u2014 one pair (bg + text) per potential measure slot.
   // Visibility is toggled in configureColorsByMeasureCard so only the currently-selected
   // measure's pair is shown in the format pane.
-  m0_bgFx = new formattingSettings.ColorPicker({ name: "m0_bgFx", displayName: "Background color", value: { value: "#3b82f6" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
-  m0_textFx = new formattingSettings.ColorPicker({ name: "m0_textFx", displayName: "Text color", value: { value: "#ffffff" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
-  m1_bgFx = new formattingSettings.ColorPicker({ name: "m1_bgFx", displayName: "Background color", value: { value: "#3b82f6" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
-  m1_textFx = new formattingSettings.ColorPicker({ name: "m1_textFx", displayName: "Text color", value: { value: "#ffffff" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
-  m2_bgFx = new formattingSettings.ColorPicker({ name: "m2_bgFx", displayName: "Background color", value: { value: "#3b82f6" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
-  m2_textFx = new formattingSettings.ColorPicker({ name: "m2_textFx", displayName: "Text color", value: { value: "#ffffff" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
-  m3_bgFx = new formattingSettings.ColorPicker({ name: "m3_bgFx", displayName: "Background color", value: { value: "#3b82f6" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
-  m3_textFx = new formattingSettings.ColorPicker({ name: "m3_textFx", displayName: "Text color", value: { value: "#ffffff" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
-  m4_bgFx = new formattingSettings.ColorPicker({ name: "m4_bgFx", displayName: "Background color", value: { value: "#3b82f6" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
-  m4_textFx = new formattingSettings.ColorPicker({ name: "m4_textFx", displayName: "Text color", value: { value: "#ffffff" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
-  m5_bgFx = new formattingSettings.ColorPicker({ name: "m5_bgFx", displayName: "Background color", value: { value: "#3b82f6" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
-  m5_textFx = new formattingSettings.ColorPicker({ name: "m5_textFx", displayName: "Text color", value: { value: "#ffffff" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m0_bgFx = new formattingSettings.ColorPicker({ name: "m0_bgFx", displayName: "Background color", value: { value: "" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m0_textFx = new formattingSettings.ColorPicker({ name: "m0_textFx", displayName: "Text color", value: { value: "" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m1_bgFx = new formattingSettings.ColorPicker({ name: "m1_bgFx", displayName: "Background color", value: { value: "" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m1_textFx = new formattingSettings.ColorPicker({ name: "m1_textFx", displayName: "Text color", value: { value: "" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m2_bgFx = new formattingSettings.ColorPicker({ name: "m2_bgFx", displayName: "Background color", value: { value: "" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m2_textFx = new formattingSettings.ColorPicker({ name: "m2_textFx", displayName: "Text color", value: { value: "" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m3_bgFx = new formattingSettings.ColorPicker({ name: "m3_bgFx", displayName: "Background color", value: { value: "" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m3_textFx = new formattingSettings.ColorPicker({ name: "m3_textFx", displayName: "Text color", value: { value: "" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m4_bgFx = new formattingSettings.ColorPicker({ name: "m4_bgFx", displayName: "Background color", value: { value: "" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m4_textFx = new formattingSettings.ColorPicker({ name: "m4_textFx", displayName: "Text color", value: { value: "" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m5_bgFx = new formattingSettings.ColorPicker({ name: "m5_bgFx", displayName: "Background color", value: { value: "" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
+  m5_textFx = new formattingSettings.ColorPicker({ name: "m5_textFx", displayName: "Text color", value: { value: "" }, instanceKind: powerbi.VisualEnumerationInstanceKinds.ConstantOrRule });
 
   // Legacy global box width \u2014 kept declared for back-compat but no longer added to the
   // `slices` array. The per-slot m<i>_boxWidth properties below replace it.
@@ -248,6 +264,7 @@ export class FeaturesCard extends Card {
   showHeader     = new formattingSettings.ToggleSwitch({ name: "showHeader",     displayName: "Header (toolbar)", description: "Off hides the whole top bar (controls, search, export, alerts button) so only the matrix shows.", value: true });
   showRowLabels  = new formattingSettings.ToggleSwitch({ name: "showRowLabels",  displayName: "Row labels",     value: true });
   showColLabels  = new formattingSettings.ToggleSwitch({ name: "showColLabels",  displayName: "Column labels",  value: true });
+  showValueHeaders = new formattingSettings.ToggleSwitch({ name: "showValueHeaders", displayName: "Value headers", description: "With 2+ values in Split layout: one label per value box, next to the column labels.", value: false });
   colHeaderPos = new formattingSettings.ItemDropdown({
     name: "colHeaderPos", displayName: "Column header position",
     description: "Render the column header row at the top or bottom of the grid.",
@@ -276,7 +293,7 @@ export class FeaturesCard extends Card {
   slices = [
     this.showHeader,
     this.showRowLabels,
-    this.showColLabels, this.colHeaderPos,
+    this.showColLabels, this.colHeaderPos, this.showValueHeaders,
     this.showLabels, this.labelDensity,
     this.showTotals, this.showOutliers, this.showRowMax, this.showNewBadge,
     this.showAlertPanel, this.showSearch, this.pivot
@@ -485,10 +502,16 @@ export class TypographyCard extends Card {
   colLabelFontSize   = new formattingSettings.NumUpDown({ name: "colLabelFontSize",   displayName: "Column label font size (px)",     value: 11 });
   colLabelFontColor  = new formattingSettings.ColorPicker({ name: "colLabelFontColor",  displayName: "Column label font color", value: { value: "" } });
   colLabelBgColor    = new formattingSettings.ColorPicker({ name: "colLabelBgColor",    displayName: "Column label background",  value: { value: "" } });
+  // Value headers (empty colour = same as column labels)
+  valueHeaderFontSize  = new formattingSettings.NumUpDown({ name: "valueHeaderFontSize",  displayName: "Value header font size (px)", value: 11 });
+  valueHeaderFontColor = new formattingSettings.ColorPicker({ name: "valueHeaderFontColor", displayName: "Value header font color", value: { value: "" } });
+  valueHeaderBgColor   = new formattingSettings.ColorPicker({ name: "valueHeaderBgColor",   displayName: "Value header background",  value: { value: "" } });
+  valueHeaderWrap      = new formattingSettings.ToggleSwitch({ name: "valueHeaderWrap",     displayName: "Wrap value headers (2 lines)", value: true });
   name = "typography"; displayName = "Typography";
   slices = [
     this.rowLabelFontSize, this.rowLabelFontColor, this.rowLabelBgColor,
-    this.colLabelFontSize, this.colLabelFontColor, this.colLabelBgColor
+    this.colLabelFontSize, this.colLabelFontColor, this.colLabelBgColor,
+    this.valueHeaderFontSize, this.valueHeaderFontColor, this.valueHeaderBgColor, this.valueHeaderWrap
   ];
 }
 

@@ -398,6 +398,11 @@ export class HeatmapVisual implements IVisual {
       totalColWidth: Number(this.formattingSettings.grid.totalColWidth.value) || 0,
       colHeaderHeight: Number(this.formattingSettings.grid.colHeaderHeight.value) || 0,
       colLabelFontSize: Number(this.formattingSettings.typography.colLabelFontSize.value) || 11,
+      showValueHeaders: this.formattingSettings.features.showValueHeaders.value === true,
+      valueHeaderFontSize: Number(this.formattingSettings.typography.valueHeaderFontSize.value) || 11,
+      valueHeaderWrap: this.formattingSettings.typography.valueHeaderWrap.value !== false,
+      valueHeaderHeight: Number(this.formattingSettings.grid.valueHeaderHeight.value) || 0,
+      rowAlign: this.rowAlign(),
       rowMaxColor: this.formattingSettings.colors.rowMaxColor.value.value,
       newDotColor: this.formattingSettings.colors.newDotColor.value.value,
       outlierTop: this.formattingSettings.colors.outlierTop.value.value,
@@ -473,7 +478,7 @@ export class HeatmapVisual implements IVisual {
     for(let i = 0; i < 6; i++){
       const slot = kind === "bg" ? cm.bgFxSlot(i) : cm.textFxSlot(i);
       const v = slot?.value?.value as string | undefined;
-      out.push(v || (kind === "bg" ? "#3b82f6" : "#ffffff"));
+      out.push(v || "");   // "" = no colour: transparent box, theme text
     }
     return out;
   }
@@ -1055,6 +1060,15 @@ export class HeatmapVisual implements IVisual {
     this.root.style.setProperty("--hm-col-label-fg", (tp.colLabelFontColor.value?.value as string) || "");
     this.root.style.setProperty("--hm-row-label-bg", (tp.rowLabelBgColor.value?.value as string) || "");
     this.root.style.setProperty("--hm-col-label-bg", (tp.colLabelBgColor.value?.value as string) || "");
+    this.root.style.setProperty("--hm-vh-fs", (Number(tp.valueHeaderFontSize.value) || 11) + "px");
+    this.root.style.setProperty("--hm-vh-fg", (tp.valueHeaderFontColor.value?.value as string) || "");
+    this.root.style.setProperty("--hm-vh-bg", (tp.valueHeaderBgColor.value?.value as string) || "");
+  }
+
+  /** Row alignment; a theme wildcard or unknown value falls back to top (§3.9). */
+  private rowAlign(): "top" | "middle" | "bottom" {
+    const v = this.formattingSettings.grid.rowAlign.value?.value;
+    return v === "middle" || v === "bottom" ? v : "top";
   }
 
   // ========= Severity slot pattern (\u00a73.5) =========
@@ -1141,16 +1155,16 @@ export class HeatmapVisual implements IVisual {
           const e = parsed[k];
           loaded[k] = {
             bgScale:   e.bgScale   ?? "",
-            bgFx:      e.bgFx      ?? "#3b82f6",
+            bgFx:      e.bgFx      ?? "",
             textScale: e.textScale ?? "auto",
-            textFx:    e.textFx    ?? "#ffffff",
+            textFx:    e.textFx    ?? "",
             width:     Number(e.width) || 0
           };
         }
       }
     } catch(e){ loaded = {}; }
 
-    const defaultCfg = { bgScale: "", bgFx: "#3b82f6", textScale: "auto", textFx: "#ffffff", width: 0 };
+    const defaultCfg = { bgScale: "", bgFx: "", textScale: "auto", textFx: "", width: 0 };
 
     // Pick / fix the currently-selected measure. Prefer metadata value (truthiest),
     // then fall back to in-memory value (which is usually undefined for text-typed
@@ -1270,7 +1284,7 @@ export class HeatmapVisual implements IVisual {
 
   /** Get the per-measure config for a given axis key, with safe defaults. */
   private getMeasureConfig(measureKey: string): { bgScale: string; bgFx: string; textScale: string; textFx: string; width: number } {
-    return this._measureConfigs[measureKey] ?? { bgScale: "", bgFx: "#3b82f6", textScale: "auto", textFx: "#ffffff", width: 0 };
+    return this._measureConfigs[measureKey] ?? { bgScale: "", bgFx: "", textScale: "auto", textFx: "", width: 0 };
   }
 
   /** Binding Fields card lifecycle:
@@ -1403,6 +1417,9 @@ export class HeatmapVisual implements IVisual {
       ld: s.features.labelDensity.value,
       srl: s.features.showRowLabels.value, scl: s.features.showColLabels.value,
       chp: s.features.colHeaderPos.value.value,
+      svh: s.features.showValueHeaders.value, vhFs: s.typography.valueHeaderFontSize.value,
+      vhW: s.typography.valueHeaderWrap.value, vhH: s.grid.valueHeaderHeight.value,
+      vhN: this.parsedData.valueFieldNames.join("\u0001"), ra: this.rowAlign(),
       sort: tb.sortMode, rs: tb.rowSort, cs: tb.colSort, sbm: tb.sortByMeasure,
       search: tb.showSearch, panel: tb.showAlertPanel, theme: tb.themeMode,
       cr: s.grid.cellRadius.value, cg: s.grid.cellGap.value, cgv: s.grid.cellGapV.value,

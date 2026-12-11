@@ -659,6 +659,11 @@ export function readRowFxColor(
   const row: any = dv?.table?.rows?.[rowIdx];
   if(!row) return null;
   const v = row[fxColIdx];
-  if(typeof v === "string" && v.length > 0) return v;
-  return null;
+  return isCssColor(v) ? v.trim() : null;
+}
+
+/** True for a usable CSS colour; BLANK, "" and junk from an fx measure count as "no colour". */
+export function isCssColor(v: unknown): v is string {
+  if(typeof v !== "string" || !v.trim()) return false;
+  return typeof CSS === "undefined" || !CSS.supports ? true : CSS.supports("color", v.trim());
 }
