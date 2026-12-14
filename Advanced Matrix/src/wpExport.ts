@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * File export for Workpacks custom visuals that keeps working when the report is embedded in a web app.
+ * File export for custom visuals that keeps working when the report is embedded in a web app.
  *
  * Power BI only lets custom visuals download files in the Power BI service and Desktop. When embedded, the visual
  * hands the finished file to the embedding web page instead, which saves it (embed/wp-visual-export-host.js).

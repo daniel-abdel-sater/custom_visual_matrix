@@ -1,7 +1,7 @@
 # Advanced Matrix: performance and capacity audit
 
 Version audited: **1.0.20.0** (commit `5516594`). Audit only, no code changed.
-Context: reports embedded in Workpacks on Power BI Embedded A3.
+Context: reports embedded in AWP Business on Power BI Embedded A3.
 
 Severity: **High** = adds queries or capacity load · **Med** = slow client render · **Low** = hygiene.
 Note: this folder has no `.claude/CLAUDE.md`; the parent `POWER BI CUSTOM VISUALS - CODE/CLAUDE.md` and its patterns (§2.8, §2.12, §2.13, §P4, §P13, §P37, §4.3, §6.8) were used.
@@ -105,7 +105,7 @@ Not changed: the existing lint error `no-http-string` on the filter `$schema` UR
 | Export path (§6.8) | PASS | — | `wpExport.ts`: `downloadService` when `Allowed`, otherwise `postMessage` to the embedding page, then a direct-download attempt. Built from rendered DOM + `parsedData` (`visual.ts:972`), **no extra queries**. | — |
 | Network calls | PASS | — | No `fetch` / XHR / `WebAccess`; `http` strings in `src/` are only XML namespaces (`xlsx.ts`) and the filter `$schema` | — |
 | Privileges | PASS | — | `[{ "name": "ExportContent", "essential": false }]` only | — |
-| `connect()` ping per update | NOTE | Low | `visual.ts:280` → `wpExport.ts:65-89` posts a message to every ancestor frame on each update until the page answers (never, in non-Workpacks embeds). Cheap, no network. | Optional: stop pinging after ~5 attempts |
+| `connect()` ping per update | NOTE | Low | `visual.ts:280` → `wpExport.ts:65-89` posts a message to every ancestor frame on each update until the page answers (never, in other embeds). Cheap, no network. | Optional: stop pinging after ~5 attempts |
 | Many instances on a page | PASS (with Top 1) | — | No shared global timers; each instance = 1 query, 1 RO, 2 window listeners. The capacity risk scales with the per-visual row cap, so Top 1 is the lever. | — |
 | `console.info/warn` in `src/` | NOTE | Low | `wpExport.ts:55, 77, 119, 122, 161` (AppSource asks for none) | Remove or guard if submitting to AppSource |
 

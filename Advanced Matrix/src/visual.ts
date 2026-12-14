@@ -1010,7 +1010,7 @@ export class HeatmapVisual implements IVisual {
         result = await this.exporter.save(toBase64(canvasToPdf(canvas, width, height)), "Matrix.pdf", EXPORT_TYPES.pdf, "Matrix (PDF)");
       }
       if(result === "disabledByAdmin") this.showBanner("Downloads from custom visuals are turned off by your Power BI admin (Admin portal > Tenant settings > Allow downloads from custom visuals).");
-      else if(result === "attempted") this.showBanner("If the file didn't download: the web page embedding this report needs the Workpacks export script (wp-visual-export-host.js).");
+      else if(result === "attempted") this.showBanner("If the file didn't download: the web page embedding this report needs the export script.");
     } catch(e){
       this.showBanner(`Export failed: ${(e as Error)?.message ?? e}`);
     }
